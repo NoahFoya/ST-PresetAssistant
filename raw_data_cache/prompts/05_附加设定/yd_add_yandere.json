@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_add_yandere",
+  "name": "[附加设定] 全员病娇 [多选]",
+  "role": "system",
+  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_yandere::### 全员病娇\n- 全部角色对执迷或亲近的对象抱有强烈排他占有欲与敏感偏执执念：对一丝疏离、变故或旁人靠近格外警觉多疑，内心易生独占到底与彻底留住对方的极端念头。\n- 病态执念依各自性格以不同方式外显（如表面温柔粘人、密不透风的看顾，或暗流汹涌的压迫试探），不千篇一律直接跳入同一种粗暴模式。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

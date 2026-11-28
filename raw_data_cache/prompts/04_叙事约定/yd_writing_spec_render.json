@@ -2,7 +2,7 @@
   "identifier": "yd_writing_spec_render",
   "name": "📐 叙事约定 - 汇总",
   "role": "system",
-  "content": "{{getvar::nar_open}}\n{{getvar::nar_pov}}\n\n{{getvar::nar_style}}\n\n{{getvar::nar_pace}}\n\n{{getvar::nar_focus}}\n\n{{getvar::nar_length}}\n\n{{getvar::nar_spec}}\n\n{{getvar::nar_nsfw}}\n\n{{getvar::nar_nsfw_detail}}\n{{getvar::nar_close}}",
+  "content": "{{getvar::nar_open}}\n{{getvar::nar_pov}}\n\n{{getvar::nar_style}}\n\n{{getvar::nar_pace}}\n\n{{getvar::nar_length}}\n\n{{getvar::nar_spec}}\n\n{{getvar::nar_focus}}\n\n{{getvar::nar_desc_header}}\n{{getvar::nar_desc_attire}}\n{{getvar::nar_desc_sensory}}\n{{getvar::nar_desc_action}}\n{{getvar::nar_desc_expression}}\n{{getvar::nar_desc_subtext}}\n{{getvar::nar_desc_atmosphere}}\n{{getvar::nar_desc_climax}}\n\n{{getvar::nar_nsfw_header}}\n{{getvar::nar_nsfw}}\n{{getvar::nar_nsfw_diversity}}\n{{getvar::nar_nsfw_onomatopoeia}}\n{{getvar::nar_nsfw_dirty_talk}}\n{{getvar::nar_nsfw_fluids}}\n\n{{getvar::nar_nsfw_rules}}\n{{getvar::nar_close}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

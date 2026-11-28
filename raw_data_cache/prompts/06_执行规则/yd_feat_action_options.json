@@ -2,7 +2,7 @@
   "identifier": "yd_feat_action_options",
   "name": "[格式要求] 剧情选项 [多选]",
   "role": "system",
-  "content": "{{setvar::out_header::## 格式要求}}\n{{setvar::out_options::### 剧情选项\n- 正文自然写完后、`<ToBeContinue>` 之前另起一行输出 `<options>` 标签，承接结尾局势给出 2~4 个在行动方式与推进维度上拉开差异的后续选项，避免连续多轮停留在相近的动作姿态。\n- 可按场景合理混搭改变互动状态或推进阶段的角色动向，以及时间推进、场景转场、临时切视角或留白静观等叙事功能项；角色动向仅基于 {{user}} 已知信息写成可直接发出的具体言行，叙事功能写成简明推进指令，均单行呈现，格式如下：\n<options>\nA. 简短标题：可直接发出的角色言行或叙事推进指令\n</options>}}",
+  "content": "{{setvar::out_header::## 格式要求}}\n{{setvar::out_options::### 剧情选项\n- 正文自然写完后、`<ToBeContinue>` 之前另起一行输出 `<options>` 标签，承接结尾局势给出至多 6 个紧扣当下处境、行得通的不同走向选项；宁缺毋滥，若当前自然收束或暂无必要分支，可只给 1 个或直接省略整块 `<options>`，不硬编出戏的突兀转折，也避免连续多轮只重复相近写法。\n- 选项不止于人物言行或后续动作，也可涵盖剧情与场景推动（如推进时间、更换场景、临时切换焦点视角、切入伏笔冲突或静观局面推移等），均写成简明、可直接发出的单行内容，格式如下：\n<options>\nA. 简短标题：可直接发出的角色言行或剧情推动建议\n</options>}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

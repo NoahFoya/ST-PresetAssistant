@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_desc_climax",
+  "name": "[描写增强] 高潮特写 [多选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_desc_header::## 专项描写}}\n{{setvar::nar_desc_climax::- 当剧情冲突、情绪爆发或亲密欢爱推至画面高潮的瞬间，放慢镜头凝住顶峰这一拍：依人物自身性情与当下场景，从神情姿态、局部感官、动作定格或周围声光里抓出最有冲击力的一两处放大特写，把悬在顶点的画面分量彻底写透，不草草一笔滑过。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

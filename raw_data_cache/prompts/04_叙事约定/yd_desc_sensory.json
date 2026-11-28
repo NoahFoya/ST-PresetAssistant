@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_desc_sensory",
+  "name": "[描写增强] 感官细节 [多选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_desc_header::## 专项描写}}\n{{setvar::nar_desc_sensory::- 拉近贴身触觉与现场感官：写出皮肤碰触的温度冷暖、器物布料的软硬粗滑手感、近处呼吸气流、声响远近与气味气息，以及推拉负重时实打实的份量与阻滞；每段只抓最契合眼下画面的那一两样融进情景。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

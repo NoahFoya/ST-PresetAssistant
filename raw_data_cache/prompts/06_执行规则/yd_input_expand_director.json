@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_input_expand_director",
+  "name": "[输入处理] 演绎展开 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_input::- 若 <chat_history> 最末为玩家新输入，将写出的场景设想、人物动静或情节梗概视作本轮开场提纲，按当前叙事视角与文风自然铺入正文开头写活，再顺势接写各方后续反应与局势推演（事实修正与假设走向按故事模式分工承接）；若仅发送“继续”或无新输入时紧接上文画面自然续写。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

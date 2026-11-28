@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_desc_attire",
+  "name": "[描写增强] 服饰细节 [多选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_desc_header::## 专项描写}}\n{{setvar::nar_desc_attire::- 写出衣着随肢体动作与周围冷暖呈现的材质纹理、垂坠褶皱与湿重贴肤感；穿脱、整理或扯乱后的状态变化往后保持前后照应，挑贴合当下动静的细处自然带出。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

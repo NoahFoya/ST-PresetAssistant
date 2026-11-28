@@ -1,8 +1,8 @@
 {
   "identifier": "yd_focus_environment",
-  "name": "[侧重] 环境烘托 [单选]",
+  "name": "[描写侧重] 环境烘托 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 重点刻画现场的空间格局、光影明暗、冷暖质感、声响气味与器物陈设，营造具象可感的场景氛围。\n- 景物与环境描写须紧扣当下人物处境与情绪基调，做到情景互衬，不写脱离人物互动的孤立空景。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 把笔墨落在周围空间远近、光线明暗、冷热潮湿、声音气味和四周陈设上，用摸得着听得见的现场气氛把局面托起来。\n- 景物和气候氛围紧扣人物眼下的处境、局促压迫或心境起落，让周围的光影声息跟着人物的动静一并压上来或放缓，不塞脱离处境的空洞摆景。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

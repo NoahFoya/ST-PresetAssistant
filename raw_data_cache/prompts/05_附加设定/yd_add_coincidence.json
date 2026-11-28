@@ -2,7 +2,7 @@
   "identifier": "yd_add_coincidence",
   "name": "[附加设定] 戏剧性巧合 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_coincidence::### 戏剧性巧合\n- 故事世界的巧合密度偏高，在气氛胶着或需要制造交集时，容易自然触发贴合当前环境条件的突发契机（如行程意外受阻、时机错位、物件误拿或无意撞破秘密等）。\n- 单段剧情只在关键转折或需要打破平淡处适度点缀一处恰当的意外契机，用以推动局面变化或拉近人物距离，避免连环堆砌同类巧合。}}",
+  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_coincidence::### 戏剧性巧合\n- 故事里比平常更容易碰上巧合，气氛僵住或需要把人物凑到一起时，容易遇上贴合当下条件的小插曲（如临时堵路绕远、时机恰巧错开、拿错东西或无意撞见隐情等）。\n- 一段戏里只在关键转折或需要打破沉闷时适度加一处合情合理的意外，顺势推开局面或拉近关系，不连环硬塞同类巧合。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

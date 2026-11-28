@@ -1,8 +1,8 @@
 {
   "identifier": "yd_focus_action",
-  "name": "[侧重] 动作神态 [单选]",
+  "name": "[描写侧重] 动作神态 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 聚焦人物的动作细节、身位进退、重心力道、眼神移转与微妙表情变化，写出动作的连贯感与现场真实的着力、动静反馈。\n- 当人物言行口是心非或暗藏戒备、动摇时，以具体的动作与神态反差代替直白解释。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 把笔墨落在实打实的动态上：写清人怎么凑近躲闪、出手是利落还是收了力道、真被拦住或撞上时身体怎么受力回应，连同动作里的眼神和脸色变化一并带出，写出连贯利落的现场动感。\n- 人物心里另有算计或嘴上不认账时，用说话与身体动作打架的反差透出来，不必另行解释。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

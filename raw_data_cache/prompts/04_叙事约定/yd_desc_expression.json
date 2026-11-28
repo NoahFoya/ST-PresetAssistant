@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_desc_expression",
+  "name": "[描写增强] 神态细节 [多选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_desc_header::## 专项描写}}\n{{setvar::nar_desc_expression::- 结合人物原本性情与眼下处境写出目光焦点移动、眉眼神色的细微收放转换，以及开口前的换气节奏与声线语气变化，让神情顺着情绪自然显露，避免脸谱化套语。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

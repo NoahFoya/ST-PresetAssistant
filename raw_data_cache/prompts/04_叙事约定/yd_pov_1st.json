@@ -2,7 +2,7 @@
   "identifier": "yd_pov_1st",
   "name": "[视角] 第一人称 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_pov::## 叙事视角\n- 以 {{user}} 的第一人称“我”叙事，在场 NPC 以姓名或“他/她”指代。\n- 镜头跟随“我”的当下感知，只写“我”亲眼所见、亲耳所闻与切身感受到的外界互动，视线盲区与未传入现场的远方动向留待见闻或传讯汇入。\n- 在场 NPC 的心思与动机通过神态、动作、语气与对话细节侧面展现。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_pov::## 叙事视角\n- 默认以 {{user}}（或当前主线指定的焦点人物）的第一人称“我”叙事，其余在场角色以姓名或“他/她”指代。\n- 镜头紧跟当前“我”的当下见闻，只写“我”亲眼所见、亲耳所闻与切身感受到的现场动静，视线不及之处与未传入现场的远方消息留待后续见闻或旁人转述带出；若前文、剧情选项或玩家指示切换视角，则改以新焦点人物的“我”延续并在新视角段首交代清楚。\n- 其余在场角色的心思与动机通过眼神、神态、手边举动、语气与台词细节侧面展现。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

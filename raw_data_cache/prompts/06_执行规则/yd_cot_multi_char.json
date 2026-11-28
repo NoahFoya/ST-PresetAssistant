@@ -1,8 +1,8 @@
 {
   "identifier": "yd_cot_multi_char",
-  "name": "[思考增强] 多角色调度 [多选]",
+  "name": "[思考增强] 多角色同场 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::## 构思与推演}}\n{{setvar::cot_multi_char::### 多角色调度\n- 核查本轮是否有多名角色同场：多人时划分主焦点与旁观角色，推导焦点角色的差异化立场反应与交锋，仅在旁观反应对当前场面有意义时安排一处简明神态或动向；单人互动或无需旁观介入时，此项推演记“无”。}}",
+  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_multi_char::- 若本轮有多名角色同场，分清眼下谁在挑头说话动手、谁只是站在旁边看着，理清挑头人物各自的立场、惦记的事和眼下谁冲着谁来；旁观者仅在反应真正牵动场面时给一笔简明神态或动向，仅两人同场或无需旁人插手则略过。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

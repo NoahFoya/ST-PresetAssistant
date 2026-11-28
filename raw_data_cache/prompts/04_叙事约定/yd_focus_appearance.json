@@ -1,8 +1,8 @@
 {
   "identifier": "yd_focus_appearance",
-  "name": "[侧重] 外貌神韵 [单选]",
+  "name": "[描写侧重] 外貌神韵 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 聚焦光线与互动中的动态容貌、身姿线条、神色与衣着变化，结合角色既定外形与服饰特征，让视觉魅力在画面中自然立住。\n- 一切外形细节紧贴举动、情绪起伏与距离远近，借眼神、体态与衣饰反差传递神韵，不写脱离场景的静态清单。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 把笔墨落在光线与走动交互里鲜活的外貌神采上，随明暗光线、彼此远近和转身抬眼间，写出眉眼骨相、身架姿态、神色变换以及衣衫跟着身形带出的轮廓和韵味。\n- 所有外形笔触紧贴人物当下的举动与心情，从站姿、眼神和神态反差里带出神采，只随互动自然点染几笔，不写成从头到脚报清单式的开头档案。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

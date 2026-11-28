@@ -2,7 +2,7 @@
   "identifier": "yd_cot_subtext",
   "name": "[思考增强] 心理潜台词 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::## 构思与推演}}\n{{setvar::cot_subtext::### 心理潜台词\n- 核查在场角色当前是否存在隐瞒、顾虑、试探或立场分歧：确有言外之意时，推导真实诉求与表面言行的错位并确定一处可观察的外显落差（视线、停顿、改口或细微动作）；坦诚交流或普通问答时，此项推演记“无”。}}",
+  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_subtext::- 若在场角色心里藏着事、有所顾忌、在试探或与他人想法暗暗拧着，理清他心里真想什么和嘴上怎么应付；只在他性子本就如此或真被逼到份上时，才留一处细微破绽或小动作（借话风停顿、临时改口或随手动作透出来），城府深厚或坦诚相待时不硬挤假破绽。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

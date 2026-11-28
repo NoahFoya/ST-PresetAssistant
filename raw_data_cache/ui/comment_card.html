@@ -632,9 +632,32 @@
   }
 
   function maskThinkBlocks(text) {
-    return text.replace(/<(draft|summary|recap)(?=[\s>])[^>]*>[\s\S]*?<\/\1>/gi, function (m) {
+    function maskMatch(m) {
       return m.replace(/[^\r\n]/g, " ");
-    });
+    }
+    const tick = String.fromCharCode(96);
+    const tilde = String.fromCharCode(126);
+    const fenceRe = new RegExp(tick + "{3}[\\s\\S]*?" + tick + "{3}|" + tilde + "{3}[\\s\\S]*?" + tilde + "{3}", "g");
+    const unclosedFenceRe = new RegExp("(?:^|\\n)[ \\t]*(?:" + tick + "{3}|" + tilde + "{3})[\\s\\S]*$", "g");
+    const inlineCodeRe = new RegExp(tick + "[^" + tick + "\\r\\n]*" + tick, "g");
+    const closedNativeThinkRe = new RegExp("\\x3c(think|thinking|thought|reasoning|scratchpad)(?=[\\s>])[^>]*>[\\s\\S]*?\\x3c\\/\\1\\b[^>]*>", "gi");
+    const unclosedNativeThinkRe = new RegExp("\\x3c(think|thinking|thought|reasoning|scratchpad)(?=[\\s>])[^>]*>[\\s\\S]*$", "gi");
+    const closedDraftRe = new RegExp("(?:^|\\n)[ \\t]*\\x3cdraft(?=[\\s>])[^>]*>(?:[^\\r\\n]*?\\x3c\\/draft\\b[^>]*>(?=[ \\t]*(?:\\r?\\n|$|\\x3c))|[\\s\\S]*?\\r?\\n[ \\t]*\\x3c\\/draft\\b[^>]*>(?=[ \\t]*(?:\\r?\\n|$|\\x3c)))", "gi");
+    const unclosedDraftRe = new RegExp("(?:^|\\n)[ \\t]*\\x3cdraft(?=[\\s>])[^>]*>[\\s\\S]*$", "gi");
+    const wrapTagsRe = new RegExp("\\x3c(scene|summary|recap|options)(?=[\\s>])[^>]*>[\\s\\S]*?\\x3c\\/\\1\\b[^>]*>", "gi");
+    const renderedCardsRe = new RegExp('\\x3cdetails\\b[^>]*class="yd-(?:think|summary|recap)-box"[^>]*>[\\s\\S]*?\\x3c\\/details>', "gi");
+    let out = String(text || "");
+    out = out
+      .replace(fenceRe, maskMatch)
+      .replace(unclosedFenceRe, maskMatch)
+      .replace(inlineCodeRe, maskMatch)
+      .replace(closedNativeThinkRe, maskMatch)
+      .replace(unclosedNativeThinkRe, maskMatch)
+      .replace(closedDraftRe, maskMatch)
+      .replace(unclosedDraftRe, maskMatch)
+      .replace(wrapTagsRe, maskMatch)
+      .replace(renderedCardsRe, maskMatch);
+    return out;
   }
 
   function findCommentBlocksInMessage(msgText) {

@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_bias_neutral",
   "name": "[NSFW倾向] 中性双向 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw::## 性描写规范\n\n### 描写倾向\n- 兼顾双方在互动中的行动、感官反馈与可观察反应，让触碰、试探或交合成为彼此心意、欲念与关系的自然延伸；双方主动权、反应强度与事后态度忠于各自人设，不将任一方写成毫无性格的被动摆设。\n\n### 词汇与分寸\n- 身体部位、体液与交合动作选用平实准确的中性直白词（如阴茎、阴户、湿润、抽送、高潮），如实写出肉体实感而不带粗鄙黑话色彩。\n- 远离含糊隐喻、空洞程度副词，以及极端猎奇、低俗贬损或脱离当下关系的粗鄙污言。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw_header::## 性描写规范\n\n### 描写倾向}}\n{{setvar::nar_nsfw::- 兼顾双方在互动中的举动、可观可察的反应，以及符合当前叙事视角的身体感受，让触碰、试探或上床欢爱成为彼此心意、欲念与关系的自然延伸；双方谁占先手、各自反应深浅、动作力道呼应以及事后态度皆贴合各自性格，各有主心骨。}}\n{{setvar::nar_nsfw_rules::### 用词分寸\n- 身体部位、淫水体液与做爱动作选用平实直白、不回避肉欲的常见词（如肉棒、阴唇、花穴、湿水、抽插、高潮），把皮肉挤压、进出顶磨与体温湿意写实写透，写出真正贴在一起做爱的实感。\n\n### 描写禁忌\n- 忌将任一方写成毫无性格的被动摆设；忌用含糊隐喻闪躲实感、堆砌空洞程度副词，以及极端猎奇、低俗贬损或脱离当下关系的粗鄙污言。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

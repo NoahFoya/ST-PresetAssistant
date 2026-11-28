@@ -1,8 +1,8 @@
 {
   "identifier": "yd_focus_dialogue",
-  "name": "[侧重] 对话交锋 [单选]",
+  "name": "[描写侧重] 对话交锋 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 以人物对话推动主要冲突与关系流向，善用追问、打断、停顿、反讽与潜台词展现交锋张力与个人口吻。\n- 动作与环境描写简明点到即可，用来交代说话时的视线落点、神态微变与手头小动作，避免大段旁白截断对白气口。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 以人物对话推动主要冲突与关系走向，善用追问、打断、停顿、反讽与潜台词写出言语交锋的张力和各自口吻。\n- 动作和环境只用简短几笔交代说话时的眼神朝向、神色变化和手头小动作，留足连贯接话、插嘴和停顿的空间，不让大段旁白把一来一往交锋的劲头切碎。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
 
-  const PRESET_VERSION = "1.1.0";
+  const PRESET_VERSION = "1.2.0";
   const GITHUB_REPO = "NoahFoya/ST-PresetAssistant";
   const GITHUB_CHANGELOG_URL = "https://github.com/" + GITHUB_REPO + "/blob/main/CHANGELOG.md";
   const GITHUB_PACKAGE_URLS = [
@@ -79,110 +79,182 @@
   ];
 
   const HELP_TOPICS = {
-    ai_persona: [
-      { k: "作用说明", v: "默认不开启，全关时由纯净 Assistant 承接。开启任一人设会塑造搭档口吻与内容生成倾向，有助于提升特定题材输出质量与破限表现。" },
-      { k: "泠音：剧情小说", v: "温厚实在、注重日常烟火气与寻常人情（偏老舍/冰心式写作气质），平实写活寻常世态。" },
-      { k: "莉莉丝：肉文写手", v: "坦率热辣、爱写肉文和爽文，主动放大暧昧张力、直白感官与爽点兑现。" },
-      { k: "Ark：角色扮演", v: "冷静克制的理性 AI 助手，侧重规则边界、条件盘点与因果推算，适合跑团式演绎。" },
-      { k: "大肥鱼：努力干饭", v: "把 Token 当作香喷喷白米饭的努力型蓝鲸看板娘，不挑题材、自由发挥、尽力而为把戏份写得饱满有趣。" },
-    ],
     core_rules: [
-      { k: "默认", v: "确立虚构成人创作边界与不作叙事外说教原则、五类玩家输入性质判定、角色独立认知隔离、静态设定免复述与有效推进，通常建议保持开启。" },
-    ],
-    pov: [
-      { k: "视角选择", v: "决定正文观察镜头与人称指代，优先级高于文风与专项描写。" },
-      { k: "第一 / 二 / 三人称限知", v: "镜头跟随 {{user}} 的当下感知，隐藏他人盲区与未言明心思（默认为第三人称限知）。" },
-      { k: "第三人称全知", v: "可在不同地点与角色间切换视角交代全局动态，同时保留各角色各自的知情边界。" },
-    ],
-    style: [
-      { k: "9 款文风", v: "默认「经典日轻」轻快跃动；如需温情或浓烈成人张力可切至「情色文学 / 直白肉文 / 细腻工笔」，写纯正剧、古风或现代写实可切换对应文风，并可随时独立开关「NSFW倾向」。" },
-    ],
-    pace: [
-      { k: "节奏选择", v: "默认「张弛自然」随冲突轻重调节详略；「慢笔细写」定格眼下瞬间，「紧凑推进」直切主线冲突，「快进略写」简练跳过平淡过渡。" },
-    ],
-    focus: [
-      { k: "描写侧重", v: "默认「自然均衡」围绕当下主轴分配笔墨；可按需切向对话交锋、动作神态、外貌神韵、心理刻画或环境烘托。" },
-    ],
-    length: [
-      { k: "弹性参考", v: "字数区间仅为信息量充沛时的展开参考；若本轮仅为简单回应或低信息过渡，会主动短收，不为凑字数硬行拉长（停笔时机由「代写边界」控制）。" },
-    ],
-    writing_spec: [
-      { k: "标准", v: "要求双引号直出台词、去掉冗余引导语、避开高频套话与生硬标签，并对照近几轮正文去重。" },
-      { k: "宽松", v: "保留更自由的比喻与句式变化，仅维持双引号台词、防复读与避生硬标签等基础规范。" },
+      { k: "模式区别", v: "「角色扮演」下你控制主角与 AI 对戏；「故事模式」下你不固定接管角色，全部角色均由 AI 扮演推演。" },
+      { k: "联动说明", v: "切到「故事模式」会自动收起「代写边界」，并将「输入处理 / 主思考」同步切至故事模式版本。" },
     ],
     nsfw_bias: [
-      { k: "关闭方法", v: "再次点击已选项即可全部关闭（全年龄题材推荐关闭）。三档均以「己方/对方」兼容各种性别组合。" },
-      { k: "三档差异", v: "「中性双向」兼顾双方互动体感；「男性向」偏重视觉张力、力道节拍与外显反差；「女性向」偏重被注视与珍视的专属感及温热表达。" },
-    ],
-    nsfw_detail: [
-      { k: "反应多样性", v: "细化不同性格角色在唤起、主动权、耐受度、外显反应与事后态度上的分化表现，按当前情境自然取舍。" },
+      { k: "开关说明", v: "再点一次当前已选项即可关闭性描写视角偏向，回归中立。" },
+      { k: "切入重心", v: "「男性向 / 女性向」不限制角色性别配对，仅区分感官主导感或情意体察重心。" },
     ],
     add_settings: [
-      { k: "前置设定", v: "置于执行规则之前，仅修正世界与角色前提而不干涉思考步骤；全部默认关闭，是否与其他规则冲突由你按当前题材自行搭配决定。" },
-      { k: "五项预设", v: "「角色自我攻略」情感线脑补沦陷；「全员迪化脑补」视主角深不可测；「修罗场暗涌」多角色吃醋较劲；「戏剧性巧合」转折点触发适度意外契机；「沙雕喜剧」一本正经乌龙反差（远离网络烂梗）。" },
-    ],
-    input_mode: [
-      { k: "直接承接", v: "把玩家本轮已写出的言行视作已发生并已呈现的内容，正文直接从末尾顺接结果、环境反馈与在场反应，略去重复描写；指令、安排、尝试、意愿、提问或假设各自按原语义承接，无新输入时自然续写。" },
-      { k: "演绎展开", v: "把玩家本轮输入视作行动或场景提纲，先按当前视角与文风自然融入正文开头，再顺势接写结果与在场反应（行动、尝试、意愿、提问、假设各自按原语义呈现）。" },
-    ],
-    player_control: [
-      { k: "禁止代写", v: "完全由玩家控制 {{user}}；仅交代明确输入的直接结果与在场反馈，不补出未写出的言行、表态或情绪结论。" },
-      { k: "有限延伸", v: "默认开启。可顺延无风险动作衔接、明确意图的简短日常应答与外界直接体感；未表达的心理立场、实质表态、决定与新独立行动留给玩家。" },
-      { k: "自由代写", v: "在共写模式下主动接管并完整刻画 {{user}} 与角色的双向互动至阶段告一段落，同时保留玩家明确给出的拒绝与底线。" },
-    ],
-    think_main: [
-      { k: "叙事推理-重度", v: "按四个步骤辨别五类输入性质与状态变化差分、明确控制范围与收束节点、推导已知信息下的事件因果，并判断本轮是否有新进展（无新增变化时顺势承接自然收束）。" },
-      { k: "叙事推理-轻量", v: "简明核对五类输入、状态变化差分、边界收束与事件因果，有新进展则锁定核心落点、无新增变化时自然收束，适合长上下文或原生思考模型。" },
-    ],
-    think_addon: [
-      { k: "选开建议", v: "通用防迎合与去重原则已内化在核心规则与写作规范中；思考增强按当前场景需要选开 1~2 项即可，开启后每轮必先核查判断（条件不成立时推演记“无”）。" },
-      { k: "多角色调度", v: "核查是否多人同场；多人时划分主焦点与旁观角色，仅在旁观反应有意义时安排一处简明动向，单人或无需旁观介入时推演记“无”。" },
-      { k: "心理潜台词", v: "核查角色是否存在隐瞒、顾虑或立场分歧；确有时推导言外之意与一处外显落差，坦诚交流或普通问答时推演记“无”。" },
-      { k: "伏笔与暗线", v: "核查未兑现约定、旧线索与幕后动向是否与当下存在自然触点；有触点时安排一处回扣或暗线痕迹，暂无自然触点时推演记“无”。" },
-      { k: "防谄媚读心", v: "划定角色仅凭亲历与当面获知掌握的信息范围，核对其真实动机、利益关系与底线，据实得出顺应、保留、试探、拒绝或盲区误判结论。" },
-      { k: "防复读套话", v: "对照近几轮正文标出已表达充分的情绪、动作与描写结构，本轮免于换词重述；无新增变化时直接规划简短收束。" },
+      { k: "搭配提醒", v: "支持自由多选，但「全员无邪」与「全员病娇 / 全员恶堕 / 全员发情」等相悖倾向同开容易互相抵消，按需要选 1–2 项效果更稳。" },
     ],
     format_spec: [
-      { k: "输出思考面板", v: "在正文前输出 <draft> 展开构思与决策条目，便于排查并防止跳步；搭配原生思考模型若感耗时偏长可按需关闭。" },
-      { k: "场景状态栏", v: "在正文之前单独一行输出 <scene>时间｜地点｜在场人物</scene>，辅助追踪时空与同场人物变化。" },
-      { k: "正文批注", v: "默认关闭，开启后随正文同步输出：落笔前核对历史尚未回收的伏笔与有效状态备忘；正文中仅在转折反差、潜台词交锋、伏笔埋设回收或新约定与重要物品伤势变动节点另起空行插 1 条 ※ 标签：内容（点评 / 吐槽 / 伏笔 / 笔记等），并随历史留存。" },
-      { k: "场景小结", v: "在每轮正文后附加 2~4 句简短 <summary> 客观摘要并随历史保留，辅助长对话记忆承接。" },
-      { k: "剧情选项", v: "正文之后、<ToBeContinue> 之前按结尾局势给出 2~4 个差异化后续选项，可混搭角色动向与时间推进、转场、切视角或留白静观。" },
-      { k: "外部格式兼容", v: "核查设定或前文约定的外部面板、变量更新或专属标签，确保各类格式各自成块且与其余格式要求不冲突。" },
-    ],
-    other: [
-      { k: "预填充思考", v: "需先开启「输出思考面板」。在消息末尾预填 <draft> 引导模型直接进入构思；Gemini 4 及部分推理模型接口禁止请求以 Assistant 消息结尾，开启后若报 HTTP 400 关闭此开关即可。" },
-    ],
-    core_task: [
-      { k: "续写故事", v: "默认开启的常规创作任务：紧接对话历史最新处按规则自然续写（兼容有玩家输入、无输入直接续写与中途接续），同时在请求末尾提供安全 user 缓冲。" },
-      { k: "全文总结", v: "单次总结模式：暂停续写与正文伴随附带格式，直接输出四段 <recap> 全文总结档案与完结标记（超出 30 轮的早期总结由「历史总结清理」自动退场）；生成结束后自动切回「续写故事」。" },
+      { k: "卡片联动", v: "状态栏、批注、小结与剧情选项需配合「正则设置」中的对应美化开关才会显示为交互卡片；「正文批注」支持直接在卡片内修改与删除。" },
+      { k: "格式兼容", v: "「外部格式兼容」会保留并顺应角色卡或前文另行约定的状态栏、数值与标签格式。" },
     ],
     profiles: [
-      { k: "作用范围", v: "模型方案仅修改推理强度、回复上限、采样与惩罚参数；不会改动上下文长度、流式开关或任何提示词。" },
-      { k: "HTTP 400 排查", v: "部分 Gemini / Vertex 接口不支持惩罚或 Min-P 参数，点「清零惩罚项」即可；若 Claude 新版报 temperature 与 top_p 互斥，请在酒馆 API 连接「排除请求体参数」中填入 top_p。" },
-      { k: "清零惩罚项", v: "将 Top-K、Min-P、Top-A、频率惩罚、存在惩罚归 0，并将重复惩罚复位为 1.0。" },
+      { k: "生效范围", v: "一键方案仅调整思考深度、回复上限、采样与惩罚参数，不改动最大上下文、流式输出或任何预设开关。" },
+      { k: "HTTP 400 排错", v: "接口不支持惩罚或次级采样参数时点「清零惩罚项」；Claude 报参数互斥时在酒馆连接「排除请求体参数」填入 top_p。" },
     ],
     budget: [
-      { k: "思考深度", v: "控制模型内置思维链的推演投入（auto 由模型自定；low 减少过度思考与说教；high 适合复杂推演）。" },
-      { k: "最大回复长度", v: "单位为 tokens。模型原生思考会占用该额度，写长文或高思考时建议保持 16384–32768 防止中途截断。" },
-      { k: "最大上下文长度", v: "单位为 tokens。长对话建议保留 200K–2M（实际有效窗口以所连模型及接口上限为准），切换模型方案不会覆盖你的设置。" },
-      { k: "返回思考内容", v: "控制是否在回复结果中请求显示模型原生思维链内容。" },
-    ],
-    sampling: [
-      { k: "温度 (Temperature)", v: "控制输出随机性与文风发散度；数值越高越跳跃，越低越稳重。" },
-      { k: "Top-P", v: "核采样概率阈值（1.0 表示不限制）；Gemini 4 等部分新模型会忽略温度与 Top-P，Claude 新版通常不建议与温度同时修改。" },
-    ],
-    advanced: [
-      { k: "采样过滤", v: "Top-K 限制候选词数量，Min-P 与 Top-A 按概率动态截断低概率词（0 表示关闭）。" },
-      { k: "重复与惩罚", v: "频率、存在、重复惩罚用于抑制词句重复；校验较严格的接口若报 400 可点上方「清零惩罚项」。" },
+      { k: "两套思考开关", v: "「返回思考内容」控制 API 原生推理，「输出思考面板」控制正文前 <draft> 块，两者彼此独立。" },
+      { k: "回复长度配额", v: "「最大回复长度」会同时计入原生思考耗时与字数消耗，高思考建议保留 16384–32768。" },
     ],
     banned: [
-      { k: "作用", v: "发送给模型前，从 AI 历史回复中剔除这些词；不改聊天存档与界面显示。" },
-      { k: "定位", v: "用于切断复读传染的辅助手段，不是根治方法。" },
-      { k: "录入建议", v: "优先录入修饰语与填充词；谓语型词条剔除后可能留下残句。" },
-      { k: "不生效范围", v: "你的输入、模型当前新生成的文本。" },
+      { k: "作用范围", v: "仅在发送给模型前清理旧 AI 回复中的命中词条，界面显示、本地存档与你的输入不受影响。" },
+      { k: "加词注意", v: "建议仅添加整词套话或副词短语，避免加入常见动词或名词。" },
     ],
   };
+
+  const ITEM_TOOLTIPS = {
+    yd_persona_lingyin: "温厚平易、重市井烟火与寻常人情的写手风格。",
+    yd_persona_lilith: "坦率热辣、擅长直白肉文与感官张力的写手风格。",
+    yd_persona_ark: "冷静严谨、注重规则边界与条件盘点的写手风格。",
+    yd_persona_dafeiyu: "热情憨直、高投入且剧情与亲密戏皆全力接戏的写手风格。",
+    yd_core_rules_default: "玩家扮演主角与 AI 对戏，守住因果知情与代写边界。",
+    yd_core_rules_director: "玩家不控制特定角色，由 AI 统一扮演全员并推进剧情。",
+    yd_pov_1st: "默认以“我”亲见亲闻和贴身感受展开，支持按需切视角。",
+    yd_pov_2nd: "默认以“你”贴身视角展开叙述，支持按剧情需要切换。",
+    yd_pov_3rd_limited: "默认第三人称限知跟随当前主角，支持切视角并严防隔空读心。",
+    yd_pov_omniscient: "自由切换多方场所与众人内心活动，适合群像或故事模式。",
+    yd_style_light_novel: "明快灵动的轻小说对话节奏、鲜活画面感与人物交互氛围。",
+    yd_style_light_literature: "清冷透明的青春物语氛围与留白余韵，克制少闹腾。",
+    yd_style_delicate: "擅写心理试探、动作错位与微末物感，质感偏沉静克制。",
+    yd_style_erotica: "日常自然推进，进入暧昧与欢爱时直白饱满刻画感官热度。",
+    yd_style_pulp_smut: "非床戏干净过场，一入亲密即泼辣直写体液声响与露骨对白。",
+    yd_style_web_brisk: "直切矛盾与筹码交锋，短句推进利落有爽感。",
+    yd_style_slice_of_life: "平实白描生活细节与口语停顿，不下概括性情感标签。",
+    yd_style_classical: "清朗古典雅正语感，使用古风对白腔调与传统尺度计量。",
+    yd_style_literary_formal: "沉稳厚重、重器物分量与现实逻辑，适合正剧史诗或科幻。",
+    yd_pace_slow: "将时间定格在眼下数分钟细写当下互动，禁止跳跃切景。",
+    yd_pace_auto: "逢冲突情感转折写深，平淡赶路过场利落收短带过。",
+    yd_pace_fast: "略去静态铺景与客套寒暄，直推意图交锋与结果落定。",
+    yd_pace_jump: "简略跳过漫长等待与赶路空窗期，直接切往新时间地点。",
+    yd_length_short: "信息充足时展开约 400–800 字，简单互动仍自然收短。",
+    yd_length_medium: "戏份充足时展开约 800–1200 字，平淡过渡随戏收笔。",
+    yd_length_long: "大场面与多线互动展开约 1200–1800 字，小场面随戏收笔。",
+    yd_writing_spec_general: "规范双引号分段，禁用报告腔、陈旧模板句与跨轮复述。",
+    yd_writing_spec_relaxed: "放开句式修辞约束行文更自由，仅保留基本分段与防报告腔。",
+    yd_focus_balance: "顺着本轮最有戏眼的切面自然分配笔墨，不机械平均。",
+    yd_focus_dialogue: "突出连续台词追问与话中藏锋，动作神态仅作轻描辅助。",
+    yd_focus_action: "聚焦近身招架、躲闪发力、受力碰触等连续肢体动态。",
+    yd_focus_appearance: "在光线与移动间顺带勾勒眉眼衣着风韵，不列外貌档案清单。",
+    yd_focus_psychology: "深挖视角内人物的内心权衡与情绪暗流，其余人借言行带出。",
+    yd_focus_environment: "借光线明暗、冷热空气与空间氛围烘托当下处境心境。",
+    yd_desc_attire: "细化衣着材质垂坠、湿重贴肤感及穿脱变动的照应。",
+    yd_desc_sensory: "贴近冷暖触感、气味声响、呼吸气流与受力份量刻画。",
+    yd_desc_action: "写实动作发力轻重、重心挪移、步骤衔接与触碰反馈。",
+    yd_desc_expression: "刻画目光流转、眉眼收放与开口换气声调的细微神态。",
+    yd_desc_subtext: "借对话分寸、眼神落点与动作停顿托出弦外之意而不点破。",
+    yd_desc_atmosphere: "随场所切换融入光影冷暖、空间感与微响来衬托心境。",
+    yd_desc_climax: "在情感冲突、关键转折或欢爱顶点放慢镜头聚焦冲击特写。",
+    yd_nsfw_bias_neutral: "均衡刻画双方在亲密互动中的反应与直白感官实感。",
+    yd_nsfw_bias_male: "侧重贴身主导压迫实感与对方动情失控反差，措辞直给。",
+    yd_nsfw_bias_female: "侧重对方眼神珍重、情意铺垫与被疼惜沉溺的温热体察。",
+    yd_nsfw_detail_diversity: "按性格经历区分敏感点、喜好节奏、体能与事后温存差异。",
+    yd_nsfw_detail_onomatopoeia: "依湿滑度与节奏变化在贴靠抽送间融入多样声响拟声词。",
+    yd_nsfw_detail_dirty_talk: "保留贴合性格的床上露骨撩拨、直白追问或粗口调情对白。",
+    yd_nsfw_detail_fluids: "写实刻画汗水唾津爱液精液湿痕及压迫发红痕迹并照应。",
+    yd_add_self_romance: "在非死仇关系下，角色易把寻常互动或冷淡误解为在意好感。",
+    yd_add_dihua: "各人习惯把主角随口一言一行脑补成高人布局并敬畏配合。",
+    yd_add_shura: "关联角色暗中争宠较劲，同场吃味试探但仍保住各自性格。",
+    yd_add_coincidence: "仅破局时适度触发一次合情理巧合，防止剧情陷入僵持死结。",
+    yd_add_comedy: "以正经姿态演荒诞错位，在日常设定下制造反差喜剧感。",
+    yd_add_lust: "设定全员处于发情高欲主导状态，直白露骨地主动交缠索欢。",
+    yd_add_corruption: "角色底线与羞耻心理在欲念刺激下崩塌，渐从抗拒滑向沉溺。",
+    yd_add_innocent: "设定全部角色心性单纯天真、言行坦荡，少城府与阴暗揣测。",
+    yd_add_yandere: "角色对亲近对象抱有强烈排他独占欲，细微疏离即警觉偏执。",
+    yd_add_tsundere: "角色惯于口是心非、好面子别扭挑刺，私下关照暗藏偏心。",
+    yd_input_continue: "跳过已写出的主角言行复述，纯发继续或无输入时直接顺接。",
+    yd_input_continue_director: "视玩家写定的事件台词为已发生画面，直接续写后续发展。",
+    yd_input_expand: "将你的简短输入写成正文开场画面，再顺势往下演绎接写。",
+    yd_input_expand_director: "把玩家提供的梗概设想写活成开场正文，再顺势向下推演。",
+    yd_player_control_strict: "最严控：绝不替主角补说台词、做动作或作任何态度定论。",
+    yd_player_control_extend: "仅代写无风险走动与简短日常应答，抉择与表态留给你。",
+    yd_player_control_free: "允许代写双向互动至阶段小节，仍严守你已明确表达的拒绝。",
+    yd_cot_heavy: "完整推理时空输入、必要状态变动、信息盲区与核心戏份。",
+    yd_cot_heavy_director: "故事模式完整推演时空前提、必要状态变动、盲区与核心戏份。",
+    yd_cot_light: "保留核心推理检查并大幅精简推演篇幅，响应速度更快。",
+    yd_cot_light_director: "精简故事模式推演并直切角色布局，兼顾连贯与出字速度。",
+    yd_cot_multi_char: "三人以上同场时先排定发言行动次序，防止群戏混乱插话。",
+    yd_cot_subtext: "提前理顺心理盘算与嘴上应付的错位，铺垫未挑明的情绪。",
+    yd_cot_foreshadowing: "开写前扫一眼未了约定与场外动向，恰巧搭上便顺手呼应。",
+    yd_cot_anti_sycophancy: "严卡各人亲见亲闻边界，防止无端读心让步或迎合妥协。",
+    yd_cot_anti_repeat: "动笔前先避开近几轮用腻的情绪动作及感官套路，未变简带。",
+    yd_cot_output_draft: "正文前输出可折叠 <draft> 构思步骤，方便追踪推演思路。",
+    yd_feat_scene_status: "正文前附加 <scene> 时间地点人物状态，配合美化卡片。",
+    yd_feat_inline_comment: "仅在剧情转折、伏笔或关键状态变动处附 1 条 ※ 批注。",
+    yd_feat_scene_summary: "文末附带 2–4 句客观事件变化小结，帮助长对话回忆对齐。",
+    yd_feat_action_options: "文末给出至多 6 项行动或叙事推进建议，无分支可省略。",
+    yd_feat_format_compat: "自动核查并兼容角色卡或前文另行约定的面板与变量标签格式。",
+    yd_task_continue: "紧接历史最新对话，按当前全部启用规则正常推演续写本轮。",
+    yd_task_full_summary: "下轮暂停续写与常规格式，整理 <recap> 总结后自动切回。",
+  };
+
+  const PARAM_TOOLTIPS = {
+    profiles: {
+      gemini4_low: "Gemini 4 轻量档：思考 low、回复 16384、惩罚清零。",
+      gemini4_high: "Gemini 4 深度档（默认）：思考 high、回复 32768、惩罚清零。",
+      claude: "Claude 推荐档：思考 medium、回复 16384、惩罚清零。",
+      deepseek: "DeepSeek 档：思考 auto、回复 16384、温度 1.3、惩罚清零。",
+    },
+    effort: {
+      auto: "交由接口或模型自适应分配原生思考深度。",
+      min: "最低思考投入，首字最快但复杂推演偏浅。",
+      low: "轻量思考投入，日常互动快且省回复额度。",
+      medium: "中等思考深度，在响应速度与逻辑间均衡。",
+      high: "高深度思考推演，长线与群像连贯最稳定。",
+      max: "最高档思考配额，耗时最长，仅供极限推演。",
+    },
+    switches: {
+      request_thoughts: "向接口请求返回原生思考内容（与输出 <draft> 面板独立）。",
+      should_stream: "逐字实时流式显示，关闭则整段生成完成后再一并呈现。",
+    },
+    inputs: {
+      max_completion_tokens: "单次回复最大 Token 上限（与原生思考共享额度）。",
+      max_context: "随请求发送给模型的历史上下文窗口上限。",
+      temperature: "采样随机度，越小越稳保守、越大越灵动（常用 1.0）。",
+      top_p: "累计概率采样截断范围，通常保持默认 1.0 即可。",
+      top_k: "每步仅从前 K 个高概率候选中采样，0 表示禁用。",
+      min_p: "过滤低于最高概率指定比例的极冷门词，0 表示禁用。",
+      top_a: "依最高候选概率动态收窄采样范围，0 表示禁用。",
+      frequency_penalty: "按出现频次降低同词复用倾向，0 表示禁用。",
+      presence_penalty: "抑制上文已出现过的话题与词汇重复，0 表示禁用。",
+      repetition_penalty: "按比例压低重复片段的惩罚系数，1.0 表示禁用。",
+    },
+  };
+
+  const REGEX_TOOLTIPS = {
+    "[美化] 状态栏": "仅前端显示美化：把正文前 <scene> 渲染为顶部场景卡。",
+    "[美化] 小结": "仅前端显示美化：把文末 <summary> 渲染为简洁摘要卡。",
+    "[美化] 总结": "仅前端显示美化：把 <recap> 排版为四分区回顾档案卡。",
+    "[美化] 选择": "仅前端显示美化：把文末 <options> 渲染为可点选建议卡。",
+    "[美化] 批注": "仅前端显示美化：将文中 ※ 批注转为可编删折叠笔记卡。",
+    "隐藏完结标记": "仅前端显示：隐藏文末定位用的 <ToBeContinue> 标记。",
+    "[美化] 思考": "仅前端显示美化：把 <draft> 与原生思考块折叠收起。",
+    "[美化] 正文": "仅前端显示：增强正文对白引号与分割线高亮排版。",
+    "历史标签过滤": "发前后台清洗：在历史里剔除旧思考块、批注、选项与完结标记。",
+    "历史状态栏清理": "发前后台清洗：发送时仅保留近 6 层 <scene> 并忽略更早栏位。",
+    "历史总结清理": "发前后台清洗：发送时仅保留近 30 层摘要并跳过更早记录。",
+    "历史禁词清洗": "发前后台清洗：发送前从旧 AI 回复中静默删除命中词表套话。",
+  };
+
+  function resolveItemTooltip(sec, item) {
+    if (!item) return "";
+    if (ITEM_TOOLTIPS[item.id]) return ITEM_TOOLTIPS[item.id];
+    if (sec && sec.key === "AI人设") {
+      return "切换为该自定义写手风格与对应主题配色。";
+    }
+    return "";
+  }
+
+  function resolveRegexTooltip(rx) {
+    if (!rx) return "";
+    const name = String(rx.name || "").trim();
+    return REGEX_TOOLTIPS[name] || "控制该预设正则条目在当前预设中的启用状态。";
+  }
 
   const DEFAULT_PARAM_SETTINGS = {
     reasoning_effort: "high",
@@ -278,6 +350,7 @@
   const MAX_BANNED_WORDS = 80;
   const MAX_BANNED_WORD_LEN = 40;
   const DEFAULT_BANNED_WORDS = [
+    "本能般的",
     "本能般",
     "本能地",
     "硬生生",
@@ -286,19 +359,62 @@
     "不容置疑地",
     "不容置疑的",
     "不由自主地",
+    "不由自主的",
     "不由自主",
     "下意识地",
+    "下意识里",
+    "下意识的",
+    "下意识",
     "微不可察地",
     "微不可察的",
+    "微不可察",
     "几不可察地",
     "几不可察的",
     "死死地",
+    "死死的",
     "死死",
     "狠狠地",
+    "狠狠的",
     "狠狠",
     "莫名地",
     "一丝丝",
     "一抹抹",
+    "从某种角度上来说",
+    "从某种意义上来说",
+    "从某种程度上来说",
+    "某种意义上来说",
+    "某种程度上来说",
+    "从某种角度上看",
+    "从某种角度来说",
+    "从某种意义上",
+    "从某种程度上",
+    "某种角度来说",
+    "某种意义上",
+    "某种程度上",
+    "条件反射般地",
+    "条件反射般的",
+    "条件反射性地",
+    "条件反射性的",
+    "条件反射地",
+    "条件反射般",
+    "生理性地",
+    "生理性的",
+    "生理性",
+    "显而易见地",
+    "不可否认地",
+    "毫无疑问地",
+    "一丝不易察觉的",
+    "一抹不易察觉的",
+    "一丝难以察觉的",
+    "不自觉地",
+    "不自觉的",
+    "莫名其妙地",
+    "难以置信地",
+    "难以置信的",
+    "莫名的",
+    "机械般的",
+    "机械般",
+    "机械地",
   ];
 
   function normalizeHex(hex) {
@@ -856,6 +972,21 @@
     const targetMeta = parsePromptEntry(target);
     if (!targetMeta) return false;
     const nextState = !target.enabled;
+    const hadCoreOnBefore = safePrompts.some(function (p) {
+      if (!p || !p.enabled) return false;
+      const pid = getPromptId(p);
+      return pid === "yd_core_rules_default" || pid === "yd_core_rules_director";
+    });
+
+    const beforeVisibleEnabled = {};
+    safePrompts.forEach(function (p) {
+      if (!p || !p.enabled) return;
+      const meta = parsePromptEntry(p);
+      if (!meta || !meta.bindNames.length) return;
+      if (isPromptVisible(meta, safePrompts)) {
+        beforeVisibleEnabled[meta.group + "::" + meta.label] = true;
+      }
+    });
 
     if (targetMeta.selectType === "single" && sec && Array.isArray(sec.items)) {
       const singleIds = {};
@@ -868,12 +999,57 @@
           p.enabled = pid === targetId ? nextState : false;
         }
       });
-      syncBoundVisibility(safePrompts);
-      return nextState;
+    } else {
+      target.enabled = nextState;
     }
 
-    target.enabled = nextState;
+    const becameHiddenKeys = {};
+    safePrompts.forEach(function (p) {
+      if (!p || !p.enabled) return;
+      const meta = parsePromptEntry(p);
+      if (!meta || !meta.bindNames.length) return;
+      const key = meta.group + "::" + meta.label;
+      if (beforeVisibleEnabled[key] && !isPromptVisible(meta, safePrompts)) {
+        becameHiddenKeys[key] = true;
+      }
+    });
+
     syncBoundVisibility(safePrompts);
+
+    safePrompts.forEach(function (p) {
+      if (!p || p.enabled) return;
+      const meta = parsePromptEntry(p);
+      if (!meta || !meta.bindNames.length) return;
+      const key = meta.group + "::" + meta.label;
+      if (becameHiddenKeys[key] && isPromptVisible(meta, safePrompts)) {
+        p.enabled = true;
+      }
+    });
+
+    if ((targetId === "yd_core_rules_default" || targetId === "yd_core_rules_director") && nextState) {
+      const ensureVisibleGroupDefault = function (groupKey, fallbackId) {
+        const groupVisible = safePrompts.filter(function (p) {
+          const meta = parsePromptEntry(p);
+          return meta && meta.group === groupKey && isPromptVisible(meta, safePrompts);
+        });
+        if (groupVisible.length && !groupVisible.some(function (p) { return Boolean(p.enabled); })) {
+          const fallback = groupVisible.find(function (p) { return getPromptId(p) === fallbackId; }) || groupVisible[0];
+          if (fallback) fallback.enabled = true;
+        }
+      };
+      if (targetId === "yd_core_rules_default") {
+        ensureVisibleGroupDefault("代写边界", "yd_player_control_extend");
+      }
+      if (!hadCoreOnBefore) {
+        if (targetId === "yd_core_rules_default") {
+          ensureVisibleGroupDefault("输入处理", "yd_input_continue");
+          ensureVisibleGroupDefault("主思考", "yd_cot_heavy");
+        } else {
+          ensureVisibleGroupDefault("输入处理", "yd_input_continue_director");
+          ensureVisibleGroupDefault("主思考", "yd_cot_heavy_director");
+        }
+      }
+    }
     return nextState;
   }
 
@@ -1125,6 +1301,11 @@
     PANEL_TABS: PANEL_TABS,
     REASONING_EFFORT_OPTIONS: REASONING_EFFORT_OPTIONS,
     HELP_TOPICS: HELP_TOPICS,
+    ITEM_TOOLTIPS: ITEM_TOOLTIPS,
+    PARAM_TOOLTIPS: PARAM_TOOLTIPS,
+    REGEX_TOOLTIPS: REGEX_TOOLTIPS,
+    resolveItemTooltip: resolveItemTooltip,
+    resolveRegexTooltip: resolveRegexTooltip,
     DEFAULT_PARAM_SETTINGS: DEFAULT_PARAM_SETTINGS,
     PARAM_PROFILES: PARAM_PROFILES,
     PARAM_BOUNDS: PARAM_BOUNDS,
@@ -1420,7 +1601,7 @@
       `#${ROOT_EL_ID} .yd-help-btn:hover, #${ROOT_EL_ID} .yd-help-btn.is-active { background: var(--yd-accent-soft); border-color: var(--yd-accent); }`,
       `#${ROOT_EL_ID} .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.86; transition: border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease; }`,
       `#${ROOT_EL_ID} .yd-mini-link:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }`,
-      `#${ROOT_EL_ID} .yd-help-card, #${ROOT_EL_ID} .yd-help-popover {`,
+      `#${ROOT_EL_ID} .yd-help-popover {`,
       `  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 4px;`,
       `  padding: 9px 11px; border-radius: 9px;`,
       `  border: 1px solid var(--yd-accent-border);`,
@@ -1902,9 +2083,7 @@
         helpBtn.type = "button";
         helpBtn.className = "yd-help-btn" + (isOpen ? " is-active" : "");
         helpBtn.textContent = "?";
-        helpBtn.title = topicKey === "ai_persona"
-          ? "默认不开启；开启后可塑造特定内容倾向、提升输出质量与破限表现（点击查看各人设详情）"
-          : ("查看" + titleText + "说明");
+        helpBtn.title = "查看" + titleText + "说明";
         helpBtn.setAttribute("aria-label", titleText + "说明");
         helpBtn.setAttribute("aria-expanded", String(isOpen));
         helpBtn.setAttribute("data-yd-help-toggle", topicKey);
@@ -1990,24 +2169,10 @@
       }
 
       const presetHelpMap = {
-        "AI人设": "ai_persona",
         "核心规则": "core_rules",
-        "视角": "pov",
-        "文风": "style",
-        "节奏": "pace",
-        "侧重": "focus",
-        "篇幅": "length",
-        "写作规范": "writing_spec",
         "NSFW倾向": "nsfw_bias",
-        "NSFW细化": "nsfw_detail",
         "附加设定": "add_settings",
-        "输入处理": "input_mode",
-        "代写边界": "player_control",
-        "主思考": "think_main",
-        "思考增强": "think_addon",
         "格式要求": "format_spec",
-        "核心任务": "core_task",
-        "其他": "other",
       };
       sections.forEach(function (sec) {
         const helpKey = presetHelpMap[sec.key] || null;
@@ -2018,10 +2183,8 @@
             btn.className = "yd-chip" + (item.prompt.enabled ? " is-active" : "");
             btn.setAttribute("data-yd-item-id", item.id);
             btn.textContent = item.label;
-            if (sec.key === "AI人设") {
-              const tipObj = (HELP_TOPICS.ai_persona || []).find(function (t) { return t.k === item.label; });
-              btn.title = (tipObj && tipObj.v) || "AI人设：开启影响搭档口吻与生成倾向，再点一次已选项即可关闭恢复默认。";
-            }
+            const tip = resolveItemTooltip(sec, item);
+            if (tip) btn.title = tip;
             btn.addEventListener("click", function () {
               mutatePreset(function (p) {
                 const liveSec = buildPresetSections(p.prompts || []).find(function (s) { return s.key === sec.key; }) || sec;
@@ -2054,7 +2217,7 @@
       zeroBtn.className = "yd-mini-link";
       zeroBtn.setAttribute("data-yd-action", "zero-penalties");
       zeroBtn.textContent = "清零惩罚项";
-      zeroBtn.title = "清空频率/存在/重复惩罚与 Top-K/Min-P/Top-A，避免部分接口报 400 错误";
+      zeroBtn.title = "清空惩罚与采样过滤参数（保留温度/Top-P）";
       zeroBtn.addEventListener("click", function () {
         mutatePreset(function (p) {
           zeroSamplingPenalties(p);
@@ -2091,6 +2254,7 @@
         btn.className = "yd-chip" + (matched && matched.id === prof.id ? " is-active" : "");
         btn.setAttribute("data-yd-profile", prof.id);
         btn.textContent = prof.label;
+        if (PARAM_TOOLTIPS.profiles[prof.id]) btn.title = PARAM_TOOLTIPS.profiles[prof.id];
         btn.addEventListener("click", function () {
           mutatePreset(function (p) {
             applyParamProfile(p, prof.id);
@@ -2124,6 +2288,7 @@
           btn.className = "yd-chip" + (cur.reasoning_effort === opt.value ? " is-active" : "");
           btn.setAttribute("data-yd-effort", opt.value);
           btn.textContent = opt.label;
+          if (PARAM_TOOLTIPS.effort[opt.value]) btn.title = PARAM_TOOLTIPS.effort[opt.value];
           btn.addEventListener("click", function () {
             if (cur.reasoning_effort === opt.value) return;
             commitPatch({ reasoning_effort: opt.value }, "思考深度已设为 " + opt.value);
@@ -2136,6 +2301,7 @@
         function buildBudgetRow(labelText, key, quickList) {
           const row = hd.createElement("div");
           row.className = "yd-param-row";
+          if (PARAM_TOOLTIPS.inputs[key]) row.title = PARAM_TOOLTIPS.inputs[key];
           const top = hd.createElement("div");
           top.className = "yd-param-inline-num";
           const lbl = hd.createElement("span");
@@ -2179,6 +2345,7 @@
             btn.className = "yd-chip" + (cur[key] === q.value ? " is-active" : "");
             btn.setAttribute("data-yd-param-quick", key + ":" + q.value);
             btn.textContent = q.label;
+            if (PARAM_TOOLTIPS.inputs[key]) btn.title = PARAM_TOOLTIPS.inputs[key];
             btn.addEventListener("click", function () {
               if (cur[key] === q.value) return;
               const patch = {};
@@ -2215,6 +2382,7 @@
           btn.className = "yd-chip" + (cur[sw.key] ? " is-active" : "");
           btn.setAttribute("data-yd-param", sw.key);
           btn.textContent = sw.label;
+          if (PARAM_TOOLTIPS.switches[sw.key]) btn.title = PARAM_TOOLTIPS.switches[sw.key];
           btn.addEventListener("click", function () {
             const patch = {};
             patch[sw.key] = !cur[sw.key];
@@ -2231,6 +2399,7 @@
           const bounds = PARAM_BOUNDS[key];
           const row = hd.createElement("div");
           row.className = "yd-param-row";
+          if (PARAM_TOOLTIPS.inputs[key]) row.title = PARAM_TOOLTIPS.inputs[key];
 
           const top = hd.createElement("div");
           top.className = "yd-param-top";
@@ -2303,7 +2472,7 @@
 
         buildSliderRow("温度 (Temperature)", "temperature", 0.05);
         buildSliderRow("Top-P", "top_p", 0.01);
-      }, "yd-param-card", "sampling");
+      }, "yd-param-card", null);
 
       // 4. 高级采样与惩罚
       const advSec = hd.createElement("div");
@@ -2315,9 +2484,10 @@
       advToggleBtn.className = "yd-mini-link";
       advToggleBtn.setAttribute("data-yd-action", "toggle-advanced-params");
       advToggleBtn.textContent = paramAdvOpen ? "收起" : "展开";
+      advToggleBtn.title = "展开或收起高级采样与惩罚参数";
       advToggleBtn.setAttribute("aria-expanded", String(paramAdvOpen));
 
-      buildHelpHead(advSec, "高级采样与惩罚", "advanced", "", [advToggleBtn]);
+      buildHelpHead(advSec, "高级采样与惩罚", null, "", [advToggleBtn]);
 
       const advCard = hd.createElement("div");
       advCard.className = "yd-param-card";
@@ -2334,6 +2504,7 @@
       ].forEach(function (field) {
         const cell = hd.createElement("div");
         cell.className = "yd-param-field";
+        if (PARAM_TOOLTIPS.inputs[field.key]) cell.title = PARAM_TOOLTIPS.inputs[field.key];
         const lbl = hd.createElement("span");
         lbl.className = "yd-param-label";
         lbl.textContent = field.label;
@@ -2411,6 +2582,8 @@
               btn.className = "yd-chip" + (rx.enabled ? " is-active" : "");
               btn.setAttribute("data-yd-regex-id", rx.id || rx.name);
               btn.textContent = formatRegexLabel(rx.name);
+              const tip = resolveRegexTooltip(rx);
+              if (tip) btn.title = tip;
               btn.addEventListener("click", function () {
                 toggleRegexItem(rx);
               });
@@ -2483,6 +2656,7 @@
       resetBtn.className = "yd-mini-link";
       resetBtn.setAttribute("data-yd-action", "reset-banned-words");
       resetBtn.textContent = "恢复默认";
+      resetBtn.title = "恢复内置默认禁词表";
       resetBtn.addEventListener("click", function () {
         mutateBannedWords(function () {
           return {
@@ -2551,7 +2725,7 @@
       if (words.length === 0) {
         const empty = hd.createElement("div");
         empty.className = "yd-muted";
-        empty.textContent = "当前未配置禁词，历史清洗正则处于空匹配状态。";
+        empty.textContent = "当前未配置禁词，发送前不做词条清理。";
         tagsWrap.appendChild(empty);
       } else {
         words.forEach(function (w) {

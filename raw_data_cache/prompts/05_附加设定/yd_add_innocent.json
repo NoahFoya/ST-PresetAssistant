@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_add_innocent",
+  "name": "[附加设定] 全员无邪 [多选]",
+  "role": "system",
+  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_innocent::### 全员无邪\n- 全部角色心性纯良天真、待人坦荡无邪：遇事习惯往单纯、善意与直率方向理解他人言行，缺乏阴暗揣测、恶意设防与拐弯算计。\n- 即使产生分歧或窘迫，也保持未染世故的直白与温和，仍保留各人原本的性格脾气与口吻。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}
