@@ -2,7 +2,7 @@
   "identifier": "yd_add_lust",
   "name": "[附加设定] 全员发情 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_lust::### 全员发情\n- 在场及关联角色皆处于极度露骨的肉欲与发情主导状态：感官极其敏锐躁动，日常视线与贴近极易泛起炽烈肉欲念头，较少常规矜持掩饰，直白甚至荒淫地主动索欢交缠。\n- 各角色仍保持原本说话口吻、脾气分寸与行事做派差异来表达欲念，不写成毫无区分的同一个模子。}}",
+  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_lust::### 全员发情\n- 在场及关联角色皆处于炽烈露骨的情欲支配与难以自持的发情躁动之中：感官极其敏锐躁动，日常视线与贴近极易泛起炽烈肉欲念头，较少常规矜持掩饰，直白甚至荒淫地主动索欢交缠。\n- 各角色仍保持原本说话口吻、脾气分寸与行事做派差异来表达欲念，不写成毫无区分的同一个模子。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

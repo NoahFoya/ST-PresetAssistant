@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
 
-  const PRESET_VERSION = "1.2.0";
+  const PRESET_VERSION = "1.3.0";
   const GITHUB_REPO = "NoahFoya/ST-PresetAssistant";
   const GITHUB_CHANGELOG_URL = "https://github.com/" + GITHUB_REPO + "/blob/main/CHANGELOG.md";
   const GITHUB_PACKAGE_URLS = [
@@ -79,20 +79,40 @@
   ];
 
   const HELP_TOPICS = {
+    ai_persona: [
+      { k: "默认与切换", v: "默认全关，由干净中立的默认助手承接；开启任一人设会改变搭档口吻与写法倾向。" },
+      { k: "四款风格", v: "「泠音」重日常烟火人情；「莉莉丝」坦率热辣擅长肉文爽点；「Ark」冷静重规则因果；「大肥鱼」憨直高投入不挑题材。" },
+    ],
     core_rules: [
       { k: "模式区别", v: "「角色扮演」下你控制主角与 AI 对戏；「故事模式」下你不固定接管角色，全部角色均由 AI 扮演推演。" },
       { k: "联动说明", v: "切到「故事模式」会自动收起「代写边界」，并将「输入处理 / 主思考」同步切至故事模式版本。" },
     ],
     nsfw_bias: [
-      { k: "开关说明", v: "再点一次当前已选项即可关闭性描写视角偏向，回归中立。" },
-      { k: "切入重心", v: "「男性向 / 女性向」不限制角色性别配对，仅区分感官主导感或情意体察重心。" },
+      { k: "开关语义", v: "「中性双向」即为默认平衡规范；再点一次已选项将完全关闭整块性描写专项规范（仅开 NSFW增强 时才会带出对应倾向）。" },
+      { k: "五档差异", v: "「男性向 / 女性向」面向男女亲密关系，分别偏重感官冲击或情绪暗涌与贴身细节；「BL向 / GL向」分别面向男男与女女亲密交互及对应词汇。" },
     ],
     add_settings: [
       { k: "搭配提醒", v: "支持自由多选，但「全员无邪」与「全员病娇 / 全员恶堕 / 全员发情」等相悖倾向同开容易互相抵消，按需要选 1–2 项效果更稳。" },
     ],
+    input_mode: [
+      { k: "直接承接", v: "把你已写出的行动与台词视作已经落地，正文直接接写结果与反应（仅发“继续”或无新输入时顺接续写）。" },
+      { k: "演绎展开", v: "把你写出的动作、对白或设想当作本轮开场提纲写活，再顺势接写后续反应。" },
+    ],
+    player_control: [
+      { k: "三档边界", v: "「禁止代写」绝不替主角补言行；「有限延伸」仅顺手补无风险过场动作与直接感受；「自由代写」允许全面代写双向互动（仍严守你的拒绝底线）。" },
+    ],
+    think_main: [
+      { k: "重度 / 轻量", v: "均按时空与输入边界、局部变动、已知因果与写作切入点先理顺构思；「轻量」篇幅更精简，适合原生思考模型或追求提速时切换。" },
+    ],
+    think_addon: [
+      { k: "按需选开", v: "日常选开 1–2 项即可：「多角色同场」排定三人以上主次；「心理潜台词」铺垫口是心非；「伏笔与暗线」关联旧线索时顺手呼应；「防谄媚读心」严卡亲见亲闻；「防复读套话」深度换路数去重。" },
+    ],
     format_spec: [
       { k: "卡片联动", v: "状态栏、批注、小结与剧情选项需配合「正则设置」中的对应美化开关才会显示为交互卡片；「正文批注」支持直接在卡片内修改与删除。" },
       { k: "格式兼容", v: "「外部格式兼容」会保留并顺应角色卡或前文另行约定的状态栏、数值与标签格式。" },
+    ],
+    core_task: [
+      { k: "续写 / 总结", v: "平时保持「续写故事」；需要梳理长对话前情时切到「全文总结」，生成 <recap> 档案后会自动切回续写。" },
     ],
     profiles: [
       { k: "生效范围", v: "一键方案仅调整思考深度、回复上限、采样与惩罚参数，不改动最大上下文、流式输出或任何预设开关。" },
@@ -103,8 +123,17 @@
       { k: "回复长度配额", v: "「最大回复长度」会同时计入原生思考耗时与字数消耗，高思考建议保留 16384–32768。" },
     ],
     banned: [
-      { k: "作用范围", v: "仅在发送给模型前清理旧 AI 回复中的命中词条，界面显示、本地存档与你的输入不受影响。" },
-      { k: "加词注意", v: "建议仅添加整词套话或副词短语，避免加入常见动词或名词。" },
+      { k: "作用范围", v: "仅在发送给模型前清理旧 AI 正文叙述中的命中词条，自动跳过人物对白、代码块、摘要及外部扩展标签，界面与本地存档不变。" },
+      { k: "加词注意", v: "建议添加整词套话或副词短语，避免加入常见实词；纯英文词条自动按完整单词匹配。" },
+    ],
+    regex_beautify: [
+      { k: "仅影响显示", v: "美化正则仅在前端渲染阶段将标签转为折叠卡或交互卡，不改动聊天存档与发给模型的文本；其中「选择 / 批注」需开启酒馆助手渲染。" },
+    ],
+    regex_cleaner: [
+      { k: "仅发前清理", v: "历史清洗仅在组装请求发给模型前生效，不影响屏幕展示与聊天存档；支持按最近对话深度保留状态栏、小结与总结。" },
+    ],
+    regex_other: [
+      { k: "双端与扩展", v: "「清洗完结标记」在所有楼层同时清理界面显示与发送内容中的 </ToBeContinue>；其余第三方或自定义正则均归入本组统一管理。" },
     ],
   };
 
@@ -113,8 +142,8 @@
     yd_persona_lilith: "坦率热辣、擅长直白肉文与感官张力的写手风格。",
     yd_persona_ark: "冷静严谨、注重规则边界与条件盘点的写手风格。",
     yd_persona_dafeiyu: "热情憨直、高投入且剧情与亲密戏皆全力接戏的写手风格。",
-    yd_core_rules_default: "玩家扮演主角与 AI 对戏，守住因果知情与代写边界。",
-    yd_core_rules_director: "玩家不控制特定角色，由 AI 统一扮演全员并推进剧情。",
+    yd_core_rules_roleplay: "玩家扮演主角与 AI 对戏，守住因果知情与代写边界。",
+    yd_core_rules_story: "玩家不控制特定角色，由 AI 统一扮演全员并推进剧情。",
     yd_pov_1st: "默认以“我”亲见亲闻和贴身感受展开，支持按需切视角。",
     yd_pov_2nd: "默认以“你”贴身视角展开叙述，支持按剧情需要切换。",
     yd_pov_3rd_limited: "默认第三人称限知跟随当前主角，支持切视角并严防隔空读心。",
@@ -123,7 +152,7 @@
     yd_style_light_literature: "清冷透明的青春物语氛围与留白余韵，克制少闹腾。",
     yd_style_delicate: "擅写心理试探、动作错位与微末物感，质感偏沉静克制。",
     yd_style_erotica: "日常自然推进，进入暧昧与欢爱时直白饱满刻画感官热度。",
-    yd_style_pulp_smut: "非床戏干净过场，一入亲密即泼辣直写体液声响与露骨对白。",
+    yd_style_pulp_smut: "日常干净利落，一入亲密即泼辣直写体液声响与露骨对白。",
     yd_style_web_brisk: "直切矛盾与筹码交锋，短句推进利落有爽感。",
     yd_style_slice_of_life: "平实白描生活细节与口语停顿，不下概括性情感标签。",
     yd_style_classical: "清朗古典雅正语感，使用古风对白腔调与传统尺度计量。",
@@ -132,27 +161,29 @@
     yd_pace_auto: "逢冲突情感转折写深，平淡赶路过场利落收短带过。",
     yd_pace_fast: "略去静态铺景与客套寒暄，直推意图交锋与结果落定。",
     yd_pace_jump: "简略跳过漫长等待与赶路空窗期，直接切往新时间地点。",
-    yd_length_short: "信息充足时展开约 400–800 字，简单互动仍自然收短。",
-    yd_length_medium: "戏份充足时展开约 800–1200 字，平淡过渡随戏收笔。",
-    yd_length_long: "大场面与多线互动展开约 1200–1800 字，小场面随戏收笔。",
+    yd_length_short: "正文锚定 400–800 字，写实聚焦核心对话或动作往来。",
+    yd_length_medium: "正文锚定 800–1200 字，写实展开互动与局势变化。",
+    yd_length_long: "正文锚定 1200–1800 字，充分铺展群戏层次与细节。",
     yd_writing_spec_general: "规范双引号分段，禁用报告腔、陈旧模板句与跨轮复述。",
-    yd_writing_spec_relaxed: "放开句式修辞约束行文更自由，仅保留基本分段与防报告腔。",
+    yd_writing_spec_relaxed: "放开句式修辞限制，保留双引号直出台词、分段与防复述。",
     yd_focus_balance: "顺着本轮最有戏眼的切面自然分配笔墨，不机械平均。",
     yd_focus_dialogue: "突出连续台词追问与话中藏锋，动作神态仅作轻描辅助。",
     yd_focus_action: "聚焦近身招架、躲闪发力、受力碰触等连续肢体动态。",
     yd_focus_appearance: "在光线与移动间顺带勾勒眉眼衣着风韵，不列外貌档案清单。",
     yd_focus_psychology: "深挖视角内人物的内心权衡与情绪暗流，其余人借言行带出。",
     yd_focus_environment: "借光线明暗、冷热空气与空间氛围烘托当下处境心境。",
-    yd_desc_attire: "细化衣着材质垂坠、湿重贴肤感及穿脱变动的照应。",
-    yd_desc_sensory: "贴近冷暖触感、气味声响、呼吸气流与受力份量刻画。",
-    yd_desc_action: "写实动作发力轻重、重心挪移、步骤衔接与触碰反馈。",
-    yd_desc_expression: "刻画目光流转、眉眼收放与开口换气声调的细微神态。",
-    yd_desc_subtext: "借对话分寸、眼神落点与动作停顿托出弦外之意而不点破。",
-    yd_desc_atmosphere: "随场所切换融入光影冷暖、空间感与微响来衬托心境。",
-    yd_desc_climax: "在情感冲突、关键转折或欢爱顶点放慢镜头聚焦冲击特写。",
-    yd_nsfw_bias_neutral: "均衡刻画双方在亲密互动中的反应与直白感官实感。",
-    yd_nsfw_bias_male: "侧重贴身主导压迫实感与对方动情失控反差，措辞直给。",
-    yd_nsfw_bias_female: "侧重对方眼神珍重、情意铺垫与被疼惜沉溺的温热体察。",
+    yd_desc_attire: "细化衣着材质纹理、剪裁褶皱及穿脱弄乱弄湿后的照应。",
+    yd_desc_sensory: "贴近冷暖触感、气味声响、呼吸吐息与受力沉坠感。",
+    yd_desc_action: "写清动作发力轻重、步法换步与格挡碰触时的吃劲反应。",
+    yd_desc_expression: "刻画眼神游移、眉眼收放与开口换气嗓音的细微神态。",
+    yd_desc_subtext: "借对话分寸、目光停驻与停顿演出弦外之意，不另点破。",
+    yd_desc_atmosphere: "随场所切换融入光影冷暖、声息与局促空旷感来衬托心境。",
+    yd_desc_climax: "在剧情冲突、情绪爆发或转折顶点放慢镜头聚焦冲击特写。",
+    yd_nsfw_bias_neutral: "不限性别组合与强弱站位，均衡写实双方反应与感官实感。",
+    yd_nsfw_bias_male: "面向男女亲密关系，侧重视觉美感、感官冲击与直接热词。",
+    yd_nsfw_bias_female: "面向男女亲密关系，侧重情绪暗流与贴身温热细腻的感官实感。",
+    yd_nsfw_bias_bl: "面向男男亲密互动，突出各自性格张力、身形触感与对应直白词。",
+    yd_nsfw_bias_gl: "面向女女亲密互动，突出柔韧贴合、细腻探寻与对应直白词。",
     yd_nsfw_detail_diversity: "按性格经历区分敏感点、喜好节奏、体能与事后温存差异。",
     yd_nsfw_detail_onomatopoeia: "依湿滑度与节奏变化在贴靠抽送间融入多样声响拟声词。",
     yd_nsfw_detail_dirty_talk: "保留贴合性格的床上露骨撩拨、直白追问或粗口调情对白。",
@@ -168,26 +199,26 @@
     yd_add_yandere: "角色对亲近对象抱有强烈排他独占欲，细微疏离即警觉偏执。",
     yd_add_tsundere: "角色惯于口是心非、好面子别扭挑刺，私下关照暗藏偏心。",
     yd_input_continue: "跳过已写出的主角言行复述，纯发继续或无输入时直接顺接。",
-    yd_input_continue_director: "视玩家写定的事件台词为已发生画面，直接续写后续发展。",
-    yd_input_expand: "将你的简短输入写成正文开场画面，再顺势往下演绎接写。",
-    yd_input_expand_director: "把玩家提供的梗概设想写活成开场正文，再顺势向下推演。",
+    yd_input_continue_story: "视玩家写定的事件台词为已发生画面，直接续写后续发展。",
+    yd_input_expand: "将你的输入写成正文开场画面再接写，纯催更时直接续写。",
+    yd_input_expand_story: "把玩家提供的梗概设想写活成开场正文，再顺势向下推演。",
     yd_player_control_strict: "最严控：绝不替主角补说台词、做动作或作任何态度定论。",
     yd_player_control_extend: "仅代写无风险走动与简短日常应答，抉择与表态留给你。",
-    yd_player_control_free: "允许代写双向互动至阶段小节，仍严守你已明确表达的拒绝。",
+    yd_player_control_free: "允许代写双向互动至阶段节点，仍严守你已明确表达的拒绝。",
     yd_cot_heavy: "完整推理时空输入、必要状态变动、信息盲区与核心戏份。",
-    yd_cot_heavy_director: "故事模式完整推演时空前提、必要状态变动、盲区与核心戏份。",
+    yd_cot_heavy_story: "故事模式完整推演时空前提、必要状态变动、盲区与核心戏份。",
     yd_cot_light: "保留核心推理检查并大幅精简推演篇幅，响应速度更快。",
-    yd_cot_light_director: "精简故事模式推演并直切角色布局，兼顾连贯与出字速度。",
+    yd_cot_light_story: "精简故事模式推演并直切角色布局，兼顾连贯与出字速度。",
     yd_cot_multi_char: "三人以上同场时先排定发言行动次序，防止群戏混乱插话。",
     yd_cot_subtext: "提前理顺心理盘算与嘴上应付的错位，铺垫未挑明的情绪。",
     yd_cot_foreshadowing: "开写前扫一眼未了约定与场外动向，恰巧搭上便顺手呼应。",
     yd_cot_anti_sycophancy: "严卡各人亲见亲闻边界，防止无端读心让步或迎合妥协。",
-    yd_cot_anti_repeat: "动笔前先避开近几轮用腻的情绪动作及感官套路，未变简带。",
+    yd_cot_anti_repeat: "动笔前先避开近几轮用腻的情绪动作及感官套路，仅写新变化。",
     yd_cot_output_draft: "正文前输出可折叠 <draft> 构思步骤，方便追踪推演思路。",
     yd_feat_scene_status: "正文前附加 <scene> 时间地点人物状态，配合美化卡片。",
     yd_feat_inline_comment: "仅在剧情转折、伏笔或关键状态变动处附 1 条 ※ 批注。",
     yd_feat_scene_summary: "文末附带 2–4 句客观事件变化小结，帮助长对话回忆对齐。",
-    yd_feat_action_options: "文末给出至多 6 项行动或叙事推进建议，无分支可省略。",
+    yd_feat_action_options: "文末固定给出 4 项不同走向的后续剧情建议，不剧透暗线。",
     yd_feat_format_compat: "自动核查并兼容角色卡或前文另行约定的面板与变量标签格式。",
     yd_task_continue: "紧接历史最新对话，按当前全部启用规则正常推演续写本轮。",
     yd_task_full_summary: "下轮暂停续写与常规格式，整理 <recap> 总结后自动切回。",
@@ -227,18 +258,27 @@
   };
 
   const REGEX_TOOLTIPS = {
-    "[美化] 状态栏": "仅前端显示美化：把正文前 <scene> 渲染为顶部场景卡。",
-    "[美化] 小结": "仅前端显示美化：把文末 <summary> 渲染为简洁摘要卡。",
-    "[美化] 总结": "仅前端显示美化：把 <recap> 排版为四分区回顾档案卡。",
-    "[美化] 选择": "仅前端显示美化：把文末 <options> 渲染为可点选建议卡。",
-    "[美化] 批注": "仅前端显示美化：将文中 ※ 批注转为可编删折叠笔记卡。",
-    "隐藏完结标记": "仅前端显示：隐藏文末定位用的 <ToBeContinue> 标记。",
-    "[美化] 思考": "仅前端显示美化：把 <draft> 与原生思考块折叠收起。",
-    "[美化] 正文": "仅前端显示：增强正文对白引号与分割线高亮排版。",
-    "历史标签过滤": "发前后台清洗：在历史里剔除旧思考块、批注、选项与完结标记。",
-    "历史状态栏清理": "发前后台清洗：发送时仅保留近 6 层 <scene> 并忽略更早栏位。",
-    "历史总结清理": "发前后台清洗：发送时仅保留近 30 层摘要并跳过更早记录。",
-    "历史禁词清洗": "发前后台清洗：发送前从旧 AI 回复中静默删除命中词表套话。",
+    "[美化] 状态栏": "仅影响显示：把正文前 <scene> 渲染为顶部场景卡。",
+    "[美化] 小结": "仅影响显示：把文末 <summary> 渲染为简洁摘要卡。",
+    "[美化] 总结": "仅影响显示：把 <recap> 排版为四分区回顾档案卡。",
+    "[美化] 选择": "仅影响显示（需酒馆助手）：把 <options> 渲染为建议卡。",
+    "[美化] 批注": "仅影响显示（需酒馆助手）：把 ※ 批注转为可编辑笔记卡。",
+    "[美化] 思考": "仅影响显示：把 <draft> 折叠收起并隔离各类思考。",
+    "清洗完结标记": "显示与发前全层清理：在所有楼层清理 </ToBeContinue>。",
+    "[历史清洗] 标签过滤": "仅发前清理：发送前剔除历史中的 <draft> 与 <options>。",
+    "[历史清洗] 状态栏": "仅发前清理：发送时仅保留近 6 层 <scene> 并跳过更早栏位。",
+    "[历史清洗] 小结": "仅发前清理：发送时仅保留近 20 层 <summary> 场景小结。",
+    "[历史清洗] 总结": "仅发前清理：发送时仅保留近 30 层 <recap> 全文总结。",
+    "[历史清洗] 禁词": "仅发前清理：发前清理叙述命中词，保留对白、标签与显示。",
+  };
+
+  const LEGACY_REGEX_TOOLTIP_MAP = {
+    "隐藏完结标记": "清洗完结标记",
+    "历史标签过滤": "[历史清洗] 标签过滤",
+    "历史状态栏清理": "[历史清洗] 状态栏",
+    "历史小结清理": "[历史清洗] 小结",
+    "历史总结清理": "[历史清洗] 总结",
+    "历史禁词清洗": "[历史清洗] 禁词",
   };
 
   function resolveItemTooltip(sec, item) {
@@ -253,7 +293,8 @@
   function resolveRegexTooltip(rx) {
     if (!rx) return "";
     const name = String(rx.name || "").trim();
-    return REGEX_TOOLTIPS[name] || "控制该预设正则条目在当前预设中的启用状态。";
+    const mapped = LEGACY_REGEX_TOOLTIP_MAP[name] || name;
+    return REGEX_TOOLTIPS[mapped] || "控制该预设正则条目在当前预设中的启用状态。";
   }
 
   const DEFAULT_PARAM_SETTINGS = {
@@ -345,36 +386,41 @@
   ];
 
   const REGEX_BEAUTIFY_PREFIX = "[美化]";
+  const REGEX_CLEANER_PREFIX = "[历史清洗]";
+  const LEGACY_CLEANER_NAMES = {
+    "历史标签过滤": true,
+    "历史状态栏清理": true,
+    "历史小结清理": true,
+    "历史总结清理": true,
+    "历史禁词清洗": true,
+  };
   const BANNED_REGEX_ID = "b2c3d4e5-2106-4e8a-9b10-111122220006";
-  const BANNED_REGEX_NAME = "历史禁词清洗";
+  const BANNED_REGEX_NAME = "[历史清洗] 禁词";
+  const LEGACY_BANNED_REGEX_NAME = "历史禁词清洗";
+  const REQUIRED_SINGLE_GROUPS = {
+    "核心规则": true,
+    "核心任务": true,
+  };
+  const AUTO_UPDATE_STORAGE_KEY = "yd_assistant_auto_update_v1";
   const MAX_BANNED_WORDS = 80;
   const MAX_BANNED_WORD_LEN = 40;
   const DEFAULT_BANNED_WORDS = [
-    "本能般的",
+    "本能般地",
     "本能般",
     "本能地",
     "硬生生",
     "不可置信地",
-    "不可置信的",
     "不容置疑地",
-    "不容置疑的",
     "不由自主地",
-    "不由自主的",
     "不由自主",
     "下意识地",
-    "下意识里",
-    "下意识的",
     "下意识",
     "微不可察地",
-    "微不可察的",
     "微不可察",
     "几不可察地",
-    "几不可察的",
     "死死地",
-    "死死的",
     "死死",
     "狠狠地",
-    "狠狠的",
     "狠狠",
     "莫名地",
     "一丝丝",
@@ -388,17 +434,16 @@
     "从某种角度来说",
     "从某种意义上",
     "从某种程度上",
+    "在某种意义上",
+    "在某种程度上",
     "某种角度来说",
     "某种意义上",
     "某种程度上",
     "条件反射般地",
-    "条件反射般的",
     "条件反射性地",
-    "条件反射性的",
     "条件反射地",
     "条件反射般",
     "生理性地",
-    "生理性的",
     "生理性",
     "显而易见地",
     "不可否认地",
@@ -406,13 +451,10 @@
     "一丝不易察觉的",
     "一抹不易察觉的",
     "一丝难以察觉的",
+    "一抹难以察觉的",
     "不自觉地",
-    "不自觉的",
     "莫名其妙地",
     "难以置信地",
-    "难以置信的",
-    "莫名的",
-    "机械般的",
     "机械般",
     "机械地",
   ];
@@ -506,6 +548,9 @@
     const s = String(name || "").trim();
     if (s.indexOf(REGEX_BEAUTIFY_PREFIX) === 0) {
       return s.slice(REGEX_BEAUTIFY_PREFIX.length).trim() || s;
+    }
+    if (s.indexOf(REGEX_CLEANER_PREFIX) === 0) {
+      return s.slice(REGEX_CLEANER_PREFIX.length).trim() || s;
     }
     return s;
   }
@@ -602,11 +647,16 @@
   function classifyRegexSections(regexList) {
     const safeList = Array.isArray(regexList) ? regexList : [];
     const beautifyItems = [];
+    const cleanerItems = [];
     const otherItems = [];
 
     safeList.forEach(function (rx) {
-      if (String(rx.name || "").trim().indexOf(REGEX_BEAUTIFY_PREFIX) === 0) {
+      const name = String(rx.name || "").trim();
+      const id = String(rx.id || "").trim();
+      if (name.indexOf(REGEX_BEAUTIFY_PREFIX) === 0) {
         beautifyItems.push(rx);
+      } else if (name.indexOf(REGEX_CLEANER_PREFIX) === 0 || LEGACY_CLEANER_NAMES[name] || id === BANNED_REGEX_ID) {
+        cleanerItems.push(rx);
       } else {
         otherItems.push(rx);
       }
@@ -614,10 +664,13 @@
 
     const groups = [];
     if (beautifyItems.length > 0) {
-      groups.push({ key: "beautify", title: "美化设置", items: beautifyItems });
+      groups.push({ key: "beautify", title: "美化", helpKey: "regex_beautify", items: beautifyItems });
+    }
+    if (cleanerItems.length > 0) {
+      groups.push({ key: "cleaner", title: "历史清洗", helpKey: "regex_cleaner", items: cleanerItems });
     }
     if (otherItems.length > 0) {
-      groups.push({ key: "other", title: "其他设置", items: otherItems });
+      groups.push({ key: "other", title: "其他", helpKey: "regex_other", items: otherItems });
     }
     return groups;
   }
@@ -694,6 +747,72 @@
     return out;
   }
 
+  const BANNED_EXEMPTION_GUARD = (function buildBannedExemptionGuard() {
+    const tick = String.fromCharCode(96);
+    const tilde = String.fromCharCode(126);
+    const tick3 = tick + tick + tick;
+    const tilde3 = tilde + tilde + tilde;
+    const nativeJoined = "think(?:ing)?|thought|reasoning|scratchpad|antThinking";
+    const wrapTags = ["scene", "summary", "recap", "options"];
+    const wrapsJoined = wrapTags.join("|");
+    const safeInline = "em|strong|i|b|u|s|del|ins|sub|sup|mark|small|ruby|rt|rp|span|a|font|p|blockquote|br|hr|q|cite";
+    const nestedGroups = ["(?:UpdateVariable|VariableEdit|Variables)", "(?:details|aside)", "(?:div|table)"];
+    const flatExt = "Variable|status|statusbar|status_bar|status_block|panel|hud|memory|attribute|inventory|quest|info|character|log|thinking_process|cot|pre|code|script|style|html|head|body|form|textarea|select|svg|math";
+
+    const tagCloseLeaders = nativeJoined + "|style|details|aside|" + wrapsJoined;
+    const draftAnchorLb = "(?<=^|\\n|<\\/(?:" + tagCloseLeaders + ")>)[ \\t]*";
+    const tagStartAnchor = "(?<=^|\\n|<\\/(?:draft|" + tagCloseLeaders + ")>)[ \\t]*";
+
+    const realDraftClose = "(?:(?<=^|\\n)[ \\t]*|(?<=<draft\\b[^<>\\r\\n]*>[^\\r\\n]*))(?<!" + tick + ")<\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|<)";
+    const draftLbBody = "(?:[^<]|(?!" + realDraftClose + ")<)*";
+    const renderedCardStop = "<\\/(?:details|aside)>\\s*<style\\b";
+    const outerLeakStop = "<\\/(?:draft|" + nativeJoined + ")\\b|" + renderedCardStop;
+
+    const openNativeBase = "(?<!" + tick + "[^" + tick + "\\r\\n]*)<(?:" + nativeJoined + ")(?=[\\s>])[^<>]*>(?:[^<]|(?!(?<!" + tick + ")<\\/(?:" + nativeJoined + ")\\b[^<>]*>|" + renderedCardStop + ")<)*";
+    const openDraftLb = "(?<!" + openNativeBase + ")" + draftAnchorLb + "<draft(?=[\\s>])[^<>]*>" + draftLbBody;
+    const openNativeLb = "(?<!" + draftAnchorLb + "<draft(?=[\\s>])[^<>]*>" + draftLbBody + ")" + openNativeBase;
+
+    const closedDraftSkip = "(?<=(?:^|\\n|<\\/(?:" + tagCloseLeaders + ")>)[ \\t]*)<draft(?=[\\s>])[^<>]*>" + draftLbBody + "<\\/draft\\b[^<>]*>";
+    const closedNativeSkip = "(?<!" + tick + "[^" + tick + "\\r\\n]*)<(?:" + nativeJoined + ")(?=[\\s>])[^<>]*>(?:[^<]|(?!(?<!" + tick + ")<\\/(?:" + nativeJoined + ")\\b)<)*<\\/(?:" + nativeJoined + ")\\b[^<>]*>";
+
+    const noBtRaw = "(?:[^" + tick + "]|" + tick + "(?!" + tick + tick + ")|(?<!(?:^|\\n)[ \\t]*)" + tick3 + ")*";
+    const noTdRaw = "(?:[^" + tilde + "]|" + tilde + "(?!" + tilde + tilde + ")|(?<!(?:^|\\n)[ \\t]*)" + tilde3 + ")*";
+    const noBtOpen = "(?:[^" + tick + "<]|" + tick + "(?!" + tick + tick + ")|(?<!(?:^|\\n)[ \\t]*)" + tick3 + "|(?!" + outerLeakStop + ")<)*";
+    const noTdOpen = "(?:[^" + tilde + "<]|" + tilde + "(?!" + tilde + tilde + ")|(?<!(?:^|\\n)[ \\t]*)" + tilde3 + "|(?!" + outerLeakStop + ")<)*";
+    const renderedHtmlBt = tick3 + "html\\r?\\n<!doctype html>(?:[^<]|(?!<\\/html\\b[^>]*>\\r?\\n" + tick3 + ")<)*<\\/html\\b[^>]*>\\r?\\n" + tick3;
+    const fencePrefixBt = "(?:[^" + tick + "<]|" + tick + "(?!" + tick + tick + ")|(?<!(?:^|\\n)[ \\t]*)" + tick3 + "(?!html\\r?\\n<!doctype html>)|" + renderedHtmlBt + "|" + closedDraftSkip + "|" + closedNativeSkip + "|(?<=^|\\n)[ \\t]*" + tick3 + "(?!html\\r?\\n<!doctype html>)[^\\r\\n]*\\r?\\n" + noBtRaw + "(?<=^|\\n)[ \\t]*" + tick3 + "[ \\t]*(?=\\r?\\n|$)|<)*";
+    const openFenceLb = "^" + fencePrefixBt + "(?<=^|\\n)[ \\t]*" + tick3 + "[^\\r\\n]*(?:\\r?\\n" + noBtOpen + ")?";
+    const fencePrefixTd = "(?:[^" + tilde + "<]|" + tilde + "(?!" + tilde + tilde + ")|(?<!(?:^|\\n)[ \\t]*)" + tilde3 + "|" + closedDraftSkip + "|(?<=^|\\n)[ \\t]*" + tilde3 + "[^\\r\\n]*\\r?\\n" + noTdRaw + "(?<=^|\\n)[ \\t]*" + tilde3 + "[ \\t]*(?=\\r?\\n|$)|<)*";
+    const openTildeLb = "^" + fencePrefixTd + "(?<=^|\\n)[ \\t]*" + tilde3 + "[^\\r\\n]*(?:\\r?\\n" + noTdOpen + ")?";
+
+    const dblSpan = "(?<!" + tick + ")" + tick + tick + "(?!" + tick + ")(?:[^" + tick + "\\r\\n]|(?<!" + tick + ")" + tick + "(?!" + tick + "))*?(?<!" + tick + ")" + tick + tick + "(?!" + tick + ")";
+    const sglSpan = "(?<!" + tick + ")" + tick + "(?!" + tick + ")[^" + tick + "\\r\\n]*(?<!" + tick + ")" + tick + "(?!" + tick + ")";
+    const openDbl = "(?<!" + tick + ")" + tick + tick + "(?!" + tick + ")(?:[^" + tick + "\\r\\n]|(?<!" + tick + ")" + tick + "(?!" + tick + "))*";
+    const openSgl = "(?<!" + tick + ")" + tick + "(?!" + tick + ")[^" + tick + "\\r\\n]*";
+    const openInlineTickLb = "(?:^|\\n)(?:[^" + tick + "\\r\\n]|" + dblSpan + "|" + sglSpan + ")*(?:" + openDbl + "|" + openSgl + ")";
+
+    const openRenderedBoxLb = '<details\\b[^<>]*class="yd-(?:think|summary|recap)-box"[^<>]*>(?:[^<]|(?!<\\/details>\\s*<style>)<)*|<aside\\b[^<>]*class="yd-scene-card"[^<>]*>(?:[^<]|(?!<\\/aside>\\s*<style>)<)*';
+    const openStyleBody = "<style\\b[^<>]*>(?:[^<]|(?!<\\/style>)<)*";
+    const openCommentBody = "<!--(?:[^-<]|-(?!->)|(?!" + outerLeakStop + ")<)*";
+    const openNestedBodies = nestedGroups.map(function (grp) {
+      return "<" + grp + "\\b(?![^<>]*\\/>)[^<>]*>(?:[^<]|(?!<\\/" + grp + "\\b[^<>]*>|" + outerLeakStop + ")<)*";
+    });
+    const openFlatBody = "<(?:" + flatExt + ")\\b(?![^<>]*\\/>)[^<>]*>(?:[^<]|(?!<\\/(?:" + flatExt + ")\\b[^<>]*>|" + outerLeakStop + ")<)*";
+    const nestedNames = nestedGroups.join("|");
+    const knownNonFlat = safeInline + "|ToBeContinue|draft|" + wrapsJoined + "|" + nativeJoined + "|" + nestedNames;
+    const nonInlineClose = "<\\/(?!(?:" + safeInline + "|" + nestedNames + ")\\b)[a-zA-Z_][\\w:-]*\\b[^<>]*>";
+    const customLineXmlBody = "(?<=(?:^|\\n)[ \\t]*)<(?!(?:" + knownNonFlat + ")\\b)[a-zA-Z_][\\w:-]*(?=[\\s>])(?![^<>]*\\/>)[^<>]*>(?:[^<]|(?!" + nonInlineClose + "|" + outerLeakStop + ")<)*";
+    const wrapGroup = tagStartAnchor + "(?:" + wrapTags.map(function (t) {
+      return "<" + t + "(?=[ \\t>])[^<>]*>(?:[^<]|(?!<\\/" + t + "\\b[^<>]*>|<\\/(?:draft|" + nativeJoined + ")\\b)<)*";
+    }).join("|") + ")";
+
+    const branches = ["“[^”\\r\\n]*", "「[^」\\r\\n]*", "『[^』\\r\\n]*", "(?:^|\\n)[ \\t]*※[^\\r\\n]*", "<[a-zA-Z\\/!?][^<>\\r\\n]*"]
+      .concat([openInlineTickLb, openRenderedBoxLb, openStyleBody, openFenceLb, openTildeLb, openDraftLb, openNativeLb, openCommentBody])
+      .concat(openNestedBodies)
+      .concat([openFlatBody, customLineXmlBody, wrapGroup]);
+    return "(?<!" + branches.join("|") + ")";
+  })();
+
   function compileBannedRegex(words) {
     const clean = normalizeBannedWords(words);
     if (clean.length === 0) {
@@ -702,7 +821,18 @@
     const sorted = clean.slice().sort(function (a, b) {
       return (b.length - a.length) || (a < b ? -1 : (a > b ? 1 : 0));
     });
-    return "/(?:" + sorted.map(escapeRegexLiteral).join("|") + ")/gi";
+    const alts = sorted.map(function (w) {
+      const esc = escapeRegexLiteral(w);
+      if (/^[A-Za-z0-9_ ]+$/.test(w) && w.trim()) {
+        return "(?<![A-Za-z0-9_])" + esc + "(?![A-Za-z0-9_])";
+      }
+      const suffixGuard = (w.endsWith("的") || w.endsWith("地")) ? "" : "(?![的里中])";
+      if (/^(?:从|在)?某种/.test(w)) {
+        return "(?:(?<=(?:^|[，,。！？；：\\n])[ \\t]*)" + esc + suffixGuard + "[，,、]?[ \\t]*|" + esc + suffixGuard + ")";
+      }
+      return esc + suffixGuard;
+    });
+    return "/(?:" + alts.join("|") + ")" + BANNED_EXEMPTION_GUARD + "/gi";
   }
 
   function readPresetBannedWords(preset) {
@@ -725,7 +855,7 @@
       }
       const itemId = String(item.id || "");
       const itemName = String(item.script_name || item.scriptName || "");
-      if (itemId === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME) {
+      if (itemId === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME || itemName === LEGACY_BANNED_REGEX_NAME) {
         found = true;
         const next = Object.assign({}, item);
         if ("find_regex" in next || !("findRegex" in next)) next.find_regex = nextFindRegex;
@@ -772,7 +902,8 @@
     let found = false;
     preset.extensions.regex_scripts.forEach(function (item) {
       if (!item) return;
-      if (String(item.id || "") === BANNED_REGEX_ID || String(item.scriptName || "") === BANNED_REGEX_NAME) {
+      const itemName = String(item.scriptName || "");
+      if (String(item.id || "") === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME || itemName === LEGACY_BANNED_REGEX_NAME) {
         item.findRegex = nextFindRegex;
         item.replaceString = "";
         found = true;
@@ -972,10 +1103,13 @@
     const targetMeta = parsePromptEntry(target);
     if (!targetMeta) return false;
     const nextState = !target.enabled;
+    if (!nextState && targetMeta.selectType === "single" && REQUIRED_SINGLE_GROUPS[targetMeta.group]) {
+      return false;
+    }
     const hadCoreOnBefore = safePrompts.some(function (p) {
       if (!p || !p.enabled) return false;
       const pid = getPromptId(p);
-      return pid === "yd_core_rules_default" || pid === "yd_core_rules_director";
+      return pid === "yd_core_rules_roleplay" || pid === "yd_core_rules_story";
     });
 
     const beforeVisibleEnabled = {};
@@ -1026,7 +1160,7 @@
       }
     });
 
-    if ((targetId === "yd_core_rules_default" || targetId === "yd_core_rules_director") && nextState) {
+    if ((targetId === "yd_core_rules_roleplay" || targetId === "yd_core_rules_story") && nextState) {
       const ensureVisibleGroupDefault = function (groupKey, fallbackId) {
         const groupVisible = safePrompts.filter(function (p) {
           const meta = parsePromptEntry(p);
@@ -1037,16 +1171,16 @@
           if (fallback) fallback.enabled = true;
         }
       };
-      if (targetId === "yd_core_rules_default") {
+      if (targetId === "yd_core_rules_roleplay") {
         ensureVisibleGroupDefault("代写边界", "yd_player_control_extend");
       }
       if (!hadCoreOnBefore) {
-        if (targetId === "yd_core_rules_default") {
+        if (targetId === "yd_core_rules_roleplay") {
           ensureVisibleGroupDefault("输入处理", "yd_input_continue");
           ensureVisibleGroupDefault("主思考", "yd_cot_heavy");
         } else {
-          ensureVisibleGroupDefault("输入处理", "yd_input_continue_director");
-          ensureVisibleGroupDefault("主思考", "yd_cot_heavy_director");
+          ensureVisibleGroupDefault("输入处理", "yd_input_continue_story");
+          ensureVisibleGroupDefault("主思考", "yd_cot_heavy_story");
         }
       }
     }
@@ -1309,6 +1443,9 @@
     DEFAULT_PARAM_SETTINGS: DEFAULT_PARAM_SETTINGS,
     PARAM_PROFILES: PARAM_PROFILES,
     PARAM_BOUNDS: PARAM_BOUNDS,
+    REGEX_BEAUTIFY_PREFIX: REGEX_BEAUTIFY_PREFIX,
+    REGEX_CLEANER_PREFIX: REGEX_CLEANER_PREFIX,
+    REQUIRED_SINGLE_GROUPS: REQUIRED_SINGLE_GROUPS,
     BANNED_REGEX_ID: BANNED_REGEX_ID,
     BANNED_REGEX_NAME: BANNED_REGEX_NAME,
     MAX_BANNED_WORDS: MAX_BANNED_WORDS,
@@ -1471,9 +1608,6 @@
       `  color: var(--yd-fg); font-size: 13px; line-height: 1.45;`,
       `}`,
       `#${ROOT_EL_ID} * { box-sizing: border-box; }`,
-      `.yd-prose-dlg { color: color-mix(in srgb, var(--SmartThemeEmColor, #d46b94) 86%, var(--SmartThemeBodyColor, inherit)); font-weight: 500; }`,
-      `.yd-prose-dlg:empty, .yd-prose-sep[data-sep=""] { display: none; }`,
-      `.yd-prose-sep { display: block; width: 44%; height: 1px; margin: 1.05em auto; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--SmartThemeEmColor, #b85d7e) 76%, transparent), transparent); }`,
       `#${ROOT_EL_ID} .yd-pill.has-recap { border-color: #d99b43; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px rgba(217, 155, 67, 0.48); }`,
       `#${ROOT_EL_ID} .yd-recap-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(217, 155, 67, 0.55); background: rgba(217, 155, 67, 0.14); color: var(--yd-fg); font-size: 12px; }`,
       `#${ROOT_EL_ID} .yd-recap-banner button { flex-shrink: 0; border: 1px solid rgba(217, 155, 67, 0.65); background: rgba(217, 155, 67, 0.22); color: inherit; border-radius: 5px; padding: 2px 8px; font-size: 11.5px; cursor: pointer; font-family: inherit; }`,
@@ -1963,9 +2097,26 @@
       }, 160);
     }
 
-    async function runInitialUpdateCheck() {
-      if (hasCheckedUpdateOnLoad || cleaned) return;
-      hasCheckedUpdateOnLoad = true;
+    function isAutoUpdateEnabled() {
+      try {
+        const raw = hw.localStorage && hw.localStorage.getItem(AUTO_UPDATE_STORAGE_KEY);
+        if (raw === "0" || raw === "false") return false;
+      } catch (e) {}
+      return true;
+    }
+
+    function setAutoUpdateEnabled(val) {
+      try {
+        if (hw.localStorage) hw.localStorage.setItem(AUTO_UPDATE_STORAGE_KEY, val ? "1" : "0");
+      } catch (e) {}
+    }
+
+    async function runInitialUpdateCheck(forceManual) {
+      if (cleaned) return;
+      if (!forceManual) {
+        if (hasCheckedUpdateOnLoad || !isAutoUpdateEnabled()) return;
+        hasCheckedUpdateOnLoad = true;
+      }
       let curVer = PRESET_VERSION;
       try {
         const api = resolvePresetApi();
@@ -1982,8 +2133,15 @@
         verBadge.classList.add("is-update");
         verBadge.title = "发现新版本 " + nextVer + "，点击前往 GitHub 查看更新日志";
         pill.classList.add("has-update");
+        if (forceManual) showToast("发现新版本 " + nextVer);
       } else if (res && res.checked) {
+        verBadge.classList.remove("is-update");
+        pill.classList.remove("has-update");
+        verBadge.textContent = formatVerTag(curVer);
         verBadge.title = "当前已是最新版本 (" + formatVerTag(curVer) + ") · 点击前往 GitHub 查看更新日志";
+        if (forceManual) showToast("当前已是最新版本 (" + formatVerTag(curVer) + ")");
+      } else if (forceManual) {
+        showToast("暂未连接到更新源，请稍后重试");
       }
       if (state.open && state.activeTab === "assistant") {
         renderFromPreset({ preserveScroll: true, reposition: false });
@@ -2169,10 +2327,16 @@
       }
 
       const presetHelpMap = {
+        "AI人设": "ai_persona",
         "核心规则": "core_rules",
         "NSFW倾向": "nsfw_bias",
         "附加设定": "add_settings",
+        "输入处理": "input_mode",
+        "代写边界": "player_control",
+        "主思考": "think_main",
+        "思考增强": "think_addon",
         "格式要求": "format_spec",
+        "核心任务": "core_task",
       };
       sections.forEach(function (sec) {
         const helpKey = presetHelpMap[sec.key] || null;
@@ -2186,6 +2350,10 @@
             const tip = resolveItemTooltip(sec, item);
             if (tip) btn.title = tip;
             btn.addEventListener("click", function () {
+              if (item.selectType === "single" && item.prompt.enabled && REQUIRED_SINGLE_GROUPS[sec.key]) {
+                showToast("「" + sec.title + "」至少需保留一项开启");
+                return;
+              }
               mutatePreset(function (p) {
                 const liveSec = buildPresetSections(p.prompts || []).find(function (s) { return s.key === sec.key; }) || sec;
                 applyDynamicToggle(p.prompts || [], liveSec, item.id);
@@ -2589,7 +2757,7 @@
               });
               wrap.appendChild(btn);
             });
-          });
+          }, null, grp.helpKey || null);
         });
       }
 
@@ -2845,6 +3013,36 @@
         row.appendChild(statusEl);
         row.appendChild(link);
         wrap.appendChild(row);
+
+        const ctrlRow = hd.createElement("div");
+        ctrlRow.className = "yd-chips";
+        const autoOn = isAutoUpdateEnabled();
+        const autoBtn = hd.createElement("button");
+        autoBtn.type = "button";
+        autoBtn.className = "yd-chip" + (autoOn ? " is-active" : "");
+        autoBtn.setAttribute("data-yd-action", "toggle-auto-update");
+        autoBtn.textContent = "启动时自动检查更新";
+        autoBtn.title = "关闭后不再主动请求 GitHub/CDN，仅通过右侧按钮手动检查";
+        autoBtn.addEventListener("click", function () {
+          const next = !isAutoUpdateEnabled();
+          setAutoUpdateEnabled(next);
+          renderFromPreset({ preserveScroll: true, reposition: false });
+          showToast(next ? "已开启启动时自动检查更新" : "已关闭自动检查更新");
+        });
+
+        const checkBtn = hd.createElement("button");
+        checkBtn.type = "button";
+        checkBtn.className = "yd-chip";
+        checkBtn.setAttribute("data-yd-action", "check-update-now");
+        checkBtn.textContent = "立即检查";
+        checkBtn.title = "立即连接更新源检查是否有新版本";
+        checkBtn.addEventListener("click", function () {
+          runInitialUpdateCheck(true);
+        });
+
+        ctrlRow.appendChild(autoBtn);
+        ctrlRow.appendChild(checkBtn);
+        wrap.appendChild(ctrlRow);
       }, "yd-sec");
     }
 

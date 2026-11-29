@@ -262,7 +262,7 @@
     <div class="yd-opt-controls">
       <div class="yd-opt-modes" role="group" aria-label="输入模式">
         <button type="button" class="yd-mode-btn active" data-mode="fill" title="填入输入框（已有草稿时换行追加）">填入</button>
-        <button type="button" class="yd-mode-btn" data-mode="send" title="覆盖输入框内容后立即发送">发送</button>
+        <button type="button" class="yd-mode-btn" data-mode="send" title="清空输入框后立即填入并发送">发送</button>
       </div>
       <button type="button" class="yd-collapse-btn" id="yd-collapse-btn" aria-expanded="true" title="展开 / 收起">▾</button>
     </div>
@@ -469,6 +469,20 @@
     countEl.textContent = parsedItems.length ? parsedItems.length + " 项" : "原文";
   }
 
+  function isHistoricalCard(hostDoc) {
+    try {
+      if (!window.frameElement) return false;
+      const mesEl = window.frameElement.closest("[mesid]");
+      if (!mesEl) return false;
+      const chatMes = hostDoc.querySelectorAll("#chat .mes[mesid]");
+      if (!chatMes || !chatMes.length) return false;
+      const lastMes = chatMes[chatMes.length - 1];
+      return Boolean(lastMes && lastMes !== mesEl && lastMes.getAttribute("mesid") !== mesEl.getAttribute("mesid"));
+    } catch (e) {
+      return false;
+    }
+  }
+
   if (parsedItems.length > 0) {
     parsedItems.forEach(function (item) {
       const fillText = item.desc || item.title;
@@ -507,28 +521,38 @@
         const sendBtn = hostDoc.querySelector("#send_but") || document.querySelector("#send_but");
 
         if (ta) {
-          const existingDraft = String(ta.value || "").trim();
-          const appended = existingDraft.length > 0;
-          ta.value = appended ? (ta.value.replace(/\s+$/, "") + "\n" + fillText) : fillText;
-          ta.dispatchEvent(new Event("input", { bubbles: true }));
-          ta.dispatchEvent(new Event("change", { bubbles: true }));
-          ta.focus();
-          if (mode === "send") {
+          const histBlocked = mode === "send" && isHistoricalCard(hostDoc);
+          if (mode === "send" && !histBlocked) {
             const now = Date.now();
             if (now - lastSendAt < 800) {
               showToast("⏳ 操作过快，请稍候再试");
               return;
             }
+            ta.value = "";
+            ta.value = fillText;
+            ta.dispatchEvent(new Event("input", { bubbles: true }));
+            ta.dispatchEvent(new Event("change", { bubbles: true }));
+            ta.focus();
             const sendReady = sendBtn && !sendBtn.disabled && sendBtn.offsetParent !== null && sendBtn.getAttribute("aria-disabled") !== "true";
             if (sendReady) {
               lastSendAt = now;
               sendBtn.click();
               showToast("🚀 已发送：" + fillText);
             } else {
-              showToast(appended ? ("📝 发送按钮当前不可用，已追加至输入框：" + fillText) : ("📝 发送按钮当前不可用，已改为填入输入框：" + fillText));
+              showToast("📝 发送按钮当前不可用，已清空并填入：" + fillText);
             }
           } else {
-            showToast(appended ? ("📝 已追加至输入框（保留原有草稿）：" + fillText) : ("📝 已填入输入框：" + fillText));
+            const existingDraft = String(ta.value || "").trim();
+            const appended = existingDraft.length > 0;
+            ta.value = appended ? (ta.value.replace(/\s+$/, "") + "\n" + fillText) : fillText;
+            ta.dispatchEvent(new Event("input", { bubbles: true }));
+            ta.dispatchEvent(new Event("change", { bubbles: true }));
+            ta.focus();
+            if (histBlocked) {
+              showToast(appended ? ("📝 历史楼层不直接发送，已追加至输入框：" + fillText) : ("📝 历史楼层不直接发送，已填入输入框：" + fillText));
+            } else {
+              showToast(appended ? ("📝 已追加至输入框（保留原有草稿）：" + fillText) : ("📝 已填入输入框：" + fillText));
+            }
           }
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(fillText).then(function () {

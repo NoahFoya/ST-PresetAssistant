@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_nsfw_bias_bl",
+  "name": "[NSFW倾向] BL向 [单选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw_header::## 性描写规范\n\n### 描写倾向}}\n{{setvar::nar_nsfw::- 面向男男亲密与性爱互动：突出同性之间的身形质感、力道碰撞或互动张力，不拘于固定攻受或强弱位置，依各自性格、关系张力与主导角力自然展开情欲试探、掌控与尽兴欢爱。\n- 兼顾前戏撩拨、近身纠缠时的喘息克制与破防失控反差，贴合各人说话口吻与事后态度，不将任一方写成只会顺从依附的空壳摆设。}}\n{{setvar::nar_nsfw_rules::### 用词分寸\n- 贴合男性身体特征选用直白露骨、干脆有张力的用词（如肉棒、龟头、后穴、肠肉、扩张、顶撞、前列腺、浊液），坦然写出指节撑开扩张、深抵顶撞与互相套弄的实感。\n\n### 描写禁忌\n- 忌套用错位的女性生理词汇或把任一方写成脸谱化弱受模板；忌含糊隐喻闪躲、违背常理的夸张吹嘘、脱离设定的恶意辱骂与油腻黄腔。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

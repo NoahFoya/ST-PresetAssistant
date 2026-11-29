@@ -2,7 +2,7 @@
   "identifier": "yd_length_medium",
   "name": "[篇幅] 适中 (800-1200字) [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_length::## 参考篇幅\n- 戏份吃重、互动深入时正文以 800~1200 字为展开参考，围绕新展开的局势变化与情绪起伏写清重点；若本轮仅为简单回应、日常过渡或原地试探，主动简短收束，按实际戏份弹性伸缩。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_length::## 参考篇幅\n- 本轮故事正文篇幅锚定 800~1200 字区间（优先遵守第 2 顺位代写边界与故事推进节点），写实展开在场人物的言行反应、局面变动与氛围呼应，把本轮应推进的事件与互动写透，不靠空话凑数。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

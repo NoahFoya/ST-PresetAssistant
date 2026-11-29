@@ -2,7 +2,7 @@
   "identifier": "yd_pov_2nd",
   "name": "[视角] 第二人称 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_pov::## 叙事视角\n- 默认用第二人称“你”指代 {{user}}（或当前主线指定的焦点人物）来叙述，其余在场角色以姓名或“他/她”指代。\n- 镜头紧贴当前“你”这一刻的亲身见闻，只写“你”亲身察觉的现场来往与周围动静，视线不及之处与未传入现场的远方消息留待后续见闻或旁人转述带出；若前文、剧情选项或玩家指示切换视角，则顺势切换并在新视角段首交代清楚。\n- 其余在场角色的内心想法通过眼神、神态变化、手边举动、语气与台词细节侧面展现。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_pov::## 叙事视角\n- 用第二人称“你”指代 {{user}} 来叙述，其余在场角色以姓名或“他/她”指代。\n- 镜头紧贴“你”这一刻的亲身见闻，只写“你”亲身察觉的现场来往与周围动静，视线不及之处与未传入现场的远方消息留待后续见闻或旁人转述带出；若前文、剧情选项或玩家指示明确切换视角，则顺势切换并在新视角段首交代清楚。\n- 其余在场角色的内心想法通过眼神、神态变化、手边举动、语气与台词细节侧面展现。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

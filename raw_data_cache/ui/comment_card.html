@@ -637,38 +637,69 @@
     }
     const tick = String.fromCharCode(96);
     const tilde = String.fromCharCode(126);
-    const fenceRe = new RegExp(tick + "{3}[\\s\\S]*?" + tick + "{3}|" + tilde + "{3}[\\s\\S]*?" + tilde + "{3}", "g");
-    const unclosedFenceRe = new RegExp("(?:^|\\n)[ \\t]*(?:" + tick + "{3}|" + tilde + "{3})[\\s\\S]*$", "g");
-    const inlineCodeRe = new RegExp(tick + "[^" + tick + "\\r\\n]*" + tick, "g");
-    const closedNativeThinkRe = new RegExp("\\x3c(think|thinking|thought|reasoning|scratchpad)(?=[\\s>])[^>]*>[\\s\\S]*?\\x3c\\/\\1\\b[^>]*>", "gi");
-    const unclosedNativeThinkRe = new RegExp("\\x3c(think|thinking|thought|reasoning|scratchpad)(?=[\\s>])[^>]*>[\\s\\S]*$", "gi");
-    const closedDraftRe = new RegExp("(?:^|\\n)[ \\t]*\\x3cdraft(?=[\\s>])[^>]*>(?:[^\\r\\n]*?\\x3c\\/draft\\b[^>]*>(?=[ \\t]*(?:\\r?\\n|$|\\x3c))|[\\s\\S]*?\\r?\\n[ \\t]*\\x3c\\/draft\\b[^>]*>(?=[ \\t]*(?:\\r?\\n|$|\\x3c)))", "gi");
-    const unclosedDraftRe = new RegExp("(?:^|\\n)[ \\t]*\\x3cdraft(?=[\\s>])[^>]*>[\\s\\S]*$", "gi");
-    const wrapTagsRe = new RegExp("\\x3c(scene|summary|recap|options)(?=[\\s>])[^>]*>[\\s\\S]*?\\x3c\\/\\1\\b[^>]*>", "gi");
-    const renderedCardsRe = new RegExp('\\x3cdetails\\b[^>]*class="yd-(?:think|summary|recap)-box"[^>]*>[\\s\\S]*?\\x3c\\/details>', "gi");
-    let out = String(text || "");
-    out = out
-      .replace(fenceRe, maskMatch)
-      .replace(unclosedFenceRe, maskMatch)
-      .replace(inlineCodeRe, maskMatch)
-      .replace(closedNativeThinkRe, maskMatch)
-      .replace(unclosedNativeThinkRe, maskMatch)
-      .replace(closedDraftRe, maskMatch)
-      .replace(unclosedDraftRe, maskMatch)
-      .replace(wrapTagsRe, maskMatch)
-      .replace(renderedCardsRe, maskMatch);
-    return out;
+    const tick3 = tick + tick + tick;
+    const tilde3 = tilde + tilde + tilde;
+    const nativeTags = "think|thinking|thought|reasoning|scratchpad|antThinking";
+    const wrapTags = "scene|summary|recap|options";
+    const safeInline = "em|strong|i|b|u|s|del|ins|sub|sup|mark|small|ruby|rt|rp|span|a|font|p|blockquote|br|hr|q|cite";
+    const extTags = "UpdateVariable|VariableEdit|Variables|Variable|status|statusbar|status_bar|status_block|panel|hud|memory|attribute|inventory|quest|info|character|log|thinking_process|cot|details|aside|div|table|thead|tbody|tr|td|th|section|article|header|footer|nav|main|figure|figcaption|pre|code|script|style|html|head|body|form|textarea|select|svg|math";
+
+    const fwdBt = "(?<=^|\\n)[ \\t]*" + tick3 + "[^\\r\\n]*\\r?\\n(?:[^\\r\\n]|\\r?\\n(?![ \\t]*" + tick3 + "[ \\t]*(?:\\r?\\n|$)))*\\r?\\n[ \\t]*" + tick3 + "[ \\t]*(?=\\r?\\n|$)";
+    const fwdTd = "(?<=^|\\n)[ \\t]*" + tilde3 + "[^\\r\\n]*\\r?\\n(?:[^\\r\\n]|\\r?\\n(?![ \\t]*" + tilde3 + "[ \\t]*(?:\\r?\\n|$)))*\\r?\\n[ \\t]*" + tilde3 + "[ \\t]*(?=\\r?\\n|$)";
+    const fwdCmt = "\\x3c!--(?:[^-]|-(?!->))*-->";
+    const renderedHtmlCard = "(?<=^|\\n)[ \\t]*" + tick3 + "html\\r?\\n<!doctype html>[\\s\\S]*?\\x3c\\/html>\\r?\\n" + tick3 + "[ \\t]*(?=\\r?\\n|$)";
+    const renderedYdBox = '\\x3cdetails\\b[^>]*class="yd-' + '(?:think|summary|recap)-box"[^>]*>[\\s\\S]*?\\x3c\\/details>(?:\\s*\\x3cstyle\\b[^>]*>[\\s\\S]*?\\x3c\\/style>)?';
+    const renderedYdScene = '\\x3caside\\b[^>]*class="yd-' + 'scene-card"[^>]*>[\\s\\S]*?\\x3c\\/aside>(?:\\s*\\x3cstyle\\b[^>]*>[\\s\\S]*?\\x3c\\/style>)?';
+
+    const draftAnchor = "(?<=^|\\n|\\x3c\\/(?:" + nativeTags + "|style|details|aside|" + wrapTags + ")>)[ \\t]*";
+    const realDraftClose = "(?:(?<=^|\\n)[ \\t]*|(?<=\\x3cdraft\\b[^\\r\\n>]*>[^\\r\\n]*))(?<!" + tick + ")\\x3c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\\x3c)";
+    const closedDraft = draftAnchor + "\\x3cdraft(?=[\\s>])[^>]*>(?:" + fwdBt + "|" + fwdTd + "|" + fwdCmt + "|[\\s\\S])*?" + realDraftClose;
+    const closedNative = "(?<!" + tick + "[^" + tick + "\\r\\n]*)\\x3c(" + nativeTags + ")(?=[\\s>])[^>]*>[\\s\\S]*?(?<!" + tick + ")\\x3c\\/\\1\\b[^>]*>";
+    const closedExt = "\\x3c(" + extTags + ")\\b(?![^>]*\\/>)[^>]*>[\\s\\S]*?\\x3c\\/\\2\\b[^>]*>";
+    const customLineXml = "(?<=^|\\n)[ \\t]*\\x3c(?!(?:" + safeInline + "|ToBeContinue|draft|" + wrapTags + "|" + nativeTags + "|" + extTags + ")\\b)([a-zA-Z_][\\w:-]*)(?=[\\s>])(?![^>]*\\/>)[^>]*>[\\s\\S]*?\\x3c\\/\\3\\b[^>]*>";
+    const closedWraps = "\\x3c(" + wrapTags + ")(?=[ \\t>])[^>]*>[\\s\\S]*?\\x3c\\/\\4\\b[^>]*>";
+    const dblSpan = "(?<!" + tick + ")" + tick + tick + "(?!" + tick + ")(?:[^" + tick + "\\r\\n]|(?<!" + tick + ")" + tick + "(?!" + tick + "))*?(?<!" + tick + ")" + tick + tick + "(?!" + tick + ")";
+    const sglSpan = "(?<!" + tick + ")" + tick + "(?!" + tick + ")[^" + tick + "\\r\\n]*(?<!" + tick + ")" + tick + "(?!" + tick + ")";
+
+    const unclosedDraft = draftAnchor + "\\x3cdraft(?=[\\s>])[^>]*>[\\s\\S]*$";
+    const unclosedNative = "(?<!" + tick + "[^" + tick + "\\r\\n]*)\\x3c(?:" + nativeTags + ")(?=[\\s>])[^>]*>[\\s\\S]*$";
+    const unclosedFence = "(?<=^|\\n)[ \\t]*(?:" + tick3 + "|" + tilde3 + ")[^\\r\\n]*\\r?\\n[\\s\\S]*$";
+    const unclosedCmt = "\\x3c!--[\\s\\S]*$";
+
+    const masterMaskRe = new RegExp([
+      renderedHtmlCard,
+      renderedYdBox,
+      renderedYdScene,
+      closedDraft,
+      closedNative,
+      fwdBt,
+      fwdTd,
+      fwdCmt,
+      closedExt,
+      customLineXml,
+      closedWraps,
+      dblSpan,
+      sglSpan,
+      unclosedDraft,
+      unclosedNative,
+      unclosedFence,
+      unclosedCmt,
+    ].join("|"), "gi");
+
+    return String(text || "").replace(masterMaskRe, maskMatch);
   }
 
   function findCommentBlocksInMessage(msgText) {
     const masked = maskThinkBlocks(msgText);
-    const re = /(?:^|\n)([ \t]*※[ \t]*[^\r\n]+(?:\r?\n[ \t]*※[ \t]*[^\r\n]+)*)(?=[ \t]*(?:\r?\n|$))/g;
+    const re = /(?:^|\n)([ \t]*※[ \t]*(?:(?!<\/?(?:textarea|script|body)\b|(?<!`)\<\/?ToBeContinue\b)[^\r\n])+(?:\r?\n[ \t]*※[ \t]*(?:(?!<\/?(?:textarea|script|body)\b|(?<!`)\<\/?ToBeContinue\b)[^\r\n])+)*)(?=[ \t]*(?:\r?\n|$|<\/?ToBeContinue))/gi;
     const ranges = [];
     let match;
     while ((match = re.exec(masked)) !== null) {
       const fullStart = match.index + (match[0].startsWith("\n") ? 1 : 0);
       const blockStr = match[1];
-      ranges.push({ start: fullStart, end: fullStart + blockStr.length, raw: msgText.slice(fullStart, fullStart + blockStr.length) });
+      const raw = msgText.slice(fullStart, fullStart + blockStr.length);
+      if (/<\/?(?:textarea|script|body)\b/i.test(raw)) continue;
+      ranges.push({ start: fullStart, end: fullStart + blockStr.length, raw: raw });
     }
     return ranges;
   }

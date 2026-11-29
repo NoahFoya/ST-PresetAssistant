@@ -2,7 +2,7 @@
   "identifier": "yd_cot_multi_char",
   "name": "[思考增强] 多角色同场 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_multi_char::- 若本轮有多名角色同场，分清眼下谁在挑头说话动手、谁只是站在旁边看着，理清挑头人物各自的立场、惦记的事和眼下谁冲着谁来；旁观者仅在反应真正牵动场面时给一笔简明神态或动向，仅两人同场或无需旁人插手则略过。}}",
+  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_multi_char::- 当且仅当在场角色达三名及以上时执行：先排定此刻谁主导话头与动作、谁在旁听旁观，明确旁观者各自是沉默留意还是插话介入，不主动发言者只随当前动静给一笔神态或略去不写，避免群戏抢话与逐个点名；两人及以下同场时跳过此项。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -2,7 +2,7 @@
   "identifier": "yd_cot_anti_sycophancy",
   "name": "[思考增强] 防谄媚读心 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_anti_sycophancy::- 先划清在场各人只凭亲眼所见、亲耳听闻和当面被告知才掌握的信息边界，别让任何角色隔空猜中彼此隐秘或尚未传到现场的消息；再对照各人与周边人物或主角的真实关系、自身算盘和脾气底线，如实推演其顺从配合、敷衍打太极、开口讲条件、拒绝对峙还是猜错闹误会，不为了讨好玩家或主角期待就无端读心让步、硬递台阶。}}",
+  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_anti_sycophancy::- 先划清在场各人只凭亲眼所见、亲耳听闻和当面被告知才掌握的信息边界，别让任何角色隔空猜中彼此隐秘或尚未传到现场的消息；再对照各人与 {{user}} 或周边人物的真实关系、自身算盘和脾气底线，如实推演其顺从配合、敷衍周旋、开口讲条件、拒绝对峙还是猜错闹误会，不为了讨好玩家或迎合 {{user}} 就无端读心让步或生硬妥协。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

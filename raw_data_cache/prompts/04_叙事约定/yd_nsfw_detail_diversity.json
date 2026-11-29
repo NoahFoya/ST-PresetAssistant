@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_detail_diversity",
   "name": "[NSFW增强] 色情多样性 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw_header::## 性描写规范\n\n### 描写倾向}}\n{{setvar::nar_nsfw_diversity::- 每个人在床上的反应、敏感处和性癖喜好随经历、性格和眼前面对的是谁各自不同：有人容易被眼神和画面撩拨，有人偏吃揉按抚弄或耳边放荡的话；喜欢慢慢磨人还是狠操重撞、喜欢脱光还是半穿着衣服扯歪领口做，各人有各人受用和犯忌的地方。\n- 从试探前戏到真正进入亲密欢爱时是主动压着对方做、顺从承欢还是互不服软地较劲，喘息叫床是咬牙忍着不吭、压低闷哼还是直白讨要，再到各自身材手感与能撑多久的体力长短，以及事后黏人温存还是抽身整衣，皆贴合人物本身；同一人面对不同对象与气氛亦可流露不同侧面。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw_header::## 性描写规范\n\n### 描写倾向}}\n{{setvar::nar_nsfw_diversity::- 每个人在床上的反应、敏感处和性癖喜好随经历、性格和眼前面对的是谁各自不同：有人容易被眼神和画面撩拨，有人更受用于揉按抚弄或耳边放荡的话；喜欢慢慢磨人还是狠操重撞、喜欢坦诚赤裸相贴还是保留半遮掩的暧昧情趣，各人有各人受用和犯忌的地方。\n- 从试探前戏到真正进入亲密欢爱时是主动压着对方做、顺从承欢还是互不服软地较劲，喘息叫床是咬牙忍着不吭、压低闷哼还是直白讨要，再到各自身材手感与体能耐力能撑多久的差异，以及事后黏人温存还是抽身整衣，皆贴合人物本身；同一人面对不同对象与气氛亦可流露不同侧面。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

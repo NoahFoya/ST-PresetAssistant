@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_cot_light_story",
+  "name": "[主思考] 叙事推理-轻量 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::cot_header::## 构思推演}}\n{{setvar::cot_main::- 承接 <chat_history> 最新进展，厘清此时时间地点以及玩家这轮交代中哪些情节已写定成立、哪些尚待推演；若涉及挪位、碰触、脱换衣物或拿放东西，只顺手记清有限制或刚变过的站位、手头与肢体接触、衣着或物品状态，不开流水账清单。\n- 依据各人知情范围、自身盘算与眼前阻碍推演各角色的反应、行动后果与必要先兆；明确这轮核心戏份落点与自然收束位置，避免同义拖沓复述，并对照已选参考篇幅安排本轮详略。}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

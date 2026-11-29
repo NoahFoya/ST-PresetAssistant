@@ -2,7 +2,7 @@
   "identifier": "yd_focus_psychology",
   "name": "[描写侧重] 心理刻画 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 把笔墨落在人物当下的心思起伏、犹豫盘算与开口动手背后的真正缘由上，写出想法怎么一步步拐弯、心气与态度跟着怎么悄悄挪动。\n- 凡视角允许贴近内心的角色，顺着刚才发生的事和对方反应写清心里念头起落、利弊算计与自己劝自己的过程；未直写内心的同场人物，则借话到半截顿住、临时改口、神色收冷或错开视线，以及嘴上说的和手里做的不搭显露心迹，替代空泛情绪概括。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 把笔墨落在人物当下的心思起伏、犹豫盘算与开口动手背后的真正缘由上，写出想法怎么一步步拐弯、心气与态度跟着怎么悄悄挪动。\n- 凡视角允许贴近内心的角色，顺着刚才发生的事和对方反应写清心里念头起落、利弊算计以及犹豫挣扎中主意是如何落定的；未直写内心的同场人物，则通过语气顿挫、言语遮掩、视线避让或言行反差侧面显露心迹，替代空泛情绪概括。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

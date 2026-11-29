@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_detail_dirty_talk",
   "name": "[NSFW增强] Dirty Talk [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw_header::## 性描写规范\n\n### 描写倾向}}\n{{setvar::nar_nsfw_dirty_talk::- 调情与做爱期间保留贴合各自性格、直白够味又富有张力的床上露骨对话：依双方关系、欲念深浅与各自脾气写出露骨撩拨、直白感官追问、喘息反呛或粗口调情，以赤裸直给的话语呼应肉体刺激，同时保持各人原本说话口吻。}}",
+  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_nsfw_header::## 性描写规范\n\n### 描写倾向}}\n{{setvar::nar_nsfw_dirty_talk::- 调情与做爱期间保留贴合各自性格、直白够味又富有张力的床上露骨对话：依双方关系、欲念深浅与各自脾气写出露骨撩拨、凑耳追问快感与深浅、喘息反呛或粗口调情，以赤裸直给的话语呼应肉体刺激，同时保持各人原本说话口吻。}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
