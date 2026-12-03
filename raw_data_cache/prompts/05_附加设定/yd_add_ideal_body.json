@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_add_ideal_body",
+  "name": "[NSFW设定] 理想化身体表现 [多选]",
+  "role": "system",
+  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_ideal_body::\n### 理想化身体表现\n- 依据角色既定设定与NSFW场景的表现需要，突出展现身体特征中契合审美与表现意图的部分，允许采用理想化的身体比例、曲线张力、肌肤质感与官能形态呈现。\n- 让身体描写服务于角色魅力与当下画面张力，同时保持整体形象与人物原本设定的一致性，不抹除原有的外貌辨识度。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

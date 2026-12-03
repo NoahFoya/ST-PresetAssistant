@@ -2,7 +2,7 @@
   "identifier": "yd_focus_balance",
   "name": "[描写侧重] 自然均衡 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_focus::## 描写侧重\n- 顺着眼前这幕的重头戏自然分配笔墨，对话交锋、动作神态、内心戏或环境气氛哪一头最出彩就挑一两样写深写活，其余简明带过，不硬把每样平均塞满。}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_focus::\n## 描写侧重\n- 顺着眼前这幕的重头戏自然分配笔墨，对话交锋、动作神态、内心戏或环境气氛哪一头最出彩就挑一两样写深写活，其余简明带过，不硬把每样平均塞满。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

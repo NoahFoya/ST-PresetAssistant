@@ -2,7 +2,7 @@
   "identifier": "yd_input_expand",
   "name": "[输入处理] 演绎展开 [单选]&角色扮演",
   "role": "system",
-  "content": "{{setvar::exec_input::- 若 <chat_history> 最末为玩家输入且写出具体内容，将玩家（user）为 {{user}} 写出的动作、对白或场景设想视作本轮开场提纲，按当前叙事视角与文风自然铺入正文开头写活，再顺势接写结果与在场反应；若未写出具体推进内容、仅发送“继续”等纯催更提示或无玩家新输入时，紧接上文画面自然续写。}}",
+  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家输入且写出具体内容，将玩家（user）为 {{user}} 写出的动作、对白或场景设想视作本轮开场提纲，按当前叙事视角与文风自然铺入正文开头写活，再顺势接写结果与在场反应；若未写出具体推进内容、仅发送“继续”等纯催更提示或无玩家新输入时，紧接上文画面自然续写。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -2,7 +2,7 @@
   "identifier": "yd_pace_slow",
   "name": "[节奏] 慢笔细写 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_pace::## 剧情节奏\n- 放慢叙事时间流速，将镜头定格在眼下几分钟乃至片刻之间，把同一时刻的互动写细写实。\n- 聚焦眼下对话停顿、细微神态与动作过渡、贴近时的感官细节以及周围细微声光冷暖，让情绪与局面变化在具体微末处逐渐推开。\n\n### 节奏禁忌\n- 忌跨时段跳跃与频繁切景，忌靠罗列无关摆设、反复盯着单一眼神打转或一句概括带过。}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pace::\n## 剧情节奏\n- 放慢叙事时间流速，将镜头定格在眼下几分钟乃至片刻之间，把同一时刻的互动写细写实。\n- 聚焦眼下对话停顿、细微神态与动作过渡、贴近时的感官细节以及周围细微声光冷暖，让情绪与局面变化在具体微末处逐渐推开。\n\n### 节奏禁忌\n- 忌跨时段跳跃与频繁切景，忌靠罗列无关摆设、反复盯着单一眼神打转或一句概括带过。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

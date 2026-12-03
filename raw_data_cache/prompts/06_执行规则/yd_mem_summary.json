@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_mem_summary",
+  "name": "[记忆] 摘要 [多选]",
+  "role": "system",
+  "content": "{{setvar::mem_header::\n## 记忆记录\n}}{{setvar::mem_summary::\n### 摘要小结\n- 在正文（及 `<notes>`，若已启用）结束之后、`<options>` 与 `</ToBeContinue>` 之前另起一行输出 `<summary>...</summary>`，用 2~4 句客观概括本轮双方实际落地的言行抉择、关键事件进展、时空转移、物品交接、新达成约定，以及人物态度与身体状态的明确变化。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

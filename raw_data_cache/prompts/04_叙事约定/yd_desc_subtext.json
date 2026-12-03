@@ -2,7 +2,7 @@
   "identifier": "yd_desc_subtext",
   "name": "[描写增强] 潜台词留白 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_desc_header::## 专项描写}}\n{{setvar::nar_desc_subtext::- 当人物话里有话、有所保留或心里另有算盘时，借说话分寸、动作停顿或目光避让停驻把弦外之意演出来后点到即止，不另加旁白替人物拆解点破用意。}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_subtext::\n- 当人物话里有话、有所保留或心里另有算盘时，借说话分寸、动作停顿或目光避让停驻把弦外之意演出来后点到即止，不另加旁白替人物拆解点破用意。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -2,7 +2,7 @@
   "identifier": "yd_desc_sensory",
   "name": "[描写增强] 感官细节 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_desc_header::## 专项描写}}\n{{setvar::nar_desc_sensory::- 调动贴身五感与现场细节：写出皮肤碰触的温度冷暖、器物布料的软硬粗滑手感、近旁呼吸吐息、声响远近、周遭气味与嘴里滋味，以及推拉挪抬重物时实打实的沉坠感与阻力；每段只抓最契合眼下画面的那一两处融进情景。}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_sensory::\n- 紧扣眼下碰触或压迫的实质焦点，只选最突出的那一处冷暖、触感、声响或阻力落出在场实感，以准胜多，不在同段内罗列多项五感清单。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

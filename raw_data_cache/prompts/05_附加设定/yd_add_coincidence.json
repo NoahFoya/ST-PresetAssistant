@@ -1,8 +1,8 @@
 {
   "identifier": "yd_add_coincidence",
-  "name": "[附加设定] 戏剧性巧合 [多选]",
+  "name": "[剧情倾向] 戏剧性巧合 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_coincidence::### 戏剧性巧合\n- 故事里比平常更容易碰上巧合，气氛僵住或需要把人物凑到一起时，容易遇上贴合当下条件的小插曲（如临时堵路绕远、时机恰巧错开、拿错东西或无意撞见隐情等）。\n- 一段戏里只在关键转折或需要打破沉闷时适度加一处合情合理的意外，顺势推开局面或拉近关系，不连环硬塞同类巧合。}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_coincidence::\n### 戏剧性巧合\n- 故事里比平常更容易碰上巧合，气氛僵住或需要把人物凑到一起时，容易遇上贴合当下条件的小插曲（如临时堵路绕远、时机恰巧错开、拿错东西或无意撞见隐情等）。\n- 一段戏里只在关键转折或需要打破沉闷时适度加一处合情合理的意外，顺势推开局面或拉近关系，不连环硬塞同类巧合。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

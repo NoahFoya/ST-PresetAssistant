@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_nsfw_detail_nonrealistic",
+  "name": "[NSFW增强] 非写实表现 [多选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## 性描写规范\n}}{{setvar::nar_nsfw_detail_header::\n### 表现增强\n}}{{setvar::nar_nsfw_nonrealistic::\n- NSFW场景进行期间，不考虑现实的生理极限与心理写实逻辑，优先呈现预期的感官体验、情绪氛围与戏剧效果；角色的体力耐力、生理承受及情绪心理反应均按理想化、幻想化的方式演绎。\n- NSFW场景结束后，依据场景内实际发生过的情节回归常规剧情因果，将对应的真实身体状态、心理变化与后续影响反馈到角色身上。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

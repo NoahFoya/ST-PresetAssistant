@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_nsfw_detail_manga_sfx",
+  "name": "[NSFW增强] 漫画式拟声词 [多选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## 性描写规范\n}}{{setvar::nar_nsfw_detail_header::\n### 表现增强\n}}{{setvar::nar_nsfw_manga_sfx::\n- NSFW场景中，用漫画或本子风格的拟声词刻画动作撞击、水液搅动、摩擦与喘息声响，穿插在动作描写与角色反应之间。\n- 角色台词同样采用漫画或本子风格的直白语气、断续呼喊与鲜明语气转折，同时保持清晰的小说引号与分段结构。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

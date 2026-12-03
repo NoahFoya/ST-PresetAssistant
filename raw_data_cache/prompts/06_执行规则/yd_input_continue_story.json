@@ -2,7 +2,7 @@
   "identifier": "yd_input_continue_story",
   "name": "[输入处理] 直接承接 [单选]&故事模式",
   "role": "system",
-  "content": "{{setvar::exec_input::- 若 <chat_history> 最末为玩家新输入且交代了具体剧情，将已明确写定的剧情事件、人物台词与局面安排视作已经发生并已呈现，正文直接接在其后写清事件后果、现场变化与各角色应对，不再重述已写明的情节；若未写出具体推进内容、仅发送“继续”等纯催更提示或无新输入时，直接紧接上文画面顺势续写。}}",
+  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家新输入且交代了具体剧情，将已明确写定的剧情事件、人物台词与局面安排视作已经发生并已呈现，正文直接接在其后写清事件后果、现场变化与各角色应对，不再重述已写明的情节；若未写出具体推进内容、仅发送“继续”等纯催更提示或无新输入时，直接紧接上文画面顺势续写。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

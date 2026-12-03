@@ -2,7 +2,7 @@
   "identifier": "yd_player_control_strict",
   "name": "[代写边界] 禁止代写 [单选]&角色扮演",
   "role": "system",
-  "content": "{{setvar::exec_control::- 由玩家（user）完全控制 {{user}}。承接玩家已给出的内容后，仅展开 {{user}} 动作或尝试的直接结果、外界动静与旁人碰触落在 {{user}} 身上的直接感受，以及在场角色与环境的自主变化；超出本轮输入的后续行动、台词、表态，以及 {{user}} 未表露的心思与态度定论全部留给玩家。}}\n{{setvar::exec_ending::- 交代完本轮交互的直接结果与在场反应后，即落在具体的动作、对白、画面或现场新动静中自然收束，将下一步完全留给玩家。}}",
+  "content": "{{setvar::exec_control::\n- 由玩家（user）完全控制 {{user}}。承接玩家已给出的内容后，仅展开 {{user}} 动作或尝试的直接结果、外界动静与旁人碰触落在 {{user}} 身上的直接感受，以及在场角色与环境的自主变化；超出本轮输入的后续行动、台词、表态，以及 {{user}} 未表露的心思与态度定论全部留给玩家。\n}}{{setvar::exec_ending::\n- 交代完本轮交互的直接结果与在场反应后，即落在具体的动作、对白、画面或现场新动静中自然收束，将下一步完全留给玩家。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

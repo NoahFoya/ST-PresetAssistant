@@ -2,7 +2,7 @@
   "identifier": "yd_length_long",
   "name": "[篇幅] 较长 (1200-1800字) [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::<narrative_rules>}}\n{{setvar::nar_close::</narrative_rules>}}\n{{setvar::nar_length::## 参考篇幅\n- 本轮故事正文篇幅锚定 1200~1800 字区间（优先遵守第 2 顺位代写边界与故事推进节点），充分铺展多轮对话交锋、动作细节、场景层次与在场各方应对，以扎实的剧情进展与人物互动撑起篇幅，不靠重复敷衍凑字。}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮故事正文篇幅锚定 1200~1800 字区间（始终服从当前控制权限、剧情边界与自然停笔节点），充分铺展多轮对话交锋、动作细节、场景层次与在场各方应对，以扎实的剧情进展与人物互动撑起篇幅，不靠重复敷衍凑字。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

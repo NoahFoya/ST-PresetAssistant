@@ -2,7 +2,7 @@
   "identifier": "yd_input_continue",
   "name": "[输入处理] 直接承接 [单选]&角色扮演",
   "role": "system",
-  "content": "{{setvar::exec_input::- 若 <chat_history> 最末为玩家输入且写出具体内容，将玩家（user）为 {{user}} 明确写出的动作与台词视作已发生并已呈现的内容，正文直接接在其后写清动作结果、周围动静与在场角色反应，不再重述玩家写过的一言一行；若未写出具体言行、仅发送“继续”等纯催更提示或无玩家新输入时，直接紧接上文画面顺势续写。}}",
+  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家输入且写出具体内容，将玩家（user）为 {{user}} 明确写出的动作与台词视作已发生并已呈现的内容，正文直接接在其后写清动作结果、周围动静与在场角色反应，不再重述玩家写过的一言一行；若未写出具体言行、仅发送“继续”等纯催更提示或无玩家新输入时，直接紧接上文画面顺势续写。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

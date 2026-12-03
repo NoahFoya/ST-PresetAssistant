@@ -2,7 +2,7 @@
   "identifier": "yd_feat_scene_status",
   "name": "[格式要求] 场景状态栏 [多选]",
   "role": "system",
-  "content": "{{setvar::out_header::## 格式要求}}\n{{setvar::out_scene::### 场景状态栏\n- 在故事正文之前单独一行输出 `<scene>时间｜地点｜在场人物</scene>`，固定三栏并以 `｜` 分隔，以本轮末尾落定后的当前现场为准列出同场角色（多人用 `、` 分隔，单人在场注明独处）。}}",
+  "content": "{{setvar::out_header::\n## 格式要求\n}}{{setvar::out_scene::\n### 场景状态栏\n- 在故事正文开始前单独一行输出 `<scene>时间｜地点｜在场人物</scene>`，固定三栏并以 `｜` 分隔，以当前起始现场为准列出在场角色（多人用 `、` 分隔，单人在场注明独处）。\n- 后续行文中每当时间明显推移、地点切换或在场人物发生明确增减时，在对应新段落前单独一行重新输出更新后的 `<scene>时间｜地点｜在场人物</scene>`。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

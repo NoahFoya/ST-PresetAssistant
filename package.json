@@ -1,6 +1,6 @@
 {
   "name": "st-preset-assistant",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "ST-PresetAssistant (Starlight-PresetAssistant / 星光预设): SillyTavern Multi-Persona Interactive Fiction Preset & TavernHelper Control Suite",
   "scripts": {
     "build": "python scripts/sync_ui.py && python scripts/build_preset.py",

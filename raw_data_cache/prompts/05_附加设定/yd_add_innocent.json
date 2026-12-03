@@ -1,8 +1,8 @@
 {
   "identifier": "yd_add_innocent",
-  "name": "[附加设定] 全员无邪 [多选]",
+  "name": "[性格倾向] 全员无邪 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::<additional_settings>\n## 附加设定}}\n{{setvar::add_close::</additional_settings>}}\n{{setvar::add_innocent::### 全员无邪\n- 主要角色皆心性纯良天真、待人坦荡无邪：遇事习惯往单纯、善意与直率方向理解他人言行，缺乏阴暗揣测、恶意设防与拐弯算计。\n- 即使产生分歧或窘迫，也带着未染世故的直白与温和，各人仍守住原本的说话分寸并仅凭亲见亲闻行事。}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_innocent::\n### 全员无邪\n- 一股外在的无邪倾向影响着主要角色的念头与反应：遇事时会不自觉地往单纯、直白与善意的方向理解他人言行，原本习惯的阴暗揣测、恶意设防与拐弯算计一时难以施展。\n- 角色原本的身份、立场、说话分寸与过往好恶仍然保留，只是哪怕心里原本心存防备或别有所图，临到开口动手时也会偏偏流露出反常的坦率与天真，并仍仅凭亲见亲闻行事。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
