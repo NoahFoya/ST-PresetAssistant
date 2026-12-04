@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_cot_role_immersion_story",
+  "name": "[主思考] 角色代入推演 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_main::\n- 简笔核对当前时间地点、玩家交代中已写定情节与待推演部分、关键现场变动状态（如站位、持物、接触、衣着与伤势），以及故事全员的行动主次与收束点。\n- 按人物姓名分段、依次代入当前在场主导角色的第一人称立场进行构思；每段标明人物姓名，不混用未标主语的“我”。\n- 仅凭各人亲眼所见、亲耳所闻与既有性格、关系和当下心境出发，在构思中依次理清：如何理解眼前事件与对方言行 → 此刻真正在意和想要什么 → 接下来打算如何回应或行动；未亲历或未被告知的隐情一律视为未知。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

@@ -2,7 +2,7 @@
   "identifier": "yd_cot_light",
   "name": "[主思考] 叙事推理-轻量 [单选]&角色扮演",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_main::\n- 核对当前时间地点、玩家输入中的已发生内容与待定尝试，以及制约本轮行动的关键变动状态。\n- 对照输入处理与代写边界明确 {{user}} 可写上限，依据各人知情范围与当下动机推演核心事件走向。\n- 结合已启用的叙事要求与篇幅确定本轮落笔重点与收束点；推演简明扼要，不展开次要推敲。\n}}",
+  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_main::\n- 核对当前时间地点、玩家输入中的已发生内容与待定尝试，以及制约本轮行动的关键变动状态。\n- 对照正文执行要求明确 {{user}} 可写上限，依据各人知情范围与当下动机推演核心事件走向。\n- 结合文风、节奏与篇幅确定本轮落笔重点与收束点；推演简明扼要，不展开次要推敲。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_add_sex_proactive",
+  "name": "[NSFW设定] 涩涩主动性加强 [多选]",
+  "role": "system",
+  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_sex_proactive::\n### 涩涩主动性加强\n- 在NSFW场景中，角色依各自原有性格分寸主动表达欲求、发起肢体接触、推动换势或调整地点与节奏。\n- 各人流露的主动方式贴合自身性格、矜持程度与当下关系主导权（坦率强势者直接引领动作与节拍，矜持含蓄者通过眼神勾引、轻拽衣摆、贴近耳语或顺势引导对方落手来推动进展），不写成同一种套路模板。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

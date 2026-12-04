@@ -1,10 +1,13 @@
 {
   "name": "st-preset-assistant",
-  "version": "1.5.0",
+  "version": "1.6.0",
+  "presetFile": "presets/ST-PresetAssistant_V1.6.0.json",
   "description": "ST-PresetAssistant (Starlight-PresetAssistant / 星光预设): SillyTavern Multi-Persona Interactive Fiction Preset & TavernHelper Control Suite",
   "scripts": {
     "build": "python scripts/sync_ui.py && python scripts/build_preset.py",
     "test": "python tests/verify.py",
+    "test:panel": "node tests/panel_unit.test.cjs",
+    "test:regex": "node tests/regex_rules.test.cjs",
     "verify": "python tests/verify.py",
     "docs": "python scripts/build_docs.py",
     "check-terms": "node scripts/check-terms.mjs",

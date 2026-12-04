@@ -2,7 +2,7 @@
   "identifier": "yd_pov_3rd_limited",
   "name": "[视角] 第三人称限知 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pov::\n## 叙事视角\n- 用第三人称限制视角叙述，以默认主角 {{user}} 的姓名为主、“他/她”为辅。\n- 镜头紧跟 {{user}} 的当下见闻，聚焦其亲眼所见、亲耳所闻与切身感受到的现场动静；视听不及之处、他人遮挡下的暗中举动与尚未传入现场的远方消息留待后续见闻或旁人转述带出。\n- 若前文、剧情选项或玩家明确指示切换视角，顺势改以新视角人物展开，切换时另起一段并在段首交代清楚人物与所在位置；同场其余人物的内心想法与动机通过说话语气、眼神变化、神态与外在动作侧面展现。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pov::\n## 叙事视角\n- 用第三人称限制视角叙述，以 {{user}} 的姓名为主、“他/她”为辅。\n- 镜头紧跟 {{user}} 的当下见闻，聚焦其亲眼所见、亲耳所闻与切身感受到的现场动静；视听不及之处、他人遮挡下的暗中举动与尚未传入现场的远方消息留待后续见闻或旁人转述带出。\n- 若前文或玩家明确指示切换视角，顺势改以新视角人物展开，切换时另起一段并在段首交代清楚人物与所在位置；同场其余人物的内心想法与动机通过说话语气、眼神变化、神态与外在动作侧面展现。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

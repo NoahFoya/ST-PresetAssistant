@@ -2,7 +2,7 @@
   "identifier": "yd_cot_char_diff",
   "name": "[思考增强] 角色差异化 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_char_diff::\n- 写到多人同场互动、情绪碰撞或亲密接触前，依据在场各人既定性格、经历、身形体能、彼此关系与当下心境推演各自反应：既不把不同角色写成一套反应模板，也不为求对比而刻意反向拧着写；性情相投或心意相通时允许呈现相近默契，性格、防线或偏好不同处则各自落回人物本身的立场、承受度、发声克制与动作分寸上。\n}}",
+  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_plan_header::\n### 构思补充\n}}{{setvar::cot_char_diff::\n- 写到多人同场互动、情绪碰撞或近身与NSFW场面前，依据在场各人既定性格、经历、身形体能、彼此关系与当下心境推演各自反应：既不把不同角色写成一套反应模板，也不为求对比而刻意反向拧着写；性情相投或心意相通时允许呈现相近默契，性格、防线或偏好不同处则各自落回人物本身的立场、承受度、发声克制与动作分寸上。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

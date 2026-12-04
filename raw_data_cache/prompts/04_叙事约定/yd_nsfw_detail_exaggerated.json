@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_detail_exaggerated",
   "name": "[NSFW增强] 夸张生理表现 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## 性描写规范\n}}{{setvar::nar_nsfw_detail_header::\n### 表现增强\n}}{{setvar::nar_nsfw_exaggerated::\n- 依据NSFW场景的刺激节点，对身体反应与生理表现做适度夸张强化（如明显绷紧的肌肉线条、不受控的战栗痉挛、强烈贴压变形感或浓郁湿热痕迹），用富有画面感的动作姿态与瞬间特写放大视觉冲击力与戏剧张力。\n- 将描写重心放在“反应如何呈现与视觉冲击效果”上，使生理表现自然融入场景互动，避免枯燥罗列身体部位或逐项报账生理现象。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_detail_header::\n### 表现增强\n}}{{setvar::nar_nsfw_exaggerated::\n- 依据NSFW场景的刺激节点，对身体反应与生理表现做适度夸张强化（如明显绷紧的肌肉线条、不受控的战栗痉挛、强烈贴压变形感或浓郁湿热痕迹），用富有画面感的动作姿态与瞬间特写放大视觉冲击力与戏剧张力。\n- 将描写重心放在“反应如何呈现与视觉冲击效果”上，使生理表现自然融入场景互动，避免枯燥罗列身体部位或逐项报账生理现象。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

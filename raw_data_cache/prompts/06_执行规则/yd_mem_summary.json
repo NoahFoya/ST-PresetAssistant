@@ -2,7 +2,7 @@
   "identifier": "yd_mem_summary",
   "name": "[记忆] 摘要 [多选]",
   "role": "system",
-  "content": "{{setvar::mem_header::\n## 记忆记录\n}}{{setvar::mem_summary::\n### 摘要小结\n- 在正文（及 `<notes>`，若已启用）结束之后、`<options>` 与 `</ToBeContinue>` 之前另起一行输出 `<summary>...</summary>`，用 2~4 句客观概括本轮双方实际落地的言行抉择、关键事件进展、时空转移、物品交接、新达成约定，以及人物态度与身体状态的明确变化。\n}}",
+  "content": "{{setvar::mem_header::\n## 记忆记录\n}}{{setvar::mem_summary::\n### 摘要小结\n- 在正文结束之后、`</ToBeContinue>` 之前另起一行输出 `<summary>...</summary>`，专注客观记录本轮实际发生了什么及直接结果。\n- 本轮发生时间推移或地点转换时在句中顺手写明新的时间与地点，确保远层正文与早期状态栏清理后仍能衔接时间线与场景位置；写清具体人名、物件、伤势部位、谈成的条件或结果，不写“气氛变得微妙”“关系更近一步”等空泛情绪概括。\n- 严格区分实际落地的行动结果、未遂或受阻尝试、角色口头说辞（含承诺、敷衍或谎言）与猜测，避免压缩后把谎言或未遂动作当成既成事实。\n- 按本轮实质信息量以 1~4 句客观直陈句记录；纯日常过渡无实质变动时 1~2 句简记即可，不强行凑句。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

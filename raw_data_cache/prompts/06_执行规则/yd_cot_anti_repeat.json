@@ -2,7 +2,7 @@
   "identifier": "yd_cot_anti_repeat",
   "name": "[思考增强] 防复读套话 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_anti_repeat::\n- 对照近几轮正文，先挑出已经写腻的情绪、用老了的习惯动作、身体反应及同类感官写法，本轮直接跳过或换路数写，不再换汤不换药地重述；仍需承接既有状态时，只写真正出了新变化的细节，其余从简带过。\n}}",
+  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_audit_header::\n### 落笔前复核\n}}{{setvar::cot_anti_repeat::\n- 对照近几轮正文，先挑出已经写腻的情绪、用老了的习惯动作、身体反应及同类感官写法，本轮直接跳过或换路数写，不再换汤不换药地重述；仍需承接既有状态时，只写真正出了新变化的细节，其余从简带过。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

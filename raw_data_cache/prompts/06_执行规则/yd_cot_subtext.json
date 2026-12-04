@@ -2,7 +2,7 @@
   "identifier": "yd_cot_subtext",
   "name": "[思考增强] 心理潜台词 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_subtext::\n- 若在场角色心里藏着事、有所顾忌、在试探或与他人想法暗暗相左，理清他心里真想什么和嘴上怎么应付；只在他性子本就如此或真被逼到份上时，才在言行间自然透出一处细微破绽，城府深厚或坦诚相待时不硬挤假破绽。\n}}",
+  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_plan_header::\n### 构思补充\n}}{{setvar::cot_subtext::\n- 若在场角色心里藏着事、有所顾忌、在试探或与他人想法暗暗相左，理清他心里真想什么和嘴上怎么应付；只在他性子本就如此或真被逼到份上时，才在言行间自然透出一处细微破绽，城府深厚或坦诚相待时不硬挤假破绽。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

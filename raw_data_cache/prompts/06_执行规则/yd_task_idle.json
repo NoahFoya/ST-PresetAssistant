@@ -2,7 +2,7 @@
   "identifier": "yd_task_idle",
   "name": "[核心任务] 空载模式 [单选]",
   "role": "user",
-  "content": "<core_task>\n本轮暂停故事续写及叙事与格式规范，以玩家（user）当前输入的核心指令为准执行。\n</core_task>",
+  "content": "<core_task>\n本轮暂停故事续写，以玩家（user）当前输入的核心指令为准执行。\n</core_task>",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

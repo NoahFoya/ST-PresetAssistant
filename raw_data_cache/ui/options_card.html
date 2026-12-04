@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <style>
   :root {
-    --SmartThemeBodyColor: #3b342c;
+    --SmartThemeBodyColor: #4a3e48;
     --SmartThemeEmColor: #b85d7e;
     --SmartThemeBorderColor: rgba(130, 82, 104, 0.22);
     --SmartThemeBlurTintColor: rgba(250, 246, 248, 0.94);
@@ -55,6 +55,7 @@
     align-items: center;
     gap: 7px;
     min-width: 0;
+    border-radius: 5px;
     cursor: pointer;
     user-select: none;
   }
@@ -170,8 +171,14 @@
     line-height: 1.56;
     cursor: pointer;
     transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-    outline: none;
     font-family: inherit;
+  }
+  .yd-opt-item:focus-visible,
+  .yd-mode-btn:focus-visible,
+  .yd-collapse-btn:focus-visible,
+  .yd-opt-title-wrap:focus-visible {
+    outline: 1.5px solid var(--SmartThemeEmColor);
+    outline-offset: 2px;
   }
   .yd-opt-item:hover {
     background: color-mix(in srgb, var(--SmartThemeEmColor) 9%, transparent);
@@ -258,7 +265,7 @@
     transform: translate(-50%, 0) scale(1);
     transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
   }
-  @media (max-width: 620px) {
+  @media (max-width: 600px) {
     .yd-opt-list {
       grid-template-columns: 1fr;
     }
@@ -289,7 +296,7 @@
 <body>
 <div class="yd-opt-card" id="yd-opt-card" data-yd-card="options">
   <div class="yd-opt-head">
-    <div class="yd-opt-title-wrap" id="yd-opt-title-wrap">
+    <div class="yd-opt-title-wrap" id="yd-opt-title-wrap" role="button" tabindex="0" aria-expanded="true">
       <span class="yd-opt-dot" aria-hidden="true"></span>
       <span class="yd-opt-title">选择</span>
       <span class="yd-opt-count" id="yd-opt-count"></span>
@@ -368,6 +375,7 @@
   const titleWrapEl = document.getElementById("yd-opt-title-wrap");
   const collapseBtn = document.getElementById("yd-collapse-btn");
 
+  let resizeRaf = 0;
   function notifyFrameResize() {
     try {
       if (window.frameElement && window.parent && window.parent !== window) {
@@ -377,13 +385,31 @@
       }
     } catch (e) {}
   }
+  function scheduleFrameResize() {
+    if (typeof requestAnimationFrame !== "function") {
+      notifyFrameResize();
+      return;
+    }
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(function () {
+      resizeRaf = 0;
+      notifyFrameResize();
+    });
+  }
 
+  let bodyThemeObs = null;
+  let rootThemeObs = null;
+  let cardResizeObs = null;
   syncHostTheme();
   try {
     const hostDoc = getHostDoc();
     if (hostDoc !== document && typeof MutationObserver !== "undefined" && hostDoc.body) {
-      new MutationObserver(syncHostTheme).observe(hostDoc.body, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
-      new MutationObserver(syncHostTheme).observe(hostDoc.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+      bodyThemeObs = new MutationObserver(syncHostTheme);
+      bodyThemeObs.observe(hostDoc.body, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+      if (hostDoc.documentElement) {
+        rootThemeObs = new MutationObserver(syncHostTheme);
+        rootThemeObs.observe(hostDoc.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+      }
     }
   } catch (e) {}
 
@@ -430,7 +456,9 @@
   function toggleOptCollapse() {
     if (!collapseBtn || !cardEl) return;
     const collapsed = cardEl.classList.toggle("is-collapsed");
-    collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+    const expanded = String(!collapsed);
+    collapseBtn.setAttribute("aria-expanded", expanded);
+    if (titleWrapEl) titleWrapEl.setAttribute("aria-expanded", expanded);
     notifyFrameResize();
   }
 
@@ -439,6 +467,12 @@
   }
   if (titleWrapEl && cardEl) {
     titleWrapEl.addEventListener("click", toggleOptCollapse);
+    titleWrapEl.addEventListener("keydown", function (ev) {
+      if (!ev || ev.repeat) return;
+      if (ev.key !== "Enter" && ev.key !== " " && ev.key !== "Spacebar") return;
+      ev.preventDefault();
+      toggleOptCollapse();
+    });
   }
 
   function htmlToPlainText(raw) {
@@ -561,7 +595,7 @@
           if (mode === "send" && !histBlocked) {
             const now = Date.now();
             if (now - lastSendAt < 800) {
-              showToast("⏳ 操作过快，请稍候再试");
+              showToast("操作过快，请稍候再试");
               return;
             }
             ta.value = "";
@@ -573,9 +607,9 @@
             if (sendReady) {
               lastSendAt = now;
               sendBtn.click();
-              showToast("🚀 已发送：" + fillText);
+              showToast("已发送：" + fillText);
             } else {
-              showToast("📝 发送按钮当前不可用，已清空并填入：" + fillText);
+              showToast("发送按钮当前不可用，已清空并填入：" + fillText);
             }
           } else {
             const existingDraft = String(ta.value || "").trim();
@@ -585,19 +619,19 @@
             ta.dispatchEvent(new Event("change", { bubbles: true }));
             ta.focus();
             if (histBlocked) {
-              showToast(appended ? ("📝 历史楼层不直接发送，已追加至输入框：" + fillText) : ("📝 历史楼层不直接发送，已填入输入框：" + fillText));
+              showToast(appended ? ("历史楼层不直接发送，已追加至输入框：" + fillText) : ("历史楼层不直接发送，已填入输入框：" + fillText));
             } else {
-              showToast(appended ? ("📝 已追加至输入框（保留原有草稿）：" + fillText) : ("📝 已填入输入框：" + fillText));
+              showToast(appended ? ("已追加至输入框（保留原有草稿）：" + fillText) : ("已填入输入框：" + fillText));
             }
           }
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(fillText).then(function () {
-            showToast("📋 已复制建议内容：" + fillText);
+            showToast("已复制建议内容：" + fillText);
           }).catch(function () {
-            showToast("⚠️ 未找到酒馆输入框，请长按复制文本");
+            showToast("未找到酒馆输入框，请长按复制文本");
           });
         } else {
-          showToast("⚠️ 未找到酒馆输入框，请手动复制文本");
+          showToast("未找到酒馆输入框，请手动复制文本");
         }
       });
 
@@ -609,8 +643,32 @@
   }
 
   if (typeof ResizeObserver !== "undefined" && (cardEl || document.body)) {
-    new ResizeObserver(notifyFrameResize).observe(cardEl || document.body);
+    cardResizeObs = new ResizeObserver(scheduleFrameResize);
+    cardResizeObs.observe(cardEl || document.body);
   }
+  function cleanupCard() {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    if (resizeRaf && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = 0;
+    }
+    if (bodyThemeObs) {
+      try { bodyThemeObs.disconnect(); } catch (e) {}
+      bodyThemeObs = null;
+    }
+    if (rootThemeObs) {
+      try { rootThemeObs.disconnect(); } catch (e) {}
+      rootThemeObs = null;
+    }
+    if (cardResizeObs) {
+      try { cardResizeObs.disconnect(); } catch (e) {}
+      cardResizeObs = null;
+    }
+  }
+  window.addEventListener("pagehide", cleanupCard);
   notifyFrameResize();
 })();
 </script>

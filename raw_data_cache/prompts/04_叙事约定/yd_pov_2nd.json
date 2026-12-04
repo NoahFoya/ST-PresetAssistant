@@ -2,7 +2,7 @@
   "identifier": "yd_pov_2nd",
   "name": "[视角] 第二人称 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pov::\n## 叙事视角\n- 用第二人称“你”指代默认主角 {{user}} 展开叙述，其余在场角色以姓名或“他/她”指代。\n- 镜头紧贴“你”这一刻的亲身见闻，聚焦“你”亲身察觉的现场来往与周围动静，视听不及之处与尚未传入现场的远方消息留待后续见闻或旁人转述带出；顺应前文、剧情选项或玩家明确指示切换视角时，改以新视角人物作“你”或明确改用其姓名展开，并在段首交代清楚人物与所在位置。\n- 同场其余人物的内心想法通过眼神、神态变化、手边举动、语气与台词细节侧面展现。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pov::\n## 叙事视角\n- 用第二人称“你”指代 {{user}} 展开叙述，其余在场角色以姓名或“他/她”指代。\n- 镜头紧贴“你”这一刻的亲身见闻，聚焦“你”亲身察觉的现场来往与周围动静，视听不及之处与尚未传入现场的远方消息留待后续见闻或旁人转述带出；顺应前文或玩家明确指示切换视角时，改以新视角人物作“你”或明确改用其姓名展开，并在段首交代清楚人物与所在位置。\n- 同场其余人物的内心想法通过眼神、神态变化、手边举动、语气与台词细节侧面展现。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
