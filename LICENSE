@@ -1,13 +1,22 @@
-DUAL LICENSING NOTICE
+CREATIVE COMMONS ATTRIBUTION-NONCOMMERCIAL-NODERIVATIVES 4.0 INTERNATIONAL (CC BY-NC-ND 4.0)
+AND SOURCE-AVAILABLE TERMS
 
-1. CODE, UI SCRIPTS, AND BUILD PIPELINE (GPL-3.0)
-All automation build scripts, verification scripts, and JavaScript control panel source code (scripts/, raw_data_cache/ui/floating_panel.js) in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0).
-https://www.gnu.org/licenses/gpl-3.0.html
+Copyright (c) 2026 NoahFoya
+Repository: https://github.com/NoahFoya/ST-PresetAssistant
+Email: noahfoya@gmail.com
+Discord: noahfoya
 
-2. PRESET PROMPTS, HTML TEMPLATES, AND COMPILED JSON ASSETS (CC BY-NC-SA 4.0)
-All SillyTavern prompt entries, text templates, UI card HTML/CSS templates, documentation, and compiled preset JSON assets in this repository are licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).
-https://creativecommons.org/licenses/by-nc-sa/4.0/
+ALL ASSETS IN THIS REPOSITORY — including source code, automation scripts, UI control panel, card templates, prompts, documentation, and compiled preset JSON files — are publicly available under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0):
+https://creativecommons.org/licenses/by-nc-nd/4.0/
 
-STRICT NON-COMMERCIAL NOTICE:
-Commercial use, selling, paid packaging, or monetizing any preset prompts, templates, or compiled JSON assets from this project is STRICTLY PROHIBITED.
-Any derivative works or redistributed versions must credit the original author: NoahFoya (https://github.com/NoahFoya/ST-PresetAssistant).
+PERMISSIONS:
+- Source code and compiled presets are publicly visible for personal, non-commercial use, study, and local configuration in SillyTavern.
+- Verbatim redistribution must include clear attribution to the original author (NoahFoya) and link back to https://github.com/NoahFoya/ST-PresetAssistant.
+
+PROHIBITIONS:
+- NO COMMERCIAL USE: Selling, paid packaging, paid distribution, paywalled hosting, or commercial monetization of any part of this project is STRICTLY PROHIBITED.
+- NO UNAUTHORIZED DERIVATIVES: Modifying, remixing, building upon, or redistributing modified/derivative versions of the code, scripts, UI, prompts, or presets without explicit prior authorization from NoahFoya is STRICTLY PROHIBITED.
+
+For authorization requests or inquiries, please contact:
+- Email: noahfoya@gmail.com
+- Discord: noahfoya
