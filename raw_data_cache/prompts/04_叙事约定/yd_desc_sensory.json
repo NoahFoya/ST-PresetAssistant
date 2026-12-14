@@ -2,7 +2,7 @@
   "identifier": "yd_desc_sensory",
   "name": "[描写增强] 感官细节 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_sensory::\n- 紧扣眼下碰触或压迫的实质焦点，只选最突出的那一处冷暖、触感、声响或阻力落出在场实感，以准胜多，不在同段内罗列多项五感清单。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_sensory::\n- 紧扣眼下感官最集中的接触或受力处，只选最突出的那一处冷暖、触感、声响或阻力写出在场实感，以准胜多，不在同段内罗列五感清单。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

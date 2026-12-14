@@ -1,8 +1,8 @@
 {
   "identifier": "yd_nsfw_detail_exaggerated",
-  "name": "[NSFW增强] 夸张生理表现 [多选]",
+  "name": "[NSFW增强] 夸张生理反应 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_detail_header::\n### 表现增强\n}}{{setvar::nar_nsfw_exaggerated::\n- 依据NSFW场景的刺激节点，对身体反应与生理表现做适度夸张强化（如明显绷紧的肌肉线条、不受控的战栗痉挛、强烈贴压变形感或浓郁湿热痕迹），用富有画面感的动作姿态与瞬间特写放大视觉冲击力与戏剧张力。\n- 将描写重心放在“反应如何呈现与视觉冲击效果”上，使生理表现自然融入场景互动，避免枯燥罗列身体部位或逐项报账生理现象。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_exaggerated::\n- 在NSFW场景的刺激节点上，适度放大身体反应与感官实感（如紧绷突起的肌理、压不住的发抖发软、顶压下皮肉的凹陷起伏与浓烈湿热），紧贴动作进退、神色变化与彼此喘息写透反应，不孤立罗列身体部位。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

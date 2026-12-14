@@ -2,7 +2,7 @@
   "identifier": "yd_pace_auto",
   "name": "[节奏] 张弛自然 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pace::\n## 剧情节奏\n- 按事件轻重、人物关系张力与心境变化安排叙事快慢与场面详略：出现新的局面转折、关键试探、重要抉择或情绪升温时充分展开，写清人物互动与现场张力；日常相处中的态度变化、试探拉扯与情绪积累同样构成实质推进，依其对人物关系、判断和现场局势的影响安排相应篇幅。\n- 常规赶路、简单准备、日常确认或处境与立场未发生实质变化时利落带过、及时收束，保持场面紧凑流畅。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pace::\n## 剧情节奏\n- 按眼下情节分量与人物动静自然调节快慢详略：无论是关系亲疏变化、人物判断与认知转变、关键线索显露或重解、行动方案与筹码策略变更、现场局势推进、情绪起伏拉扯，还是值得细品的日常相处与生活场面，皆属于有价值的剧情展开，依场景需要从容写细，不强套固定起承转合，也不把主线或关系大动当作唯一该细写的由头。\n- 若遇单纯赶路、等候、例行打点等确无新意图或看点的平淡过场，利落简笔带过、及时收束，保持整篇松紧得当。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -1,8 +1,8 @@
 {
   "identifier": "yd_desc_climax",
-  "name": "[描写增强] 关键瞬间特写 [多选]",
+  "name": "[描写增强] 关键特写 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_climax::\n- 仅当剧情冲突、情绪爆发或重要转折推至关键节点时，放慢镜头凝住这一拍：依人物自身性情与当下场景，抓出最有冲击力的一两处动作定格、神情或现场声光放大特写，常规过场保持正常节奏不滥用。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_climax::\n- 仅当剧情冲突、情绪爆发或重要转折推至关键节点时，放缓笔触浓墨细写这一刻：依人物自身性情与当下场景，挑出最有分量的动作细节、神情变化或现场声响光影重点写透，常规过场保持正常节奏不滥用。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

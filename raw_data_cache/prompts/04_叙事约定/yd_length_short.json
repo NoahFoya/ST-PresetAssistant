@@ -2,7 +2,7 @@
   "identifier": "yd_length_short",
   "name": "[篇幅] 较短 (400-800字) [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮故事正文篇幅锚定 400~800 字区间（始终服从当前控制权限、剧情边界与自然停笔节点），集中写实当下最核心的一组对话交锋、行动往来或情绪碰撞，不靠空洞环境或反复心理凑字。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮故事正文参考篇幅约 400~800 字，重在短促凝练：集中写透当下最核心的一组对话、动作往来或情绪对撞；字数仅为参考范围，详略仍服从当前控制边界与自然停笔节点，话头落定或到达自然收束处即收笔，绝不为凑字硬添闲笔或越界推进。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
