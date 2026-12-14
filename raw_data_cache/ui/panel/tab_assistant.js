@@ -1,12 +1,73 @@
-// Assistant tab controller: persona theme palette, pill position reset, remote update check, and defaults reset.
+// Assistant tab controller: modern grouped settings list for Appearance, Updates, About, Factory Reset, and Copyright Footer.
 function createAssistantTab(ctx) {
-  const { hd, state, pill } = ctx;
+  const { hd, body } = ctx;
 
-  const { showToast, renderSection, openConfirmModal } = ctx.ui;
+  const { ICON_SPECS, createStrokeIcon, showToast, renderSection, openConfirmModal, copyTextToClipboard } = ctx.ui;
 
-  const { isCleaned, applyRelativePosition, setProfileOpMode, readGlobalProfileStore, mutateGlobalProfileStore, mutatePreset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate } = ctx;
+  const { applyFactoryReset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate } = ctx;
 
   let assistantView = null;
+
+  function findSwatchName(items, hex) {
+    const clean = normalizeHex(hex);
+    if (!clean) return "";
+    const match = (items || []).find(function (sw) { return sw.hex === clean; });
+    return match ? match.name : "";
+  }
+
+  function formatColorValue(items, hex) {
+    const clean = normalizeHex(hex) || "";
+    const name = findSwatchName(items, clean);
+    return name ? (name + " · " + clean) : ("自定义 · " + clean);
+  }
+
+  function resolveCompactUpdateDesc(btnState, baseVerLabel) {
+    const baseTag = formatVerTag(baseVerLabel || PRESET_VERSION);
+    if (!btnState) return "";
+    if (btnState.phase === "latest") return "已是最新版本";
+    if (btnState.phase === "checking") return "正在连接更新源...";
+    if (btnState.phase === "downloading") return "正在获取新版预设...";
+    if (btnState.phase === "update") {
+      const txt = String(btnState.statusText || "");
+      const prefix = "当前版本：" + baseTag + " · ";
+      return txt.indexOf(prefix) === 0 ? txt.slice(prefix.length) : txt;
+    }
+    if (btnState.phase === "error") return "暂未连接更新源，可点击右侧重新检查";
+    return "可点击右侧检查是否有新版本";
+  }
+
+  function syncCardAppearanceControls(view, resolved) {
+    if (!view || !resolved) return;
+    const cfg = resolved.config || loadCardTheme();
+    const isPresetBg = CARD_BG_SWATCHES.some(function (sw) { return sw.hex === cfg.bgHex; });
+    Object.keys(view.cardBgSwatches).forEach(function (hex) {
+      const dot = view.cardBgSwatches[hex];
+      if (dot) dot.classList.toggle("is-active", cfg.bgHex === hex);
+    });
+    view.cardBgCustomWrap.classList.toggle("is-active", !isPresetBg);
+    if (view.cardBgInput.value !== cfg.bgHex) {
+      view.cardBgInput.value = cfg.bgHex;
+    }
+    if (view.cardBgValueEl) {
+      view.cardBgValueEl.textContent = formatColorValue(CARD_BG_SWATCHES, cfg.bgHex);
+    }
+
+    const syncOn = Boolean(cfg.syncAccent);
+    view.cardSyncSwitch.classList.toggle("is-checked", syncOn);
+    view.cardSyncSwitch.setAttribute("aria-checked", String(syncOn));
+    view.cardAccentRow.style.display = syncOn ? "none" : "";
+    if (!syncOn) {
+      const isPresetAccent = COLOR_SWATCHES.some(function (sw) { return sw.hex === cfg.customAccentHex; });
+      Object.keys(view.cardAccentSwatches).forEach(function (hex) {
+        const dot = view.cardAccentSwatches[hex];
+        if (dot) dot.classList.toggle("is-active", cfg.customAccentHex === hex);
+      });
+      view.cardAccentCustomWrap.classList.toggle("is-active", !isPresetAccent);
+      if (view.cardAccentInput.value !== cfg.customAccentHex) {
+        view.cardAccentInput.value = cfg.customAccentHex;
+      }
+    }
+  }
 
   function syncAssistantUpdateControls(view, baseVerLabel) {
     if (!view) return;
@@ -16,8 +77,21 @@ function createAssistantTab(ctx) {
       isDownloadingUpdate: upd.isDownloadingUpdate,
       baseVerLabel: baseVerLabel,
     });
-    view.statusEl.textContent = btnState.statusText;
-    view.autoBtn.classList.toggle("is-active", isAutoUpdateEnabled());
+    const baseTag = formatVerTag(baseVerLabel || PRESET_VERSION);
+    if (view.verTitleEl) {
+      view.verTitleEl.textContent = "当前版本 " + baseTag;
+    }
+    if (view.verBadgeEl) {
+      const hasNew = btnState.phase === "update";
+      view.verBadgeEl.style.display = hasNew ? "" : "none";
+      if (hasNew) {
+        view.verBadgeEl.textContent = formatVerTag(upd.updateCheckResult && upd.updateCheckResult.remoteVersion) + " 可用";
+      }
+    }
+    view.statusEl.textContent = resolveCompactUpdateDesc(btnState, baseVerLabel);
+    const autoOn = isAutoUpdateEnabled();
+    view.autoSwitch.classList.toggle("is-checked", autoOn);
+    view.autoSwitch.setAttribute("aria-checked", String(autoOn));
     if (view.updateActionBtn) {
       view.updateActionBtn.textContent = btnState.label;
       view.updateActionBtn.disabled = btnState.disabled;
@@ -27,110 +101,264 @@ function createAssistantTab(ctx) {
     }
   }
 
-  function createAssistantView() {
-    const view = {
-      state: { activePersona: null, theme: null, mergedThemes: null, baseVerLabel: "", store: null },
-      swatches: {},
-    };
-
-    function saveAndApplyColor(chosenHex) {
-      const st = view.state;
-      if (!st.activePersona) return;
-      const nextThemes = Object.assign({}, st.mergedThemes);
-      nextThemes[st.activePersona.key] = chosenHex;
-      saveLocalThemes(nextThemes);
-      mutatePreset(function (p) {
-        writePresetThemeBinding(p, st.activePersona.key, chosenHex);
+  function createSwatchRow(items, onPickHex, pickerTitle) {
+    const swatchesWrap = hd.createElement("div");
+    swatchesWrap.className = "yd-swatches";
+    const swatches = {};
+    items.forEach(function (sw) {
+      const dotBtn = hd.createElement("button");
+      dotBtn.type = "button";
+      dotBtn.className = "yd-swatch";
+      dotBtn.style.background = sw.hex;
+      dotBtn.title = sw.name + " (" + sw.hex + ")";
+      dotBtn.setAttribute("aria-label", sw.name);
+      dotBtn.addEventListener("click", function () {
+        onPickHex(sw.hex);
       });
+      swatchesWrap.appendChild(dotBtn);
+      swatches[sw.hex] = dotBtn;
+    });
+
+    const customWrap = hd.createElement("label");
+    customWrap.className = "yd-color-wrap";
+    customWrap.title = pickerTitle || "自定义颜色";
+    const colorInput = hd.createElement("input");
+    colorInput.type = "color";
+    colorInput.className = "yd-color-input";
+    colorInput.addEventListener("change", function () {
+      const chosen = normalizeHex(colorInput.value);
+      if (chosen) onPickHex(chosen);
+    });
+    customWrap.appendChild(colorInput);
+    swatchesWrap.appendChild(customWrap);
+
+    return { wrap: swatchesWrap, swatches: swatches, customWrap: customWrap, colorInput: colorInput };
+  }
+
+  function createKeyValueRow(opts) {
+    const isLink = Boolean(opts.href);
+    const rowEl = hd.createElement(isLink ? "a" : "button");
+    rowEl.className = "yd-pref-item";
+    if (isLink) {
+      rowEl.href = opts.href;
+      rowEl.target = "_blank";
+      rowEl.rel = "noopener noreferrer";
+    } else {
+      rowEl.type = "button";
+    }
+    if (opts.action) {
+      rowEl.setAttribute("data-yd-action", opts.action);
+    }
+    if (opts.title) {
+      rowEl.title = opts.title;
     }
 
-    renderSection("主题配色", function (wrap) {
-      COLOR_SWATCHES.forEach(function (sw) {
-        const dotBtn = hd.createElement("button");
-        dotBtn.type = "button";
-        dotBtn.className = "yd-swatch";
-        dotBtn.style.background = sw.hex;
-        dotBtn.title = sw.name;
-        dotBtn.setAttribute("data-yd-swatch", sw.hex);
-        dotBtn.addEventListener("click", function () {
-          saveAndApplyColor(sw.hex);
-        });
-        wrap.appendChild(dotBtn);
-        view.swatches[sw.hex] = dotBtn;
+    const leftLbl = hd.createElement("span");
+    leftLbl.className = "yd-pref-item-label";
+    leftLbl.textContent = opts.label;
+
+    const rightBox = hd.createElement("span");
+    rightBox.className = "yd-pref-item-right";
+    if (opts.value) {
+      const valEl = hd.createElement("span");
+      valEl.className = "yd-pref-item-val";
+      valEl.textContent = opts.value;
+      rightBox.appendChild(valEl);
+    }
+
+    const iconWrap = hd.createElement("span");
+    iconWrap.className = "yd-pref-item-icon";
+    const baseSpec = opts.iconSpec || ICON_SPECS.externalLink;
+    iconWrap.appendChild(createStrokeIcon(baseSpec));
+    rightBox.appendChild(iconWrap);
+
+    rowEl.appendChild(leftLbl);
+    rowEl.appendChild(rightBox);
+    return { el: rowEl, iconWrap: iconWrap, baseSpec: baseSpec };
+  }
+
+  function createAssistantView() {
+    const view = {
+      swatches: {},
+      cardBgSwatches: {},
+      cardAccentSwatches: {},
+      copyTimers: [],
+      extraNodes: [],
+    };
+
+    function clearCopyTimers() {
+      view.copyTimers.forEach(function (t) { clearTimeout(t); });
+      view.copyTimers = [];
+    }
+
+    function updateCardTheme(patch) {
+      const nextCfg = normalizeCardThemeConfig(Object.assign({}, loadCardTheme(), patch || {}));
+      saveCardTheme(nextCfg);
+      refreshCardTheme();
+    }
+
+    function saveAndApplyPanelColor(chosenHex) {
+      savePanelAccent(chosenHex);
+      renderFromPreset({ preserveScroll: true, reposition: false });
+    }
+
+    function setRowIcon(rowObj, spec) {
+      if (!rowObj || !rowObj.iconWrap) return;
+      rowObj.iconWrap.innerHTML = "";
+      rowObj.iconWrap.appendChild(createStrokeIcon(spec));
+    }
+
+    async function handleCopyRow(rowObj, text, label) {
+      const copied = await copyTextToClipboard(text);
+      showToast(copied ? ("已复制" + label + "：" + text) : (label + "：" + text));
+      if (copied && rowObj && rowObj.el) {
+        rowObj.el.classList.add("is-copied");
+        setRowIcon(rowObj, ICON_SPECS.check);
+        const timer = setTimeout(function () {
+          rowObj.el.classList.remove("is-copied");
+          setRowIcon(rowObj, rowObj.baseSpec);
+        }, 1400);
+        view.copyTimers.push(timer);
+      }
+    }
+
+    // 1. 外观（精简层级：面板主题色 / 卡片底色 / 卡片强调色跟随）
+    renderSection("外观", function (list) {
+      const panelRow = hd.createElement("div");
+      panelRow.className = "yd-pref-row";
+      panelRow.setAttribute("data-yd-theme-scope", "panel");
+      const panelHead = hd.createElement("div");
+      panelHead.className = "yd-pref-row-head";
+      const panelTitle = hd.createElement("span");
+      panelTitle.className = "yd-pref-title";
+      panelTitle.textContent = "面板主题色";
+      const panelHexEl = hd.createElement("span");
+      panelHexEl.className = "yd-pref-value";
+      panelHexEl.setAttribute("data-yd-panel-hex", "true");
+      panelHead.appendChild(panelTitle);
+      panelHead.appendChild(panelHexEl);
+      const panelPalette = createSwatchRow(COLOR_SWATCHES, saveAndApplyPanelColor, "自定义悬浮面板配色");
+      Object.keys(panelPalette.swatches).forEach(function (hex) {
+        panelPalette.swatches[hex].setAttribute("data-yd-swatch", hex);
       });
+      panelPalette.colorInput.setAttribute("data-yd-panel-accent-picker", "true");
+      panelPalette.colorInput.setAttribute("aria-label", "自定义悬浮面板配色");
+      panelRow.appendChild(panelHead);
+      panelRow.appendChild(panelPalette.wrap);
+      list.appendChild(panelRow);
 
-      const customWrap = hd.createElement("label");
-      customWrap.className = "yd-color-wrap";
-      customWrap.title = "自定义颜色";
-      const colorInput = hd.createElement("input");
-      colorInput.type = "color";
-      colorInput.className = "yd-color-input";
-      colorInput.addEventListener("change", function () {
-        const chosen = normalizeHex(colorInput.value);
-        if (chosen) saveAndApplyColor(chosen);
+      const bgRow = hd.createElement("div");
+      bgRow.className = "yd-pref-row";
+      bgRow.setAttribute("data-yd-theme-scope", "regex-card");
+      const bgHead = hd.createElement("div");
+      bgHead.className = "yd-pref-row-head";
+      const bgTitle = hd.createElement("span");
+      bgTitle.className = "yd-pref-title";
+      bgTitle.textContent = "消息卡片底色";
+      const bgValEl = hd.createElement("span");
+      bgValEl.className = "yd-pref-value";
+      bgValEl.setAttribute("data-yd-card-bg-label", "true");
+      bgHead.appendChild(bgTitle);
+      bgHead.appendChild(bgValEl);
+
+      const bgPalette = createSwatchRow(CARD_BG_SWATCHES, function (hex) {
+        updateCardTheme({ bgHex: hex });
+      }, "自定义消息卡片底色");
+      Object.keys(bgPalette.swatches).forEach(function (hex) {
+        bgPalette.swatches[hex].setAttribute("data-yd-card-bg", hex);
       });
-      customWrap.appendChild(colorInput);
-      wrap.appendChild(customWrap);
-      view.customWrap = customWrap;
-      view.colorInput = colorInput;
-    }, "yd-swatches");
+      bgPalette.colorInput.setAttribute("data-yd-card-bg-picker", "true");
+      bgPalette.colorInput.setAttribute("aria-label", "自定义消息卡片底色");
 
-    renderSection("悬浮球位置", function (wrap) {
-      const row = hd.createElement("div");
-      row.className = "yd-card-row";
-      const coord = hd.createElement("span");
-      coord.className = "yd-muted";
-      const resetBtn = hd.createElement("button");
-      resetBtn.type = "button";
-      resetBtn.className = "yd-chip";
-      resetBtn.setAttribute("data-yd-action", "reset-pill-pos");
-      resetBtn.textContent = "重置默认位置";
-      resetBtn.addEventListener("click", function () {
-        state.xRatio = 0.92;
-        state.yRatio = 0.24;
-        savePanelState(state);
-        applyRelativePosition();
-        renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast("已恢复默认悬浮球位置");
+      bgRow.appendChild(bgHead);
+      bgRow.appendChild(bgPalette.wrap);
+      list.appendChild(bgRow);
+
+      const syncRow = hd.createElement("div");
+      syncRow.className = "yd-pref-row";
+      const syncInline = hd.createElement("div");
+      syncInline.className = "yd-pref-row-inline";
+      const syncMeta = hd.createElement("div");
+      syncMeta.className = "yd-pref-meta";
+      const syncTitle = hd.createElement("span");
+      syncTitle.className = "yd-pref-title";
+      syncTitle.textContent = "卡片强调色";
+      const syncDesc = hd.createElement("span");
+      syncDesc.className = "yd-pref-desc";
+      syncDesc.textContent = "跟随悬浮面板主题色";
+      syncMeta.appendChild(syncTitle);
+      syncMeta.appendChild(syncDesc);
+
+      const syncSwitch = hd.createElement("button");
+      syncSwitch.type = "button";
+      syncSwitch.className = "yd-switch";
+      syncSwitch.setAttribute("role", "switch");
+      syncSwitch.setAttribute("aria-label", "强调色同步悬浮面板");
+      syncSwitch.setAttribute("data-yd-action", "toggle-card-sync-accent");
+      const syncThumb = hd.createElement("span");
+      syncThumb.className = "yd-switch-thumb";
+      syncSwitch.appendChild(syncThumb);
+      syncSwitch.addEventListener("click", function () {
+        const cur = loadCardTheme();
+        updateCardTheme({ syncAccent: !cur.syncAccent });
       });
-      row.appendChild(coord);
-      row.appendChild(resetBtn);
-      wrap.appendChild(row);
-      view.coordEl = coord;
-    }, "yd-sec-stack");
+      syncInline.appendChild(syncMeta);
+      syncInline.appendChild(syncSwitch);
+      syncRow.appendChild(syncInline);
 
-    renderSection("版本与更新", function (wrap) {
-      const row = hd.createElement("div");
-      row.className = "yd-card-row";
-      const statusEl = hd.createElement("div");
-      statusEl.className = "yd-muted";
-
-      const link = hd.createElement("a");
-      link.className = "yd-link-btn";
-      link.href = GITHUB_CHANGELOG_URL;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "更新日志";
-      link.title = "前往 GitHub 查看更新日志与手动下载";
-
-      row.appendChild(statusEl);
-      row.appendChild(link);
-      wrap.appendChild(row);
-
-      const ctrlRow = hd.createElement("div");
-      ctrlRow.className = "yd-chips";
-      const autoBtn = hd.createElement("button");
-      autoBtn.type = "button";
-      autoBtn.className = "yd-chip";
-      autoBtn.setAttribute("data-yd-action", "toggle-auto-update");
-      autoBtn.textContent = "启动时自动检查更新";
-      autoBtn.title = "关闭后不再主动请求 GitHub/CDN，仅通过右侧按钮手动检查";
-      autoBtn.addEventListener("click", function () {
-        const next = !isAutoUpdateEnabled();
-        setAutoUpdateEnabled(next);
-        renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast(next ? "已开启启动时自动检查更新" : "已关闭自动检查更新");
+      const accentPalette = createSwatchRow(COLOR_SWATCHES, function (hex) {
+        updateCardTheme({ syncAccent: false, customAccentHex: hex });
+      }, "自定义卡片强调色");
+      accentPalette.wrap.classList.add("yd-pref-subrow");
+      accentPalette.wrap.setAttribute("data-yd-card-accent-row", "true");
+      accentPalette.wrap.style.display = "none";
+      Object.keys(accentPalette.swatches).forEach(function (hex) {
+        accentPalette.swatches[hex].setAttribute("data-yd-card-swatch", hex);
       });
+      accentPalette.colorInput.setAttribute("data-yd-card-accent-picker", "true");
+      accentPalette.colorInput.setAttribute("aria-label", "自定义卡片强调色");
+      syncRow.appendChild(accentPalette.wrap);
+      list.appendChild(syncRow);
+
+      view.swatches = panelPalette.swatches;
+      view.customWrap = panelPalette.customWrap;
+      view.colorInput = panelPalette.colorInput;
+      view.panelHexEl = panelHexEl;
+      view.cardBgSwatches = bgPalette.swatches;
+      view.cardBgCustomWrap = bgPalette.customWrap;
+      view.cardBgInput = bgPalette.colorInput;
+      view.cardBgValueEl = bgValEl;
+      view.cardSyncSwitch = syncSwitch;
+      view.cardAccentRow = accentPalette.wrap;
+      view.cardAccentSwatches = accentPalette.swatches;
+      view.cardAccentCustomWrap = accentPalette.customWrap;
+      view.cardAccentInput = accentPalette.colorInput;
+    }, "yd-pref-list");
+
+    // 2. 更新（版本状态与检查 / 自动检查开关 / 更新日志）
+    renderSection("更新", function (list) {
+      const verRow = hd.createElement("div");
+      verRow.className = "yd-pref-row";
+      const verInline = hd.createElement("div");
+      verInline.className = "yd-pref-row-inline";
+      const verMeta = hd.createElement("div");
+      verMeta.className = "yd-pref-meta";
+      const verTop = hd.createElement("div");
+      verTop.className = "yd-pref-row-head";
+      const verTitleEl = hd.createElement("span");
+      verTitleEl.className = "yd-pref-title";
+      verTitleEl.textContent = "当前版本 v" + PRESET_VERSION;
+      const verBadgeEl = hd.createElement("span");
+      verBadgeEl.className = "yd-pref-badge is-update";
+      verBadgeEl.style.display = "none";
+      verTop.appendChild(verTitleEl);
+      verTop.appendChild(verBadgeEl);
+
+      const statusEl = hd.createElement("span");
+      statusEl.className = "yd-pref-desc";
+      statusEl.setAttribute("data-yd-update-status", "true");
+      verMeta.appendChild(verTop);
+      verMeta.appendChild(statusEl);
 
       const updateActionBtn = hd.createElement("button");
       updateActionBtn.type = "button";
@@ -153,72 +381,159 @@ function createAssistantTab(ctx) {
         }
       });
 
-      ctrlRow.appendChild(autoBtn);
-      ctrlRow.appendChild(updateActionBtn);
-      wrap.appendChild(ctrlRow);
+      verInline.appendChild(verMeta);
+      verInline.appendChild(updateActionBtn);
+      verRow.appendChild(verInline);
+      list.appendChild(verRow);
+
+      const autoRow = hd.createElement("div");
+      autoRow.className = "yd-pref-row";
+      const autoInline = hd.createElement("div");
+      autoInline.className = "yd-pref-row-inline";
+      const autoMeta = hd.createElement("div");
+      autoMeta.className = "yd-pref-meta";
+      const autoTitle = hd.createElement("span");
+      autoTitle.className = "yd-pref-title";
+      autoTitle.textContent = "启动时自动检查";
+      const autoDesc = hd.createElement("span");
+      autoDesc.className = "yd-pref-desc";
+      autoDesc.textContent = "开启后进入面板时自动连接更新源";
+      autoMeta.appendChild(autoTitle);
+      autoMeta.appendChild(autoDesc);
+
+      const autoSwitch = hd.createElement("button");
+      autoSwitch.type = "button";
+      autoSwitch.className = "yd-switch";
+      autoSwitch.setAttribute("role", "switch");
+      autoSwitch.setAttribute("aria-label", "启动时自动检查更新");
+      autoSwitch.setAttribute("data-yd-action", "toggle-auto-update");
+      autoSwitch.title = "关闭后不再主动请求 GitHub/CDN，仅通过手动按钮检查";
+      const autoThumb = hd.createElement("span");
+      autoThumb.className = "yd-switch-thumb";
+      autoSwitch.appendChild(autoThumb);
+      autoSwitch.addEventListener("click", function () {
+        const next = !isAutoUpdateEnabled();
+        setAutoUpdateEnabled(next);
+        renderFromPreset({ preserveScroll: true, reposition: false });
+        showToast(next ? "已开启启动时自动检查更新" : "已关闭自动检查更新");
+      });
+      autoInline.appendChild(autoMeta);
+      autoInline.appendChild(autoSwitch);
+      autoRow.appendChild(autoInline);
+      list.appendChild(autoRow);
+
+      const changelogRow = createKeyValueRow({
+        label: "更新日志",
+        value: "查看版本记录",
+        href: GITHUB_CHANGELOG_URL,
+        action: "open-changelog",
+        title: "前往 GitHub 查看更新日志与手动下载",
+        iconSpec: ICON_SPECS.externalLink,
+      });
+      list.appendChild(changelogRow.el);
+
+      view.verTitleEl = verTitleEl;
+      view.verBadgeEl = verBadgeEl;
       view.statusEl = statusEl;
-      view.autoBtn = autoBtn;
+      view.autoSwitch = autoSwitch;
       view.updateActionBtn = updateActionBtn;
-    }, "yd-sec-stack");
+    }, "yd-pref-list");
 
-    renderSection("默认设置", function (wrap) {
-      const row = hd.createElement("div");
-      row.className = "yd-card-row";
-      const desc = hd.createElement("span");
-      desc.className = "yd-muted";
-
-      const resetProfilesBtn = hd.createElement("button");
-      resetProfilesBtn.type = "button";
-      resetProfilesBtn.className = "yd-chip";
-      resetProfilesBtn.setAttribute("data-yd-action", "reset-default-profiles");
-      resetProfilesBtn.textContent = "恢复默认方案";
-      resetProfilesBtn.title = "将酒馆全局存储中的模型方案列表重置为出厂默认 " + PARAM_PROFILES.length + " 套";
-      resetProfilesBtn.addEventListener("click", function () {
-        const store = view.state.store;
-        if (!store || !store.ok) {
-          showToast((store && store.error) || "方案存储未就绪", true);
-          return;
-        }
-        openConfirmModal({
-          title: "恢复默认模型方案",
-          message: "确认将酒馆存储中的模型方案重置为出厂默认 " + PARAM_PROFILES.length + " 套？该操作会清除个人新增、重命名或修改过的方案（不影响当前已选的参数数值）。",
-          confirmLabel: "确认恢复",
-          cancelLabel: "取消",
-          danger: true,
-          onConfirm: async function () {
-            await mutateGlobalProfileStore(function () {
-              return { profiles: getDefaultParamProfiles(), activeId: "" };
-            });
-            setProfileOpMode("none");
-            if (isCleaned()) return;
-            await renderFromPreset({ preserveScroll: true, reposition: false });
-            showToast("已恢复默认 " + PARAM_PROFILES.length + " 套模型方案");
-          },
-        });
+    // 3. 关于（开源仓库 / 邮箱 / Discord 全宽键值列表行）
+    renderSection("关于", function (list) {
+      const repoRow = createKeyValueRow({
+        label: "开源仓库",
+        value: GITHUB_REPO,
+        href: GITHUB_REPO_URL,
+        action: "open-git-repo",
+        title: "打开 GitHub 项目仓库主页",
+        iconSpec: ICON_SPECS.externalLink,
       });
 
-      row.appendChild(desc);
-      row.appendChild(resetProfilesBtn);
-      wrap.appendChild(row);
-      view.defaultDescEl = desc;
-    }, "yd-sec-stack");
+      const emailRow = createKeyValueRow({
+        label: "联系邮箱",
+        value: CONTACT_EMAIL,
+        action: "copy-email",
+        title: "点击复制联系邮箱 " + CONTACT_EMAIL,
+        iconSpec: ICON_SPECS.copy,
+      });
+      emailRow.el.addEventListener("click", function () {
+        handleCopyRow(emailRow, CONTACT_EMAIL, "联系邮箱");
+      });
 
+      const discordRow = createKeyValueRow({
+        label: "Discord",
+        value: CONTACT_DISCORD,
+        action: "copy-discord",
+        title: "点击复制 Discord 账号 " + CONTACT_DISCORD,
+        iconSpec: ICON_SPECS.copy,
+      });
+      discordRow.el.addEventListener("click", function () {
+        handleCopyRow(discordRow, CONTACT_DISCORD, "Discord");
+      });
+
+      list.appendChild(repoRow.el);
+      list.appendChild(emailRow.el);
+      list.appendChild(discordRow.el);
+    }, "yd-pref-list");
+
+    // 4. 独立轻量化恢复出厂行 + 无框居中版权落款
+    const dangerCard = hd.createElement("div");
+    dangerCard.className = "yd-pref-danger-card";
+    const dangerMeta = hd.createElement("div");
+    dangerMeta.className = "yd-pref-meta";
+    const dangerTitle = hd.createElement("span");
+    dangerTitle.className = "yd-pref-title";
+    dangerTitle.textContent = "恢复出厂默认";
+    const dangerDesc = hd.createElement("span");
+    dangerDesc.className = "yd-pref-desc";
+    dangerDesc.textContent = "还原预设开关、参数、内置正则与外观（保留自建条目）";
+    dangerMeta.appendChild(dangerTitle);
+    dangerMeta.appendChild(dangerDesc);
+
+    const factoryResetBtn = hd.createElement("button");
+    factoryResetBtn.type = "button";
+    factoryResetBtn.className = "yd-btn-danger";
+    factoryResetBtn.setAttribute("data-yd-action", "factory-reset");
+    factoryResetBtn.textContent = "重置";
+    factoryResetBtn.title = "一键还原预设开关、模型参数、内置正则、全局方案、悬浮位置与外观偏好（保留自建条目）";
+    factoryResetBtn.addEventListener("click", function () {
+      openConfirmModal({
+        title: "恢复出厂默认",
+        message: "确认将功能开关、模型参数、内置正则（含禁词）、全局方案列表与面板/卡片外观全部恢复为出厂默认？你自建的第三方正则与自定义提示词条目会予以保留。",
+        confirmLabel: "确认重置",
+        cancelLabel: "取消",
+        danger: true,
+        onConfirm: async function () {
+          await applyFactoryReset();
+        },
+      });
+    });
+    dangerCard.appendChild(dangerMeta);
+    dangerCard.appendChild(factoryResetBtn);
+    body.appendChild(dangerCard);
+
+    const legalFooter = hd.createElement("div");
+    legalFooter.className = "yd-pref-footer";
+    legalFooter.setAttribute("data-yd-legal-notice", "true");
+    const legalHead = hd.createElement("strong");
+    legalHead.textContent = LICENSE_NAME + " · Copyright © NoahFoya";
+    const legalDesc = hd.createElement("span");
+    legalDesc.textContent = "源码公开仅供个人免费使用与学习，严禁商业用途及未授权二次创作、修改或倒卖。";
+    legalFooter.appendChild(legalHead);
+    legalFooter.appendChild(legalDesc);
+    body.appendChild(legalFooter);
+
+    view.clearCopyTimers = clearCopyTimers;
+    view.extraNodes.push(dangerCard, legalFooter);
     return view;
   }
 
-  function renderAssistantTab(activePersona, theme, mergedThemes, baseVerLabel) {
+  function renderAssistantTab(theme, baseVerLabel, cardResolved) {
     if (!assistantView) {
       assistantView = createAssistantView();
     }
     const view = assistantView;
-    const store = readGlobalProfileStore();
-    view.state = {
-      activePersona: activePersona,
-      theme: theme,
-      mergedThemes: mergedThemes,
-      baseVerLabel: baseVerLabel,
-      store: store,
-    };
 
     const isPresetColor = COLOR_SWATCHES.some(function (sw) { return sw.hex === theme.accent; });
     COLOR_SWATCHES.forEach(function (sw) {
@@ -229,20 +544,27 @@ function createAssistantTab(ctx) {
     if (view.colorInput.value !== theme.accent) {
       view.colorInput.value = theme.accent;
     }
+    if (view.panelHexEl) {
+      view.panelHexEl.textContent = formatColorValue(COLOR_SWATCHES, theme.accent);
+    }
 
-    view.coordEl.textContent = formatPillPosition(state.xRatio, state.yRatio);
     syncAssistantUpdateControls(view, baseVerLabel);
-
-    view.defaultDescEl.textContent = store.ok
-      ? ("酒馆存储中共有 " + store.profiles.length + " 套模型方案")
-      : store.error;
+    syncCardAppearanceControls(view, cardResolved || resolveCardThemeTokens(loadCardTheme(), theme.accent));
   }
 
   return {
     renderAssistantTab: renderAssistantTab,
+    syncCardAppearance: function (resolved) {
+      syncCardAppearanceControls(assistantView, resolved);
+    },
     syncUpdateControls: function (baseVerLabel) {
       syncAssistantUpdateControls(assistantView, baseVerLabel);
     },
-    resetView: function () { assistantView = null; },
+    resetView: function () {
+      if (assistantView && typeof assistantView.clearCopyTimers === "function") {
+        assistantView.clearCopyTimers();
+      }
+      assistantView = null;
+    },
   };
 }

@@ -108,7 +108,10 @@ function createPresetTab(ctx) {
       const isCatCollapsed = Boolean(state.collapsedSections && state.collapsedSections[catSecKey]);
       catRec.el.classList.toggle("is-collapsed", isCatCollapsed);
       catRec.headEl.setAttribute("aria-expanded", String(!isCatCollapsed));
-      catRec.headEl.title = "点击展开或收起「" + cat.title + "」";
+      catRec.headEl.setAttribute("aria-label", "展开或收起「" + cat.title + "」");
+      if (catRec.headEl.title) {
+        catRec.headEl.removeAttribute("title");
+      }
       if (catRec.titleEl.textContent !== cat.title) {
         catRec.titleEl.textContent = cat.title;
       }

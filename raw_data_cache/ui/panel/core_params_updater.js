@@ -262,7 +262,7 @@ function resolveUpdateButtonState(updateResult, opts) {
     return {
       phase: "latest",
       action: "check",
-      label: "已是最新",
+      label: "重新检查",
       disabled: false,
       highlighted: false,
       title: "点击重新检查更新",
@@ -386,20 +386,6 @@ function extractProfileSettings(rawSettings) {
   return out;
 }
 
-function normalizeParamProfileRecord(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const label = String(raw.label || "").trim().slice(0, MAX_PARAM_PROFILE_NAME_LEN);
-  const id = String(raw.id || "").trim();
-  if (!label || !id) return null;
-  const settings = extractProfileSettings(raw.settings);
-  return {
-    id: id,
-    label: label,
-    badge: settings.reasoning_effort,
-    settings: settings,
-  };
-}
-
 function getDefaultParamProfiles() {
   return PARAM_PROFILES.map(function (p) {
     return {
@@ -409,24 +395,6 @@ function getDefaultParamProfiles() {
       settings: extractProfileSettings(p.settings),
     };
   });
-}
-
-function normalizeParamProfilesList(list) {
-  if (!Array.isArray(list)) return [];
-  const seenIds = {};
-  const out = [];
-  for (let i = 0; i < list.length; i++) {
-    const norm = normalizeParamProfileRecord(list[i]);
-    if (!norm || seenIds[norm.id]) continue;
-    seenIds[norm.id] = true;
-    out.push(norm);
-    if (out.length >= MAX_PARAM_PROFILES) break;
-  }
-  return out;
-}
-
-function resolveStoredProfiles(profileList) {
-  return profileList === undefined ? getDefaultParamProfiles() : normalizeParamProfilesList(profileList);
 }
 
 function profileMatchesSettings(prof, settings) {
@@ -447,107 +415,17 @@ function profileMatchesSettings(prof, settings) {
   return true;
 }
 
-function matchParamProfile(settings, profileList) {
-  const all = resolveStoredProfiles(profileList);
-  for (let i = 0; i < all.length; i++) {
-    if (profileMatchesSettings(all[i], settings)) return all[i];
-  }
-  return null;
-}
-
-function resolveActiveParamProfile(settings, profileList, activeId) {
-  const all = resolveStoredProfiles(profileList);
-  if (!activeId) return null;
-  const target = all.find(function (p) { return p.id === activeId; });
-  if (target && profileMatchesSettings(target, settings)) return target;
-  return null;
-}
-
 function applyParamProfile(preset, profileId, profileList) {
-  const prof = resolveStoredProfiles(profileList).find(function (p) { return p.id === profileId; });
+  const list = profileList === undefined ? getDefaultParamProfiles() : PARAM_PROFILE_OPS.normalizeList(profileList);
+  const prof = list.find(function (p) { return p.id === profileId; });
   if (!prof) return null;
   writePresetSettings(preset, prof.settings);
   return prof;
 }
 
-function generateParamProfileId() {
-  const rand = Math.random().toString(36).slice(2, 7);
-  return "prof_" + Date.now().toString(36) + "_" + rand;
-}
-
-function createParamProfile(profileList, rawLabel, rawSettings) {
-  const list = normalizeParamProfilesList(profileList);
-  const label = String(rawLabel || "").trim();
-  if (!label) return { ok: false, error: "方案名称不能为空", profiles: list };
-  if (label.length > MAX_PARAM_PROFILE_NAME_LEN) {
-    return { ok: false, error: "方案名称最多 " + MAX_PARAM_PROFILE_NAME_LEN + " 个字符", profiles: list };
-  }
-  if (list.length >= MAX_PARAM_PROFILES) {
-    return { ok: false, error: "模型方案最多支持 " + MAX_PARAM_PROFILES + " 个", profiles: list };
-  }
-  const duplicate = list.some(function (p) {
-    return p.label.toLowerCase() === label.toLowerCase();
-  });
-  if (duplicate) {
-    return { ok: false, error: "已存在同名方案「" + label + "」", profiles: list };
-  }
-  const settings = extractProfileSettings(rawSettings);
-  const profile = {
-    id: generateParamProfileId(),
-    label: label,
-    badge: settings.reasoning_effort,
-    settings: settings,
-  };
-  return { ok: true, profile: profile, profiles: list.concat([profile]) };
-}
-
-function updateParamProfile(profileList, profileId, patch) {
-  const list = normalizeParamProfilesList(profileList);
-  const idx = list.findIndex(function (p) { return p.id === profileId; });
-  if (idx === -1) return { ok: false, error: "未找到目标模型方案", profiles: list };
-  const pObj = patch && typeof patch === "object" ? patch : {};
-  let nextLabel = list[idx].label;
-  if ("label" in pObj) {
-    const trimmed = String(pObj.label || "").trim();
-    if (!trimmed) return { ok: false, error: "方案名称不能为空", profiles: list };
-    if (trimmed.length > MAX_PARAM_PROFILE_NAME_LEN) {
-      return { ok: false, error: "方案名称最多 " + MAX_PARAM_PROFILE_NAME_LEN + " 个字符", profiles: list };
-    }
-    const conflict = list.some(function (p) {
-      return p.id !== profileId && p.label.toLowerCase() === trimmed.toLowerCase();
-    });
-    if (conflict) {
-      return { ok: false, error: "已存在同名方案「" + trimmed + "」", profiles: list };
-    }
-    nextLabel = trimmed;
-  }
-  const nextSettings = "settings" in pObj ? extractProfileSettings(pObj.settings) : list[idx].settings;
-  const updated = {
-    id: list[idx].id,
-    label: nextLabel,
-    badge: nextSettings.reasoning_effort,
-    settings: nextSettings,
-  };
-  const nextList = list.slice();
-  nextList[idx] = updated;
-  return { ok: true, profile: updated, profiles: nextList };
-}
-
-function deleteParamProfile(profileList, profileId) {
-  const list = normalizeParamProfilesList(profileList);
-  const next = list.filter(function (p) { return p.id !== profileId; });
-  return { ok: next.length !== list.length, profiles: next };
-}
-
 function resolveParamProfileTooltip(prof) {
   if (!prof) return "";
-  const summary = formatParamProfileSummary(prof);
-  const factory = PARAM_PROFILES.find(function (p) { return p.id === prof.id; });
-  const note = PARAM_TOOLTIPS.profiles[prof.id];
-  if (factory && factory.label === prof.label && note) {
-    return String(note).replace(/[。.]\s*$/, "") + "：当前配置 " + summary + "。";
-  }
-  return "自建生成参数方案「" + prof.label + "」：当前配置 " + summary + "。";
+  return "参数方案「" + prof.label + "」：当前配置 " + formatParamProfileSummary(prof) + "。";
 }
 
 function formatParamProfileSummary(prof) {
@@ -571,10 +449,56 @@ function zeroSamplingPenalties(preset) {
   });
 }
 
-function formatPillPosition(xRatio, yRatio) {
-  const rx = typeof xRatio === "number" && isFinite(xRatio) ? clampNumber(xRatio, 0, 1) : 0.92;
-  const ry = typeof yRatio === "number" && isFinite(yRatio) ? clampNumber(yRatio, 0, 1) : 0.24;
-  return "当前位置：距左 " + Math.round(rx * 100) + "% · 距顶 " + Math.round(ry * 100) + "%";
+function applyFactoryPromptsReset(prompts, baseline) {
+  const safePrompts = Array.isArray(prompts) ? prompts : [];
+  const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+  const rows = (b && Array.isArray(b.prompts)) ? b.prompts : [];
+  const factoryEnabledById = {};
+  rows.forEach(function (pair) {
+    if (!Array.isArray(pair) || !pair[0]) return;
+    factoryEnabledById[String(pair[0])] = Boolean(pair[1]);
+  });
+  safePrompts.forEach(function (p) {
+    if (!p) return;
+    const pid = getPromptId(p);
+    if (pid && Object.prototype.hasOwnProperty.call(factoryEnabledById, pid)) {
+      p.enabled = factoryEnabledById[pid];
+      return;
+    }
+    const meta = parsePromptEntry(p);
+    if (meta && meta.selectType === "single") {
+      p.enabled = false;
+    }
+  });
+  syncBoundVisibility(safePrompts);
+  syncCoreTaskRenderModules(safePrompts);
+  return safePrompts;
+}
+
+function applyFactorySettingsReset(preset, baseline) {
+  const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+  const baseSettings = (b && b.settings && typeof b.settings === "object") ? b.settings : DEFAULT_PARAM_SETTINGS;
+  return writePresetSettings(preset, baseSettings);
+}
+
+function applyFactoryResetToPreset(preset, baseline) {
+  if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
+  const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+  applyFactoryPromptsReset(preset.prompts || [], b);
+  applyFactorySettingsReset(preset, b);
+  restoreFactoryRegexesInPreset(preset, b, DEFAULT_BANNED_WORDS);
+  if (!preset.extensions) preset.extensions = {};
+  if (!preset.extensions.tavern_helper || typeof preset.extensions.tavern_helper !== "object") {
+    preset.extensions.tavern_helper = {};
+  }
+  if (!preset.extensions.tavern_helper.variables || typeof preset.extensions.tavern_helper.variables !== "object") {
+    preset.extensions.tavern_helper.variables = {};
+  }
+  preset.extensions.tavern_helper.variables.yd_banned_words = DEFAULT_BANNED_WORDS.slice();
+  if (typeof PRESET_VERSION === "string" && PRESET_VERSION && !/^__/.test(PRESET_VERSION)) {
+    preset.extensions.tavern_helper.variables.st_preset_version = PRESET_VERSION;
+  }
+  return preset;
 }
 
 function computePillPosition(xRatio, yRatio, vw, vh, pillW, pillH) {
@@ -619,6 +543,36 @@ function computeDrawerPosition(pillLeft, pillTop, pillW, pillH, vw, vh, drawerW,
   const maxTop = Math.max(margin, safeVH - effH - margin);
   const top = Math.round(clampNumber(pillTop, margin, maxTop));
   return { left: left, top: top };
+}
+
+function computeSchemeHandlePosition(side, yRatio, stageW, stageH, btnW, btnH, margin) {
+  const m = typeof margin === "number" ? margin : 4;
+  const bw = Math.max(btnW || 30, 16);
+  const bh = Math.max(btnH || 30, 16);
+  const sw = Math.max(stageW || 360, bw + m * 2);
+  const sh = Math.max(stageH || 400, bh + m * 2);
+  const normSide = side === "left" ? "left" : "right";
+  const ry = typeof yRatio === "number" && isFinite(yRatio) ? clampNumber(yRatio, 0, 1) : 0.2;
+  const availH = Math.max(1, sh - bh - m * 2);
+  return {
+    side: normSide,
+    yRatio: ry,
+    left: normSide === "right" ? Math.round(Math.max(m, sw - bw - m)) : m,
+    top: Math.round(m + ry * availH),
+  };
+}
+
+function snapSchemeHandlePosition(nextLeft, nextTop, stageW, stageH, btnW, btnH, margin) {
+  const m = typeof margin === "number" ? margin : 4;
+  const bw = Math.max(btnW || 30, 16);
+  const bh = Math.max(btnH || 30, 16);
+  const sw = Math.max(stageW || 360, bw + m * 2);
+  const sh = Math.max(stageH || 400, bh + m * 2);
+  const availH = Math.max(1, sh - bh - m * 2);
+  const side = (Number(nextLeft || 0) + bw / 2) > (sw / 2) ? "right" : "left";
+  const clampedTop = clampNumber(Number(nextTop || 0), m, Math.max(m, sh - bh - m));
+  const yRatio = clampNumber((clampedTop - m) / availH, 0, 1);
+  return computeSchemeHandlePosition(side, yRatio, sw, sh, bw, bh, m);
 }
 
 function computePopoverPosition(anchorRect, containerRect, popW, popH, margin) {
@@ -670,12 +624,15 @@ function computePopoverPosition(anchorRect, containerRect, popW, popH, margin) {
 
 const CoreEngine = {
   COLOR_SWATCHES: COLOR_SWATCHES,
-  DEFAULT_PERSONA_COLORS: DEFAULT_PERSONA_COLORS,
-  BUILTIN_PERSONAS: BUILTIN_PERSONAS,
+  DEFAULT_PANEL_ACCENT: DEFAULT_PANEL_ACCENT,
   PRESET_VERSION: PRESET_VERSION,
   GITHUB_REPO: GITHUB_REPO,
+  GITHUB_REPO_URL: GITHUB_REPO_URL,
   GITHUB_CHANGELOG_URL: GITHUB_CHANGELOG_URL,
   GITHUB_PACKAGE_URLS: GITHUB_PACKAGE_URLS,
+  CONTACT_EMAIL: CONTACT_EMAIL,
+  CONTACT_DISCORD: CONTACT_DISCORD,
+  LICENSE_NAME: LICENSE_NAME,
   PANEL_TABS: PANEL_TABS,
   REASONING_EFFORT_OPTIONS: REASONING_EFFORT_OPTIONS,
   PRESET_HELP_MAP: PRESET_HELP_MAP,
@@ -699,16 +656,23 @@ const CoreEngine = {
   buildDefaultBannedRegexData: buildDefaultBannedRegexData,
   restoreBannedRegexInTavernList: restoreBannedRegexInTavernList,
   restoreBannedRegexInPreset: restoreBannedRegexInPreset,
+  restoreFactoryRegexesInTavernList: restoreFactoryRegexesInTavernList,
+  restoreFactoryRegexesInPreset: restoreFactoryRegexesInPreset,
+  applyFactoryResetToPreset: applyFactoryResetToPreset,
   DEFAULT_PARAM_SETTINGS: DEFAULT_PARAM_SETTINGS,
   PARAM_PROFILES: PARAM_PROFILES,
   PARAM_BOUNDS: PARAM_BOUNDS,
   PRESET_CATEGORIES: PRESET_CATEGORIES,
+  DEFAULT_EXPANDED_PRESET_CATEGORY: DEFAULT_EXPANDED_PRESET_CATEGORY,
   RENDER_MODULE_IDS: RENDER_MODULE_IDS,
   DEFAULT_CORE_TASK_ID: DEFAULT_CORE_TASK_ID,
   CORE_TASK_SPECS: CORE_TASK_SPECS,
   PROFILE_SETTING_KEYS: PROFILE_SETTING_KEYS,
-  GLOBAL_PARAM_PROFILES_VAR: GLOBAL_PARAM_PROFILES_VAR,
-  GLOBAL_ACTIVE_PROFILE_VAR: GLOBAL_ACTIVE_PROFILE_VAR,
+  PREFS_STORAGE_KEY: PREFS_STORAGE_KEY,
+  GLOBAL_PROFILES_VAR: GLOBAL_PROFILES_VAR,
+  FACTORY_BASELINE: FACTORY_BASELINE,
+  FEATURE_PROFILE_EXCLUDED_GROUPS: FEATURE_PROFILE_EXCLUDED_GROUPS,
+  FEATURE_TIER_GROUP: FEATURE_TIER_GROUP,
   MAX_PARAM_PROFILES: MAX_PARAM_PROFILES,
   MAX_PARAM_PROFILE_NAME_LEN: MAX_PARAM_PROFILE_NAME_LEN,
   REGEX_HIDE_PREFIX: REGEX_HIDE_PREFIX,
@@ -726,11 +690,22 @@ const CoreEngine = {
   BEAUTIFY_CARD_TARGETS: BEAUTIFY_CARD_TARGETS,
   REGEX_MUTEX_PAIRS: REGEX_MUTEX_PAIRS,
   MEMORY_NOTE_CATEGORIES: MEMORY_NOTE_CATEGORIES,
+  DEFAULT_MEMORY_NOTE_CATEGORY: DEFAULT_MEMORY_NOTE_CATEGORY,
   MAX_BANNED_WORDS: MAX_BANNED_WORDS,
   MAX_BANNED_WORD_LEN: MAX_BANNED_WORD_LEN,
   DEFAULT_BANNED_WORDS: DEFAULT_BANNED_WORDS,
+  ROOT_EL_ID: ROOT_EL_ID,
+  CARD_STYLE_EL_ID: CARD_STYLE_EL_ID,
+  CARD_TOKEN_NAMES: CARD_TOKEN_NAMES,
+  CARD_BG_SWATCHES: CARD_BG_SWATCHES,
+  DEFAULT_CARD_THEME_CONFIG: DEFAULT_CARD_THEME_CONFIG,
   normalizeHex: normalizeHex,
   buildThemeFromHex: buildThemeFromHex,
+  computeHexRelativeLuminance: computeHexRelativeLuminance,
+  computeContrastRatio: computeContrastRatio,
+  ensureAccentLegible: ensureAccentLegible,
+  normalizeCardThemeConfig: normalizeCardThemeConfig,
+  resolveCardThemeTokens: resolveCardThemeTokens,
   getPromptId: getPromptId,
   parsePromptEntry: parsePromptEntry,
   isPromptVisible: isPromptVisible,
@@ -756,6 +731,7 @@ const CoreEngine = {
   upsertRegexInPreset: upsertRegexInPreset,
   deleteRegexFromTavernList: deleteRegexFromTavernList,
   deleteRegexFromPreset: deleteRegexFromPreset,
+  createDefaultCollapsedSections: createDefaultCollapsedSections,
   toggleCollapsedSection: toggleCollapsedSection,
   normalizeBannedWords: normalizeBannedWords,
   compileBannedRegex: compileBannedRegex,
@@ -785,41 +761,46 @@ const CoreEngine = {
   deleteNoteItemInText: deleteNoteItemInText,
   upsertMemoryBlockInText: upsertMemoryBlockInText,
   deleteMemoryBlockInText: deleteMemoryBlockInText,
-  discoverPersonas: discoverPersonas,
-  resolveActivePersona: resolveActivePersona,
+  locateDraftBodies: locateDraftBodies,
+  sanitizeDraftInnerTags: sanitizeDraftInnerTags,
   resolveVersionLabel: resolveVersionLabel,
   compareSemver: compareSemver,
   normalizeRemotePresetFile: normalizeRemotePresetFile,
-  resolveRemotePresetFilename: resolveRemotePresetFilename,
   buildRemotePresetUrls: buildRemotePresetUrls,
   checkRemoteUpdateOnce: checkRemoteUpdateOnce,
   downloadRemotePresetOnce: downloadRemotePresetOnce,
   resolveUpdateButtonState: resolveUpdateButtonState,
-  readPresetThemes: readPresetThemes,
-  writePresetThemeBinding: writePresetThemeBinding,
-  getPersonaTheme: getPersonaTheme,
+  resolvePanelTheme: resolvePanelTheme,
   applyDynamicToggle: applyDynamicToggle,
   clampNumber: clampNumber,
   normalizeParamValue: normalizeParamValue,
   readPresetSettings: readPresetSettings,
   writePresetSettings: writePresetSettings,
   extractProfileSettings: extractProfileSettings,
-  normalizeParamProfileRecord: normalizeParamProfileRecord,
-  normalizeParamProfilesList: normalizeParamProfilesList,
+  PARAM_PROFILE_OPS: PARAM_PROFILE_OPS,
+  FEATURE_PROFILE_OPS: FEATURE_PROFILE_OPS,
   getDefaultParamProfiles: getDefaultParamProfiles,
   profileMatchesSettings: profileMatchesSettings,
-  matchParamProfile: matchParamProfile,
-  resolveActiveParamProfile: resolveActiveParamProfile,
   applyParamProfile: applyParamProfile,
-  createParamProfile: createParamProfile,
-  updateParamProfile: updateParamProfile,
-  deleteParamProfile: deleteParamProfile,
   formatParamProfileSummary: formatParamProfileSummary,
   resolveParamProfileTooltip: resolveParamProfileTooltip,
+  isFeatureManagedGroup: isFeatureManagedGroup,
+  extractThinkTierKey: extractThinkTierKey,
+  resolveActiveCoreRuleMode: resolveActiveCoreRuleMode,
+  normalizeFeatureSnapshot: normalizeFeatureSnapshot,
+  captureFeatureSnapshot: captureFeatureSnapshot,
+  featureSnapshotMatches: featureSnapshotMatches,
+  applyFeatureProfile: applyFeatureProfile,
+  formatFeatureProfileSummary: formatFeatureProfileSummary,
+  resolveFeatureProfileTooltip: resolveFeatureProfileTooltip,
+  getDefaultGlobalProfilesState: getDefaultGlobalProfilesState,
+  normalizeGlobalProfilesState: normalizeGlobalProfilesState,
+  resolveDomainSelectionState: resolveDomainSelectionState,
   zeroSamplingPenalties: zeroSamplingPenalties,
-  formatPillPosition: formatPillPosition,
   computePillPosition: computePillPosition,
   posToRatio: posToRatio,
   computeDrawerPosition: computeDrawerPosition,
   computePopoverPosition: computePopoverPosition,
+  computeSchemeHandlePosition: computeSchemeHandlePosition,
+  snapSchemeHandlePosition: snapSchemeHandlePosition,
 };

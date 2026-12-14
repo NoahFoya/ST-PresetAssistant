@@ -6,20 +6,50 @@
   "use strict";
 
   // Pure constants, task specs, param profiles, regex constants, tooltip & help dictionaries.
-  const PRESET_VERSION = "1.6.0";
+  const PRESET_VERSION = "1.7.0";
   const GITHUB_REPO = "NoahFoya/ST-PresetAssistant";
+  const GITHUB_REPO_URL = "https://github.com/" + GITHUB_REPO;
   const GITHUB_CHANGELOG_URL = "https://github.com/" + GITHUB_REPO + "/blob/main/CHANGELOG.md";
+  const CONTACT_EMAIL = "noahfoya@gmail.com";
+  const CONTACT_DISCORD = "noahfoya";
+  const LICENSE_NAME = "CC BY-NC-ND 4.0";
   const GITHUB_PACKAGE_URLS = [
     "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/package.json",
     "https://cdn.jsdelivr.net/gh/" + GITHUB_REPO + "@main/package.json",
   ];
   const ROOT_EL_ID = "yd-floating-root";
   const STYLE_EL_ID = "yd-floating-style";
-  const STORAGE_KEY = "yd_assistant_floating_state_v2";
-  const THEME_STORAGE_KEY = "yd_assistant_persona_themes_v1";
-  const GLOBAL_PARAM_PROFILES_VAR = "yd_param_profiles_v1";
-  const GLOBAL_ACTIVE_PROFILE_VAR = "yd_active_param_profile_v1";
+  const CARD_STYLE_EL_ID = "yd-card-style";
+  const PREFS_STORAGE_KEY = "yd_assistant_prefs";
+  const GLOBAL_PROFILES_VAR = "yd_assistant_profiles";
+  const CARD_TOKEN_NAMES = [
+    "--yd-card-bg",
+    "--yd-card-surface",
+    "--yd-card-fg",
+    "--yd-card-muted",
+    "--yd-card-border",
+    "--yd-card-accent",
+    "--yd-card-accent-fg",
+    "--yd-card-accent-soft",
+  ];
+  const CARD_BG_SWATCHES = [
+    { hex: "#17171c", name: "曜石黑" },
+    { hex: "#1d2f45", name: "普鲁士蓝" },
+    { hex: "#2e241f", name: "咖啡棕" },
+    { hex: "#2c2538", name: "烟灰紫" },
+    { hex: "#efe4d2", name: "羊皮米" },
+    { hex: "#e3ece7", name: "冰雾青" },
+    { hex: "#faf8fb", name: "云白纸" },
+  ];
+  const DEFAULT_CARD_THEME_CONFIG = {
+    bgHex: "#17171c",
+    syncAccent: true,
+    customAccentHex: "#c69352",
+  };
+  const FEATURE_PROFILE_EXCLUDED_GROUPS = ["核心任务", "核心规则", "输入处理", "代写边界", "格式要求", "记忆"];
+  const FEATURE_TIER_GROUP = "主思考";
   const RENDER_MODULE_IDS = ["yd_writing_spec_render", "yd_add_settings_render", "yd_exec_rules_render"];
+  const DEFAULT_EXPANDED_PRESET_CATEGORY = "core_settings";
   const DEFAULT_CORE_TASK_ID = "yd_task_continue";
   const DEFAULT_CORE_TASK_SPEC = {
     enableRenders: true,
@@ -56,9 +86,9 @@
     .filter(Boolean);
   const PRESET_CATEGORIES = [
     {
-      key: "core_persona",
-      title: "核心人设",
-      groups: ["AI人设", "核心规则"],
+      key: "core_settings",
+      title: "核心设置",
+      groups: ["AI人设", "核心规则", "核心任务"],
     },
     {
       key: "narrative",
@@ -73,7 +103,7 @@
     {
       key: "execution",
       title: "执行规则",
-      groups: ["输入处理", "代写边界", "主思考", "思考增强", "格式要求", "记忆", "核心任务"],
+      groups: ["输入处理", "代写边界", "前置思考", "主思考", "格式要求", "记忆"],
     },
   ];
 
@@ -87,41 +117,7 @@
     { hex: "#828c9c", name: "石板" },
   ];
 
-  const DEFAULT_PERSONA_COLORS = {
-    lilith: "#d46b94",
-    lingyin: "#9575d8",
-    ark: "#3b9eff",
-    dafeiyu: "#18a4e0",
-    none: "#c69352",
-    custom: "#9575d8",
-  };
-
-  const BUILTIN_PERSONAS = {
-    yd_persona_lilith: {
-      id: "yd_persona_lilith",
-      key: "lilith",
-      label: "莉莉丝：肉文写手",
-      themeKey: "lilith",
-    },
-    yd_persona_lingyin: {
-      id: "yd_persona_lingyin",
-      key: "lingyin",
-      label: "泠音：剧情小说",
-      themeKey: "lingyin",
-    },
-    yd_persona_ark: {
-      id: "yd_persona_ark",
-      key: "ark",
-      label: "Ark：角色扮演",
-      themeKey: "ark",
-    },
-    yd_persona_dafeiyu: {
-      id: "yd_persona_dafeiyu",
-      key: "dafeiyu",
-      label: "大肥鱼：努力干饭",
-      themeKey: "dafeiyu",
-    },
-  };
+  const DEFAULT_PANEL_ACCENT = "#c69352";
 
   const PANEL_TABS = [
     { key: "preset", label: "功能列表" },
@@ -156,8 +152,8 @@
     "NSFW设定": "nsfw_settings",
     "输入处理": "input_mode",
     "代写边界": "player_control",
+    "前置思考": "think_pre",
     "主思考": "think_main",
-    "思考增强": "think_addon",
     "格式要求": "format_spec",
     "记忆": "memory_group",
     "核心任务": "core_task",
@@ -165,19 +161,19 @@
 
   const HELP_TOPICS = {
     ai_persona: [
-      { k: "本组功能", v: "设定陪伴写作的 AI 助手人设，影响其创作倾向、交互口吻与默认主题配色。" },
+      { k: "本组功能", v: "设定陪伴写作的创作搭档人设，影响其交流方式、关注重点与创作表现。" },
       { k: "使用规则", v: "单选且可关闭；全部关闭时由无额外人设修饰的默认助手承接。" },
     ],
     core_rules: [
       { k: "本组功能", v: "设定互动模式，决定由玩家固定扮演主角，还是由 AI 统筹扮演故事中的全部角色。" },
-      { k: "跨组联动", v: "单选且必选一项；切换至「故事模式」时自动隐藏「代写边界」，并同步切换「输入处理 / 主思考」的对应条目。" },
+      { k: "跨组联动", v: "单选且必选一项；切换至「故事模式」时自动隐藏「代写边界」，并同步切换「主思考」的对应条目。" },
     ],
     pov: [
       { k: "本组功能", v: "设定正文默认采用的人称视角，以及叙述可覆盖的见闻与心理范围。" },
       { k: "使用提醒", v: "单选且可关闭；若角色卡或开场白已约定特定人称，切换前需留意是否一致。" },
     ],
     style: [
-      { k: "本组功能", v: "统一正文的语言质感、句式节奏与对白风格，涵盖日常、冲突与NSFW场景。" },
+      { k: "本组功能", v: "决定正文的语言质感、句式节奏、表达审美与对白风格，适配日常、冲突与NSFW场景。" },
       { k: "适用范围", v: "单选且可关闭；仅调整文字表达方式，不改变原有世界观与人物设定。" },
     ],
     pace: [
@@ -201,15 +197,15 @@
       { k: "使用规则", v: "支持多选或全部关闭；按当前场景需要勾选，同时开启过多会增加描写密度。" },
     ],
     nsfw_bias: [
-      { k: "本组功能", v: "设定NSFW场景默认描写焦距与共用推进规则：中性向按实际情境顺势分配笔墨，男性向与女性向各偏重视觉张力或主观体感。" },
-      { k: "设定优先", v: "单选且可关闭；人物实际生理构造与互动关系以故事设定和前文为准。" },
+      { k: "本组功能", v: "决定写NSFW场景时笔墨优先落在哪类细节上：中性向均衡呈现，男性向偏重体态神情与动作张力，女性向偏重切肤体感与心绪起伏。" },
+      { k: "设定优先", v: "单选且可关闭；只管描写关注方向，不预设性别站位或主被动关系，人物行为仍由性格与因果决定。" },
     ],
     nsfw_addon: [
-      { k: "本组功能", v: "为NSFW场景叠加表现手法，调整拟声词与台词风格、生理表现幅度，或启用事后才结算现实反馈的非写实演绎。" },
+      { k: "本组功能", v: "给NSFW场景增添表现效果：可按需启用漫画风拟声词与台词、夸张生理反应，或在场景中暂不顾忌体力极限放开写、事后再算真实余波。" },
       { k: "独立生效", v: "支持多选或全部关闭；即使关闭上方「NSFW倾向」，已勾选条目仍照常生效。" },
     ],
     plot_tendency: [
-      { k: "本组功能", v: "为剧情附加额外的事件走位倾向（如自我攻略、迪化脑补、修罗场、巧合或喜剧反差）。" },
+      { k: "本组功能", v: "为剧情附加额外的故事走向倾向（如自我攻略、迪化脑补、修罗场、巧合或喜剧反差）。" },
       { k: "使用规则", v: "支持多选或全部关闭；作为外在剧情倾向叠加，仍保留各角色原有身份与性格。" },
     ],
     personality_tendency: [
@@ -217,40 +213,44 @@
       { k: "组合提醒", v: "支持多选或全部关闭；方向相反的倾向同时开启会互相抵消。" },
     ],
     nsfw_settings: [
-      { k: "本组功能", v: "在NSFW场景中叠加长期持续的情欲、恶堕、理想化非写实生理前提、主动推进或露骨挑逗等附加设定。" },
-      { k: "生效方式", v: "支持多选或全部关闭；开启后随对话发展持续生效，同时保留角色原有性格差异。" },
+      { k: "本组功能", v: "收纳偏成人向的世界观与体质设定（无论日常互动还是NSFW场景皆作为故事前提持续成立，仅在相关人物或气氛触及时自然体现）。" },
+      { k: "生效方式", v: "支持多选或全部关闭；在无关日常场景不强求显露，开启后仍保留各角色原有性格差异。" },
     ],
     input_mode: [
       { k: "本组功能", v: "决定模型如何处理玩家本轮输入——直接承接其结果往下写，或先将其扩写为本轮开场再续写。" },
-      { k: "模式联动", v: "单选且可关闭；具体生效规则随「核心规则」在角色扮演与故事模式间自动切换。" },
+      { k: "使用规则", v: "单选且可关闭；在角色扮演与故事模式下通用，配合当前控制边界生效。" },
     ],
     player_control: [
       { k: "本组功能", v: "限定模型在角色扮演模式下可代写玩家主角（{{user}}）言行与反应的边界。" },
       { k: "显示条件", v: "单选且可关闭；仅在「角色扮演」模式下显示，切至「故事模式」自动隐藏；各档位均保留玩家明确给出的拒绝与底线。" },
     ],
-    think_main: [
-      { k: "本组功能", v: "设定写前构思路径：「轻量」简明核对；「重度」五步深度推演；「多轮复审」出初案后至多三轮迭代自查定案；「角色代入推演」按角色第一人称立场切入。" },
-      { k: "与输出面板区别", v: "单选且可关闭；本组只定构思方式，是否输出思考草稿区块由「格式要求」控制。" },
+    think_pre: [
+      { k: "本组功能", v: "专治AI跑团常见毛病：防偷看剧本乱让步（防谄媚读心）、防多人戏配角变背景板（群像演绎）、防同人卡乱剧透或掰回原著（同人设定校准）。" },
+      { k: "使用规则", v: "可多选也可全关；不开启下方「主思考」照样能单独起效。" },
     ],
-    think_addon: [
-      { k: "本组功能", v: "在写前构思中追加专项：多角色同场、潜台词、伏笔与角色差异化归入「构思补充」，防谄媚读心与防复读套话在「落笔前复核」集中纠偏。" },
-      { k: "使用规则", v: "支持多选或全部关闭；勾选越多构思步骤越长，按实际需求选择性开启即可。" },
+    think_main: [
+      { k: "本组功能", v: "管AI下笔前怎么想剧情：轻量推演快查走势，深度推演细扣见闻与代价，多轮复审打草稿查两三遍，角色代入推演站进各人脑子里盘算。" },
+      { k: "显示开关", v: "单选且可关闭；这里只管怎么想，想的过程要不要在正文前显示出来，由下方「输出思考面板」控制。" },
     ],
     format_spec: [
-      { k: "本组功能", v: "控制正文之外附带输出的结构化标签块（<draft>、<scene>、<options>）及外部格式兼容规则。" },
-      { k: "正则联动", v: "支持多选或全部关闭；生成的标签可在「正则」页配置美化渲染或界面隐藏。" },
+      { k: "本组功能", v: "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。" },
+      { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页配置美化卡片或界面隐藏，整组不包含在功能方案快照中以免覆盖你的显示偏好。" },
     ],
     memory_group: [
-      { k: "本组功能", v: "控制是否在正文后输出结构化剧情笔记（<notes>）或单轮摘要小结（<summary>）。" },
-      { k: "跨页联动", v: "支持多选或全部关闭；生成后的记录可在「记忆」页编辑归档，并配合「正则」历史清洗控制上下文长度。" },
+      { k: "本组功能", v: "让AI在正文后顺手记两样防忘记录：跨轮重要便签（<notes>，标签可自拟）和本轮一句话摘要（<summary>）。" },
+      { k: "跨页联动", v: "可多选也可全关；记下的内容都能在「记忆」页改标签、修改或归档，配合「正则」远近分层省上下文。" },
     ],
     core_task: [
       { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、生成全文总结，或进入空载模式。" },
-      { k: "切换机制", v: "单选且必选一项；「全文总结」与「空载模式」均会临时关闭叙事、附加设定与执行汇总并在切回「续写故事」时自动恢复；「全文总结」生成一轮后自动切回。" },
+      { k: "切换机制", v: "单选且必选一项；「全文总结」与「空载模式」仅暂缓叙事约定、附加设定与执行规则三张汇总输出（保留你原有的全部开关），切回「续写故事」后自动恢复；「全文总结」生成一轮后自动切回。" },
     ],
     profiles: [
-      { k: "本组功能", v: "一键切换内置或自定义的模型参数方案，仅修改 API 请求参数，不改动任何提示词。" },
-      { k: "存储方式", v: "方案保存在酒馆助手全局存储中，升级预设不丢失；可通过右上角「重命名 / 删除」维护，或在助手设置恢复出厂默认。" },
+      { k: "本组功能", v: "保存与一键切换参数方案，所有方案均可应用、更新、改名或删除，仅修改 API 请求参数，不改动任何提示词。" },
+      { k: "快照更新", v: "主面板修改参数仅作用于当前使用预设；配置变动后，在抽屉条目旁点击「更新」即可显式覆盖已选方案（可在助手设置恢复出厂默认）。" },
+    ],
+    feature_profiles: [
+      { k: "本组功能", v: "保存与一键切换 AI 人设、视角、文风、节奏、篇幅、描写、NSFW 与思考配置等风味方案；严格不改动核心规则、核心任务、输入处理、代写边界、格式要求与记忆。" },
+      { k: "模式适配与更新", v: "主思考按逻辑档位保存，应用时随当前「角色扮演 / 故事模式」自动匹配；主面板改动受管开关后不会自动改写方案，可随时在抽屉条目旁点击「更新」覆写快照。" },
     ],
     budget: [
       { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -258,11 +258,11 @@
     ],
     sampling: [
       { k: "本组功能", v: "调节模型采样的随机发散度（Temperature）与候选词概率截断范围（Top-P）。" },
-      { k: "使用说明", v: "一般可直接使用上方模型方案的预设值，按实际输出表现再做微调。" },
+      { k: "使用说明", v: "一般可直接使用方案抽屉中的参数方案预设值，按实际输出表现再做微调。" },
     ],
     advanced: [
       { k: "本组功能", v: "配置次级采样截断（Top-K / Min-P / Top-A）与重复词惩罚参数（频率 / 存在 / 重复惩罚）。" },
-      { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击右上角可一键清零惩罚项。" },
+      { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" },
     ],
     regex_beautify: [
       { k: "本组功能", v: "将正文中的结构化 XML 标签在聊天界面渲染为折叠框、信息卡片或可点击选项卡。" },
@@ -285,114 +285,100 @@
       { k: "跳过规则", v: "不修改界面显示与本地存档，自动跳过对话引号、代码块、记忆笔记与外部标签；纯英文词按整词匹配。" },
     ],
     memory_panel: [
-      { k: "本组功能", v: "扫描当前聊天全部楼层的 <notes>、<summary> 与 <recap> 记录并按时间轴展示，支持筛选、新增、编辑、删除与归档。" },
+      { k: "本组功能", v: "把聊天每一楼的便签（<notes>）、摘要（<summary>）和全文总结（<recap>）全扫出来按时间排好；便签带 6 个常用标签也能自己起名（留空默认记作「备忘」）。" },
       { k: "分层与归档", v: "红虚线以下对应「正则」页设置的远层压缩区；单条笔记标记「归档」后仅本地保留，配合清理正则后不再发给模型。" },
     ],
   };
 
   const ITEM_TOOLTIPS = {
-    yd_persona_lingyin: "设定为沉静平和的剧情向写手助手，侧重日常起居、市井细节与人物因果推进。",
-    yd_persona_lilith: "设定为直爽热烈的成人向与爽文写手助手，侧重情欲推拉、NSFW互动与情绪爽点呈现。",
-    yd_persona_ark: "设定为冷静理性的跑团向助手，落笔前侧重核对时间、距离、物资、伤势与能力边界。",
-    yd_persona_dafeiyu: "设定为不挑题材的积极配合型助手，兼顾日常互动、脑洞剧情与NSFW场景。",
+    yd_persona_lingyin: "温和沉稳的剧情搭档，对人情冷暖和生活质感敏感，擅长从习惯与小反应里读出人物心思。",
+    yd_persona_lilith: "魅魔气质的直爽搭档，对暧昧与吸引力天然敏感，爱把情欲拉扯和爽点写得热烈有味。",
+    yd_persona_ark: "冷静理性的跑团搭档，判断成败时看条件与阻力，让能力、准备和处境实际影响结果与代价。",
+    yd_persona_dafeiyu: "不挑题材的积极干饭搭档，兼顾日常互动、脑洞剧情与成人桥段。",
     yd_core_rules_roleplay: "玩家固定扮演主角 {{user}}，AI 负责环境局势推演与其余在场角色的扮演。",
     yd_core_rules_story: "不设玩家固定主角，玩家从故事外提供前提或走向，AI 统筹扮演故事中的全部角色。",
-    yd_pov_1st: "以 {{user}} 的第一人称“我”叙述，镜头仅跟随“我”的当下见闻，不直写他人未表露心理。",
-    yd_pov_2nd: "以第二人称“你”指代 {{user}} 叙述，镜头仅跟随“你”的当下见闻，他人心理通过外在言行侧面呈现。",
+    yd_pov_1st: "以 {{user}} 的第一人称“我”叙述，只写“我”的当下见闻，不直写他人未表露心理。",
+    yd_pov_2nd: "以第二人称“你”指代 {{user}} 叙述，只写“你”的当下见闻，他人心理通过外在言行侧面呈现。",
     yd_pov_3rd_limited: "以 {{user}} 的姓名为主、“他/她”为辅展开第三人称限知叙述，仅写其亲见亲闻，不透视他人心理。",
     yd_pov_omniscient: "采用第三人称全知视角，可在不同地点、势力与人物间切换聚焦并展现各角色私下行动与心理。",
     yd_style_natural: "平实自然的现代白话，句式松弛，靠日常物象带出画面，对白像平时说话。",
-    yd_style_light_novel: "日系轻小说节奏，口语轻快，多短段对白来回，带角色内心吐槽和反差。",
-    yd_style_delicate: "克制细写心理与潜台词，用小动作、停顿和眼神表现口是心非。",
-    yd_style_web_brisk: "节奏快、直奔冲突与反转，少铺垫，多用短句推进交锋和结果。",
-    yd_style_light_literature: "偏清冷的日系轻文学，句式舒缓、留白多，侧重光线、天气和人物距离感。",
-    yd_style_classical: "《红楼梦》式古典白话，好读不晦涩，讲究称谓礼数，对白生动有腔调。",
-    yd_style_western_trans: "西方小说中译本腔调，长定语与空间描写清晰，对白带礼节感与机锋。",
-    yd_style_slice_of_life: "短句干脆、动词实在，带市井口语和生活细节，少抒情，直接写人做事。",
-    yd_style_erotica: "慢热重氛围的情色文学，侧重光线、体温、呼吸与情绪渐进，台词少而克制。",
-    yd_style_sensual: "侧重暧昧试探与你来我往的拉扯，放慢近身接触，双方都有态度和回应。",
-    yd_style_pulp_smut: "直白干脆的现代肉文，直接写清动作、力道和身体触感，对白坦率不绕弯。",
-    yd_style_fervor: "日系官能节奏，强刺激短句推进，侧重局部感官特写、喘息和情绪失守。",
-    yd_pace_slow: "放慢时间流速，镜头停留在当下片刻细写对话停顿、微动作与感官过渡，不跨时段跳跃。",
-    yd_pace_auto: "按事件轻重自动调节详略：遇转折、试探或情绪升温时展开细写，平淡过场则简略带过。",
+    yd_style_light_novel: "轻快活泼、以自然舒爽短段落为主（不硬拆一行一句），口语鲜活，借短段对话来回展现各自脾气与语气分寸。",
+    yd_style_delicate: "细腻准确的心理描写，从具体由头切入写出心思转折与情绪起伏，长短句配比随心境变化。",
+    yd_style_web_brisk: "好读利落、推进快，直奔眼下场面与事件变化，省去无关枝蔓而不省略展现性格关系的日常互动或实质过招。",
+    yd_style_light_literature: "介于通俗与纯文学之间，清雅干净、好读有余味，光影与事态顺手融在一处，照人物原本性情写足情绪与场面力度。",
+    yd_style_classical: "以白话为骨、古韵自然流畅，句拍顿挫分明，讲究古代称谓礼数与对白神态。",
+    yd_style_western_trans: "经典外国文学译本语感，依场景需要呈现空间光影与器物质感，长短句衔接典雅，对白带西式礼节与机锋。",
+    yd_style_slice_of_life: "冷静实在的白描路子，短句顺叙、动词准确，重现场细节、实在分量与口语分寸，少做抒情点题。",
+    yd_style_erotica: "审美丰润、富有画面感染力的情色文学，日常善写容貌风姿与光影质感，亲密场景坦然直写过程、分量与欢愉起伏，台词顺各人性格。",
+    yd_style_sensual: "重在写出人物魅力风采、心动吸引、情欲暗流与关系流转，进退分寸随人物性情自然生发，亲密过程直白交融而不落套路。",
+    yd_style_pulp_smut: "热辣痛快的通俗白话，写人写景鲜活带劲，亲密动作痛快写透且聚焦吃劲接触点与发力重心，对白按各人原本性情直白开口。",
+    yd_style_fervor: "日系官能写法，紧贴容貌体态、材质色彩对照与肌肤声息的近身五感张力，日常独处与亲密涌动皆饱满流畅。",
+    yd_pace_slow: "放慢时间行进，停笔细写当下片刻的对话停顿、微动作与感官过渡，不跨时段跳跃。",
+    yd_pace_auto: "按事件分量自动调节详略：关系、认知、线索、策略或日常滋味有看点时从容展开，纯赶路等无新意图的过场简略带过。",
     yd_pace_fast: "略去静态环境铺陈与无效寒暄，直接聚焦核心目的、意图交锋与事件结果。",
     yd_pace_jump: "略过等待、休息、赶路等无抉择过渡期，直接切入下一关键时间点或新场景并在段首交代时空。",
-    yd_length_short: "单次正文参考篇幅 400–800 字，聚焦当下最核心的一组对话或行动交互。",
-    yd_length_medium: "单次正文参考篇幅 800–1200 字，平衡展开在场人物言行反应、局面变动与氛围呼应。",
-    yd_length_long: "单次正文参考篇幅 1200–1800 字，充分展开多轮对话交锋、动作细节与各方应对。",
+    yd_length_short: "单次正文参考篇幅 400–800 字，聚焦核心互动与自然停笔节点，不为凑字硬添闲笔。",
+    yd_length_medium: "单次正文参考篇幅 800–1200 字，平衡展开言行反应与氛围呼应，到达自然收束处即停。",
+    yd_length_long: "单次正文参考篇幅 1200–1800 字，充分展开多轮交锋与现场细节，始终服从控制与剧情边界。",
     yd_writing_spec_general: "执行完整约束：时代用词一致、双引号直接引语、换人分段，并限制书面报告腔与高频套话复述。",
     yd_writing_spec_relaxed: "放开句式与修辞限制，仅保留时代用词一致、双引号分段标点及避免书面报告腔与跨轮复述。",
     yd_focus_balance: "顺应当前场景重点自然分配笔墨，不固定偏向单一描写类型。",
     yd_focus_dialogue: "以人物对话交锋、追问、打断与潜台词为主体，动作与环境仅简笔交代。",
     yd_focus_action: "以连贯肢体动态为主体，写清距离、发力、受阻与伴随的眼神脸色变化。",
-    yd_focus_appearance: "结合光线、走动与神态交互自然带出人物五官、身姿与衣着线条，不做静态资料罗列。",
+    yd_focus_appearance: "借光影和动作顺手带出人物长相、神态和穿搭，不搞从头到脚像报简历似的硬介绍。",
     yd_focus_psychology: "重点刻画视角允许角色的思绪起伏、权衡盘算与态度转变，其余人物通过外在言行侧面体现。",
     yd_focus_environment: "重点描写空间格局、光影冷暖、声音气味与陈设变化，以环境氛围呼应人物处境。",
     yd_desc_attire: "仅在服饰剪裁、材质或仪态牵动当下动作与试探时点出 1–2 处细节，不逐件罗列全身穿搭。",
-    yd_desc_sensory: "紧扣当下碰触或压迫焦点，选取最突出的 1–2 处冷暖、触感、声响或阻力，不罗列五感清单。",
+    yd_desc_sensory: "只挑当下碰触或吃力最明显的那一处冷暖、触感或声响写透，不凑五感清单。",
     yd_desc_subtext: "人物话里有话或有所保留时，通过语气停顿与目光避让表现弦外之意，不加旁白直接点破。",
-    yd_desc_climax: "仅在冲突爆发或重大转折节点放慢镜头做局部动作或声光特写，常规过场不触发。",
-    yd_nsfw_bias_neutral: "遵循设定与当前视角，完全基于当下实际情境、人物性格与主导权分配NSFW描写笔墨，含共用实时推进与穿脱体位约束。",
-    yd_nsfw_bias_male: "遵循设定与当前视角，在NSFW场景中侧重视觉张力、身形轮廓、动作掌控与承接方反应，含共用实时推进约束。",
-    yd_nsfw_bias_female: "遵循设定与当前视角，在NSFW场景中侧重当事人主观体感递进、情绪张力与心理起伏，含共用实时推进约束。",
-    yd_nsfw_detail_manga_sfx: "在NSFW场景中融入漫画或本子风格的拟声词与高张力台词，同时保持小说引号与分段结构。",
-    yd_nsfw_detail_exaggerated: "在刺激节点对肌肉绷紧、战栗、贴压变形或湿热痕迹等生理反应进行适度夸张强化。",
-    yd_nsfw_detail_nonrealistic: "NSFW场景期间不套用现实生理与心理限制，按预期效果演绎；结束后再结算真实状态与影响。",
+    yd_desc_climax: "只在矛盾爆发、情绪顶峰或大转折时放缓笔触，挑出最打动人的动作细节、神情或现场声光写透，平时不动用。",
+    yd_nsfw_bias_neutral: "均衡兼顾外显神态、动作张力、切肤体感与情绪变化，不预先偏向单一关注维度。",
+    yd_nsfw_bias_male: "偏重身形轮廓、肌理神气与动作节奏等外显细节；只管描写重心，不预设性别站位或主被动。",
+    yd_nsfw_bias_female: "贴近切肤冷暖分量与情绪起伏的内在体会；只管描写重心，不预设主被动或削弱局势推演。",
+    yd_nsfw_detail_manga_sfx: "NSFW场景里加上漫画或本子风的拟声词，角色开口也带出直白火辣、断断续续的喘息台词。",
+    yd_nsfw_detail_exaggerated: "NSFW场景到了刺激处适当放大肌理紧绷、发抖发软、皮肉凹陷起伏与湿热，紧贴动作与互动反应写透，不孤立罗列部位。",
+    yd_nsfw_detail_nonrealistic: "NSFW期间先抛开体力极限和心理包袱，怎么爽快怎么写；完事后再算真实的累劲、痕迹和后续影响。",
     yd_add_self_romance: "非死敌关系下，角色易将 {{user}} 的常规互动、冷淡或沉默往“对方在意自己”的方向自我说服。",
     yd_add_dihua: "在场角色易将 {{user}} 的寻常言行或沉默过度解读为深谋远虑的布局与试探，并按各自性格应对。",
-    yd_add_shura: "多位与 {{user}} 有交集的角色暗藏争宠与占有欲，同场或提及彼此时按各自脾气暗中试探较劲。",
+    yd_add_shura: "多位对 {{user}} 或核心人物心存好感、有情感纠葛的角色同场争宠吃醋，按各自脾气隐约试探或明面较劲。",
     yd_add_coincidence: "仅在局面僵持或关键转折处适度安排一次贴合当前条件的意外巧合，不连续堆叠。",
     yd_add_comedy: "通过场景错位、角色认真的执念与阴差阳错的乌龙制造喜剧反差，保持原时代口吻、不用网络烂梗。",
     yd_add_innocent: "在场主要角色遇事倾向往单纯、直白与善意方向理解他人言行，同时保留原有身份与立场。",
     yd_add_yandere: "与主角有情感羁绊的角色对亲近对象抱有强烈排他占有欲与偏执执念，并按各自性格外显。",
     yd_add_tsundere: "心存好感或关系亲近的角色表现为嘴硬逞强、口头挑刺，实际行动与私下照料流露偏心。",
-    yd_add_lust: "持续外在情欲催化使在场角色感官敏锐、易生肉欲冲动，同时保留各人原有的矜持、抗拒或直白性格。",
-    yd_add_corruption: "陷入纠葛的核心角色在持续越界与刺激下，羞耻感与道德底线随剧情渐进瓦解并逐渐沉溺。",
-    yd_add_ideal_body: "作为长期非写实生理前提，理想化运转NSFW场景下的身材、官能、敏感度、承受耐力与恢复，同时保留外貌与性格底色。",
-    yd_add_dirty_talk: "在调情撩拨与NSFW场景中，角色更倾向用露骨直白的语言挑逗追问，用词轻重贴合各自人设。",
-    yd_add_sex_proactive: "在NSFW场景中让角色依各自性格分寸主动表达欲求、发起肢体接触、推动换势或调整地点与节奏。",
-    yd_input_continue: "将玩家为 {{user}} 写出的动作与台词视作已发生并已呈现，正文直接写结果与反应；仅发“继续”时顺势续写。",
-    yd_input_continue_story: "将玩家写定的事件、台词与局面安排视作已发生并已呈现，正文直接写后果与各方应对；纯催更时顺势续写。",
-    yd_input_expand: "将玩家输入的动作、对白或设想视作开场提纲，先按当前视角与文风写入正文开头，再接写后续反应。",
-    yd_input_expand_story: "将玩家提供的场景设想或情节梗概先扩写为正文开场画面，再顺势推演各方后续反应。",
-    yd_player_control_strict: "由玩家完全控制 {{user}}，仅写动作直接结果、外界碰触感受与环境他人变化，不代写后续言行与态度定论。",
-    yd_player_control_extend: "仅在玩家明确意图范围内补全无风险走动过场与简短日常应答，重大抉择、表态与新行动留给玩家。",
+    yd_add_lust: "感官格外敏锐：对视、碰触或起情欲气氛时易泛燥热渴求，各人照原本脾气忍耐、遮掩或坦率应对。",
+    yd_add_corruption: "主线纠葛或情欲牵连下，经历接连越界试探后底线渐松、反差显现，转变随前情积累而成。",
+    yd_add_ideal_body: "全篇体质设定：保留各自原有容貌、高矮与体格特征，体态比例耐看匀停、感官敏锐且体力恢复与承受力远胜常人。",
+    yd_add_dirty_talk: "言语挑逗、暧昧试探或情欲互动时更容易说出露骨挑弄与欲望追问，寻常正事仍照各自原本口吻谈。",
+    yd_add_sex_proactive: "被欲念或情意勾动时，各人依性格主动索取或发起贴近碰触，床笫间也会直接提议换姿势与调节奏。",
+    yd_input_continue: "将玩家写明的人物言行、剧情事件与局面安排视作已发生并已呈现，正文直接写结果与各方应对；仅发“继续”时顺势续写。",
+    yd_input_expand: "保留玩家写明的核心事实、人物动静与情节意图，按当前视角、文风与前文节奏把动作、对白或场景设想自然揉进开篇正文，再接写结果与各方应对。",
+    yd_player_control_strict: "由玩家完全控制 {{user}}，只承接已给出的言行结果与环境他人变化，不代写未明示的心思想法、心理立场、情绪态度与最终决定。",
+    yd_player_control_extend: "仅在玩家明确意图范围内补全无风险过场与简短日常应答，未明示的内心想法、心理立场、情绪态度、最终决定与独立新行动留给玩家。",
     yd_player_control_free: "允许模型接管并完整刻画 {{user}} 的言行、对话与心理互动，但保留玩家已明确给出的拒绝与底线。",
-    yd_cot_light: "仅核对时空与关键变动状态、代写边界与核心事件走向、落笔重点及收束点，简明推演不展开次要推敲。",
-    yd_cot_light_story: "故事模式下仅核对时空与关键状态、全员走向及落笔重点与收束点，简明推演不展开次要推敲。",
-    yd_cot_heavy: "完整推演时空与变动状态、代写边界、多方博弈因果、情绪关系递进及 2~3 拍落笔收束。",
-    yd_cot_heavy_story: "故事模式下完整推演时空状态、全员行动主次、多方博弈因果、情绪关系递进及 2~3 拍落笔收束。",
-    yd_cot_review: "先拟定初案再经至多三轮自查修订并敲定终案，重点检查敷衍套路、反应模板化与铺垫相称性。",
-    yd_cot_review_story: "故事模式下先拟定全员初案再多轮自查修订并定案，检查敷衍套路、反应模板化与铺垫相称性。",
-    yd_cot_role_immersion: "先简笔核对时空状态与边界，再以主导角色第一人称理清其理解、所求与后续应对。",
-    yd_cot_role_immersion_story: "故事模式下先简笔核对时空状态与全员主次，再按姓名分段以第一人称推演各人理解、所求与应对。",
-    yd_cot_multi_char: "仅在场角色达三人及以上时触发：预先排定主导发言者与旁观者反应，避免多人抢话与逐个点名。",
-    yd_cot_subtext: "角色藏事或试探时，预先理清其真实意图与口头应付的差异，仅在合理时机透出细微破绽。",
-    yd_cot_foreshadowing: "核对前文及历史记录中未兑现约定、旧线索与场外动态，仅在存在自然关联时呼应。",
-    yd_cot_anti_sycophancy: "严格划定各角色仅凭亲见亲闻掌握的信息边界，按真实关系与底线推演反应，不隔空读心或无原则顺从。",
-    yd_cot_anti_repeat: "对照近几轮正文识别已高频出现的情绪、习惯动作与感官写法，本轮跳过或改写，只写新变化。",
-    yd_cot_char_diff: "多人互动前依据各人性格、体能、关系与心境分别推演反应，避免统一模板或刻意反向拧巴。",
-    yd_cot_output_draft: "在正文开头输出 <draft>...</draft> 标签块，呈现本轮写前构思推演过程与落笔安排。",
+    yd_cot_light: "轻量想一轮再写：快速核对时间地点、谁在场、哪些能替玩家写、各人知道多少，顺手接上旧线索。",
+    yd_cot_light_story: "故事模式下轻量想一轮：快速理清时间地点、已写定剧情、谁主谁次和各人知道多少，推出后面怎么走。",
+    yd_cot_heavy: "下笔前细盘一轮：分清见闻遮挡与真意潜台词（不臆测玩家内心、不强添城府），算准行动成败代价，顺手接住旧伏笔。",
+    yd_cot_heavy_story: "故事模式下细盘一轮：排好全员主次、分清见闻遮挡与真意潜台词（不硬添多余心机），算准行动代价并接住旧伏笔。",
+    yd_cot_review: "先打草稿复核两三轮再写：防偷看剧本、性格失真或硬造潜台词，核准代价边界与旧线索承接，避开近轮套话。",
+    yd_cot_review_story: "故事模式下先打草稿复核两三轮：防全员偷看剧本、性格跑偏或硬造心机，核准剧情阶段与代价边界，避开套话。",
+    yd_cot_role_immersion: "先看清现场站位和遮挡，再轮流站进关键角色的脑子里想一遍“我看到了啥、想要啥”，再合起来写。",
+    yd_cot_role_immersion_story: "故事模式下先看清局势和遮挡，再轮流站进主要人物心里盘算一遍眼下所见和打算，最后排好主次开写。",
+    yd_cot_knowledge: "防AI偷看全局剧本隔空猜心，也防角色没理由就顺着玩家软下来或让步。",
+    yd_cot_multi_char: "防三人以上配角变背景板或排队捧哏，让在场每个人各忙各的、眼神和话头有来有往。",
+    yd_cot_fanfic_check: "跑同人或改编卡时用，防AI乱剧透后期剧情、叫错称呼实力，也不把已经改写的剧情掰回去。",
+    yd_feat_output_draft: "在正文开头输出 <draft>...</draft> 标签块，以纯自然语言呈现落笔前的关键构思与推理结论，与是否开启具体思考模块互相独立。",
     yd_feat_scene_status: "在正文前单独一行输出 <scene>时间｜地点｜在场人物</scene>，时空或人物变动时于新段前更新。",
-    yd_feat_action_options: "在正文末尾输出 <options> 标签，提供 4–6 个方向不同的单行后续推进选项，不剧透未揭晓暗线。",
-    yd_feat_format_compat: "检测到设定或有效约定包含额外格式（如状态栏、<UpdateVariable> 等）时按原格式在正文外输出，并避免重复同类格式块。",
-    yd_mem_notes: "仅当出现新伏笔/线索、新约定/日程或重要物品/伤势/知情变动时，在正文后输出 <notes> 条列记录。",
-    yd_mem_summary: "每轮正文后输出 <summary>，用 1–4 句记录落地事实、时空转换与状态变化。",
+    yd_feat_action_options: "在正文末尾输出 <options> 标签，给出 4–6 个方向有别且避开近轮重复的后续参考（不替玩家决定），不剧透暗线。",
+    yd_feat_format_compat: "角色卡或前文带有额外状态栏、数值标签时开启，完整保留外部约定格式并与正文及思考草稿隔离，不在思考中写代码。",
+    yd_mem_notes: "专管跨轮还需承接的长期事项与未了线索，在正文后附 <notes> 并写清知情边界，不照搬摘要过程。",
+    yd_mem_summary: "专管按时间还原本轮实发事件与直接结果，在正文后附 <summary> 记 1–4 句实情并标明在场与不知情范围。",
     yd_task_continue: "紧接聊天历史最新处，按当前全部已启用的叙事、附加设定、执行与格式规则续写本轮故事。",
-    yd_task_full_summary: "暂缓常规汇总、仅保留设定与历史，先在 <draft> 内核查状态线索再输出 <recap> 全文总结，生成后自动切回。",
+    yd_task_full_summary: "暂缓常规汇总、仅保留设定与历史，先用 <draft> 内部核查状态线索（不依赖「输出思考面板」开关）再输出 <recap> 全文总结，生成后自动切回。",
     yd_task_idle: "本轮暂停故事续写以及叙事、附加设定与格式规范，仅保留设定与历史，按玩家当前指令直接执行。",
   };
 
   const PARAM_TOOLTIPS = {
-    profiles: {
-      gemini_flash: "Gemini 快速档参数方案（偏向轻量响应）",
-      gemini_pro: "Gemini 旗舰档参数方案（偏向深度推理）",
-      claude: "Claude 参数方案（需在 API 连接中排除 top_p）",
-      deepseek_flash: "DeepSeek 快速档参数方案（偏向轻量响应）",
-      deepseek_pro: "DeepSeek 旗舰档参数方案（偏向深度推理）",
-      gpt: "GPT 系列参数方案（惩罚项归零）",
-      grok: "Grok 系列参数方案",
-    },
     effort: {
       min: "启用最低档 API 原生思考投入，响应耗时最短，推理深度最浅。",
       auto: "由接口或模型自行决定 API 原生思考投入深度。",
@@ -458,7 +444,7 @@
     should_stream: true,
   };
 
-  // 模型方案仅管理推理/回复上限/采样/惩罚/思维链开关，绝不修改 max_context、should_stream 或任何提示词条目
+  // 参数方案仅管理推理/回复上限/采样/惩罚/思维链开关，绝不修改 max_context、should_stream 或任何提示词条目
   const PARAM_PROFILES = [
     {
       id: "gemini_flash",
@@ -629,7 +615,8 @@
       { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结档案卡" },
     ],
   ];
-  const MEMORY_NOTE_CATEGORIES = ["伏笔", "约定", "线索", "备忘"];
+  const MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
+  const DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
   const REGEX_PLACEMENT_OPTIONS = [
     { value: 1, key: "user_input", label: "用户输入 [1]" },
     { value: 2, key: "ai_output", label: "AI 输出 [2]" },
@@ -653,11 +640,11 @@
     "核心规则": true,
     "核心任务": true,
   };
-  const AUTO_UPDATE_STORAGE_KEY = "yd_assistant_auto_update_v1";
   const MAX_BANNED_WORDS = 80;
   const MAX_BANNED_WORD_LEN = 40;
-  const DEFAULT_BANNED_WORDS = ["本能般地", "本能般", "本能地", "硬生生", "不可置信地", "不容置疑地", "不由自主地", "不由自主", "下意识地", "下意识", "微不可察地", "微不可察", "几不可察地", "死死地", "死死", "狠狠地", "狠狠", "莫名地", "一丝丝", "一抹抹", "从某种角度上来说", "从某种意义上来说", "从某种程度上来说", "某种意义上来说", "某种程度上来说", "从某种角度上看", "从某种角度来说", "从某种意义上", "从某种程度上", "在某种意义上", "在某种程度上", "某种角度来说", "某种意义上", "某种程度上", "条件反射般地", "条件反射性地", "条件反射地", "条件反射般", "生理性地", "生理性", "显而易见地", "不可否认地", "毫无疑问地", "一丝不易察觉的", "一抹不易察觉的", "一丝难以察觉的", "一抹难以察觉的", "不自觉地", "莫名其妙地", "难以置信地", "机械般", "机械地"];
-  const BANNED_EXEMPTION_GUARD = "(?<!“[^”\\r\\n]*|「[^」\\r\\n]*|『[^』\\r\\n]*|<[a-zA-Z\\/!?][^<>\\r\\n]*|(?:^|\\n)[^`\\r\\n]*(?:(?:(?<!`)``(?!`)[^`\\r\\n]*(?:(?<!`)`(?!`)[^`\\r\\n]*)*?(?<!`)``(?!`)|(?<!`)`(?!`)[^`\\r\\n]*(?<!`)`(?!`))[^`\\r\\n]*)*(?:(?<!`)``(?!`)[^`\\r\\n]*(?:(?<!`)`(?!`)[^`\\r\\n]*)*|(?<!`)`(?!`)[^`\\r\\n]*)|(?<!(?<!`[^`\\r\\n]*)<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*)(?<=^|\\n|<\\/[a-zA-Z]+>)[ \\t]*<draft(?=[\\s>])[^<>]*>[^<]*(?:(?!(?:(?<=^|\\n)[ \\t]*|(?<=(?:^|\\n|<\\/[a-zA-Z]+>)[ \\t]*<draft\\b[^<>\\r\\n]*>(?:[^\\r\\n<]|<(?!draft\\b))*))(?<!`)<\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|<))<[^<]*)*|(?<=^|\\n|<\\/[a-zA-Z]+>)[ \\t]*<(?:scene|notes|summary|recap|options)(?=[ \\t>])[^<>]*>[^<]*(?:(?:<(?:scene|notes|summary|recap|options)(?=[ \\t>])[^<>]*>[^<]*(?:(?!<\\/(?:scene|notes|summary|recap|options)\\b)<[^<]*)*<\\/(?:scene|notes|summary|recap|options)\\b[^<>]*>|(?!<\\/(?:scene|notes|summary|recap|options|draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<]*)*|(?<!`[^`\\r\\n]*)<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*|^[^`~<]*(?:(?:(?<=(?:^|\\n)[ \\t]*)```[^\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?<=(?:^|\\n)[ \\t]*)~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|<!--[^-]*(?:-(?!->)[^-]*)*-->|(?<=(?:^|\\n|<\\/[a-zA-Z]+>)[ \\t]*)<draft(?=[\\s>])[^<>]*>[^<]*(?:(?!<\\/draft\\b)<[^<]*)*<\\/draft\\b[^<>]*>|(?<!`[^`\\r\\n]*)<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^<>]*>|(?!(?<=(?:^|\\n)[ \\t]*)```)`|(?!(?<=(?:^|\\n)[ \\t]*)~~~)~|<)[^`~<]*)*(?:(?<=(?:^|\\n)[ \\t]*)```[^\\r\\n]*(?:\\r?\\n[^`<]*(?:(?:(?!(?<=(?:^|\\n)[ \\t]*)```)`|(?!<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^`<]*)*)?|(?<=(?:^|\\n)[ \\t]*)~~~[^\\r\\n]*(?:\\r?\\n[^~<]*(?:(?:(?!(?<=(?:^|\\n)[ \\t]*)~~~)~|(?!<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^~<]*)*)?)|<!--[^<-]*(?:(?:-(?!->)|(?!<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<-]*)*|(?:<(?=UpdateVariable|VariableEdit|Variables|style|script|textarea|pre|code\\b)|(?<=(?:^|\\n)[ \\t]*)<(?!(?:em|strong|i|b|u|s|del|ins|sub|sup|mark|small|ruby|rt|rp|span|a|font|p|blockquote|br|hr|q|cite|ToBeContinue|draft|scene|notes|summary|recap|options|think(?:ing)?|thought|reasoning|scratchpad|antThinking|details|aside|div|table|UpdateVariable|VariableEdit|Variables|style|script|textarea|pre|code)\\b))[a-zA-Z_][\\w:-]*(?=[\\s>])(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?!<\\/(?!(?:em|strong|i|b|u|s|del|ins|sub|sup|mark|small|ruby|rt|rp|span|a|font|p|blockquote|br|hr|q|cite|details|aside|div|table)\\b)[a-zA-Z_][\\w:-]*\\b[^<>]*>|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*|<(?:(?:details|aside)|div|table)\\b(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?:<table\\b(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?!<\\/table\\b)<[^<]*)*<\\/table\\b[^<>]*>|<div\\b(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?!<\\/div\\b)<[^<]*)*<\\/div\\b[^<>]*>|(?!<\\/(?:details|aside|div|table)\\b[^<>]*>|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<]*)*)";
+  const DEFAULT_BANNED_WORDS = ["本能般地", "本能般", "本能地", "不由自主地", "不由自主", "下意识地", "下意识", "微不可察地", "微不可察", "几不可察地", "莫名地", "从某种角度上来说", "从某种意义上来说", "从某种程度上来说", "某种意义上来说", "某种程度上来说", "从某种角度上看", "从某种角度来说", "从某种意义上", "从某种程度上", "在某种意义上", "在某种程度上", "某种角度来说", "某种意义上", "某种程度上", "条件反射般地", "条件反射性地", "条件反射地", "条件反射般", "生理性地", "生理性", "显而易见地", "不可否认地", "毫无疑问地", "一丝不易察觉的", "一抹不易察觉的", "一丝难以察觉的", "一抹难以察觉的", "不自觉地", "机械般", "机械地"];
+  const BANNED_EXEMPTION_GUARD = "(?<!“[^”\\r\\n]*|「[^」\\r\\n]*|『[^』\\r\\n]*|<[a-zA-Z\\/!?][^<>\\r\\n]*|(?:^|\\n)[^`\\r\\n]*(?:(?:(?<!`)``(?!`)[^`\\r\\n]*(?:(?<!`)`(?!`)[^`\\r\\n]*)*?(?<!`)``(?!`)|(?<!`)`(?!`)[^`\\r\\n]*(?<!`)`(?!`))[^`\\r\\n]*)*(?:(?<!`)``(?!`)[^`\\r\\n]*(?:(?<!`)`(?!`)[^`\\r\\n]*)*|(?<!`)`(?!`)[^`\\r\\n]*)|(?<=^|\\n|<\\/[a-zA-Z]+>)[ \\t]*<draft(?=[\\s>])[^<>]*>[^<]*(?:(?:<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?!(?<!`)<\\/\\1\\b)<[^<]*)*<\\/\\1\\b[^<>]*>|(?!(?<!`)<\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|<))<)[^<]*)*|(?<=^|\\n|<\\/[a-zA-Z]+>)[ \\t]*<(?:scene|notes|summary|recap|options)(?=[ \\t>])[^<>]*>[^<]*(?:(?:<(?:scene|notes|summary|recap|options)(?=[ \\t>])[^<>]*>[^<]*(?:(?!<\\/(?:scene|notes|summary|recap|options)\\b)<[^<]*)*<\\/(?:scene|notes|summary|recap|options)\\b[^<>]*>|(?!<\\/(?:scene|notes|summary|recap|options|draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<]*)*|(?<!`[^`\\r\\n]*)<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?:<draft(?=[\\s>])[^<>]*>[^<]*(?:(?!<\\/draft\\b)<[^<]*)*<\\/draft\\b[^<>]*>|(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<]*)*|^[^`~<]*(?:(?:```(?<=(?:^|\\n)[ \\t]*```)[^\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|~~~(?<=(?:^|\\n)[ \\t]*~~~)[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|<!--[^-]*(?:-(?!->)[^-]*)*-->|(?<=(?:^|\\n|<\\/[a-zA-Z]+>)[ \\t]*)<draft(?=[\\s>])[^<>]*>[^<]*(?:(?!<\\/draft\\b)<[^<]*)*<\\/draft\\b[^<>]*>|(?<!`[^`\\r\\n]*)<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^<>]*>|`(?!``(?<=(?:^|\\n)[ \\t]*```))|~(?!~~(?<=(?:^|\\n)[ \\t]*~~~))|<)[^`~<]*)*(?:(?<=(?:^|\\n)[ \\t]*)```[^\\r\\n]*(?:\\r?\\n[^`<]*(?:(?:`(?!``(?<=(?:^|\\n)[ \\t]*```))|(?!<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^`<]*)*)?|(?<=(?:^|\\n)[ \\t]*)~~~[^\\r\\n]*(?:\\r?\\n[^~<]*(?:(?:~(?!~~(?<=(?:^|\\n)[ \\t]*~~~))|(?!<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^~<]*)*)?)|<!--[^<>]*(?:(?:(?<!--)>|(?!<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<>]*)*|(?:<(?=UpdateVariable|VariableEdit|Variables|style|script|textarea|pre|code\\b)|(?<=(?:^|\\n)[ \\t]*)<(?!(?:em|strong|i|b|u|s|del|ins|sub|sup|mark|small|ruby|rt|rp|span|a|font|p|blockquote|br|hr|q|cite|ToBeContinue|draft|scene|notes|summary|recap|options|think(?:ing)?|thought|reasoning|scratchpad|antThinking|details|aside|div|table|UpdateVariable|VariableEdit|Variables|style|script|textarea|pre|code)\\b))[a-zA-Z_][\\w:-]*(?=[\\s>])(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?!<\\/(?!(?:em|strong|i|b|u|s|del|ins|sub|sup|mark|small|ruby|rt|rp|span|a|font|p|blockquote|br|hr|q|cite|details|aside|div|table)\\b)[a-zA-Z_][\\w:-]*\\b[^<>]*>|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*|<(?:(?:details|aside)|div|table)\\b(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?:(?!<\\/(?:details|aside|div|table)\\b[^<>]*>|<\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<|<table\\b(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?!<\\/table\\b)<[^<]*)*<\\/table\\b[^<>]*>|<div\\b(?![^<>]*\\/>)[^<>]*>[^<]*(?:(?!<\\/div\\b)<[^<]*)*<\\/div\\b[^<>]*>)[^<]*)*)";
+  const FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_erotica",0],["yd_style_sensual",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_short",0],["yd_length_medium",1],["yd_length_long",0],["yd_writing_spec_general",1],["yd_writing_spec_relaxed",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_full_summary",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":16384,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏历史楼层剧情选项","disabled":false,"minDepth":2,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板草稿","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏剧情笔记","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要小结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏全文总结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板草稿","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏卡片","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染剧情笔记卡片","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要小结卡片","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染全文总结档案卡","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染最新楼层剧情选项卡","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"双端清理结尾 </ToBeContinue> 完结标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考草稿与剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理正文外泄原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理早期场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理已归档剧情笔记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发送摘要小结（保留正文）","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发送正文（仅保留摘要与总结）","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2106-4e8a-9b10-111122220006","scriptName":"[历史清洗] 清理历史正文高频套话禁词","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0}]};
 
   const PARAM_BOUNDS = {
     max_completion_tokens: { min: 256, max: 131072, step: 1, integer: true },
@@ -697,12 +684,12 @@
   const MAX_PARAM_PROFILES = 30;
   const MAX_PARAM_PROFILE_NAME_LEN = 24;
 
-  // Pure prompt parsing, grouping, persona theme computation, core task state machine, and help model.
+  // Pure prompt parsing, grouping, unified theme computation, core task state machine, and help model.
   function resolveItemTooltip(sec, item) {
     if (!item) return "";
     if (ITEM_TOOLTIPS[item.id]) return ITEM_TOOLTIPS[item.id];
     if (sec && sec.key === "AI人设") {
-      return "用户自建的写手搭档预设，切换为该角色口吻及主题配色。";
+      return "用户自建的写手搭档预设，开启后以该角色设定的口吻与风格承接写作。";
     }
     return "开启或切换当前条目对应的自定义提示词规则。";
   }
@@ -745,6 +732,144 @@
       accentSoft: hexToRgba(clean, 0.16),
       accentBorder: hexToRgba(clean, 0.48),
       glow: hexToRgba(clean, 0.28),
+    };
+  }
+
+  function computeContrastRatio(hexA, hexB) {
+    const la = computeHexRelativeLuminance(hexA);
+    const lb = computeHexRelativeLuminance(hexB);
+    const hi = Math.max(la, lb);
+    const lo = Math.min(la, lb);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  function pickHigherContrastForeground(bgHex) {
+    const lightFg = "#ffffff";
+    const darkFg = "#16131a";
+    const cLight = computeContrastRatio(bgHex, lightFg);
+    const cDark = computeContrastRatio(bgHex, darkFg);
+    if (Math.max(cLight, cDark) >= 4.5) return cDark > cLight ? darkFg : lightFg;
+    return computeContrastRatio(bgHex, "#000000") > cLight ? "#000000" : lightFg;
+  }
+
+  function mixRgbToward(hexA, hexB, weightB) {
+    const a = normalizeHex(hexA) || "#000000";
+    const b = normalizeHex(hexB) || "#ffffff";
+    const t = Math.min(Math.max(Number(weightB) || 0, 0), 1);
+    const na = parseInt(a.slice(1), 16);
+    const nb = parseInt(b.slice(1), 16);
+    const mix = function (c1, c2) {
+      return Math.min(255, Math.max(0, Math.round(c1 + (c2 - c1) * t)));
+    };
+    const r = mix((na >> 16) & 255, (nb >> 16) & 255);
+    const g = mix((na >> 8) & 255, (nb >> 8) & 255);
+    const bl = mix(na & 255, nb & 255);
+    return "#" + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
+  }
+
+  function ensureAccentLegible(rawAccentHex, bgHex, fgHex) {
+    const clean = normalizeHex(rawAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
+    if (computeContrastRatio(clean, bgHex) >= 4.5) return clean;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      const cand = mixRgbToward(clean, fgHex, mid);
+      if (computeContrastRatio(cand, bgHex) >= 4.55) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    const res = mixRgbToward(clean, fgHex, hi);
+    return computeContrastRatio(res, bgHex) >= 4.5 ? res : fgHex;
+  }
+
+  function resolveCardTextColors(bgHex) {
+    const lightPref = "#eee9f2";
+    const darkPref = "#221b28";
+    const cLight = computeContrastRatio(bgHex, lightPref);
+    const cDark = computeContrastRatio(bgHex, darkPref);
+    let fgHex = cDark >= cLight ? darkPref : lightPref;
+    let isLightBg = cDark >= cLight;
+    if (Math.max(cLight, cDark) < 4.6) {
+      const pureLight = "#ffffff";
+      const pureDark = "#110e15";
+      const cPureL = computeContrastRatio(bgHex, pureLight);
+      const cPureD = computeContrastRatio(bgHex, pureDark);
+      fgHex = cPureD >= cPureL ? pureDark : pureLight;
+      isLightBg = cPureD >= cPureL;
+      if (Math.max(cPureL, cPureD) < 4.55) {
+        const cBlack = computeContrastRatio(bgHex, "#000000");
+        if (cBlack >= cPureL) {
+          fgHex = "#000000";
+          isLightBg = true;
+        } else {
+          fgHex = "#ffffff";
+          isLightBg = false;
+        }
+      }
+    }
+    let mutedHex = mixRgbToward(fgHex, bgHex, 0.28);
+    if (computeContrastRatio(bgHex, mutedHex) < 4.5) {
+      let lo = 0;
+      let hi = 0.28;
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2;
+        if (computeContrastRatio(bgHex, mixRgbToward(fgHex, bgHex, mid)) >= 4.55) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      mutedHex = mixRgbToward(fgHex, bgHex, lo);
+    }
+    return { fgHex: fgHex, mutedHex: mutedHex, isLightBg: isLightBg };
+  }
+
+  function normalizeCardThemeConfig(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const bgHex = normalizeHex(src.bgHex) || DEFAULT_CARD_THEME_CONFIG.bgHex;
+    const syncAccent = typeof src.syncAccent === "boolean" ? src.syncAccent : DEFAULT_CARD_THEME_CONFIG.syncAccent;
+    const customAccentHex = normalizeHex(src.customAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
+    return {
+      bgHex: bgHex,
+      syncAccent: syncAccent,
+      customAccentHex: customAccentHex,
+    };
+  }
+
+  function resolveCardThemeTokens(rawConfig, panelAccentHex) {
+    const cfg = normalizeCardThemeConfig(rawConfig);
+    const bgHex = cfg.bgHex;
+    const textPair = resolveCardTextColors(bgHex);
+    const fgHex = textPair.fgHex;
+    const mutedHex = textPair.mutedHex;
+    const isLightBg = textPair.isLightBg;
+    const bgCss = hexToRgba(bgHex, isLightBg ? 0.97 : 0.95);
+    const surfaceCss = hexToRgba(fgHex, isLightBg ? 0.04 : 0.055);
+    const borderCss = hexToRgba(fgHex, isLightBg ? 0.14 : 0.16);
+
+    const rawAccent = cfg.syncAccent
+      ? (normalizeHex(panelAccentHex) || DEFAULT_PANEL_ACCENT)
+      : cfg.customAccentHex;
+    const effectiveAccent = ensureAccentLegible(rawAccent, bgHex, fgHex);
+    const accentFg = pickHigherContrastForeground(effectiveAccent);
+
+    return {
+      config: cfg,
+      effectiveBgHex: bgHex,
+      effectiveAccentHex: effectiveAccent,
+      tokens: {
+        "--yd-card-bg": bgCss,
+        "--yd-card-surface": surfaceCss,
+        "--yd-card-fg": fgHex,
+        "--yd-card-muted": mutedHex,
+        "--yd-card-border": borderCss,
+        "--yd-card-accent": effectiveAccent,
+        "--yd-card-accent-fg": accentFg,
+        "--yd-card-accent-soft": hexToRgba(effectiveAccent, 0.14),
+      },
     };
   }
 
@@ -876,73 +1001,9 @@
     return out;
   }
 
-  function discoverPersonas(prompts) {
-    const list = [];
-    const safePrompts = Array.isArray(prompts) ? prompts : [];
-
-    safePrompts.forEach(function (p) {
-      const pid = getPromptId(p);
-      if (!pid) return;
-      const parsed = parsePromptEntry(p);
-      if (!parsed || parsed.group !== "AI人设") return;
-      if (BUILTIN_PERSONAS[pid]) {
-        list.push(Object.assign({}, BUILTIN_PERSONAS[pid], { label: parsed.label || BUILTIN_PERSONAS[pid].label }));
-      } else {
-        list.push({
-          id: pid,
-          key: "custom:" + pid,
-          label: parsed.label,
-          themeKey: "custom",
-        });
-      }
-    });
-
-    return list;
-  }
-
-  function resolveActivePersona(prompts, personas) {
-    const safePrompts = Array.isArray(prompts) ? prompts : [];
-    const candidates = personas || discoverPersonas(safePrompts);
-    for (let i = 0; i < candidates.length; i++) {
-      const item = candidates[i];
-      if (!item.id) continue;
-      const found = safePrompts.find(function (p) { return getPromptId(p) === item.id; });
-      if (found && found.enabled) return item;
-    }
-    return {
-      id: null,
-      key: "none",
-      label: "",
-      themeKey: "none",
-    };
-  }
-
-  function readPresetThemes(preset) {
-    const ext = preset && preset.extensions;
-    const thVars = ext && ext.tavern_helper && ext.tavern_helper.variables;
-    const raw = thVars && thVars.yd_persona_themes;
-    return raw && typeof raw === "object" ? Object.assign({}, raw) : {};
-  }
-
-  function writePresetThemeBinding(preset, personaKey, hex) {
-    const clean = normalizeHex(hex);
-    if (!preset || !personaKey || !clean) return null;
-    if (!preset.extensions) preset.extensions = {};
-    if (!preset.extensions.tavern_helper) preset.extensions.tavern_helper = { scripts: [], variables: {} };
-    if (!preset.extensions.tavern_helper.variables) preset.extensions.tavern_helper.variables = {};
-    const prev = preset.extensions.tavern_helper.variables.yd_persona_themes;
-    const map = prev && typeof prev === "object" ? Object.assign({}, prev) : {};
-    map[personaKey] = clean;
-    preset.extensions.tavern_helper.variables.yd_persona_themes = map;
-    return map;
-  }
-
-  function getPersonaTheme(activePersona, savedThemes) {
-    const pKey = (activePersona && activePersona.key) || "none";
-    const tKey = (activePersona && activePersona.themeKey) || "none";
-    const boundHex = savedThemes && normalizeHex(savedThemes[pKey]);
-    const fallbackHex = DEFAULT_PERSONA_COLORS[tKey] || DEFAULT_PERSONA_COLORS.none;
-    return buildThemeFromHex(boundHex || fallbackHex, pKey);
+  function resolvePanelTheme(accentHex) {
+    const clean = normalizeHex(accentHex) || DEFAULT_PANEL_ACCENT;
+    return buildThemeFromHex(clean, "unified");
   }
 
   function applyDynamicToggle(prompts, sec, targetId) {
@@ -1025,11 +1086,10 @@
         ensureVisibleGroupDefault("代写边界", "yd_player_control_extend");
       }
       if (!hadCoreOnBefore) {
+        ensureVisibleGroupDefault("输入处理", "yd_input_continue");
         if (targetId === "yd_core_rules_roleplay") {
-          ensureVisibleGroupDefault("输入处理", "yd_input_continue");
           ensureVisibleGroupDefault("主思考", "yd_cot_heavy");
         } else {
-          ensureVisibleGroupDefault("输入处理", "yd_input_continue_story");
           ensureVisibleGroupDefault("主思考", "yd_cot_heavy_story");
         }
       }
@@ -1124,6 +1184,23 @@
     return { key: "multi", label: "多选" };
   }
 
+  function createDefaultCollapsedSections() {
+    const out = {};
+    PRESET_CATEGORIES.forEach(function (cat) {
+      if (cat && cat.key && cat.key !== DEFAULT_EXPANDED_PRESET_CATEGORY) {
+        out["cat:" + cat.key] = true;
+      }
+    });
+    return out;
+  }
+
+  function toggleCollapsedSection(collapsedMap, sectionKey) {
+    const next = Object.assign({}, collapsedMap && typeof collapsedMap === "object" ? collapsedMap : {});
+    if (!sectionKey) return next;
+    next[sectionKey] = !Boolean(next[sectionKey]);
+    return next;
+  }
+
   function summarizeCategorySelections(cat) {
     const secs = (cat && Array.isArray(cat.sections)) ? cat.sections : [];
     const byKey = {};
@@ -1139,13 +1216,18 @@
       return String(lbl || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
     }
 
-    if (cat && cat.key === "core_persona") {
+    if (cat && cat.key === "core_settings") {
       const personaActive = getActiveItems("AI人设")[0];
       const ruleActive = getActiveItems("核心规则")[0];
+      const taskActive = getActiveItems("核心任务")[0];
+      const taskSpec = taskActive ? getCoreTaskSpec(taskActive.id) : DEFAULT_CORE_TASK_SPEC;
       const personaStr = personaActive
         ? (String(personaActive.label || "").split(/[：:]/)[0].trim() || personaActive.label)
         : "默认助手";
       const ruleStr = ruleActive ? ruleActive.label : "未选规则";
+      if (taskSpec.summaryText) {
+        return { text: personaStr + " · " + ruleStr + " · " + taskSpec.summaryText, warn: Boolean(taskSpec.warn) };
+      }
       return { text: personaStr + " · " + ruleStr, warn: false };
     }
 
@@ -1181,20 +1263,18 @@
     }
 
     if (cat && cat.key === "execution") {
-      const taskActive = getActiveItems("核心任务")[0];
-      const taskSpec = taskActive ? getCoreTaskSpec(taskActive.id) : DEFAULT_CORE_TASK_SPEC;
-      if (taskSpec.summaryText) {
-        return { text: taskSpec.summaryText, warn: Boolean(taskSpec.warn) };
-      }
       const parts = [];
-      ["输入处理", "代写边界"].forEach(function (gKey) {
+      ["输入处理", "代写边界", "主思考"].forEach(function (gKey) {
         const first = getActiveItems(gKey)[0];
         if (first) parts.push(first.label);
       });
-      if (taskActive) {
-        parts.push(taskActive.id === DEFAULT_CORE_TASK_ID ? "续写" : taskActive.label);
+      const preCount = getActiveItems("前置思考").length;
+      if (preCount > 0) parts.push("+" + preCount + "前置");
+      if (!parts.length) {
+        const anyOn = secs.some(function (s) { return getActiveItems(s.key).length > 0; });
+        return { text: anyOn ? "已自选" : "已关闭", warn: false };
       }
-      return { text: parts.length ? parts.join(" · ") : "已配置", warn: false };
+      return { text: parts.join(" · "), warn: false };
     }
 
     const totalOn = secs.reduce(function (sum, s) { return sum + getActiveItems(s.key).length; }, 0);
@@ -1216,8 +1296,20 @@
           active: Boolean(item.prompt && item.prompt.enabled),
         });
       });
+    } else if (ctx.kind === "feature_profiles") {
+      title = title || "功能方案";
+      const list = Array.isArray(ctx.profiles)
+        ? ctx.profiles
+        : (ctx.store && Array.isArray(ctx.store.profiles) ? ctx.store.profiles : []);
+      list.forEach(function (prof) {
+        entries.push({
+          name: prof.label,
+          desc: resolveFeatureProfileTooltip(prof, ctx.prompts),
+          active: Boolean(ctx.activeProfile && ctx.activeProfile.id === prof.id),
+        });
+      });
     } else if (ctx.kind === "profiles") {
-      title = title || "模型方案";
+      title = title || "参数方案";
       const list = Array.isArray(ctx.profiles)
         ? ctx.profiles
         : (ctx.store && Array.isArray(ctx.store.profiles) ? ctx.store.profiles : PARAM_PROFILES);
@@ -1323,7 +1415,7 @@
       title = title || "楼层记忆总览";
       entries.push({
         name: "剧情笔记 <notes>",
-        desc: "记录伏笔、约定、线索与关键状态变动，支持在「记忆」页逐条编辑、修改分类、删除或归档。",
+        desc: "记录影响后续走向的主线、关系、伏笔、线索、约定、状态等跨轮要点，支持按需自定义分类，并在「记忆」页逐条编辑、删除或归档。",
         active: false,
       });
       entries.push({
@@ -1333,7 +1425,7 @@
       });
       entries.push({
         name: "全文总结 <recap>",
-        desc: "手动触发生成的长篇回顾档案，汇总主线进展、人物状态、未解伏笔与当前定格画面。",
+        desc: "手动触发生成的长篇回顾档案，汇总主线进展、人物状态、未解伏笔与当前眼前局面。",
         active: false,
       });
       entries.push({
@@ -1348,6 +1440,223 @@
       overview: overview,
       entries: entries,
     };
+  }
+
+  function isFeatureManagedGroup(groupKey) {
+    const key = String(groupKey || "").trim();
+    if (!key) return false;
+    return FEATURE_PROFILE_EXCLUDED_GROUPS.indexOf(key) === -1;
+  }
+
+  function extractThinkTierKey(promptId) {
+    const pid = String(promptId || "").trim();
+    if (!pid) return "";
+    if (pid.indexOf("yd_cot_") === 0) {
+      return pid.slice("yd_cot_".length).replace(/_story$/, "");
+    }
+    return pid;
+  }
+
+  function resolveActiveCoreRuleMode(prompts) {
+    const safePrompts = Array.isArray(prompts) ? prompts : [];
+    for (let i = 0; i < safePrompts.length; i++) {
+      const p = safePrompts[i];
+      if (!p || !p.enabled) continue;
+      const pid = getPromptId(p);
+      if (pid === "yd_core_rules_roleplay") return "角色扮演";
+      if (pid === "yd_core_rules_story") return "故事模式";
+      const meta = parsePromptEntry(p);
+      if (meta && meta.group === "核心规则") return meta.label;
+    }
+    return "";
+  }
+
+  function normalizeFeatureSnapshot(rawSnapshot) {
+    const src = rawSnapshot && typeof rawSnapshot === "object" && !Array.isArray(rawSnapshot) ? rawSnapshot : {};
+    const out = {};
+    Object.keys(src).forEach(function (groupKey) {
+      if (!isFeatureManagedGroup(groupKey)) return;
+      const rawList = Array.isArray(src[groupKey]) ? src[groupKey] : [];
+      const seen = {};
+      const clean = [];
+      rawList.forEach(function (val) {
+        const s = String(val || "").trim();
+        if (!s || seen[s]) return;
+        seen[s] = true;
+        clean.push(s);
+      });
+      out[groupKey] = clean;
+    });
+    return out;
+  }
+
+  function captureFeatureSnapshot(prompts) {
+    const safePrompts = Array.isArray(prompts) ? prompts : [];
+    const sections = buildPresetSections(safePrompts);
+    const out = {};
+    sections.forEach(function (sec) {
+      if (!isFeatureManagedGroup(sec.key)) return;
+      const picked = [];
+      const seen = {};
+      sec.items.forEach(function (item) {
+        if (!item || !item.prompt || !item.prompt.enabled) return;
+        const val = sec.key === FEATURE_TIER_GROUP ? extractThinkTierKey(item.id) : item.id;
+        if (!val || seen[val]) return;
+        seen[val] = true;
+        picked.push(val);
+      });
+      out[sec.key] = picked;
+    });
+    return out;
+  }
+
+  function sameStringSet(aList, bList) {
+    const a = Array.isArray(aList) ? aList : [];
+    const b = Array.isArray(bList) ? bList : [];
+    if (a.length !== b.length) return false;
+    const mapA = {};
+    for (let i = 0; i < a.length; i++) mapA[a[i]] = true;
+    for (let j = 0; j < b.length; j++) {
+      if (!mapA[b[j]]) return false;
+    }
+    return true;
+  }
+
+  function featureSnapshotMatches(snapshot, prompts) {
+    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return false;
+    const keys = Object.keys(snapshot).filter(isFeatureManagedGroup);
+    if (!keys.length) return false;
+    const current = captureFeatureSnapshot(prompts);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const targetVals = Array.isArray(snapshot[k]) ? snapshot[k] : [];
+      const curVals = Array.isArray(current[k]) ? current[k] : [];
+      if (!sameStringSet(targetVals, curVals)) return false;
+    }
+    return true;
+  }
+
+  function applyFeatureProfile(prompts, profileOrId, profileList) {
+    const safePrompts = Array.isArray(prompts) ? prompts : [];
+    let prof = null;
+    if (profileOrId && typeof profileOrId === "object") {
+      prof = profileOrId;
+    } else if (typeof profileOrId === "string" && Array.isArray(profileList)) {
+      prof = profileList.find(function (p) { return p && p.id === profileOrId; }) || null;
+    }
+    if (!prof || !prof.snapshot || typeof prof.snapshot !== "object") return null;
+
+    const snapshot = normalizeFeatureSnapshot(prof.snapshot);
+    const sections = buildPresetSections(safePrompts);
+    const secByKey = {};
+    sections.forEach(function (sec) {
+      secByKey[sec.key] = sec;
+    });
+    const activeModeLabel = resolveActiveCoreRuleMode(safePrompts);
+
+    Object.keys(snapshot).forEach(function (groupKey) {
+      if (!isFeatureManagedGroup(groupKey)) return;
+      const sec = secByKey[groupKey];
+      if (!sec || !sec.items.length) return;
+      const want = snapshot[groupKey];
+
+      if (groupKey === FEATURE_TIER_GROUP) {
+        if (!activeModeLabel) return;
+        const modeCandidates = sec.items.filter(function (it) {
+          return !it.bindNames.length || it.bindNames.indexOf(activeModeLabel) !== -1;
+        });
+        if (!modeCandidates.length) return;
+        if (want.length === 0) {
+          sec.items.forEach(function (it) { it.prompt.enabled = false; });
+          return;
+        }
+        const matched = [];
+        want.forEach(function (tierKey) {
+          const hit = modeCandidates.find(function (it) {
+            return extractThinkTierKey(it.id) === tierKey || it.id === tierKey;
+          });
+          if (hit && matched.indexOf(hit.id) === -1) matched.push(hit.id);
+        });
+        if (!matched.length) return;
+        const enableId = matched[0];
+        sec.items.forEach(function (it) {
+          it.prompt.enabled = it.id === enableId;
+        });
+        return;
+      }
+
+      if (want.length === 0) {
+        if (!REQUIRED_SINGLE_GROUPS[groupKey]) {
+          sec.items.forEach(function (it) { it.prompt.enabled = false; });
+        }
+        return;
+      }
+
+      const isSingle = sec.items.some(function (it) { return it.selectType === "single"; });
+      const wantMap = {};
+      want.forEach(function (id) { wantMap[id] = true; });
+      const matchedIds = sec.items.filter(function (it) { return Boolean(wantMap[it.id]); }).map(function (it) { return it.id; });
+      if (!matchedIds.length) return;
+
+      const enableSet = {};
+      if (isSingle) {
+        enableSet[matchedIds[0]] = true;
+      } else {
+        matchedIds.forEach(function (id) { enableSet[id] = true; });
+      }
+      sec.items.forEach(function (it) {
+        it.prompt.enabled = Boolean(enableSet[it.id]);
+      });
+    });
+
+    syncBoundVisibility(safePrompts);
+    return prof;
+  }
+
+  function formatFeatureProfileSummary(prof, prompts) {
+    const snap = (prof && prof.snapshot && typeof prof.snapshot === "object") ? prof.snapshot : {};
+    const labelById = {};
+    const labelByTier = {};
+    buildPresetSections(Array.isArray(prompts) ? prompts : []).forEach(function (sec) {
+      sec.items.forEach(function (it) {
+        labelById[it.id] = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+        if (sec.key === FEATURE_TIER_GROUP) {
+          const tier = extractThinkTierKey(it.id);
+          if (tier && !labelByTier[tier]) labelByTier[tier] = labelById[it.id];
+        }
+      });
+    });
+
+    const parts = [];
+    const personaId = (snap["AI人设"] || [])[0];
+    if (personaId) {
+      const rawPersona = labelById[personaId] || personaId;
+      parts.push(rawPersona.split(/[：:]/)[0].trim() || rawPersona);
+    }
+    ["文风", "篇幅", "节奏"].forEach(function (gKey) {
+      const firstId = (snap[gKey] || [])[0];
+      if (firstId && labelById[firstId]) parts.push(labelById[firstId]);
+    });
+    const tierKey = (snap[FEATURE_TIER_GROUP] || [])[0];
+    if (tierKey && parts.length < 3) {
+      parts.push(labelByTier[tierKey] || tierKey);
+    }
+    const extraCount = Object.keys(snap).reduce(function (sum, gKey) {
+      if (gKey === "AI人设" || gKey === "文风" || gKey === "篇幅" || gKey === "节奏" || gKey === FEATURE_TIER_GROUP) return sum;
+      return sum + (Array.isArray(snap[gKey]) ? snap[gKey].length : 0);
+    }, 0);
+    if (parts.length) {
+      return extraCount > 0 ? (parts.slice(0, 3).join(" · ") + " +" + extraCount) : parts.slice(0, 3).join(" · ");
+    }
+    const totalEnabled = Object.keys(snap).reduce(function (sum, k) {
+      return sum + (Array.isArray(snap[k]) ? snap[k].length : 0);
+    }, 0);
+    return totalEnabled > 0 ? ("已启 " + totalEnabled + " 项") : "空白风味方案";
+  }
+
+  function resolveFeatureProfileTooltip(prof, prompts) {
+    if (!prof) return "";
+    return "自定义功能方案「" + prof.label + "」：" + formatFeatureProfileSummary(prof, prompts) + "。";
   }
 
   // Pure regex normalization, merge/mutex, validation, banned words compiler, depth sync, and memory block parser.
@@ -1943,13 +2252,6 @@
     return true;
   }
 
-  function toggleCollapsedSection(collapsedMap, sectionKey) {
-    const next = Object.assign({}, collapsedMap && typeof collapsedMap === "object" ? collapsedMap : {});
-    if (!sectionKey) return next;
-    next[sectionKey] = !Boolean(next[sectionKey]);
-    return next;
-  }
-
   function escapeRegexLiteral(text) {
     return String(text || "").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   }
@@ -2045,6 +2347,118 @@
       presetId: BANNED_REGEX_ID,
       name: BANNED_REGEX_NAME,
     });
+  }
+
+  function buildFactoryMetaSpecs(baseline) {
+    const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+    const rawList = (b && Array.isArray(b.regexScripts)) ? b.regexScripts : [];
+    const specs = [];
+    const seen = {};
+    rawList.forEach(function (raw) {
+      if (!raw || typeof raw !== "object") return;
+      const norm = normalizeRegexEntry(raw);
+      if (!norm) return;
+      const key = norm.id || norm.name;
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      specs.push({
+        id: norm.id,
+        name: norm.name,
+        enabled: norm.enabled,
+        placement: norm.placement.slice(),
+        markdownOnly: norm.markdownOnly,
+        promptOnly: norm.promptOnly,
+        runOnEdit: norm.runOnEdit,
+        substituteRegex: norm.substituteRegex,
+        minDepth: norm.minDepth,
+        maxDepth: norm.maxDepth,
+      });
+    });
+    return specs;
+  }
+
+  function restoreFactoryRegexRecords(curList, baseline, bannedWords, fallbackList, toRecordFn) {
+    const safeCur = Array.isArray(curList) ? curList : [];
+    const safeFallback = Array.isArray(fallbackList) ? fallbackList : [];
+    const bannedList = Array.isArray(bannedWords) ? bannedWords : DEFAULT_BANNED_WORDS;
+    const specs = buildFactoryMetaSpecs(baseline);
+    const consumed = {};
+    const restored = [];
+    let handledBanned = false;
+
+    specs.forEach(function (meta) {
+      const target = { id: meta.id, presetId: meta.id, name: meta.name };
+      const hitIndices = findRegexTargetIndices(safeCur, target);
+      hitIndices.forEach(function (idx) { consumed[idx] = true; });
+      const curRaw = hitIndices.length ? safeCur[hitIndices[0]] : null;
+
+      if (meta.id === BANNED_REGEX_ID || meta.name === BANNED_REGEX_NAME) {
+        handledBanned = true;
+        const bannedData = Object.assign(buildDefaultBannedRegexData(bannedList), {
+          id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
+          presetId: meta.id,
+          name: meta.name || BANNED_REGEX_NAME,
+          enabled: meta.enabled,
+          placement: meta.placement.slice(),
+          markdownOnly: meta.markdownOnly,
+          promptOnly: meta.promptOnly,
+          runOnEdit: meta.runOnEdit,
+          substituteRegex: meta.substituteRegex,
+          minDepth: meta.minDepth,
+          maxDepth: meta.maxDepth,
+        });
+        restored.push(toRecordFn(bannedData, curRaw));
+        return;
+      }
+
+      const fbIndices = (!curRaw && safeFallback.length) ? findRegexTargetIndices(safeFallback, target) : [];
+      const srcRaw = curRaw || (fbIndices.length ? safeFallback[fbIndices[0]] : null);
+      if (!srcRaw) return;
+      const srcNorm = normalizeRegexEntry(srcRaw);
+      if (!srcNorm || !srcNorm.findRegex) return;
+
+      const mergedData = Object.assign({}, srcNorm, {
+        id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
+        presetId: meta.id,
+        name: meta.name,
+        enabled: meta.enabled,
+        placement: meta.placement.slice(),
+        markdownOnly: meta.markdownOnly,
+        promptOnly: meta.promptOnly,
+        runOnEdit: meta.runOnEdit,
+        substituteRegex: meta.substituteRegex,
+        minDepth: meta.minDepth,
+        maxDepth: meta.maxDepth,
+      });
+      restored.push(toRecordFn(mergedData, curRaw));
+    });
+
+    if (!handledBanned) {
+      const bannedHits = findRegexTargetIndices(safeCur, { id: BANNED_REGEX_ID, presetId: BANNED_REGEX_ID, name: BANNED_REGEX_NAME });
+      bannedHits.forEach(function (idx) { consumed[idx] = true; });
+      const bannedCur = bannedHits.length ? safeCur[bannedHits[0]] : null;
+      restored.push(toRecordFn(buildDefaultBannedRegexData(bannedList), bannedCur));
+    }
+
+    safeCur.forEach(function (item, idx) {
+      if (!consumed[idx]) restored.push(item);
+    });
+    return restored;
+  }
+
+  function restoreFactoryRegexesInTavernList(list, baseline, bannedWords, fallbackList) {
+    return restoreFactoryRegexRecords(list, baseline, bannedWords, fallbackList, toTavernRegexRecord);
+  }
+
+  function restoreFactoryRegexesInPreset(preset, baseline, bannedWords) {
+    if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
+    if (!preset.extensions) preset.extensions = {};
+    const cur = Array.isArray(preset.extensions.regex_scripts) ? preset.extensions.regex_scripts : [];
+    preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, bannedWords, null, function (data, curRaw) {
+      const keepRaw = curRaw && curRaw.id === (data.presetId || data.id) ? curRaw : null;
+      return toPresetRegexRecord(data, keepRaw);
+    });
+    return true;
   }
 
   function applyBannedRegexToTavernList(list, nextFindRegex) {
@@ -2303,24 +2717,24 @@
       if (archMatch) {
         return {
           archived: true,
-          category: String(archMatch[1] || "").trim() || "备忘",
+          category: String(archMatch[1] || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY,
           text: bodyText,
         };
       }
       return {
         archived: false,
-        category: tagRaw || "备忘",
+        category: tagRaw || DEFAULT_MEMORY_NOTE_CATEGORY,
         text: bodyText,
       };
     }
     const plain = line.replace(/^[-*•·]\s*/, "").trim();
     if (!plain) return null;
-    return { archived: false, category: "备忘", text: plain };
+    return { archived: false, category: DEFAULT_MEMORY_NOTE_CATEGORY, text: plain };
   }
 
   function serializeNoteItemLine(item) {
     const it = item && typeof item === "object" ? item : {};
-    const cat = String(it.category || "").trim() || "备忘";
+    const cat = String(it.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
     const text = String(it.text || "").trim();
     if (!text) return "";
     if (it.archived) {
@@ -2674,6 +3088,375 @@
     return tailTrim ? (tailTrim + "\n\n" + formatted) : formatted;
   }
 
+  const DRAFT_TAG_NAME_SRC = "[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*";
+  const DRAFT_ATTR_SRC = "(?:[ \\t]+(?:[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*=(?:\"[^\"\\r\\n<>]*\"|'[^'\\r\\n<>]*'|[^\\s\"'<>`]+)|open|hidden|disabled|checked|selected|readonly))";
+  const DRAFT_INNER_TAG_RE = new RegExp(
+    "<(?:\\/" + DRAFT_TAG_NAME_SRC + "[ \\t]*|" + DRAFT_TAG_NAME_SRC + "(?:" + DRAFT_ATTR_SRC + "*[ \\t]*\\/?))>",
+    "g"
+  );
+  const DRAFT_KEEP_TAG_RE = /^<\/?(?:br|hr)(?:[ \t]*\/?)?>$/i;
+
+  function isDraftStartAnchor(src, idx) {
+    let k = idx - 1;
+    while (k >= 0 && (src[k] === " " || src[k] === "\t")) k -= 1;
+    if (k < 0 || src[k] === "\n") return true;
+    if (src[k] === ">") {
+      const tail = src.slice(Math.max(0, k - 63), k + 1);
+      return /<\/[a-zA-Z]+>$/.test(tail);
+    }
+    return false;
+  }
+
+  function skipInlineBacktickSpan(src, startIdx, eolIdx) {
+    let tickLen = 0;
+    while (startIdx + tickLen < eolIdx && src[startIdx + tickLen] === "`") {
+      tickLen += 1;
+    }
+    let scan = startIdx + tickLen;
+    while (scan < eolIdx) {
+      if (src[scan] === "`") {
+        let run = 0;
+        while (scan + run < eolIdx && src[scan + run] === "`") run += 1;
+        if (run === tickLen) return { closed: true, next: scan + run };
+        scan += run;
+      } else {
+        scan += 1;
+      }
+    }
+    return { closed: false, next: eolIdx };
+  }
+
+  function matchClosingFenceOffset(src, afterHeaderIdx, marker) {
+    const n = src.length;
+    let pos = afterHeaderIdx;
+    while (pos < n) {
+      const nl = src.indexOf("\n", pos);
+      if (nl === -1) return -1;
+      const lineStart = nl + 1;
+      const nextNl = src.indexOf("\n", lineStart);
+      const lineEnd = nextNl === -1 ? n : (src[nextNl - 1] === "\r" ? nextNl - 1 : nextNl);
+      const line = src.slice(lineStart, lineEnd);
+      const trimmed = line.replace(/^[ \t]+|[ \t]+$/g, "");
+      if (trimmed.indexOf(marker) === 0 && trimmed.replace(new RegExp("^" + marker[0] + "+"), "") === "") {
+        return lineEnd;
+      }
+      pos = lineStart;
+    }
+    return -1;
+  }
+
+  function matchClosingNativeThinkOffset(src, afterOpenIdx, tagName) {
+    const closeRe = new RegExp("</" + tagName + "\\b[^<>]*>", "gi");
+    closeRe.lastIndex = afterOpenIdx;
+    let m;
+    while ((m = closeRe.exec(src))) {
+      if (m.index === 0 || src[m.index - 1] !== "`") {
+        return m.index + m[0].length;
+      }
+    }
+    return -1;
+  }
+
+  function locateDraftBodies(src) {
+    const n = src.length;
+    const spans = [];
+    let i = 0;
+
+    while (i < n) {
+      if (i === 0 || src[i - 1] === "\n") {
+        const fenceHeader = src.slice(i).match(/^[ \t]*(```|~~~)[^\r\n]*/);
+        if (fenceHeader) {
+          const closedEnd = matchClosingFenceOffset(src, i + fenceHeader[0].length, fenceHeader[1]);
+          if (closedEnd === -1) break;
+          i = closedEnd;
+          continue;
+        }
+      }
+      if (src.startsWith("<!--", i)) {
+        const cEnd = src.indexOf("-->", i + 4);
+        if (cEnd === -1) break;
+        i = cEnd + 3;
+        continue;
+      }
+      if (src[i] === "`") {
+        const eol = src.indexOf("\n", i);
+        i = skipInlineBacktickSpan(src, i, eol === -1 ? n : eol).next;
+        continue;
+      }
+      if (src[i] === "<") {
+        const nativeOpen = src.slice(i).match(/^<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^<>]*>/i);
+        if (nativeOpen) {
+          const nativeEnd = matchClosingNativeThinkOffset(src, i + nativeOpen[0].length, nativeOpen[1]);
+          if (nativeEnd === -1) break;
+          i = nativeEnd;
+          continue;
+        }
+        if (isDraftStartAnchor(src, i)) {
+          const openMatch = src.slice(i).match(/^<draft(?=[\s>])[^<>]*>/i);
+          if (openMatch) {
+            const bodyStart = i + openMatch[0].length;
+            let j = bodyStart;
+            let closedDraft = false;
+
+            while (j < n) {
+              if (src[j - 1] === "\n") {
+                const innerFence = src.slice(j).match(/^[ \t]*(```|~~~)[^\r\n]*/);
+                if (innerFence) {
+                  const innerFenceEnd = matchClosingFenceOffset(src, j + innerFence[0].length, innerFence[1]);
+                  if (innerFenceEnd === -1) break;
+                  j = innerFenceEnd;
+                  continue;
+                }
+              }
+              if (src[j] === "`") {
+                const eol = src.indexOf("\n", j);
+                j = skipInlineBacktickSpan(src, j, eol === -1 ? n : eol).next;
+                continue;
+              }
+              if (src[j] === "<") {
+                if (src.startsWith("<!--", j)) {
+                  const cEnd = src.indexOf("-->", j + 4);
+                  if (cEnd !== -1) {
+                    j = cEnd + 3;
+                    continue;
+                  }
+                }
+                const innerNative = src.slice(j).match(/^<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^<>]*>/i);
+                if (innerNative) {
+                  const innerNativeEnd = matchClosingNativeThinkOffset(src, j + innerNative[0].length, innerNative[1]);
+                  if (innerNativeEnd !== -1) {
+                    j = innerNativeEnd;
+                    continue;
+                  }
+                }
+                const nestedInlineDraft = src.slice(j).match(/^<draft(?=[\s>])[^<>]*>(?:`[^`\r\n]*?`|[^\r\n<]|<(?!draft\b|\/draft\b[^<>]*>))*<\/draft\b[^<>]*>/i);
+                if (nestedInlineDraft) {
+                  j += nestedInlineDraft[0].length;
+                  continue;
+                }
+                if (j === 0 || src[j - 1] !== "`") {
+                  const eolClose = src.slice(j).match(/^<\/draft\b[ \t]*>[ \t]*(?=\r?\n|$|<)/i);
+                  if (eolClose) {
+                    spans.push({ start: bodyStart, end: j });
+                    i = j + eolClose[0].length;
+                    closedDraft = true;
+                    break;
+                  }
+                }
+              }
+              j += 1;
+            }
+            if (closedDraft) continue;
+            break;
+          }
+        }
+      }
+      i += 1;
+    }
+    return spans;
+  }
+
+  function sanitizeDraftInnerTags(messageText) {
+    if (typeof messageText !== "string" || !/<draft(?=[\s>])/i.test(messageText)) {
+      return messageText;
+    }
+    const spans = locateDraftBodies(messageText);
+    if (!spans.length) return messageText;
+
+    let out = "";
+    let cursor = 0;
+    let changed = false;
+    for (let sIdx = 0; sIdx < spans.length; sIdx++) {
+      const sp = spans[sIdx];
+      const body = messageText.slice(sp.start, sp.end);
+      const next = body.replace(DRAFT_INNER_TAG_RE, function (m) {
+        if (DRAFT_KEEP_TAG_RE.test(m)) return m;
+        return "‹" + m.slice(1, -1) + "›";
+      });
+      if (next !== body) changed = true;
+      out += messageText.slice(cursor, sp.start) + next;
+      cursor = sp.end;
+    }
+    if (!changed) return messageText;
+    return out + messageText.slice(cursor);
+  }
+
+  // Generic scheme profile collection CRUD shared by model param profiles and feature preset profiles.
+  function generateSchemeProfileId(prefix) {
+    const rand = Math.random().toString(36).slice(2, 7);
+    return (prefix || "prof_") + Date.now().toString(36) + "_" + rand;
+  }
+
+  function createProfileOps(spec) {
+    const noun = spec.noun || "方案";
+    const idPrefix = spec.idPrefix || "prof_";
+    const dataKey = spec.dataKey || "settings";
+    const normalizeData = spec.normalizeData;
+    const buildExtraFields = spec.buildExtraFields || null;
+
+    function buildRecord(id, label, rawData) {
+      const cleanData = normalizeData(rawData);
+      const rec = {
+        id: id,
+        label: label,
+      };
+      rec[dataKey] = cleanData;
+      if (buildExtraFields) {
+        const extra = buildExtraFields(cleanData);
+        if (extra && typeof extra === "object") {
+          Object.keys(extra).forEach(function (k) {
+            rec[k] = extra[k];
+          });
+        }
+      }
+      return rec;
+    }
+
+    function normalizeRecord(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const label = String(raw.label || "").trim().slice(0, MAX_PARAM_PROFILE_NAME_LEN);
+      const id = String(raw.id || "").trim();
+      if (!label || !id) return null;
+      return buildRecord(id, label, raw[dataKey]);
+    }
+
+    function normalizeList(list) {
+      if (!Array.isArray(list)) return [];
+      const seenIds = {};
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        const norm = normalizeRecord(list[i]);
+        if (!norm || seenIds[norm.id]) continue;
+        seenIds[norm.id] = true;
+        out.push(norm);
+        if (out.length >= MAX_PARAM_PROFILES) break;
+      }
+      return out;
+    }
+
+    function create(profileList, rawLabel, rawData) {
+      const list = normalizeList(profileList);
+      const label = String(rawLabel || "").trim();
+      if (!label) return { ok: false, error: "方案名称不能为空", profiles: list };
+      if (label.length > MAX_PARAM_PROFILE_NAME_LEN) {
+        return { ok: false, error: "方案名称最多 " + MAX_PARAM_PROFILE_NAME_LEN + " 个字符", profiles: list };
+      }
+      if (list.length >= MAX_PARAM_PROFILES) {
+        return { ok: false, error: noun + "最多支持 " + MAX_PARAM_PROFILES + " 个", profiles: list };
+      }
+      const duplicate = list.some(function (p) {
+        return p.label.toLowerCase() === label.toLowerCase();
+      });
+      if (duplicate) {
+        return { ok: false, error: "已存在同名方案「" + label + "」", profiles: list };
+      }
+      const profile = buildRecord(generateSchemeProfileId(idPrefix), label, rawData);
+      return { ok: true, profile: profile, profiles: list.concat([profile]) };
+    }
+
+    function update(profileList, profileId, patch) {
+      const list = normalizeList(profileList);
+      const idx = list.findIndex(function (p) { return p.id === profileId; });
+      if (idx === -1) return { ok: false, error: "未找到目标" + noun, profiles: list };
+      const pObj = patch && typeof patch === "object" ? patch : {};
+      let nextLabel = list[idx].label;
+      if ("label" in pObj) {
+        const trimmed = String(pObj.label || "").trim();
+        if (!trimmed) return { ok: false, error: "方案名称不能为空", profiles: list };
+        if (trimmed.length > MAX_PARAM_PROFILE_NAME_LEN) {
+          return { ok: false, error: "方案名称最多 " + MAX_PARAM_PROFILE_NAME_LEN + " 个字符", profiles: list };
+        }
+        const conflict = list.some(function (p) {
+          return p.id !== profileId && p.label.toLowerCase() === trimmed.toLowerCase();
+        });
+        if (conflict) {
+          return { ok: false, error: "已存在同名方案「" + trimmed + "」", profiles: list };
+        }
+        nextLabel = trimmed;
+      }
+      const nextData = dataKey in pObj ? pObj[dataKey] : list[idx][dataKey];
+      const updated = buildRecord(list[idx].id, nextLabel, nextData);
+      const nextList = list.slice();
+      nextList[idx] = updated;
+      return { ok: true, profile: updated, profiles: nextList };
+    }
+
+    function remove(profileList, profileId) {
+      const list = normalizeList(profileList);
+      const next = list.filter(function (p) { return p.id !== profileId; });
+      return { ok: next.length !== list.length, profiles: next };
+    }
+
+    return {
+      noun: noun,
+      dataKey: dataKey,
+      normalizeRecord: normalizeRecord,
+      normalizeList: normalizeList,
+      create: create,
+      update: update,
+      remove: remove,
+    };
+  }
+
+  const PARAM_PROFILE_OPS = createProfileOps({
+    noun: "参数方案",
+    idPrefix: "prof_",
+    dataKey: "settings",
+    normalizeData: function (raw) { return extractProfileSettings(raw); },
+    buildExtraFields: function (settings) { return { badge: settings.reasoning_effort }; },
+  });
+
+  const FEATURE_PROFILE_OPS = createProfileOps({
+    noun: "功能方案",
+    idPrefix: "feat_",
+    dataKey: "snapshot",
+    normalizeData: function (raw) { return normalizeFeatureSnapshot(raw); },
+  });
+
+  function getDefaultGlobalProfilesState() {
+    return {
+      params: { list: getDefaultParamProfiles(), activeId: "" },
+      features: { list: [], activeId: "" },
+    };
+  }
+
+  function normalizeGlobalProfilesState(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const pRaw = src.params && typeof src.params === "object" && !Array.isArray(src.params) ? src.params : {};
+    const fRaw = src.features && typeof src.features === "object" && !Array.isArray(src.features) ? src.features : {};
+
+    const hasParamsList = Array.isArray(pRaw.list);
+    const pList = hasParamsList ? PARAM_PROFILE_OPS.normalizeList(pRaw.list) : getDefaultParamProfiles();
+    const pActiveRaw = typeof pRaw.activeId === "string" ? pRaw.activeId : "";
+    const pActive = pList.some(function (p) { return p.id === pActiveRaw; }) ? pActiveRaw : "";
+
+    const fList = Array.isArray(fRaw.list) ? FEATURE_PROFILE_OPS.normalizeList(fRaw.list) : [];
+    const fActiveRaw = typeof fRaw.activeId === "string" ? fRaw.activeId : "";
+    const fActive = fList.some(function (p) { return p.id === fActiveRaw; }) ? fActiveRaw : "";
+
+    return {
+      params: { list: pList, activeId: pActive },
+      features: { list: fList, activeId: fActive },
+    };
+  }
+
+  function resolveDomainSelectionState(domainList, activeId, matchFn) {
+    const list = Array.isArray(domainList) ? domainList : [];
+    if (!activeId) {
+      return { activeProfile: null, isActive: false, isDirty: false };
+    }
+    const hit = list.find(function (p) { return p && p.id === activeId; }) || null;
+    if (!hit) {
+      return { activeProfile: null, isActive: false, isDirty: false };
+    }
+    const matched = typeof matchFn === "function" ? Boolean(matchFn(hit)) : true;
+    return {
+      activeProfile: hit,
+      isActive: true,
+      isDirty: !matched,
+    };
+  }
+
   // Pure param settings/profile CRUD, layout geometry calculators, GitHub dual-source updater, and CoreEngine export.
   function formatVerTag(rawVer) {
     const cleaned = String(rawVer || PRESET_VERSION).trim().replace(/^[vV]/, "");
@@ -2938,7 +3721,7 @@
       return {
         phase: "latest",
         action: "check",
-        label: "已是最新",
+        label: "重新检查",
         disabled: false,
         highlighted: false,
         title: "点击重新检查更新",
@@ -3062,20 +3845,6 @@
     return out;
   }
 
-  function normalizeParamProfileRecord(raw) {
-    if (!raw || typeof raw !== "object") return null;
-    const label = String(raw.label || "").trim().slice(0, MAX_PARAM_PROFILE_NAME_LEN);
-    const id = String(raw.id || "").trim();
-    if (!label || !id) return null;
-    const settings = extractProfileSettings(raw.settings);
-    return {
-      id: id,
-      label: label,
-      badge: settings.reasoning_effort,
-      settings: settings,
-    };
-  }
-
   function getDefaultParamProfiles() {
     return PARAM_PROFILES.map(function (p) {
       return {
@@ -3085,24 +3854,6 @@
         settings: extractProfileSettings(p.settings),
       };
     });
-  }
-
-  function normalizeParamProfilesList(list) {
-    if (!Array.isArray(list)) return [];
-    const seenIds = {};
-    const out = [];
-    for (let i = 0; i < list.length; i++) {
-      const norm = normalizeParamProfileRecord(list[i]);
-      if (!norm || seenIds[norm.id]) continue;
-      seenIds[norm.id] = true;
-      out.push(norm);
-      if (out.length >= MAX_PARAM_PROFILES) break;
-    }
-    return out;
-  }
-
-  function resolveStoredProfiles(profileList) {
-    return profileList === undefined ? getDefaultParamProfiles() : normalizeParamProfilesList(profileList);
   }
 
   function profileMatchesSettings(prof, settings) {
@@ -3123,107 +3874,17 @@
     return true;
   }
 
-  function matchParamProfile(settings, profileList) {
-    const all = resolveStoredProfiles(profileList);
-    for (let i = 0; i < all.length; i++) {
-      if (profileMatchesSettings(all[i], settings)) return all[i];
-    }
-    return null;
-  }
-
-  function resolveActiveParamProfile(settings, profileList, activeId) {
-    const all = resolveStoredProfiles(profileList);
-    if (!activeId) return null;
-    const target = all.find(function (p) { return p.id === activeId; });
-    if (target && profileMatchesSettings(target, settings)) return target;
-    return null;
-  }
-
   function applyParamProfile(preset, profileId, profileList) {
-    const prof = resolveStoredProfiles(profileList).find(function (p) { return p.id === profileId; });
+    const list = profileList === undefined ? getDefaultParamProfiles() : PARAM_PROFILE_OPS.normalizeList(profileList);
+    const prof = list.find(function (p) { return p.id === profileId; });
     if (!prof) return null;
     writePresetSettings(preset, prof.settings);
     return prof;
   }
 
-  function generateParamProfileId() {
-    const rand = Math.random().toString(36).slice(2, 7);
-    return "prof_" + Date.now().toString(36) + "_" + rand;
-  }
-
-  function createParamProfile(profileList, rawLabel, rawSettings) {
-    const list = normalizeParamProfilesList(profileList);
-    const label = String(rawLabel || "").trim();
-    if (!label) return { ok: false, error: "方案名称不能为空", profiles: list };
-    if (label.length > MAX_PARAM_PROFILE_NAME_LEN) {
-      return { ok: false, error: "方案名称最多 " + MAX_PARAM_PROFILE_NAME_LEN + " 个字符", profiles: list };
-    }
-    if (list.length >= MAX_PARAM_PROFILES) {
-      return { ok: false, error: "模型方案最多支持 " + MAX_PARAM_PROFILES + " 个", profiles: list };
-    }
-    const duplicate = list.some(function (p) {
-      return p.label.toLowerCase() === label.toLowerCase();
-    });
-    if (duplicate) {
-      return { ok: false, error: "已存在同名方案「" + label + "」", profiles: list };
-    }
-    const settings = extractProfileSettings(rawSettings);
-    const profile = {
-      id: generateParamProfileId(),
-      label: label,
-      badge: settings.reasoning_effort,
-      settings: settings,
-    };
-    return { ok: true, profile: profile, profiles: list.concat([profile]) };
-  }
-
-  function updateParamProfile(profileList, profileId, patch) {
-    const list = normalizeParamProfilesList(profileList);
-    const idx = list.findIndex(function (p) { return p.id === profileId; });
-    if (idx === -1) return { ok: false, error: "未找到目标模型方案", profiles: list };
-    const pObj = patch && typeof patch === "object" ? patch : {};
-    let nextLabel = list[idx].label;
-    if ("label" in pObj) {
-      const trimmed = String(pObj.label || "").trim();
-      if (!trimmed) return { ok: false, error: "方案名称不能为空", profiles: list };
-      if (trimmed.length > MAX_PARAM_PROFILE_NAME_LEN) {
-        return { ok: false, error: "方案名称最多 " + MAX_PARAM_PROFILE_NAME_LEN + " 个字符", profiles: list };
-      }
-      const conflict = list.some(function (p) {
-        return p.id !== profileId && p.label.toLowerCase() === trimmed.toLowerCase();
-      });
-      if (conflict) {
-        return { ok: false, error: "已存在同名方案「" + trimmed + "」", profiles: list };
-      }
-      nextLabel = trimmed;
-    }
-    const nextSettings = "settings" in pObj ? extractProfileSettings(pObj.settings) : list[idx].settings;
-    const updated = {
-      id: list[idx].id,
-      label: nextLabel,
-      badge: nextSettings.reasoning_effort,
-      settings: nextSettings,
-    };
-    const nextList = list.slice();
-    nextList[idx] = updated;
-    return { ok: true, profile: updated, profiles: nextList };
-  }
-
-  function deleteParamProfile(profileList, profileId) {
-    const list = normalizeParamProfilesList(profileList);
-    const next = list.filter(function (p) { return p.id !== profileId; });
-    return { ok: next.length !== list.length, profiles: next };
-  }
-
   function resolveParamProfileTooltip(prof) {
     if (!prof) return "";
-    const summary = formatParamProfileSummary(prof);
-    const factory = PARAM_PROFILES.find(function (p) { return p.id === prof.id; });
-    const note = PARAM_TOOLTIPS.profiles[prof.id];
-    if (factory && factory.label === prof.label && note) {
-      return String(note).replace(/[。.]\s*$/, "") + "：当前配置 " + summary + "。";
-    }
-    return "自建生成参数方案「" + prof.label + "」：当前配置 " + summary + "。";
+    return "参数方案「" + prof.label + "」：当前配置 " + formatParamProfileSummary(prof) + "。";
   }
 
   function formatParamProfileSummary(prof) {
@@ -3247,10 +3908,56 @@
     });
   }
 
-  function formatPillPosition(xRatio, yRatio) {
-    const rx = typeof xRatio === "number" && isFinite(xRatio) ? clampNumber(xRatio, 0, 1) : 0.92;
-    const ry = typeof yRatio === "number" && isFinite(yRatio) ? clampNumber(yRatio, 0, 1) : 0.24;
-    return "当前位置：距左 " + Math.round(rx * 100) + "% · 距顶 " + Math.round(ry * 100) + "%";
+  function applyFactoryPromptsReset(prompts, baseline) {
+    const safePrompts = Array.isArray(prompts) ? prompts : [];
+    const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+    const rows = (b && Array.isArray(b.prompts)) ? b.prompts : [];
+    const factoryEnabledById = {};
+    rows.forEach(function (pair) {
+      if (!Array.isArray(pair) || !pair[0]) return;
+      factoryEnabledById[String(pair[0])] = Boolean(pair[1]);
+    });
+    safePrompts.forEach(function (p) {
+      if (!p) return;
+      const pid = getPromptId(p);
+      if (pid && Object.prototype.hasOwnProperty.call(factoryEnabledById, pid)) {
+        p.enabled = factoryEnabledById[pid];
+        return;
+      }
+      const meta = parsePromptEntry(p);
+      if (meta && meta.selectType === "single") {
+        p.enabled = false;
+      }
+    });
+    syncBoundVisibility(safePrompts);
+    syncCoreTaskRenderModules(safePrompts);
+    return safePrompts;
+  }
+
+  function applyFactorySettingsReset(preset, baseline) {
+    const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+    const baseSettings = (b && b.settings && typeof b.settings === "object") ? b.settings : DEFAULT_PARAM_SETTINGS;
+    return writePresetSettings(preset, baseSettings);
+  }
+
+  function applyFactoryResetToPreset(preset, baseline) {
+    if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
+    const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+    applyFactoryPromptsReset(preset.prompts || [], b);
+    applyFactorySettingsReset(preset, b);
+    restoreFactoryRegexesInPreset(preset, b, DEFAULT_BANNED_WORDS);
+    if (!preset.extensions) preset.extensions = {};
+    if (!preset.extensions.tavern_helper || typeof preset.extensions.tavern_helper !== "object") {
+      preset.extensions.tavern_helper = {};
+    }
+    if (!preset.extensions.tavern_helper.variables || typeof preset.extensions.tavern_helper.variables !== "object") {
+      preset.extensions.tavern_helper.variables = {};
+    }
+    preset.extensions.tavern_helper.variables.yd_banned_words = DEFAULT_BANNED_WORDS.slice();
+    if (typeof PRESET_VERSION === "string" && PRESET_VERSION && !/^__/.test(PRESET_VERSION)) {
+      preset.extensions.tavern_helper.variables.st_preset_version = PRESET_VERSION;
+    }
+    return preset;
   }
 
   function computePillPosition(xRatio, yRatio, vw, vh, pillW, pillH) {
@@ -3295,6 +4002,36 @@
     const maxTop = Math.max(margin, safeVH - effH - margin);
     const top = Math.round(clampNumber(pillTop, margin, maxTop));
     return { left: left, top: top };
+  }
+
+  function computeSchemeHandlePosition(side, yRatio, stageW, stageH, btnW, btnH, margin) {
+    const m = typeof margin === "number" ? margin : 4;
+    const bw = Math.max(btnW || 30, 16);
+    const bh = Math.max(btnH || 30, 16);
+    const sw = Math.max(stageW || 360, bw + m * 2);
+    const sh = Math.max(stageH || 400, bh + m * 2);
+    const normSide = side === "left" ? "left" : "right";
+    const ry = typeof yRatio === "number" && isFinite(yRatio) ? clampNumber(yRatio, 0, 1) : 0.2;
+    const availH = Math.max(1, sh - bh - m * 2);
+    return {
+      side: normSide,
+      yRatio: ry,
+      left: normSide === "right" ? Math.round(Math.max(m, sw - bw - m)) : m,
+      top: Math.round(m + ry * availH),
+    };
+  }
+
+  function snapSchemeHandlePosition(nextLeft, nextTop, stageW, stageH, btnW, btnH, margin) {
+    const m = typeof margin === "number" ? margin : 4;
+    const bw = Math.max(btnW || 30, 16);
+    const bh = Math.max(btnH || 30, 16);
+    const sw = Math.max(stageW || 360, bw + m * 2);
+    const sh = Math.max(stageH || 400, bh + m * 2);
+    const availH = Math.max(1, sh - bh - m * 2);
+    const side = (Number(nextLeft || 0) + bw / 2) > (sw / 2) ? "right" : "left";
+    const clampedTop = clampNumber(Number(nextTop || 0), m, Math.max(m, sh - bh - m));
+    const yRatio = clampNumber((clampedTop - m) / availH, 0, 1);
+    return computeSchemeHandlePosition(side, yRatio, sw, sh, bw, bh, m);
   }
 
   function computePopoverPosition(anchorRect, containerRect, popW, popH, margin) {
@@ -3346,12 +4083,15 @@
 
   const CoreEngine = {
     COLOR_SWATCHES: COLOR_SWATCHES,
-    DEFAULT_PERSONA_COLORS: DEFAULT_PERSONA_COLORS,
-    BUILTIN_PERSONAS: BUILTIN_PERSONAS,
+    DEFAULT_PANEL_ACCENT: DEFAULT_PANEL_ACCENT,
     PRESET_VERSION: PRESET_VERSION,
     GITHUB_REPO: GITHUB_REPO,
+    GITHUB_REPO_URL: GITHUB_REPO_URL,
     GITHUB_CHANGELOG_URL: GITHUB_CHANGELOG_URL,
     GITHUB_PACKAGE_URLS: GITHUB_PACKAGE_URLS,
+    CONTACT_EMAIL: CONTACT_EMAIL,
+    CONTACT_DISCORD: CONTACT_DISCORD,
+    LICENSE_NAME: LICENSE_NAME,
     PANEL_TABS: PANEL_TABS,
     REASONING_EFFORT_OPTIONS: REASONING_EFFORT_OPTIONS,
     PRESET_HELP_MAP: PRESET_HELP_MAP,
@@ -3375,16 +4115,23 @@
     buildDefaultBannedRegexData: buildDefaultBannedRegexData,
     restoreBannedRegexInTavernList: restoreBannedRegexInTavernList,
     restoreBannedRegexInPreset: restoreBannedRegexInPreset,
+    restoreFactoryRegexesInTavernList: restoreFactoryRegexesInTavernList,
+    restoreFactoryRegexesInPreset: restoreFactoryRegexesInPreset,
+    applyFactoryResetToPreset: applyFactoryResetToPreset,
     DEFAULT_PARAM_SETTINGS: DEFAULT_PARAM_SETTINGS,
     PARAM_PROFILES: PARAM_PROFILES,
     PARAM_BOUNDS: PARAM_BOUNDS,
     PRESET_CATEGORIES: PRESET_CATEGORIES,
+    DEFAULT_EXPANDED_PRESET_CATEGORY: DEFAULT_EXPANDED_PRESET_CATEGORY,
     RENDER_MODULE_IDS: RENDER_MODULE_IDS,
     DEFAULT_CORE_TASK_ID: DEFAULT_CORE_TASK_ID,
     CORE_TASK_SPECS: CORE_TASK_SPECS,
     PROFILE_SETTING_KEYS: PROFILE_SETTING_KEYS,
-    GLOBAL_PARAM_PROFILES_VAR: GLOBAL_PARAM_PROFILES_VAR,
-    GLOBAL_ACTIVE_PROFILE_VAR: GLOBAL_ACTIVE_PROFILE_VAR,
+    PREFS_STORAGE_KEY: PREFS_STORAGE_KEY,
+    GLOBAL_PROFILES_VAR: GLOBAL_PROFILES_VAR,
+    FACTORY_BASELINE: FACTORY_BASELINE,
+    FEATURE_PROFILE_EXCLUDED_GROUPS: FEATURE_PROFILE_EXCLUDED_GROUPS,
+    FEATURE_TIER_GROUP: FEATURE_TIER_GROUP,
     MAX_PARAM_PROFILES: MAX_PARAM_PROFILES,
     MAX_PARAM_PROFILE_NAME_LEN: MAX_PARAM_PROFILE_NAME_LEN,
     REGEX_HIDE_PREFIX: REGEX_HIDE_PREFIX,
@@ -3402,11 +4149,22 @@
     BEAUTIFY_CARD_TARGETS: BEAUTIFY_CARD_TARGETS,
     REGEX_MUTEX_PAIRS: REGEX_MUTEX_PAIRS,
     MEMORY_NOTE_CATEGORIES: MEMORY_NOTE_CATEGORIES,
+    DEFAULT_MEMORY_NOTE_CATEGORY: DEFAULT_MEMORY_NOTE_CATEGORY,
     MAX_BANNED_WORDS: MAX_BANNED_WORDS,
     MAX_BANNED_WORD_LEN: MAX_BANNED_WORD_LEN,
     DEFAULT_BANNED_WORDS: DEFAULT_BANNED_WORDS,
+    ROOT_EL_ID: ROOT_EL_ID,
+    CARD_STYLE_EL_ID: CARD_STYLE_EL_ID,
+    CARD_TOKEN_NAMES: CARD_TOKEN_NAMES,
+    CARD_BG_SWATCHES: CARD_BG_SWATCHES,
+    DEFAULT_CARD_THEME_CONFIG: DEFAULT_CARD_THEME_CONFIG,
     normalizeHex: normalizeHex,
     buildThemeFromHex: buildThemeFromHex,
+    computeHexRelativeLuminance: computeHexRelativeLuminance,
+    computeContrastRatio: computeContrastRatio,
+    ensureAccentLegible: ensureAccentLegible,
+    normalizeCardThemeConfig: normalizeCardThemeConfig,
+    resolveCardThemeTokens: resolveCardThemeTokens,
     getPromptId: getPromptId,
     parsePromptEntry: parsePromptEntry,
     isPromptVisible: isPromptVisible,
@@ -3432,6 +4190,7 @@
     upsertRegexInPreset: upsertRegexInPreset,
     deleteRegexFromTavernList: deleteRegexFromTavernList,
     deleteRegexFromPreset: deleteRegexFromPreset,
+    createDefaultCollapsedSections: createDefaultCollapsedSections,
     toggleCollapsedSection: toggleCollapsedSection,
     normalizeBannedWords: normalizeBannedWords,
     compileBannedRegex: compileBannedRegex,
@@ -3461,47 +4220,53 @@
     deleteNoteItemInText: deleteNoteItemInText,
     upsertMemoryBlockInText: upsertMemoryBlockInText,
     deleteMemoryBlockInText: deleteMemoryBlockInText,
-    discoverPersonas: discoverPersonas,
-    resolveActivePersona: resolveActivePersona,
+    locateDraftBodies: locateDraftBodies,
+    sanitizeDraftInnerTags: sanitizeDraftInnerTags,
     resolveVersionLabel: resolveVersionLabel,
     compareSemver: compareSemver,
     normalizeRemotePresetFile: normalizeRemotePresetFile,
-    resolveRemotePresetFilename: resolveRemotePresetFilename,
     buildRemotePresetUrls: buildRemotePresetUrls,
     checkRemoteUpdateOnce: checkRemoteUpdateOnce,
     downloadRemotePresetOnce: downloadRemotePresetOnce,
     resolveUpdateButtonState: resolveUpdateButtonState,
-    readPresetThemes: readPresetThemes,
-    writePresetThemeBinding: writePresetThemeBinding,
-    getPersonaTheme: getPersonaTheme,
+    resolvePanelTheme: resolvePanelTheme,
     applyDynamicToggle: applyDynamicToggle,
     clampNumber: clampNumber,
     normalizeParamValue: normalizeParamValue,
     readPresetSettings: readPresetSettings,
     writePresetSettings: writePresetSettings,
     extractProfileSettings: extractProfileSettings,
-    normalizeParamProfileRecord: normalizeParamProfileRecord,
-    normalizeParamProfilesList: normalizeParamProfilesList,
+    PARAM_PROFILE_OPS: PARAM_PROFILE_OPS,
+    FEATURE_PROFILE_OPS: FEATURE_PROFILE_OPS,
     getDefaultParamProfiles: getDefaultParamProfiles,
     profileMatchesSettings: profileMatchesSettings,
-    matchParamProfile: matchParamProfile,
-    resolveActiveParamProfile: resolveActiveParamProfile,
     applyParamProfile: applyParamProfile,
-    createParamProfile: createParamProfile,
-    updateParamProfile: updateParamProfile,
-    deleteParamProfile: deleteParamProfile,
     formatParamProfileSummary: formatParamProfileSummary,
     resolveParamProfileTooltip: resolveParamProfileTooltip,
+    isFeatureManagedGroup: isFeatureManagedGroup,
+    extractThinkTierKey: extractThinkTierKey,
+    resolveActiveCoreRuleMode: resolveActiveCoreRuleMode,
+    normalizeFeatureSnapshot: normalizeFeatureSnapshot,
+    captureFeatureSnapshot: captureFeatureSnapshot,
+    featureSnapshotMatches: featureSnapshotMatches,
+    applyFeatureProfile: applyFeatureProfile,
+    formatFeatureProfileSummary: formatFeatureProfileSummary,
+    resolveFeatureProfileTooltip: resolveFeatureProfileTooltip,
+    getDefaultGlobalProfilesState: getDefaultGlobalProfilesState,
+    normalizeGlobalProfilesState: normalizeGlobalProfilesState,
+    resolveDomainSelectionState: resolveDomainSelectionState,
     zeroSamplingPenalties: zeroSamplingPenalties,
-    formatPillPosition: formatPillPosition,
     computePillPosition: computePillPosition,
     posToRatio: posToRatio,
     computeDrawerPosition: computeDrawerPosition,
     computePopoverPosition: computePopoverPosition,
+    computeSchemeHandlePosition: computeSchemeHandlePosition,
+    snapSchemeHandlePosition: snapSchemeHandlePosition,
   };
 
   // Host window/document resolution, TavernHelper API adapters, localStorage persistence, and style injection.
-  const PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #d46b94;\n  --yd-accent-fg: #ffffff;\n  --yd-accent-soft: rgba(212, 107, 148, 0.16);\n  --yd-accent-border: rgba(212, 107, 148, 0.46);\n  --yd-glow: rgba(212, 107, 148, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 6%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 15%, transparent);\n  --yd-border-strong: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root * { box-sizing: border-box; }\n#yd-floating-root .yd-pill.has-recap, #yd-floating-root .yd-pill.has-idle { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n@keyframes yd-sphere-breathe {\n  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }\n  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.26), 0 6px 18px rgba(0,0,0,0.25), 0 0 15px var(--yd-accent-border); }\n}\n@keyframes yd-star-orbit {\n  from { transform: rotate(0deg); }\n  to { transform: rotate(360deg); }\n}\n@keyframes yd-twinkle {\n  0%, 100% { opacity: 0.96; transform: scale(1); }\n  50% { opacity: 0.56; transform: scale(0.9); }\n}\n@keyframes yd-update-pulse {\n  0% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px var(--yd-accent); }\n  70% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 5px transparent; }\n  100% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px transparent; }\n}\n@keyframes yd-sec-enter {\n  from { opacity: 0; transform: translateY(4px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  animation: yd-sphere-breathe 5.2s ease-in-out infinite;\n  transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease, visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04);\n  border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06); animation: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite;\n  transition: opacity 0.3s ease;\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 0.24s ease;\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;\n  background: color-mix(in srgb, var(--yd-bg) 92%, transparent); color: var(--yd-fg);\n  border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: blur(16px) saturate(135%); -webkit-backdrop-filter: blur(16px) saturate(135%);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.24s;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); animation: none; transition: opacity 0.16s ease, transform 0.18s ease, visibility 0s linear 0.18s; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 9px 11px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-accent) 7%, transparent));\n  border-bottom: 1px dashed var(--yd-accent-border);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--yd-surface); border: 1px solid var(--yd-accent-border); color: var(--yd-accent); letter-spacing: 0.02em; flex-shrink: 0; transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease; }\n#yd-floating-root .yd-ver-badge:hover { background: var(--yd-accent-soft); color: var(--yd-fg); }\n#yd-floating-root .yd-ver-badge.is-update { background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: 6px; font-size: 11.5px; cursor: pointer; font-family: inherit;\n  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, color 0.18s ease, background 0.18s ease;\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { display: flex; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-tab { flex: 1 1 auto; min-width: 0; white-space: nowrap; border: 1px solid transparent; background: transparent; color: var(--yd-muted); border-radius: 7px; padding: 5px 4px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: color 0.18s ease, background 0.2s ease, border-color 0.2s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease; text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); background: var(--yd-surface); }\n#yd-floating-root .yd-tab:active { transform: scale(0.98); }\n#yd-floating-root .yd-tab.is-active { background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent)); border-color: var(--yd-accent-border); color: var(--yd-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 1px 4px rgba(0,0,0,0.1); }\n#yd-floating-root .yd-card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); flex-wrap: wrap; transition: border-color 0.18s ease; }\n#yd-floating-root .yd-card-row > .yd-muted { flex: 1 1 auto; min-width: 0; }\n#yd-floating-root .yd-sec-stack { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-link-btn { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; text-decoration: none; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); border-radius: 6px; padding: 4px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease; }\n#yd-floating-root .yd-link-btn:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); border-color: var(--yd-accent); }\n#yd-floating-root .yd-link-btn:active { transform: scale(0.97); }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 12px 14px; overflow-y: auto; overflow-anchor: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 11px; scrollbar-gutter: stable; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both; }\n#yd-floating-root .yd-body, #yd-floating-root .yd-modal-body, #yd-floating-root .yd-banned-tags, #yd-floating-root .yd-help-popover, #yd-floating-root .yd-floor-list { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--yd-accent) 42%, transparent) transparent; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-banned-tags::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 42%, transparent); border-radius: 999px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; }\n#yd-floating-root .yd-cat-group.is-collapsed { gap: 0; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 4px; margin: 0 -4px; border-bottom: 1px solid var(--yd-border); border-radius: 5px; cursor: pointer; user-select: none; transition: background 0.16s ease, border-color 0.16s ease; }\n#yd-floating-root .yd-cat-head:hover { background: var(--yd-surface); }\n#yd-floating-root .yd-cat-head:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11px; font-weight: 700; color: var(--yd-muted); letter-spacing: 0.04em; flex-shrink: 0; }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-summary { font-size: 10px; font-weight: 500; color: var(--yd-muted); opacity: 0.84; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }\n#yd-floating-root .yd-cat-summary.is-warn { color: var(--yd-warn); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 0.18s ease, color 0.16s ease, opacity 0.16s ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10px; line-height: 1.3; color: var(--yd-muted); padding: 1px 6px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); white-space: nowrap; opacity: 0.88; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); border-color: var(--yd-accent-border); background: var(--yd-accent-soft); opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 0.16s ease, color 0.16s ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, opacity 0.16s ease; }\n#yd-floating-root .yd-mini-link:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-mini-link.is-danger-active { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: 9px;\n  border: 1px solid var(--yd-accent-border);\n  background: color-mix(in srgb, var(--yd-bg) 96%, transparent);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 10px 26px rgba(0,0,0,0.36), 0 0 14px var(--yd-glow);\n  backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;\n  animation: yd-sec-enter 0.15s ease-out;\n}\n#yd-floating-root .yd-help-popover.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; }\n#yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-error-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n@keyframes yd-modal-pop {\n  from { opacity: 0; transform: translateY(6px) scale(0.98); }\n  to { opacity: 1; transform: translateY(0) scale(1); }\n}\n#yd-floating-root .yd-rx-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-params-bar { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-rx-param-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-label { font-weight: 600; color: var(--yd-fg); opacity: 0.9; white-space: nowrap; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 0.16s ease; }\n#yd-floating-root .yd-rx-param-input:focus { border-color: var(--yd-accent); }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-list { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 0.16s ease, background 0.16s ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }\n#yd-floating-root .yd-switch:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-switch:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-arch-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--yd-fg); opacity: 0.86; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-mem-arch-toggle input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 0.16s ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; }\n#yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-note-list { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-mem-note-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: 6px; background: color-mix(in srgb, var(--yd-bg) 38%, transparent); border: 1px solid color-mix(in srgb, var(--yd-border) 70%, transparent); }\n#yd-floating-root .yd-mem-note-row.is-archived { opacity: 0.62; }\n#yd-floating-root .yd-mem-note-row.is-archived .yd-mem-note-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-mem-note-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-note-text, #yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-note-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-empty { padding: 14px 10px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: 8px; }\n#yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1); }\n#yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-modal-backdrop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(8, 7, 11, 0.56); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10003; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--yd-bg) 94%, transparent); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); animation: yd-modal-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-height: 0; padding: 12px 13px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; scrollbar-gutter: stable; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 0.16s ease; }\n#yd-floating-root .yd-textarea:focus { border-color: var(--yd-accent); }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-select:focus { border-color: var(--yd-accent); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 0.16s ease, background 0.16s ease; }\n#yd-floating-root .yd-floor-trigger:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 0.16s ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 0.18s ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron { color: var(--yd-accent); }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px; scrollbar-gutter: stable; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-option.is-selected.is-active { border-color: var(--yd-accent); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.16s ease; }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.16s ease, color 0.16s ease; }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-banned-body { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-banned-form { display: flex; gap: 5px; align-items: center; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 0.16s ease; }\n#yd-floating-root .yd-input:focus { border-color: var(--yd-accent); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 0.16s ease, color 0.16s ease; }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-banned-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-start; align-content: flex-start; max-height: 94px; overflow-y: auto; overflow-anchor: auto; padding: 6px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 35%, transparent); }\n#yd-floating-root .yd-banned-tag { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: 6px; padding: 2px 4px 2px 7px; font-size: 11.5px; max-width: 100%; }\n#yd-floating-root .yd-banned-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }\n#yd-floating-root .yd-tag-del { border: none; background: transparent; color: var(--yd-muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 1px 4px; border-radius: 4px; font-family: inherit; transition: color 0.14s ease, background 0.14s ease; }\n#yd-floating-root .yd-tag-del:hover { color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-effort-grid.has-min { grid-template-columns: repeat(6, minmax(0, 1fr)); }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: 7px; padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;\n}\n#yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-chip.is-edit-mode { border-style: dashed; border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip.is-edit-mode:hover { border-color: var(--yd-accent); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-chip.is-delete-mode { border-color: var(--yd-danger-border); }\n#yd-floating-root .yd-chip.is-delete-mode:hover { border-color: var(--yd-danger); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-chip.is-add { border-style: dashed; border-color: var(--yd-accent-border); color: var(--yd-accent); background: transparent; font-weight: 600; }\n#yd-floating-root .yd-chip.is-add:hover { background: var(--yd-accent-soft); }\n#yd-floating-root .yd-chip-badge-edit { display: inline-flex; align-items: center; justify-content: center; color: var(--yd-accent); flex-shrink: 0; }\n#yd-floating-root .yd-chip-badge-edit svg { width: 11px; height: 11px; display: block; pointer-events: none; }\n#yd-floating-root .yd-chip-badge-x { color: var(--yd-danger); font-weight: 700; line-height: 1; }\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch {\n  width: 20px; height: 20px; border-radius: 50%; padding: 0; cursor: pointer;\n  border: 2px solid transparent; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;\n  box-shadow: 0 1px 3px rgba(0,0,0,0.28);\n}\n#yd-floating-root .yd-swatch:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border-color: var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap {\n  position: relative; width: 20px; height: 20px; border-radius: 50%; overflow: hidden;\n  border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center;\n  background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer;\n  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);\n}\n#yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input {\n  position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0;\n}\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px;\n  -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb {\n  -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%;\n  background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 0.14s ease;\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb {\n  width: 13px; height: 13px; border-radius: 50%;\n  background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer;\n}\n#yd-floating-root .yd-num-input {\n  width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px;\n  border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg);\n  font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums;\n  transition: border-color 0.16s ease;\n}\n#yd-floating-root .yd-num-input:focus { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: absolute; left: 50%; bottom: 12px; z-index: 40;\n  width: max-content; max-width: calc(100% - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;\n  font-size: 11.5px; line-height: 1.4; padding: 7px 12px; border-radius: 10px;\n  border: 1px solid var(--yd-accent-border);\n  background: color-mix(in srgb, var(--yd-bg) 94%, transparent);\n  color: var(--yd-fg);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 8px 24px rgba(0,0,0,0.36), 0 0 14px var(--yd-glow);\n  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transform: translate(-50%, 8px) scale(0.97);\n  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.2s;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show {\n  opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1);\n  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s ease; }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-link-btn:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-tag-del:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-range:focus-visible {\n  outline: 1.5px solid var(--yd-accent);\n  outline-offset: 2px;\n}\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { bottom: 10px; max-width: calc(100% - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-note-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 6px 3px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-tag-del { padding: 2px 6px; font-size: 15px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill, #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n}";
+  const PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #d46b94;\n  --yd-accent-fg: #ffffff;\n  --yd-accent-soft: rgba(212, 107, 148, 0.16);\n  --yd-accent-border: rgba(212, 107, 148, 0.46);\n  --yd-glow: rgba(212, 107, 148, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-canvas-bg: color-mix(in srgb, var(--yd-bg) 92%, transparent);\n  --yd-canvas-blur: blur(16px) saturate(135%);\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: color-mix(in srgb, var(--yd-bg) 78%, transparent);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: color-mix(in srgb, var(--yd-bg) 94%, transparent);\n  --yd-modal-blur: blur(18px) saturate(145%);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-sphere-breathe {\n  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }\n  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.26), 0 6px 18px rgba(0,0,0,0.25), 0 0 15px var(--yd-accent-border); }\n}\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px var(--yd-accent); }\n  70% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 5px transparent; }\n  100% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px transparent; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  animation: yd-sphere-breathe 5.2s ease-in-out infinite;\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.has-recap, #yd-floating-root .yd-pill.has-idle { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06); animation: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-canvas-blur); -webkit-backdrop-filter: var(--yd-canvas-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); animation: none; transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 9px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-accent) 7%, transparent));\n  border-bottom: 1px solid var(--yd-border);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--yd-surface); border: 1px solid var(--yd-accent-border); color: var(--yd-accent); letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { background: var(--yd-accent-soft); color: var(--yd-fg); }\n#yd-floating-root .yd-ver-badge.is-update { background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-tab { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; background: transparent; color: var(--yd-muted); border-radius: 999px; padding: 5px 4px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), background 200ms var(--yd-ease), border-color 200ms var(--yd-ease), transform 160ms var(--yd-ease), box-shadow 200ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); background: var(--yd-surface); }\n#yd-floating-root .yd-tab:active { transform: scale(0.98); }\n#yd-floating-root .yd-tab.is-active { background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent)); border-color: var(--yd-accent-border); color: var(--yd-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 1px 4px rgba(0,0,0,0.1); }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle.has-active-profile { opacity: 0.72; border-color: color-mix(in srgb, var(--yd-accent) 46%, transparent); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-handle-dot { display: none; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--yd-accent); box-shadow: 0 0 0 1.5px var(--yd-bg), 0 0 6px var(--yd-accent); pointer-events: none; }\n#yd-floating-root .yd-scheme-handle.has-active-profile .yd-scheme-handle-dot { display: block; }\n#yd-floating-root .yd-scheme-handle.has-active-profile.is-dirty .yd-scheme-handle-dot { background: var(--yd-warn); box-shadow: 0 0 0 1.5px var(--yd-bg), 0 0 6px var(--yd-warn); }\n#yd-floating-root .yd-scheme-layer {\n  position: absolute; inset: 0; z-index: 25; opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.08); backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px); }\n#yd-floating-root .yd-scheme-sheet {\n  position: absolute; top: 8px; bottom: 8px; left: 8px; right: auto; width: min(308px, calc(100% - 16px)); height: auto;\n  display: flex; flex-direction: column; min-width: 0; overflow: hidden;\n  border-radius: var(--yd-radius-lg); background: var(--yd-glass-bg);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  color: var(--yd-fg); border: 1px solid var(--yd-glass-border); box-shadow: var(--yd-glass-shadow);\n  transform: translateX(calc(-100% - 16px)); transition: transform 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-layer[data-yd-scheme-side=\"right\"] .yd-scheme-sheet { left: auto; right: 8px; transform: translateX(calc(100% + 16px)); }\n#yd-floating-root .yd-scheme-layer.is-open .yd-scheme-sheet,\n#yd-floating-root .yd-scheme-layer[data-yd-scheme-side=\"right\"].is-open .yd-scheme-sheet { transform: translateX(0); }\n#yd-floating-root .yd-scheme-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--yd-border); background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 12%, transparent), color-mix(in srgb, var(--yd-accent) 4%, transparent)); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-seg { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 2px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); }\n#yd-floating-root .yd-scheme-seg-btn { border: 1px solid transparent; background: transparent; color: var(--yd-muted); border-radius: var(--yd-radius-sm); padding: 3px 4px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-seg-btn:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-scheme-seg-btn.is-active { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-subbar-left { display: flex; align-items: center; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-scheme-err { margin: 8px 10px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-scheme-row { display: flex; align-items: stretch; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-row .yd-scheme-item { flex: 1; min-width: 0; }\n#yd-floating-root .yd-scheme-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; align-self: center; }\n#yd-floating-root .yd-scheme-update-btn { align-self: center; flex-shrink: 0; white-space: nowrap; border-radius: var(--yd-radius-sm); padding: 3px 9px; font-size: 11px; border-color: var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-scheme-item {\n  position: relative; overflow: hidden; width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left;\n  padding: 7px 10px 7px 12px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border);\n  background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; cursor: pointer; flex-shrink: 0;\n  transition: border-color 160ms var(--yd-ease), background 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-sheet.is-managing .yd-scheme-item { cursor: default; }\n#yd-floating-root .yd-scheme-item::before {\n  content: \"\"; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: transparent;\n  transition: background 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-item.is-active {\n  border-color: var(--yd-accent);\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 18%, transparent), color-mix(in srgb, var(--yd-accent) 8%, transparent));\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-scheme-item.is-active::before { background: var(--yd-accent); box-shadow: 0 0 6px var(--yd-glow); }\n#yd-floating-root .yd-scheme-item.is-active.is-dirty::before { background: var(--yd-warn); box-shadow: none; }\n#yd-floating-root .yd-scheme-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-scheme-item-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-scheme-item-badge { display: inline-flex; align-items: center; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-active-pill { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-scheme-active-pill.is-dirty { background: var(--yd-warn-soft); color: var(--yd-warn); border-color: color-mix(in srgb, var(--yd-warn) 45%, transparent); }\n#yd-floating-root .yd-scheme-item-meta { font-size: 11px; color: var(--yd-muted); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-scheme-empty { flex: 1; padding: 20px 14px; text-align: center; font-size: 11.5px; line-height: 1.6; color: var(--yd-muted); display: flex; align-items: center; justify-content: center; }\n#yd-floating-root .yd-scheme-foot { padding: 8px 10px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-add { width: 100%; }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-scheme-update-btn:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); border-color: var(--yd-accent); }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 12px 16px; overflow-x: hidden; overflow-y: auto; overflow-anchor: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 11px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-banned-tags::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar, #yd-floating-root .yd-scheme-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track, #yd-floating-root .yd-scheme-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-banned-tags.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-list.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-scheme-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-scheme-list::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button, #yd-floating-root .yd-scheme-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-cat-group.is-collapsed { gap: 0; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0 5px; margin: 0; border-bottom: 1px solid var(--yd-border); cursor: pointer; user-select: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { border-bottom-color: color-mix(in srgb, var(--yd-accent) 44%, var(--yd-border)); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-summary { font-size: 10.5px; font-weight: 500; color: var(--yd-muted); opacity: 0.84; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }\n#yd-floating-root .yd-cat-summary.is-warn { color: var(--yd-warn); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-scheme-item.is-active .yd-scheme-item-name, #yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-error-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-params-bar, #yd-floating-root .yd-banned-body { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-rx-param-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-label { font-weight: 600; color: var(--yd-fg); opacity: 0.9; white-space: nowrap; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-arch-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--yd-fg); opacity: 0.86; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-mem-arch-toggle input, #yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-note-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: 6px; background: color-mix(in srgb, var(--yd-bg) 38%, transparent); border: 1px solid color-mix(in srgb, var(--yd-border) 70%, transparent); }\n#yd-floating-root .yd-mem-note-row.is-archived { opacity: 0.62; }\n#yd-floating-root .yd-mem-note-row.is-archived .yd-mem-note-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-mem-note-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-note-text, #yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-note-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-empty { padding: 14px 10px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: 8px; }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10003; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: var(--yd-modal-blur); -webkit-backdrop-filter: var(--yd-modal-blur); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-banned-form { display: flex; gap: 5px; align-items: center; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-banned-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-start; align-content: flex-start; max-height: 94px; overflow-y: auto; overflow-anchor: auto; padding: 6px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 35%, transparent); }\n#yd-floating-root .yd-banned-tag { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: 6px; padding: 2px 4px 2px 7px; font-size: 11.5px; max-width: 100%; }\n#yd-floating-root .yd-banned-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }\n#yd-floating-root .yd-tag-del { border: none; background: transparent; color: var(--yd-muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 1px 4px; border-radius: 4px; font-family: inherit; transition: color 140ms ease, background 140ms ease; }\n#yd-floating-root .yd-tag-del:hover { color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-effort-grid.has-min { grid-template-columns: repeat(6, minmax(0, 1fr)); }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-item:hover, #yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: absolute; left: 50%; bottom: 12px; z-index: 40; width: max-content; max-width: calc(100% - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 8px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-tag-del:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-seg-btn:focus-visible,\n#yd-floating-root .yd-scheme-item:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { bottom: 10px; max-width: calc(100% - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-note-actions, #yd-floating-root .yd-scheme-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 6px 3px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-seg-btn { min-height: 28px; }\n  #yd-floating-root .yd-scheme-item { padding: 8px 10px 8px 12px; }\n  #yd-floating-root .yd-scheme-update-btn { min-height: 28px; padding: 0 9px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n  #yd-floating-root .yd-tag-del { padding: 2px 6px; font-size: 15px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 6px 10px; gap: 2px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill, #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-tab:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-sheet { transform: none; }\n  #yd-floating-root .yd-toast { transform: translate(-50%, 0) !important; }\n}";
+  const CARD_CSS_TEXT = ".yd-card {\n  margin: 0.65em 0 0.85em 0;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  color: var(--yd-card-fg, #eee9f2);\n  overflow: hidden;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 0.92em;\n  line-height: 1.7;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n}\n.yd-card * {\n  box-sizing: border-box;\n}\n.yd-card ::selection {\n  background: var(--yd-card-accent, #d46b94);\n  color: var(--yd-card-accent-fg, #ffffff);\n}\n\n@keyframes yd-card-reveal {\n  from { opacity: 0; transform: translateY(-3px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n\n.yd-think-box { margin: 0.65em 0 0.95em 0; }\n.yd-notes-box { margin: 0.75em 0 0.7em 0; }\n.yd-summary-box { margin: 0.8em 0 0.7em 0; }\n.yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }\n\n.yd-think-bar,\n.yd-notes-bar,\n.yd-summary-bar,\n.yd-recap-bar {\n  list-style: none;\n  cursor: pointer;\n  padding: 9px 13px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: linear-gradient(180deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n  user-select: none;\n  transition: background 0.2s ease;\n}\n.yd-think-bar::-webkit-details-marker,\n.yd-notes-bar::-webkit-details-marker,\n.yd-summary-bar::-webkit-details-marker,\n.yd-recap-bar::-webkit-details-marker {\n  display: none;\n}\n.yd-think-bar:hover,\n.yd-notes-bar:hover,\n.yd-summary-bar:hover,\n.yd-recap-bar:hover {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-card-accent, #d46b94) 22%, transparent), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n}\n\n.yd-think-dot,\n.yd-notes-dot,\n.yd-summary-dot,\n.yd-recap-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  flex-shrink: 0;\n  background: var(--yd-card-accent, #d46b94);\n}\n\n.yd-think-title,\n.yd-notes-title,\n.yd-summary-title,\n.yd-recap-title {\n  font-weight: 600;\n  color: var(--yd-card-accent, #d46b94);\n  letter-spacing: 0.03em;\n  font-size: 0.93em;\n}\n.yd-recap-title {\n  font-size: 0.94em;\n}\n\n.yd-think-arrow,\n.yd-notes-arrow,\n.yd-summary-arrow,\n.yd-recap-arrow {\n  margin-left: auto;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: var(--yd-card-muted, #a89fb2);\n  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;\n}\n.yd-think-box[open] .yd-think-arrow,\n.yd-notes-box[open] .yd-notes-arrow,\n.yd-summary-box[open] .yd-summary-arrow,\n.yd-recap-box[open] .yd-recap-arrow {\n  transform: rotate(180deg);\n  color: var(--yd-card-accent, #d46b94);\n}\n.yd-think-box[open] .yd-think-body,\n.yd-notes-box[open] .yd-notes-body,\n.yd-summary-box[open] .yd-summary-body,\n.yd-recap-box[open] .yd-recap-body {\n  animation: yd-card-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.yd-think-body,\n.yd-notes-body,\n.yd-summary-body,\n.yd-recap-body {\n  padding: 11px 14px 13px 14px;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  white-space: normal;\n  word-break: break-word;\n  line-height: 1.72;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body {\n  padding: 12px 14px 13px 14px;\n  max-height: 360px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-recap-body {\n  padding: 12px 14px 14px 14px;\n  max-height: 520px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-think-body::-webkit-scrollbar,\n.yd-recap-body::-webkit-scrollbar {\n  width: 3px;\n}\n.yd-think-body::-webkit-scrollbar-track,\n.yd-recap-body::-webkit-scrollbar-track {\n  background: transparent;\n  margin: 5px 0;\n}\n.yd-think-body::-webkit-scrollbar-thumb,\n.yd-recap-body::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 999px;\n}\n.yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n.yd-recap-body.is-scrolling::-webkit-scrollbar-thumb {\n  background: color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n}\n.yd-think-body::-webkit-scrollbar-thumb:hover,\n.yd-recap-body::-webkit-scrollbar-thumb:hover,\n.yd-think-body::-webkit-scrollbar-thumb:active,\n.yd-recap-body::-webkit-scrollbar-thumb:active {\n  background: var(--yd-card-accent, #d46b94);\n}\n.yd-think-body::-webkit-scrollbar-button,\n.yd-recap-body::-webkit-scrollbar-button {\n  display: none;\n  height: 0;\n  width: 0;\n}\n\n.yd-think-body p,\n.yd-notes-body p,\n.yd-summary-body p,\n.yd-recap-body p {\n  margin: 0.34em 0;\n}\n.yd-think-body p:empty,\n.yd-think-body br + br,\n.yd-notes-body p:empty,\n.yd-notes-body br + br,\n.yd-summary-body p:empty,\n.yd-summary-body br + br,\n.yd-recap-body p:empty,\n.yd-recap-body br + br {\n  display: none;\n}\n.yd-think-body ul,\n.yd-think-body ol,\n.yd-notes-body ul,\n.yd-notes-body ol,\n.yd-summary-body ul,\n.yd-summary-body ol,\n.yd-recap-body ul,\n.yd-recap-body ol {\n  margin: 0.3em 0;\n  padding-left: 1.35em;\n}\n.yd-think-body li,\n.yd-notes-body li,\n.yd-summary-body li,\n.yd-recap-body li {\n  margin: 0.17em 0;\n}\n.yd-think-body li p,\n.yd-notes-body li p,\n.yd-summary-body li p,\n.yd-recap-body li p {\n  margin: 0;\n}\n.yd-think-body h1,\n.yd-think-body h2,\n.yd-think-body h3,\n.yd-think-body h4,\n.yd-recap-body h1,\n.yd-recap-body h2,\n.yd-recap-body h3,\n.yd-recap-body h4 {\n  margin: 0.45em 0 0.22em 0;\n  font-size: 0.98em;\n  font-weight: 600;\n  line-height: 1.45;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body blockquote {\n  margin: 0.35em 0;\n  padding-left: 0.75em;\n  border-left: 2px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n  color: var(--yd-card-muted, #a89fb2);\n}\n.yd-think-body hr {\n  margin: 0.5em 0;\n  border: none;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n}\n.yd-think-body > :first-child,\n.yd-notes-body > :first-child,\n.yd-summary-body > :first-child,\n.yd-recap-body > :first-child {\n  margin-top: 0;\n}\n.yd-think-body > :last-child,\n.yd-notes-body > :last-child,\n.yd-summary-body > :last-child,\n.yd-recap-body > :last-child {\n  margin-bottom: 0;\n}\n\n.yd-scene-card {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  margin: 0.45em 0 0.85em 0;\n  padding: 7px 12px;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: linear-gradient(90deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), transparent 70%), var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  font-size: 0.86em;\n  line-height: 1.5;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-badge {\n  flex-shrink: 0;\n  font-size: 0.78em;\n  font-weight: 600;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14));\n  color: var(--yd-card-accent, #d46b94);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 34%, transparent);\n  letter-spacing: 0.03em;\n}\n.yd-scene-text {\n  min-width: 0;\n  word-break: break-word;\n  color: var(--yd-card-fg, #eee9f2);\n}\n\n@media (max-width: 600px) {\n  .yd-think-bar,\n  .yd-notes-bar,\n  .yd-summary-bar,\n  .yd-recap-bar {\n    padding: 8px 11px;\n    gap: 7px;\n  }\n  .yd-think-body,\n  .yd-notes-body,\n  .yd-summary-body,\n  .yd-recap-body {\n    padding: 10px 12px 11px 12px;\n  }\n  .yd-think-body { max-height: 280px; }\n  .yd-recap-body { max-height: 360px; }\n  .yd-scene-card {\n    padding: 6px 10px;\n    gap: 7px;\n    font-size: 0.84em;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .yd-think-box[open] .yd-think-body,\n  .yd-notes-box[open] .yd-notes-body,\n  .yd-summary-box[open] .yd-summary-body,\n  .yd-recap-box[open] .yd-recap-body {\n    animation: none;\n  }\n  .yd-think-arrow,\n  .yd-notes-arrow,\n  .yd-summary-arrow,\n  .yd-recap-arrow,\n  .yd-think-bar,\n  .yd-notes-bar,\n  .yd-summary-bar,\n  .yd-recap-bar {\n    transition: none;\n  }\n}";
 
   function getHostWin() {
     try {
@@ -3571,48 +4336,154 @@
     };
   }
 
-  function loadPanelState() {
+  function readLatestAssistantMessage(chatApi, targetIdHint) {
+    if (!chatApi || typeof chatApi.getChatMessages !== "function") return null;
     try {
-      const raw = getHostWin().localStorage.getItem(STORAGE_KEY);
+      let targetId = (typeof targetIdHint === "number" && isFinite(targetIdHint) && targetIdHint >= 0)
+        ? Math.floor(targetIdHint)
+        : null;
+      if (targetId === null && typeof chatApi.getLastMessageId === "function") {
+        const lastId = chatApi.getLastMessageId();
+        if (typeof lastId === "number" && isFinite(lastId) && lastId >= 0) {
+          targetId = Math.floor(lastId);
+        }
+      }
+      if (targetId === null) return null;
+      const list = chatApi.getChatMessages(targetId + "-" + targetId);
+      const msg = Array.isArray(list) ? list[0] : null;
+      if (!msg || typeof msg !== "object") return null;
+      const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+      if (isUser) return null;
+      const msgId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : targetId;
+      const rawText = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
+      return {
+        messageId: msgId,
+        text: typeof rawText === "string" ? rawText : String(rawText || ""),
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function createDefaultPanelState() {
+    return {
+      open: false,
+      activeTab: "preset",
+      xRatio: 0.92,
+      yRatio: 0.24,
+      schemeSide: "right",
+      schemeYRatio: 0.2,
+      collapsedSections: createDefaultCollapsedSections(),
+    };
+  }
+
+  function normalizePanelStateSlice(raw) {
+    const parsed = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const tab = parsed.activeTab;
+    const collapsed = (parsed.collapsedSections && typeof parsed.collapsedSections === "object" && !Array.isArray(parsed.collapsedSections))
+      ? Object.assign({}, parsed.collapsedSections)
+      : createDefaultCollapsedSections();
+    return {
+      open: Boolean(parsed.open),
+      activeTab: (tab === "params" || tab === "regex" || tab === "memory" || tab === "assistant") ? tab : "preset",
+      xRatio: typeof parsed.xRatio === "number" ? clampNumber(parsed.xRatio, 0, 1) : 0.92,
+      yRatio: typeof parsed.yRatio === "number" ? clampNumber(parsed.yRatio, 0, 1) : 0.24,
+      schemeSide: parsed.schemeSide === "left" ? "left" : "right",
+      schemeYRatio: typeof parsed.schemeYRatio === "number" ? clampNumber(parsed.schemeYRatio, 0, 1) : 0.2,
+      collapsedSections: collapsed,
+    };
+  }
+
+  function normalizePrefsObject(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const panelAccent = normalizeHex(src.panelAccent) || DEFAULT_PANEL_ACCENT;
+    const cardCfg = normalizeCardThemeConfig(src.cardTheme);
+    const resolvedTokens = (src.cardTheme && src.cardTheme.resolvedTokens && typeof src.cardTheme.resolvedTokens === "object")
+      ? Object.assign({}, src.cardTheme.resolvedTokens)
+      : null;
+    const cardTheme = resolvedTokens ? Object.assign({}, cardCfg, { resolvedTokens: resolvedTokens }) : cardCfg;
+    return {
+      panel: normalizePanelStateSlice(src.panel),
+      panelAccent: panelAccent,
+      cardTheme: cardTheme,
+      autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
+    };
+  }
+
+  function loadAssistantPrefs() {
+    try {
+      const raw = getHostWin().localStorage.getItem(PREFS_STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        const tab = parsed.activeTab;
-        const collapsed = parsed.collapsedSections && typeof parsed.collapsedSections === "object" && !Array.isArray(parsed.collapsedSections)
-          ? parsed.collapsedSections
-          : {};
-        return {
-          open: Boolean(parsed.open),
-          activeTab: (tab === "params" || tab === "regex" || tab === "memory" || tab === "assistant") ? tab : "preset",
-          xRatio: typeof parsed.xRatio === "number" ? clampNumber(parsed.xRatio, 0, 1) : 0.92,
-          yRatio: typeof parsed.yRatio === "number" ? clampNumber(parsed.yRatio, 0, 1) : 0.24,
-          collapsedSections: collapsed,
-        };
+        return normalizePrefsObject(JSON.parse(raw));
       }
     } catch (e) {}
-    return { open: false, activeTab: "preset", xRatio: 0.92, yRatio: 0.24, collapsedSections: {} };
+    return normalizePrefsObject({});
+  }
+
+  function saveAssistantPrefs(prefs) {
+    try {
+      getHostWin().localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(normalizePrefsObject(prefs)));
+    } catch (e) {}
+  }
+
+  function resetAssistantPrefs(keepOpenTab) {
+    const keep = keepOpenTab && typeof keepOpenTab === "object" ? keepOpenTab : {};
+    const basePanel = createDefaultPanelState();
+    if ("open" in keep) basePanel.open = Boolean(keep.open);
+    if (keep.activeTab) basePanel.activeTab = normalizePanelStateSlice({ activeTab: keep.activeTab }).activeTab;
+    const resolved = resolveCardThemeTokens(DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT);
+    const nextPrefs = {
+      panel: basePanel,
+      panelAccent: DEFAULT_PANEL_ACCENT,
+      cardTheme: Object.assign({}, resolved.config, { resolvedTokens: resolved.tokens }),
+      autoUpdate: true,
+    };
+    saveAssistantPrefs(nextPrefs);
+    return nextPrefs;
+  }
+
+  function loadPanelState() {
+    return loadAssistantPrefs().panel;
   }
 
   function savePanelState(state) {
-    try {
-      getHostWin().localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {}
+    const prefs = loadAssistantPrefs();
+    prefs.panel = normalizePanelStateSlice(state);
+    saveAssistantPrefs(prefs);
   }
 
-  function loadLocalThemes() {
-    try {
-      const raw = getHostWin().localStorage.getItem(THEME_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") return parsed;
-      }
-    } catch (e) {}
-    return {};
+  function loadPanelAccent() {
+    return loadAssistantPrefs().panelAccent || DEFAULT_PANEL_ACCENT;
   }
 
-  function saveLocalThemes(themes) {
-    try {
-      getHostWin().localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(themes || {}));
-    } catch (e) {}
+  function savePanelAccent(hex) {
+    const prefs = loadAssistantPrefs();
+    prefs.panelAccent = normalizeHex(hex) || DEFAULT_PANEL_ACCENT;
+    saveAssistantPrefs(prefs);
+    return prefs.panelAccent;
+  }
+
+  function loadCardTheme() {
+    return normalizeCardThemeConfig(loadAssistantPrefs().cardTheme);
+  }
+
+  function saveCardTheme(cfg, resolvedTokens) {
+    const prefs = loadAssistantPrefs();
+    const norm = normalizeCardThemeConfig(cfg);
+    prefs.cardTheme = resolvedTokens && typeof resolvedTokens === "object"
+      ? Object.assign({}, norm, { resolvedTokens: resolvedTokens })
+      : norm;
+    saveAssistantPrefs(prefs);
+  }
+
+  function loadAutoUpdatePref() {
+    return Boolean(loadAssistantPrefs().autoUpdate);
+  }
+
+  function saveAutoUpdatePref(enabled) {
+    const prefs = loadAssistantPrefs();
+    prefs.autoUpdate = Boolean(enabled);
+    saveAssistantPrefs(prefs);
   }
 
   function ensureStyles(hd) {
@@ -3624,11 +4495,20 @@
     (hd.head || hd.documentElement).appendChild(style);
   }
 
+  function ensureCardStyles(hd) {
+    const old = hd.getElementById(CARD_STYLE_EL_ID);
+    if (old) old.remove();
+    const style = hd.createElement("style");
+    style.id = CARD_STYLE_EL_ID;
+    style.textContent = CARD_CSS_TEXT;
+    (hd.head || hd.documentElement).appendChild(style);
+  }
+
   // Shared panel UI primitives: SVG icons, toast notifications, help popovers, section chrome, and modal dialogs.
   function createUiShared(ctx) {
     const { hw, hd, rootEl, drawer, head, body, toast, toastMsgEl, toastActionBtn, helpPopover } = ctx;
 
-    const { isCleaned, setProfileOpMode, mutateGlobalProfileStore, syncRegexChange, renderFromPreset } = ctx;
+    const { isCleaned, syncRegexChange, renderFromPreset } = ctx;
 
     let toastTimer = null;
     let activeToastAction = null;
@@ -3698,6 +4578,23 @@
       ],
       chevronDown: [
         { d: "m6 9 6 6 6-6" },
+      ],
+      layers: [
+        { d: "m12 2 9 4.5-9 4.5-9-4.5L12 2Z" },
+        { d: "m3 12 9 4.5 9-4.5" },
+        { d: "m3 17.5 9 4.5 9-4.5" },
+      ],
+      externalLink: [
+        { d: "M15 3h6v6" },
+        { d: "M10 14 21 3" },
+        { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" },
+      ],
+      copy: [
+        { tag: "rect", width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 },
+        { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" },
+      ],
+      check: [
+        { d: "M20 6 9 17l-5-5" },
       ],
     };
 
@@ -4097,16 +4994,20 @@
       if (activeParamProfileModal) activeParamProfileModal.close();
     }
 
-    function openParamProfileModal(opts) {
+    function openProfileNameModal(opts) {
       closeHelpPopover();
       closeParamProfileModal();
       const options = opts || {};
+      const domain = options.domain === "feature" ? "feature" : "param";
+      const noun = domain === "feature" ? "功能方案" : "参数方案";
       const isRename = options.mode === "rename" && options.profile;
       const targetProf = options.profile || null;
       const curSettings = options.settings || DEFAULT_PARAM_SETTINGS;
+      const curSnapshot = options.snapshot || {};
+      const curPrompts = options.prompts || [];
 
       const shell = createModalShell({
-        title: isRename ? ("重命名方案：" + targetProf.label) : "新增自定义模型方案",
+        title: isRename ? ("重命名" + noun + "：" + targetProf.label) : ("新增自定义" + noun),
         role: "dialog",
         modalKey: "param-profile",
         isConfirm: true,
@@ -4129,14 +5030,17 @@
       nameInput.className = "yd-input";
       nameInput.maxLength = MAX_PARAM_PROFILE_NAME_LEN;
       nameInput.value = isRename ? targetProf.label : "";
-      nameInput.placeholder = "例如：我的长文慢节奏";
+      nameInput.placeholder = domain === "feature" ? "例如：古风长文重度思考" : "例如：我的长文慢节奏";
       nameInput.setAttribute("data-yd-profile-name-input", "true");
+      const createHint = domain === "feature"
+        ? ("当前快照：" + formatFeatureProfileSummary({ snapshot: curSnapshot }, curPrompts) + "（仅包含人设、文风、描写与思考配置，跨预设版本共享）")
+        : ("当前快照：" + formatParamProfileSummary({ settings: curSettings }) + "（保存至酒馆助手全局存储，跨预设版本共享）");
       card.appendChild(createEditorField(
         "方案名称",
         nameInput,
         isRename
-          ? "仅修改方案显示名称，已绑定参数与生效状态保持不变。"
-          : ("当前快照：" + formatParamProfileSummary({ settings: curSettings }) + "（保存至酒馆助手全局存储，跨预设版本共享）")
+          ? "仅修改方案显示名称，已绑定配置与生效状态保持不变。"
+          : createHint
       ));
       shell.body.appendChild(card);
 
@@ -4163,10 +5067,16 @@
         errBanner.style.display = "none";
         errBanner.textContent = "";
         try {
-          const out = await mutateGlobalProfileStore(function (profiles, curActive) {
+          const profileStore = ctx.profileStore;
+          if (!profileStore || typeof profileStore.mutateDomain !== "function") {
+            throw new Error("方案存储接口未就绪");
+          }
+          const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
+          const rawData = domain === "feature" ? curSnapshot : curSettings;
+          const out = await profileStore.mutateDomain(domain, function (profiles, curActive) {
             const res = isRename
-              ? updateParamProfile(profiles, targetProf.id, { label: nameInput.value })
-              : createParamProfile(profiles, nameInput.value, curSettings);
+              ? ops.update(profiles, targetProf.id, { label: nameInput.value })
+              : ops.create(profiles, nameInput.value, rawData);
             if (!res.ok) {
               throw new Error(res.error || "保存失败");
             }
@@ -4176,12 +5086,11 @@
               activeId: isRename ? curActive : res.profile.id,
             };
           });
-          if (isRename) setProfileOpMode("none");
           shell.close();
           if (isCleaned()) return;
           await renderFromPreset({ preserveScroll: true, reposition: false });
           const savedLabel = out && out.profile ? out.profile.label : nameInput.value.trim();
-          showToast(isRename ? ("已重命名为「" + savedLabel + "」") : ("已保存模型方案「" + savedLabel + "」"));
+          showToast(isRename ? ("已重命名为「" + savedLabel + "」") : ("已保存" + noun + "「" + savedLabel + "」"));
         } catch (err) {
           const msg = err && err.message ? err.message : String(err);
           errBanner.textContent = msg;
@@ -4933,8 +5842,12 @@
         }
       }
 
-      const initItem = (opts && opts.item) || { category: MEMORY_NOTE_CATEGORIES[0], archived: false, text: "" };
-      let currentCat = String(initItem.category || MEMORY_NOTE_CATEGORIES[0]);
+      const initItem = (opts && opts.item) || {
+        category: MEMORY_NOTE_CATEGORIES[0] || DEFAULT_MEMORY_NOTE_CATEGORY,
+        archived: false,
+        text: "",
+      };
+      let currentCat = String(initItem.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
       let currentArchived = Boolean(initItem.archived);
 
       const titleMap = {
@@ -5026,7 +5939,7 @@
       catInput.type = "text";
       catInput.className = "yd-input";
       catInput.value = currentCat;
-      catInput.placeholder = "自定义类别（默认 备忘）";
+      catInput.placeholder = "自定义类别（可自由填写，留空记为 " + DEFAULT_MEMORY_NOTE_CATEGORY + "）";
       catInput.setAttribute("data-yd-mem-field", "category");
 
       const catBtns = {};
@@ -5051,7 +5964,7 @@
         catChipsWrap.appendChild(cBtn);
       });
       catInput.addEventListener("input", function () {
-        currentCat = catInput.value.trim() || "备忘";
+        currentCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
         refreshCatButtons();
       });
 
@@ -5122,15 +6035,17 @@
         saving = true;
         saveMemBtn.disabled = true;
         try {
+          const resolvedCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
+          currentCat = resolvedCat;
           if (isCreate) {
             const payloadText = currentKind === "notes"
-              ? serializeNoteItemLine({ archived: currentArchived, category: currentCat, text: bodyVal })
+              ? serializeNoteItemLine({ archived: currentArchived, category: resolvedCat, text: bodyVal })
               : bodyVal;
             await ctx.applyChatMemoryUpdate(selectedFloorId, function (raw) {
               return upsertMemoryBlockInText(raw, currentKind, payloadText, -1);
             }, "已将新记忆写入第 #" + selectedFloorId + " 楼");
           } else if (isItemEdit) {
-            const nextNote = { archived: currentArchived, category: currentCat, text: bodyVal };
+            const nextNote = { archived: currentArchived, category: resolvedCat, text: bodyVal };
             await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
               return updateNoteItemInText(raw, opts.blockIndex, opts.itemIndex, nextNote);
             }, "已保存剧情笔记修改");
@@ -5168,6 +6083,9 @@
       closeMemoryModal();
       closeParamProfileModal();
       closeRegexModal();
+      if (typeof ctx.closeSchemeDrawer === "function") {
+        ctx.closeSchemeDrawer();
+      }
     }
 
     function closeTopModalOnEsc() {
@@ -5182,6 +6100,35 @@
       if (activeParamProfileModal) { closeParamProfileModal(); return true; }
       if (activeRegexModal) { closeRegexModal(); return true; }
       if (activeHelpTopic) { closeHelpPopover(); return true; }
+      if (typeof ctx.closeSchemeDrawerOnEsc === "function" && ctx.closeSchemeDrawerOnEsc()) {
+        return true;
+      }
+      return false;
+    }
+
+    async function copyTextToClipboard(text) {
+      const value = String(text || "");
+      if (!value) return false;
+      const nav = (hw && hw.navigator) || (typeof navigator !== "undefined" ? navigator : null);
+      if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+        try {
+          await nav.clipboard.writeText(value);
+          return true;
+        } catch (e) {}
+      }
+      try {
+        const ta = hd.createElement("textarea");
+        ta.value = value;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.opacity = "0";
+        (hd.body || hd.documentElement).appendChild(ta);
+        if (typeof ta.select === "function") ta.select();
+        const ok = typeof hd.execCommand === "function" && hd.execCommand("copy");
+        ta.remove();
+        if (ok) return true;
+      } catch (e) {}
       return false;
     }
 
@@ -5191,6 +6138,7 @@
       createStrokeIcon: createStrokeIcon,
       createCheckOption: createCheckOption,
       syncChildSequence: syncChildSequence,
+      copyTextToClipboard: copyTextToClipboard,
       hideToast: hideToast,
       showToast: showToast,
       isTaskToastActive: function () { return isTaskToastActive; },
@@ -5209,11 +6157,828 @@
       closeParamProfileModal: closeParamProfileModal,
       closeAllModals: closeAllModals,
       closeTopModalOnEsc: closeTopModalOnEsc,
-      openParamProfileModal: openParamProfileModal,
+      openProfileNameModal: openProfileNameModal,
       openConfirmModal: openConfirmModal,
       openRegexDeleteConfirm: openRegexDeleteConfirm,
       openRegexModal: openRegexModal,
       openMemoryModal: openMemoryModal,
+    };
+  }
+
+  // In-panel left/right draggable floating scheme icon and matching side-slide drawer for Feature & Model Param Profiles.
+
+  function getSchemeDomainNoun(domain) {
+    return domain === "feature" ? "功能方案" : "参数方案";
+  }
+
+  function buildSchemeItemSummary(domain, prof, prompts) {
+    return domain === "feature"
+      ? formatFeatureProfileSummary(prof, prompts)
+      : formatParamProfileSummary(prof);
+  }
+
+  function confirmDeleteSchemeProfile(ctx, domain, prof, afterDelete) {
+    const noun = getSchemeDomainNoun(domain);
+    ctx.ui.openConfirmModal({
+      title: "确认删除" + noun,
+      message: "确认删除" + noun + "「" + prof.label + "」？该操作会将其从酒馆全局存储中移除，不影响当前已生效的配置。",
+      confirmLabel: "确认删除",
+      cancelLabel: "取消",
+      danger: true,
+      onConfirm: async function () {
+        const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
+        const out = await ctx.profileStore.mutateDomain(domain, function (profiles, curActiveId) {
+          const res = ops.remove(profiles, prof.id);
+          if (!res.ok) throw new Error("未找到目标" + noun);
+          return {
+            profiles: res.profiles,
+            activeId: curActiveId === prof.id ? "" : curActiveId,
+          };
+        });
+        if (ctx.isCleaned()) return;
+        if (typeof afterDelete === "function") afterDelete(out);
+        await ctx.renderFromPreset({ preserveScroll: true, reposition: false });
+        ctx.ui.showToast("已删除" + noun + "「" + prof.label + "」");
+      },
+    });
+  }
+
+  function buildSchemeDrawerDom(hd, ui) {
+    const handleBtn = hd.createElement("button");
+    handleBtn.type = "button";
+    handleBtn.className = "yd-scheme-handle";
+    handleBtn.setAttribute("data-yd-action", "toggle-scheme-drawer");
+    handleBtn.setAttribute("data-yd-scheme-side", "right");
+    handleBtn.setAttribute("aria-expanded", "false");
+    handleBtn.setAttribute("aria-label", "展开方案抽屉");
+    handleBtn.title = "方案管理（点击展开，按住可上下或左右拖动）";
+
+    const handleIcon = ui.createStrokeIcon(ui.ICON_SPECS.layers);
+    handleIcon.classList.add("yd-scheme-handle-icon");
+    const handleDot = hd.createElement("span");
+    handleDot.className = "yd-scheme-handle-dot";
+    handleDot.setAttribute("aria-hidden", "true");
+    handleBtn.appendChild(handleIcon);
+    handleBtn.appendChild(handleDot);
+
+    const layerEl = hd.createElement("div");
+    layerEl.className = "yd-scheme-layer";
+    layerEl.setAttribute("data-yd-scheme-drawer", "true");
+    layerEl.setAttribute("data-yd-scheme-side", "right");
+    layerEl.setAttribute("aria-hidden", "true");
+
+    const maskEl = hd.createElement("div");
+    maskEl.className = "yd-scheme-mask";
+    maskEl.setAttribute("data-yd-scheme-mask", "true");
+
+    const sheetEl = hd.createElement("div");
+    sheetEl.className = "yd-scheme-sheet";
+    sheetEl.setAttribute("role", "dialog");
+    sheetEl.setAttribute("aria-modal", "true");
+    sheetEl.setAttribute("aria-label", "方案管理抽屉");
+    sheetEl.tabIndex = -1;
+
+    const sheetHead = hd.createElement("div");
+    sheetHead.className = "yd-scheme-head";
+
+    const segWrap = hd.createElement("div");
+    segWrap.className = "yd-scheme-seg";
+    segWrap.setAttribute("role", "tablist");
+    segWrap.setAttribute("aria-label", "方案类型");
+
+    const featureSegBtn = hd.createElement("button");
+    featureSegBtn.type = "button";
+    featureSegBtn.className = "yd-scheme-seg-btn";
+    featureSegBtn.setAttribute("role", "tab");
+    featureSegBtn.setAttribute("data-yd-scheme-domain", "feature");
+    featureSegBtn.textContent = "功能方案";
+
+    const paramSegBtn = hd.createElement("button");
+    paramSegBtn.type = "button";
+    paramSegBtn.className = "yd-scheme-seg-btn";
+    paramSegBtn.setAttribute("role", "tab");
+    paramSegBtn.setAttribute("data-yd-scheme-domain", "param");
+    paramSegBtn.textContent = "参数方案";
+
+    segWrap.appendChild(featureSegBtn);
+    segWrap.appendChild(paramSegBtn);
+
+    const sheetCloseBtn = hd.createElement("button");
+    sheetCloseBtn.type = "button";
+    sheetCloseBtn.className = "yd-icon-btn is-icon-only";
+    sheetCloseBtn.setAttribute("data-yd-action", "close-scheme-drawer");
+    sheetCloseBtn.title = "收起方案抽屉";
+    sheetCloseBtn.setAttribute("aria-label", "收起方案抽屉");
+    sheetCloseBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.close));
+
+    sheetHead.appendChild(segWrap);
+    sheetHead.appendChild(sheetCloseBtn);
+
+    const subBar = hd.createElement("div");
+    subBar.className = "yd-scheme-subbar";
+
+    const subLeft = hd.createElement("div");
+    subLeft.className = "yd-scheme-subbar-left";
+    const countEl = hd.createElement("span");
+    countEl.className = "yd-sec-count";
+    countEl.setAttribute("data-yd-scheme-count", "true");
+    const helpBtn = hd.createElement("button");
+    helpBtn.type = "button";
+    helpBtn.className = "yd-help-btn";
+    helpBtn.textContent = "?";
+    helpBtn.title = "查看方案说明";
+    helpBtn.setAttribute("aria-label", "方案说明");
+    helpBtn.setAttribute("data-yd-help-toggle", "feature_profiles");
+    subLeft.appendChild(countEl);
+    subLeft.appendChild(helpBtn);
+
+    const manageBtn = hd.createElement("button");
+    manageBtn.type = "button";
+    manageBtn.className = "yd-mini-link";
+    manageBtn.setAttribute("data-yd-action", "toggle-profile-manage");
+    manageBtn.textContent = "管理";
+
+    subBar.appendChild(subLeft);
+    subBar.appendChild(manageBtn);
+
+    const storeErrEl = hd.createElement("div");
+    storeErrEl.className = "yd-error-banner yd-scheme-err";
+    storeErrEl.setAttribute("data-yd-global-store-error", "true");
+    storeErrEl.style.display = "none";
+
+    const listWrap = hd.createElement("div");
+    listWrap.className = "yd-scheme-list";
+    listWrap.setAttribute("data-yd-scheme-list", "true");
+
+    const emptyEl = hd.createElement("div");
+    emptyEl.className = "yd-scheme-empty";
+    emptyEl.setAttribute("data-yd-scheme-empty", "true");
+
+    const footEl = hd.createElement("div");
+    footEl.className = "yd-scheme-foot";
+    const addBtn = hd.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "yd-btn-primary yd-scheme-add";
+    addBtn.setAttribute("data-yd-action", "add-custom-profile");
+    addBtn.textContent = "+ 新建当前方案";
+    addBtn.title = "将当前受管配置另存为方案（写入酒馆全局存储，跨预设版本共享）";
+    footEl.appendChild(addBtn);
+
+    sheetEl.appendChild(sheetHead);
+    sheetEl.appendChild(subBar);
+    sheetEl.appendChild(storeErrEl);
+    sheetEl.appendChild(listWrap);
+    sheetEl.appendChild(emptyEl);
+    sheetEl.appendChild(footEl);
+
+    layerEl.appendChild(maskEl);
+    layerEl.appendChild(sheetEl);
+
+    return {
+      handleBtn: handleBtn,
+      layerEl: layerEl,
+      maskEl: maskEl,
+      sheetEl: sheetEl,
+      featureSegBtn: featureSegBtn,
+      paramSegBtn: paramSegBtn,
+      sheetCloseBtn: sheetCloseBtn,
+      countEl: countEl,
+      helpBtn: helpBtn,
+      manageBtn: manageBtn,
+      storeErrEl: storeErrEl,
+      listWrap: listWrap,
+      emptyEl: emptyEl,
+      addBtn: addBtn,
+    };
+  }
+
+  function createSchemeRowController(ctx, domain, prof, handlers) {
+    const { hd, ui } = ctx;
+    const rowEl = hd.createElement("div");
+    rowEl.className = "yd-scheme-row";
+    rowEl.setAttribute("data-yd-profile-row", prof.id);
+
+    const btn = hd.createElement("button");
+    btn.type = "button";
+    btn.className = "yd-scheme-item";
+    btn.setAttribute("data-yd-profile", prof.id);
+    btn.setAttribute("data-yd-scheme-item-domain", domain);
+
+    const topRow = hd.createElement("div");
+    topRow.className = "yd-scheme-item-top";
+    const nameEl = hd.createElement("span");
+    nameEl.className = "yd-scheme-item-name";
+    nameEl.textContent = prof.label;
+    const badgeSlot = hd.createElement("span");
+    badgeSlot.className = "yd-scheme-item-badge";
+    topRow.appendChild(nameEl);
+    topRow.appendChild(badgeSlot);
+
+    const metaEl = hd.createElement("div");
+    metaEl.className = "yd-scheme-item-meta";
+    btn.appendChild(topRow);
+    btn.appendChild(metaEl);
+
+    const updateBtn = hd.createElement("button");
+    updateBtn.type = "button";
+    updateBtn.className = "yd-mini-link yd-scheme-update-btn";
+    updateBtn.setAttribute("data-yd-action", "update-profile");
+    updateBtn.setAttribute("data-yd-profile-update", prof.id);
+    updateBtn.textContent = "更新";
+    updateBtn.title = "使用当前主面板配置覆盖「" + prof.label + "」";
+    updateBtn.style.display = "none";
+
+    const actionsWrap = hd.createElement("div");
+    actionsWrap.className = "yd-scheme-actions";
+    actionsWrap.style.display = "none";
+
+    const renameBtn = hd.createElement("button");
+    renameBtn.type = "button";
+    renameBtn.className = "yd-icon-action";
+    renameBtn.setAttribute("data-yd-action", "rename-profile");
+    renameBtn.setAttribute("data-yd-profile-rename", prof.id);
+    renameBtn.title = "重命名";
+    renameBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.pencil));
+
+    const deleteBtn = hd.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "yd-icon-action is-danger";
+    deleteBtn.setAttribute("data-yd-action", "delete-profile");
+    deleteBtn.setAttribute("data-yd-profile-delete", prof.id);
+    deleteBtn.title = "删除";
+    deleteBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.trash));
+
+    actionsWrap.appendChild(renameBtn);
+    actionsWrap.appendChild(deleteBtn);
+
+    rowEl.appendChild(btn);
+    rowEl.appendChild(updateBtn);
+    rowEl.appendChild(actionsWrap);
+
+    const rec = {
+      row: rowEl,
+      btn: btn,
+      updateBtn: updateBtn,
+      actionsWrap: actionsWrap,
+      renameBtn: renameBtn,
+      deleteBtn: deleteBtn,
+      nameEl: nameEl,
+      badgeSlot: badgeSlot,
+      metaEl: metaEl,
+      prof: prof,
+      badgeKey: null,
+    };
+
+    updateBtn.addEventListener("click", function (ev) {
+      if (ev) ev.stopPropagation();
+      handlers.onUpdate(rec.prof, updateBtn);
+    });
+    renameBtn.addEventListener("click", function (ev) {
+      if (ev) ev.stopPropagation();
+      handlers.onRename(domain, rec.prof);
+    });
+    deleteBtn.addEventListener("click", function (ev) {
+      if (ev) ev.stopPropagation();
+      handlers.onDelete(domain, rec.prof);
+    });
+    btn.addEventListener("click", function () {
+      handlers.onSelect(domain, rec.prof);
+    });
+
+    return rec;
+  }
+
+  function syncSchemeRowState(hd, domain, rec, prof, isActive, isDirty, isManaging, prompts) {
+    rec.prof = prof;
+    if (rec.nameEl.textContent !== prof.label) {
+      rec.nameEl.textContent = prof.label;
+    }
+    const metaText = buildSchemeItemSummary(domain, prof, prompts);
+    if (rec.metaEl.textContent !== metaText) {
+      rec.metaEl.textContent = metaText;
+    }
+
+    const activeNow = Boolean(isActive);
+    const dirtyNow = Boolean(activeNow && isDirty);
+    rec.row.classList.toggle("is-active", activeNow);
+    rec.row.classList.toggle("is-dirty", dirtyNow);
+    rec.btn.classList.toggle("is-active", activeNow);
+    rec.btn.classList.toggle("is-dirty", dirtyNow);
+
+    rec.updateBtn.style.display = (dirtyNow && !isManaging) ? "" : "none";
+    rec.actionsWrap.style.display = isManaging ? "" : "none";
+
+    const badgeState = activeNow ? (dirtyNow ? "dirty" : "active") : "none";
+    if (rec.badgeKey !== badgeState) {
+      rec.badgeSlot.innerHTML = "";
+      if (badgeState !== "none") {
+        const curBadge = hd.createElement("span");
+        curBadge.className = "yd-scheme-active-pill" + (badgeState === "dirty" ? " is-dirty" : "");
+        curBadge.textContent = badgeState === "dirty" ? "已改" : "使用中";
+        rec.badgeSlot.appendChild(curBadge);
+      }
+      rec.badgeKey = badgeState;
+    }
+
+    const noun = getSchemeDomainNoun(domain);
+    rec.renameBtn.setAttribute("aria-label", "重命名" + noun + " " + prof.label);
+    rec.deleteBtn.setAttribute("aria-label", "删除" + noun + " " + prof.label);
+    if (isManaging) {
+      rec.btn.setAttribute("aria-label", noun + " " + prof.label);
+      rec.btn.title = "点击右侧按钮可重命名或删除，点「完成」返回应用模式";
+    } else {
+      rec.btn.setAttribute("aria-label", "应用" + noun + " " + prof.label);
+      rec.btn.title = dirtyNow
+        ? ("「" + prof.label + "」配置已改动，点击重新应用或点右侧「更新」覆写方案")
+        : ("点击应用「" + prof.label + "」");
+    }
+  }
+
+  function createSchemeDrawer(ctx) {
+    const { hd, state, drawer, contentStage } = ctx;
+    const { closeHelpPopover, openHelpPopover, showToast, openProfileNameModal, syncChildSequence } = ctx.ui;
+    const { isCleaned, profileStore, applySchemeProfile, updateSchemeProfile } = ctx;
+
+    const dom = buildSchemeDrawerDom(hd, ctx.ui);
+    let isOpen = false;
+    let isManaging = false;
+    let activeDomain = "feature";
+    let lastPrompts = [];
+    let lastSettings = DEFAULT_PARAM_SETTINGS;
+    let lastSnapshotState = {
+      feature: { store: null, activeProfile: null, isDirty: false },
+      param: { store: null, activeProfile: null, isDirty: false },
+    };
+    let itemRecs = { feature: {}, param: {} };
+    let isApplying = false;
+    let lastStageMetrics = { w: 360, h: 400 };
+    let lastHandleMetrics = { w: 30, h: 30 };
+    const HANDLE_MARGIN = 4;
+
+    function getStageMetrics() {
+      const cw = contentStage && contentStage.clientWidth;
+      const ch = contentStage && contentStage.clientHeight;
+      if (cw >= 160 && ch >= 120) {
+        lastStageMetrics = { w: cw, h: ch };
+        return lastStageMetrics;
+      }
+      const dw = drawer && drawer.clientWidth;
+      const dh = drawer && drawer.clientHeight;
+      if (dw >= 160 && dh >= 180) {
+        lastStageMetrics = { w: dw, h: Math.max(120, dh - 84) };
+        return lastStageMetrics;
+      }
+      const rect = contentStage && typeof contentStage.getBoundingClientRect === "function"
+        ? contentStage.getBoundingClientRect()
+        : null;
+      if (rect && rect.width >= 160 && rect.height >= 120) {
+        lastStageMetrics = { w: rect.width, h: rect.height };
+      } else if (drawer && typeof drawer.getBoundingClientRect === "function") {
+        const dRect = drawer.getBoundingClientRect();
+        if (dRect && dRect.width >= 160 && dRect.height >= 180) {
+          lastStageMetrics = { w: dRect.width, h: Math.max(120, dRect.height - 84) };
+        }
+      }
+      return lastStageMetrics;
+    }
+
+    function getHandleMetrics() {
+      const ow = dom.handleBtn && dom.handleBtn.offsetWidth;
+      const oh = dom.handleBtn && dom.handleBtn.offsetHeight;
+      if (ow >= 20 && oh >= 20 && ow <= 80 && oh <= 80) {
+        lastHandleMetrics = { w: ow, h: oh };
+        return lastHandleMetrics;
+      }
+      const rect = dom.handleBtn && typeof dom.handleBtn.getBoundingClientRect === "function"
+        ? dom.handleBtn.getBoundingClientRect()
+        : null;
+      if (rect && rect.width >= 20 && rect.height >= 20 && rect.width <= 80 && rect.height <= 80) {
+        lastHandleMetrics = { w: rect.width, h: rect.height };
+      }
+      return lastHandleMetrics;
+    }
+
+    function syncSideAttrs(side) {
+      const normSide = side === "right" ? "right" : "left";
+      dom.handleBtn.setAttribute("data-yd-scheme-side", normSide);
+      dom.layerEl.setAttribute("data-yd-scheme-side", normSide);
+    }
+
+    function applyHandlePosition() {
+      const side = state.schemeSide === "left" ? "left" : "right";
+      const yRatio = typeof state.schemeYRatio === "number" ? state.schemeYRatio : 0.2;
+      const sm = getStageMetrics();
+      const hm = getHandleMetrics();
+      const pos = computeSchemeHandlePosition(side, yRatio, sm.w, sm.h, hm.w, hm.h, HANDLE_MARGIN);
+      state.schemeSide = pos.side;
+      state.schemeYRatio = pos.yRatio;
+      dom.handleBtn.style.left = pos.left + "px";
+      dom.handleBtn.style.top = pos.top + "px";
+      syncSideAttrs(pos.side);
+    }
+
+    const rowHandlers = {
+      onUpdate: async function (prof, updateBtn) {
+        if (isCleaned() || isApplying) return;
+        isApplying = true;
+        updateBtn.disabled = true;
+        try {
+          await updateSchemeProfile(activeDomain, prof);
+        } finally {
+          updateBtn.disabled = false;
+          isApplying = false;
+        }
+      },
+      onRename: function (domain, prof) {
+        if (isCleaned() || isApplying) return;
+        const store = (lastSnapshotState[domain] || {}).store;
+        if (!store || !store.ok) {
+          showToast((store && store.error) || "方案存储未就绪", true);
+          return;
+        }
+        openProfileNameModal({ domain: domain, mode: "rename", profile: prof });
+      },
+      onDelete: function (domain, prof) {
+        if (isCleaned() || isApplying) return;
+        const store = (lastSnapshotState[domain] || {}).store;
+        if (!store || !store.ok) {
+          showToast((store && store.error) || "方案存储未就绪", true);
+          return;
+        }
+        confirmDeleteSchemeProfile(ctx, domain, prof, function (out) {
+          if (!out || !out.profiles || !out.profiles.length) {
+            isManaging = false;
+          }
+        });
+      },
+      onSelect: async function (domain, prof) {
+        if (isCleaned() || isApplying || isManaging) return;
+        const store = (lastSnapshotState[domain] || {}).store;
+        if (!store || !store.ok) {
+          showToast((store && store.error) || "方案存储未就绪", true);
+          return;
+        }
+        isApplying = true;
+        try {
+          const ok = await applySchemeProfile(domain, prof);
+          if (ok && !isCleaned()) {
+            close({ restoreFocus: false });
+          }
+        } finally {
+          isApplying = false;
+        }
+      },
+    };
+
+    function renderHandle() {
+      const tabKey = state.activeTab;
+      const visible = tabKey === "preset" || tabKey === "params";
+      drawer.classList.toggle("has-scheme-handle", visible);
+      drawer.classList.toggle("is-scheme-open", Boolean(visible && isOpen));
+      dom.handleBtn.style.display = visible ? "" : "none";
+      if (!visible) return;
+      const barDomain = tabKey === "params" ? "param" : "feature";
+      const snap = lastSnapshotState[barDomain] || {};
+      const activeProf = snap.activeProfile || null;
+      const isDirty = Boolean(activeProf && snap.isDirty);
+      const noun = getSchemeDomainNoun(barDomain);
+      dom.handleBtn.classList.toggle("has-active-profile", Boolean(activeProf));
+      dom.handleBtn.classList.toggle("is-dirty", isDirty);
+      dom.handleBtn.setAttribute("data-yd-scheme-handle-domain", barDomain);
+      dom.handleBtn.setAttribute("aria-expanded", String(isOpen));
+      dom.handleBtn.setAttribute("aria-label", (isOpen ? "收起" : "展开") + noun + "抽屉");
+      dom.handleBtn.title = activeProf
+        ? ("当前" + noun + "：" + activeProf.label + (isDirty ? "（已改）" : "") + (isOpen ? "（点击收起）" : "（点击展开，按住可上下或左右拖动）"))
+        : ((isOpen ? "收起" : "展开") + noun + "抽屉（按住可上下或左右拖动）");
+      applyHandlePosition();
+    }
+
+    function renderSheet() {
+      const snap = lastSnapshotState[activeDomain] || {};
+      const store = snap.store || { ok: false, error: "", profiles: [], activeId: "" };
+      const activeProfile = snap.activeProfile || null;
+      const activeDirty = Boolean(activeProfile && snap.isDirty);
+      if (!store.ok || !store.profiles.length) {
+        isManaging = false;
+      }
+      const noun = getSchemeDomainNoun(activeDomain);
+
+      dom.featureSegBtn.classList.toggle("is-active", activeDomain === "feature");
+      dom.featureSegBtn.setAttribute("aria-selected", String(activeDomain === "feature"));
+      dom.paramSegBtn.classList.toggle("is-active", activeDomain === "param");
+      dom.paramSegBtn.setAttribute("aria-selected", String(activeDomain === "param"));
+      dom.sheetEl.classList.toggle("is-managing", isManaging);
+
+      dom.helpBtn.setAttribute("data-yd-help-toggle", activeDomain === "feature" ? "feature_profiles" : "profiles");
+      dom.helpBtn.title = "查看" + noun + "说明";
+      dom.countEl.textContent = store.ok ? (store.profiles.length + " / " + MAX_PARAM_PROFILES) : "未就绪";
+
+      dom.manageBtn.textContent = isManaging ? "完成" : "管理";
+      dom.manageBtn.title = "进入/退出" + noun + "管理模式";
+      dom.manageBtn.classList.toggle("is-active", isManaging);
+      dom.manageBtn.setAttribute("aria-pressed", String(isManaging));
+
+      if (!store.ok) {
+        dom.storeErrEl.textContent = store.error + "（方案仅保存在酒馆助手全局存储，请先安装或启用酒馆助手）";
+        dom.storeErrEl.style.display = "";
+      } else {
+        dom.storeErrEl.style.display = "none";
+      }
+
+      const domainRecs = itemRecs[activeDomain] || {};
+      const nextRecs = {};
+      const desiredEls = [];
+      store.profiles.forEach(function (prof) {
+        const rec = domainRecs[prof.id] || createSchemeRowController(ctx, activeDomain, prof, rowHandlers);
+        const isActive = Boolean(store.ok && activeProfile && activeProfile.id === prof.id);
+        syncSchemeRowState(hd, activeDomain, rec, prof, isActive, isActive && activeDirty, isManaging, lastPrompts);
+        nextRecs[prof.id] = rec;
+        desiredEls.push(rec.row);
+      });
+      itemRecs[activeDomain] = nextRecs;
+      syncChildSequence(dom.listWrap, desiredEls, null, null);
+
+      if (store.profiles.length === 0) {
+        dom.listWrap.style.display = "none";
+        dom.emptyEl.style.display = "";
+        dom.emptyEl.textContent = activeDomain === "feature"
+          ? "暂无自定义功能方案，点击下方「+ 新建当前方案」保存当前叙事与人设开关。"
+          : "暂无参数方案，点击下方「+ 新建当前方案」或前往「助手设置」恢复出厂默认。";
+      } else {
+        dom.listWrap.style.display = "";
+        dom.emptyEl.style.display = "none";
+      }
+    }
+
+    function refreshDomainSnapshot(domain) {
+      const store = profileStore.readDomain(domain);
+      const sel = !store.ok
+        ? { activeProfile: null, isDirty: false }
+        : resolveDomainSelectionState(store.profiles, store.activeId, function (prof) {
+            return domain === "feature"
+              ? featureSnapshotMatches(prof.snapshot, lastPrompts)
+              : profileMatchesSettings(prof, lastSettings);
+          });
+      lastSnapshotState[domain] = { store: store, activeProfile: sel.activeProfile, isDirty: sel.isDirty };
+    }
+
+    function sync(data) {
+      if (data) {
+        if (Array.isArray(data.prompts)) lastPrompts = data.prompts;
+        if (data.settings) lastSettings = data.settings;
+        if (data.feature) lastSnapshotState.feature = data.feature;
+        if (data.param) lastSnapshotState.param = data.param;
+      }
+      const tabKey = state.activeTab;
+      if (isOpen && tabKey !== "preset" && tabKey !== "params") {
+        isOpen = false;
+        isManaging = false;
+        dom.layerEl.classList.remove("is-open");
+        dom.layerEl.setAttribute("aria-hidden", "true");
+      }
+      renderHandle();
+      if (isOpen) renderSheet();
+    }
+
+    function open(domainOpt) {
+      if (isCleaned()) return;
+      closeHelpPopover();
+      activeDomain = domainOpt === "param" || domainOpt === "feature"
+        ? domainOpt
+        : (state.activeTab === "params" ? "param" : "feature");
+      refreshDomainSnapshot("feature");
+      refreshDomainSnapshot("param");
+      isManaging = false;
+      isOpen = true;
+      dom.layerEl.classList.add("is-open");
+      dom.layerEl.setAttribute("aria-hidden", "false");
+      renderHandle();
+      renderSheet();
+      setTimeout(function () {
+        if (!isCleaned() && isOpen && typeof dom.sheetCloseBtn.focus === "function") {
+          try { dom.sheetCloseBtn.focus({ preventScroll: true }); } catch (e) { try { dom.sheetCloseBtn.focus(); } catch (_) {} }
+        }
+      }, 0);
+    }
+
+    function close(opts) {
+      if (!isOpen) return false;
+      closeHelpPopover();
+      isManaging = false;
+      isOpen = false;
+      dom.layerEl.classList.remove("is-open");
+      dom.layerEl.setAttribute("aria-hidden", "true");
+      renderHandle();
+      if (opts && opts.restoreFocus && dom.handleBtn.style.display !== "none" && typeof dom.handleBtn.focus === "function") {
+        try { dom.handleBtn.focus({ preventScroll: true }); } catch (e) { try { dom.handleBtn.focus(); } catch (_) {} }
+      }
+      return true;
+    }
+
+    function switchDomain(nextDomain) {
+      if (activeDomain === nextDomain) return;
+      closeHelpPopover();
+      isManaging = false;
+      activeDomain = nextDomain;
+      refreshDomainSnapshot(nextDomain);
+      renderSheet();
+    }
+
+    function toggleManageMode() {
+      const store = (lastSnapshotState[activeDomain] || {}).store;
+      const noun = getSchemeDomainNoun(activeDomain);
+      if (!isManaging) {
+        if (!store || !store.ok) {
+          showToast((store && store.error) || "方案存储未就绪", true);
+          return;
+        }
+        if (!store.profiles || !store.profiles.length) {
+          showToast("暂无可管理的" + noun);
+          return;
+        }
+      }
+      isManaging = !isManaging;
+      renderSheet();
+      if (!isCleaned() && isManaging) {
+        showToast("已开启管理模式，点击右侧按钮可重命名或删除");
+      }
+    }
+
+    let isHandleDragging = false;
+    let handleDragStartX = 0;
+    let handleDragStartY = 0;
+    let handleStartLeft = HANDLE_MARGIN;
+    let handleStartTop = 0;
+    let handleMoved = false;
+    let suppressHandleClickUntil = 0;
+
+    function toggleFromHandle() {
+      if (isOpen) {
+        close({ restoreFocus: true });
+        return;
+      }
+      open(state.activeTab === "params" ? "param" : "feature");
+    }
+
+    dom.handleBtn.addEventListener("pointerdown", function (ev) {
+      if (isCleaned()) return;
+      applyHandlePosition();
+      isHandleDragging = true;
+      handleDragStartX = Number(ev && ev.clientX) || 0;
+      handleDragStartY = Number(ev && ev.clientY) || 0;
+      const sm = getStageMetrics();
+      const hm = getHandleMetrics();
+      const fallback = computeSchemeHandlePosition(state.schemeSide, state.schemeYRatio, sm.w, sm.h, hm.w, hm.h, HANDLE_MARGIN);
+      const parsedLeft = parseFloat(dom.handleBtn.style.left);
+      const parsedTop = parseFloat(dom.handleBtn.style.top);
+      handleStartLeft = isFinite(parsedLeft) ? parsedLeft : fallback.left;
+      handleStartTop = isFinite(parsedTop) ? parsedTop : fallback.top;
+      handleMoved = false;
+      if (ev && ev.pointerId !== undefined) {
+        try { dom.handleBtn.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
+    });
+
+    dom.handleBtn.addEventListener("pointermove", function (ev) {
+      if (!isHandleDragging) return;
+      const dx = (Number(ev && ev.clientX) || 0) - handleDragStartX;
+      const dy = (Number(ev && ev.clientY) || 0) - handleDragStartY;
+      const thresh = ev && ev.pointerType === "touch" ? 8 : 5;
+      if (Math.abs(dx) > thresh || Math.abs(dy) > thresh) {
+        handleMoved = true;
+        dom.handleBtn.classList.add("is-dragging");
+      }
+      if (handleMoved) {
+        const sm = getStageMetrics();
+        const hm = getHandleMetrics();
+        const maxLeft = Math.max(HANDLE_MARGIN, sm.w - hm.w - HANDLE_MARGIN);
+        const maxTop = Math.max(HANDLE_MARGIN, sm.h - hm.h - HANDLE_MARGIN);
+        const nextLeft = Math.round(clampNumber(handleStartLeft + dx, HANDLE_MARGIN, maxLeft));
+        const nextTop = Math.round(clampNumber(handleStartTop + dy, HANDLE_MARGIN, maxTop));
+        dom.handleBtn.style.left = nextLeft + "px";
+        dom.handleBtn.style.top = nextTop + "px";
+        syncSideAttrs((nextLeft + hm.w / 2) > (sm.w / 2) ? "right" : "left");
+      }
+    });
+
+    function endHandleDrag(ev) {
+      if (!isHandleDragging) return;
+      isHandleDragging = false;
+      dom.handleBtn.classList.remove("is-dragging");
+      suppressHandleClickUntil = Date.now() + 350;
+      if (ev && ev.pointerId !== undefined) {
+        try { dom.handleBtn.releasePointerCapture(ev.pointerId); } catch (e) {}
+      }
+      if (handleMoved) {
+        const sm = getStageMetrics();
+        const hm = getHandleMetrics();
+        const parsedLeft = parseFloat(dom.handleBtn.style.left);
+        const parsedTop = parseFloat(dom.handleBtn.style.top);
+        const curLeft = isFinite(parsedLeft) ? parsedLeft : handleStartLeft;
+        const curTop = isFinite(parsedTop) ? parsedTop : handleStartTop;
+        const snapped = snapSchemeHandlePosition(curLeft, curTop, sm.w, sm.h, hm.w, hm.h, HANDLE_MARGIN);
+        state.schemeSide = snapped.side;
+        state.schemeYRatio = snapped.yRatio;
+        savePanelState(state);
+        dom.handleBtn.style.left = snapped.left + "px";
+        dom.handleBtn.style.top = snapped.top + "px";
+        syncSideAttrs(snapped.side);
+      } else {
+        toggleFromHandle();
+      }
+    }
+
+    dom.handleBtn.addEventListener("pointerup", endHandleDrag);
+    dom.handleBtn.addEventListener("pointercancel", function () {
+      isHandleDragging = false;
+      handleMoved = false;
+      dom.handleBtn.classList.remove("is-dragging");
+      applyHandlePosition();
+    });
+    dom.handleBtn.addEventListener("click", function () {
+      if (Date.now() < suppressHandleClickUntil) return;
+      toggleFromHandle();
+    });
+    dom.maskEl.addEventListener("click", function () { close({ restoreFocus: false }); });
+    dom.sheetCloseBtn.addEventListener("click", function () { close({ restoreFocus: true }); });
+    dom.featureSegBtn.addEventListener("click", function () { switchDomain("feature"); });
+    dom.paramSegBtn.addEventListener("click", function () { switchDomain("param"); });
+    dom.manageBtn.addEventListener("click", toggleManageMode);
+
+    dom.helpBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      const snap = lastSnapshotState[activeDomain] || {};
+      const topicKey = activeDomain === "feature" ? "feature_profiles" : "profiles";
+      const noun = getSchemeDomainNoun(activeDomain);
+      openHelpPopover(topicKey, dom.helpBtn, function () {
+        return {
+          kind: topicKey,
+          title: noun,
+          store: snap.store,
+          activeProfile: snap.activeProfile,
+          prompts: lastPrompts,
+        };
+      }, noun);
+    });
+
+    dom.addBtn.addEventListener("click", function () {
+      const store = (lastSnapshotState[activeDomain] || {}).store;
+      if (!store || !store.ok) {
+        showToast((store && store.error) || "方案存储未就绪", true);
+        return;
+      }
+      if (store.profiles.length >= MAX_PARAM_PROFILES) {
+        showToast(getSchemeDomainNoun(activeDomain) + "最多支持 " + MAX_PARAM_PROFILES + " 个", true);
+        return;
+      }
+      isManaging = false;
+      let livePrompts = lastPrompts;
+      let liveSettings = lastSettings;
+      try {
+        const api = resolvePresetApi();
+        const livePreset = api && api.getPreset("in_use");
+        if (livePreset) {
+          if (Array.isArray(livePreset.prompts)) livePrompts = livePreset.prompts;
+          liveSettings = readPresetSettings(livePreset);
+        }
+      } catch (e) {}
+
+      if (activeDomain === "feature") {
+        openProfileNameModal({
+          domain: "feature",
+          mode: "create",
+          snapshot: captureFeatureSnapshot(livePrompts),
+          prompts: livePrompts,
+        });
+      } else {
+        openProfileNameModal({
+          domain: "param",
+          mode: "create",
+          settings: liveSettings,
+        });
+      }
+    });
+
+    return {
+      handleBtn: dom.handleBtn,
+      layerEl: dom.layerEl,
+      isOpen: function () { return isOpen; },
+      getActiveDomain: function () { return activeDomain; },
+      applyHandlePosition: applyHandlePosition,
+      switchDomain: switchDomain,
+      open: open,
+      close: close,
+      sync: sync,
+      resetView: function () {
+        isOpen = false;
+        isManaging = false;
+        isHandleDragging = false;
+        handleMoved = false;
+        dom.handleBtn.classList.remove("is-dragging");
+        drawer.classList.remove("has-scheme-handle", "is-scheme-open");
+        dom.layerEl.classList.remove("is-open");
+        dom.layerEl.setAttribute("aria-hidden", "true");
+      },
     };
   }
 
@@ -5327,7 +7092,10 @@
         const isCatCollapsed = Boolean(state.collapsedSections && state.collapsedSections[catSecKey]);
         catRec.el.classList.toggle("is-collapsed", isCatCollapsed);
         catRec.headEl.setAttribute("aria-expanded", String(!isCatCollapsed));
-        catRec.headEl.title = "点击展开或收起「" + cat.title + "」";
+        catRec.headEl.setAttribute("aria-label", "展开或收起「" + cat.title + "」");
+        if (catRec.headEl.title) {
+          catRec.headEl.removeAttribute("title");
+        }
         if (catRec.titleEl.textContent !== cat.title) {
           catRec.titleEl.textContent = cat.title;
         }
@@ -5442,21 +7210,20 @@
     };
   }
 
-  // Parameters tab controller: global model profiles, reasoning effort, budgets, sampling sliders, and switches.
+  // Parameters tab controller: reasoning effort, budgets, sampling sliders, switches, and penalty reset control.
   function createParamsTab(ctx) {
-    const { hd, state, head, body } = ctx;
+    const { hd, body } = ctx;
 
-    const { ICON_SPECS, createSvgIcon, syncChildSequence, showToast, buildHelpHead, renderSection, openParamProfileModal, openConfirmModal } = ctx.ui;
+    const { showToast, buildHelpHead, renderSection, syncChildSequence } = ctx.ui;
 
-    const { isCleaned, beginSelfUpdate, endSelfUpdate, getProfileOpMode, setProfileOpMode, readGlobalProfileStore, mutateGlobalProfileStore, mutatePreset, renderFromPreset } = ctx;
+    const { mutatePreset } = ctx;
 
     let paramsView = null;
 
     function createParamsView() {
       const view = {
-        state: { cur: null, store: null, activeProfile: null },
+        state: { cur: null },
         prevCur: null,
-        profileRecs: {},
         effortBtns: {},
         numBindings: [],
         sliderBindings: [],
@@ -5464,52 +7231,10 @@
         switchBindings: [],
       };
 
-      async function applyPresetAndProfileSync(mutator, targetActiveId, shouldSyncActiveProfile, toastMsg) {
-        if (isCleaned()) return;
-        const api = resolvePresetApi();
-        if (!api) {
-          showToast("未检测到预设接口");
-          return;
-        }
-        beginSelfUpdate();
-        try {
-          let syncedSettings = null;
-          await api.updatePresetWith("in_use", function (p) {
-            mutator(p);
-            syncedSettings = readPresetSettings(p);
-            return p;
-          }, { render: "debounced" });
-          if (isCleaned()) return;
-          if (shouldSyncActiveProfile && targetActiveId && syncedSettings) {
-            try {
-              await mutateGlobalProfileStore(function (profiles) {
-                const res = updateParamProfile(profiles, targetActiveId, { settings: syncedSettings });
-                return { profiles: res.ok ? res.profiles : profiles, activeId: targetActiveId };
-              });
-            } catch (syncErr) {
-              showToast("方案同步至酒馆存储失败：" + (syncErr && syncErr.message ? syncErr.message : String(syncErr)), true);
-            }
-          }
-          if (isCleaned()) return;
-          await renderFromPreset({ preserveScroll: true, reposition: false });
-          if (toastMsg) showToast(toastMsg);
-        } catch (err) {
-          showToast("更新失败：" + (err && err.message ? err.message : String(err)));
-        } finally {
-          endSelfUpdate();
-        }
-      }
-
       function commitPatch(patch, toastMsg) {
-        const st = view.state;
-        const patchKeys = patch && typeof patch === "object" ? Object.keys(patch) : [];
-        const touchesProfile = patchKeys.some(function (k) {
-          return PROFILE_SETTING_KEYS.indexOf(k) !== -1;
-        });
-        const targetSyncId = (st.store && st.store.ok && st.activeProfile && touchesProfile) ? st.activeProfile.id : "";
-        return applyPresetAndProfileSync(function (p) {
+        return mutatePreset(function (p) {
           writePresetSettings(p, patch);
-        }, targetSyncId, Boolean(targetSyncId), toastMsg);
+        }, toastMsg);
       }
 
       function syncSliderPct(sliderEl, rawVal, bounds) {
@@ -5538,111 +7263,7 @@
         return inp;
       }
 
-      // 1. 模型方案
-      const profSec = hd.createElement("div");
-      profSec.className = "yd-sec";
-      profSec.setAttribute("data-yd-section", "param-profiles");
-
-      const editModeBtn = hd.createElement("button");
-      editModeBtn.type = "button";
-      editModeBtn.className = "yd-mini-link";
-      editModeBtn.setAttribute("data-yd-action", "toggle-profile-edit");
-      editModeBtn.textContent = "重命名";
-      editModeBtn.title = "进入/退出模型方案重命名模式";
-      editModeBtn.addEventListener("click", async function () {
-        const store = view.state.store;
-        const nextMode = getProfileOpMode() === "edit" ? "none" : "edit";
-        if (nextMode !== "none") {
-          if (!store || !store.ok) {
-            showToast((store && store.error) || "方案存储未就绪", true);
-            return;
-          }
-          if (!store.profiles || !store.profiles.length) {
-            showToast("暂无可操作的模型方案");
-            return;
-          }
-        }
-        setProfileOpMode(nextMode);
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        if (!isCleaned() && nextMode === "edit" && getProfileOpMode() === "edit") {
-          showToast("已进入重命名模式，点击下方方案重命名");
-        }
-      });
-
-      const manageModeBtn = hd.createElement("button");
-      manageModeBtn.type = "button";
-      manageModeBtn.className = "yd-mini-link";
-      manageModeBtn.setAttribute("data-yd-action", "toggle-profile-manage");
-      manageModeBtn.textContent = "删除";
-      manageModeBtn.title = "进入/退出模型方案删除模式";
-      manageModeBtn.addEventListener("click", async function () {
-        const store = view.state.store;
-        const nextMode = getProfileOpMode() === "delete" ? "none" : "delete";
-        if (nextMode !== "none") {
-          if (!store || !store.ok) {
-            showToast((store && store.error) || "方案存储未就绪", true);
-            return;
-          }
-          if (!store.profiles || !store.profiles.length) {
-            showToast("暂无可操作的模型方案");
-            return;
-          }
-        }
-        setProfileOpMode(nextMode);
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        if (!isCleaned() && nextMode === "delete" && getProfileOpMode() === "delete") {
-          showToast("已进入删除模式，点击下方方案删除");
-        }
-      });
-
-      const profHeadRow = buildHelpHead(
-        profSec,
-        "模型方案",
-        "profiles",
-        "",
-        [editModeBtn, manageModeBtn],
-        {
-          getContext: function () {
-            return {
-              kind: "profiles",
-              title: "模型方案",
-              store: view.state.store,
-              activeProfile: view.state.activeProfile,
-            };
-          },
-        }
-      );
-      if (profHeadRow) profHeadRow.setAttribute("data-yd-param-head", "true");
-
-      const storeErrEl = hd.createElement("div");
-      storeErrEl.className = "yd-error-banner";
-      storeErrEl.setAttribute("data-yd-global-store-error", "true");
-      storeErrEl.style.display = "none";
-      profSec.appendChild(storeErrEl);
-
-      const chipsWrap = hd.createElement("div");
-      chipsWrap.className = "yd-chips yd-sec-body";
-
-      const addBtn = hd.createElement("button");
-      addBtn.type = "button";
-      addBtn.className = "yd-chip is-add";
-      addBtn.setAttribute("data-yd-action", "add-custom-profile");
-      addBtn.textContent = "自定义 +";
-      addBtn.title = "将当前生成参数另存为模型方案（写入酒馆存储，跨版本共享）";
-      addBtn.addEventListener("click", function () {
-        const store = view.state.store;
-        if (!store || !store.ok) {
-          showToast((store && store.error) || "方案存储未就绪", true);
-          return;
-        }
-        setProfileOpMode("none");
-        openParamProfileModal({ mode: "create", settings: view.state.cur });
-      });
-      chipsWrap.appendChild(addBtn);
-      profSec.appendChild(chipsWrap);
-      body.appendChild(profSec);
-
-      // 2. 推理参数
+      // 1. 推理参数
       const effortChips = hd.createElement("div");
       effortChips.className = "yd-effort-grid";
       [{ value: "min", label: "min" }].concat(REASONING_EFFORT_OPTIONS).forEach(function (opt) {
@@ -5763,7 +7384,7 @@
         },
       });
 
-      // 3. 核心采样
+      // 2. 核心采样
       renderSection("核心采样", function (card) {
         function buildSliderRow(labelText, key, sliderStep) {
           const bounds = PARAM_BOUNDS[key];
@@ -5837,7 +7458,7 @@
         },
       });
 
-      // 4. 高级采样与惩罚
+      // 3. 高级采样与惩罚
       const advSec = hd.createElement("div");
       advSec.className = "yd-sec";
       advSec.setAttribute("data-yd-section", "param-advanced");
@@ -5849,11 +7470,9 @@
       zeroBtn.textContent = "清零惩罚项";
       zeroBtn.title = "清空惩罚与次级采样参数（保留温度/Top-P）";
       zeroBtn.addEventListener("click", function () {
-        const st = view.state;
-        const targetSyncId = (st.store && st.store.ok && st.activeProfile) ? st.activeProfile.id : "";
-        applyPresetAndProfileSync(function (p) {
+        mutatePreset(function (p) {
           zeroSamplingPenalties(p);
-        }, targetSyncId, Boolean(targetSyncId), "已清零惩罚与次级采样参数");
+        }, "已清零惩罚与次级采样参数");
       });
 
       buildHelpHead(advSec, "高级采样与惩罚", "advanced", "", [zeroBtn], {
@@ -5897,120 +7516,9 @@
       advSec.appendChild(advCard);
       body.appendChild(advSec);
 
-      view.editModeBtn = editModeBtn;
-      view.manageModeBtn = manageModeBtn;
-      view.storeErrEl = storeErrEl;
-      view.chipsWrap = chipsWrap;
-      view.addBtn = addBtn;
       view.effortChips = effortChips;
       view.syncSliderPct = syncSliderPct;
       return view;
-    }
-
-    function createProfileChipRec(prof, view) {
-      const btn = hd.createElement("button");
-      btn.type = "button";
-      btn.className = "yd-chip";
-      btn.setAttribute("data-yd-profile", prof.id);
-      const labelNode = hd.createTextNode(prof.label);
-      btn.appendChild(labelNode);
-      const rec = { btn: btn, labelNode: labelNode, prof: prof, badgeKey: "" };
-
-      btn.addEventListener("click", async function () {
-        const liveProf = rec.prof;
-        const store = view.state.store;
-        if (!store || !store.ok) {
-          showToast((store && store.error) || "方案存储未就绪", true);
-          return;
-        }
-        if (getProfileOpMode() === "edit") {
-          openParamProfileModal({ mode: "rename", profile: liveProf, settings: view.state.cur });
-          return;
-        }
-        if (getProfileOpMode() === "delete") {
-          openConfirmModal({
-            title: "确认删除模型方案",
-            message: "确认删除模型方案「" + liveProf.label + "」？该操作会将其从酒馆全局存储中移除（可在「助手设置」随时恢复默认方案），不影响当前已写入预设的参数值。",
-            confirmLabel: "确认删除",
-            cancelLabel: "取消",
-            danger: true,
-            onConfirm: async function () {
-              const out = await mutateGlobalProfileStore(function (profiles, curActiveId) {
-                const res = deleteParamProfile(profiles, liveProf.id);
-                if (!res.ok) throw new Error("未找到目标模型方案");
-                return {
-                  profiles: res.profiles,
-                  activeId: curActiveId === liveProf.id ? "" : curActiveId,
-                };
-              });
-              if (out && out.profiles && out.profiles.length === 0) {
-                setProfileOpMode("none");
-              }
-              if (isCleaned()) return;
-              await renderFromPreset({ preserveScroll: true, reposition: false });
-              showToast("已删除模型方案「" + liveProf.label + "」");
-            },
-          });
-          return;
-        }
-        setProfileOpMode("none");
-        try {
-          const out = await mutateGlobalProfileStore(function (profiles) {
-            return { profiles: profiles, activeId: liveProf.id };
-          });
-          const latestProfiles = out && Array.isArray(out.profiles) ? out.profiles : store.profiles;
-          await mutatePreset(function (p) {
-            applyParamProfile(p, liveProf.id, latestProfiles);
-          }, "已应用「" + liveProf.label + "」参数方案");
-        } catch (err) {
-          showToast(err && err.message ? err.message : String(err), true);
-        }
-      });
-
-      return rec;
-    }
-
-    function syncProfileChipBtn(rec, prof, isActive, opMode) {
-      rec.prof = prof;
-      if (rec.labelNode.nodeValue !== prof.label) {
-        rec.labelNode.nodeValue = prof.label;
-      }
-      rec.btn.classList.toggle("is-active", Boolean(isActive));
-      rec.btn.classList.toggle("is-edit-mode", opMode === "edit");
-      rec.btn.classList.toggle("is-delete-mode", opMode === "delete");
-
-      if (rec.badgeKey !== opMode) {
-        while (rec.labelNode.nextSibling) {
-          rec.btn.removeChild(rec.labelNode.nextSibling);
-        }
-        if (opMode === "delete") {
-          const xEl = hd.createElement("span");
-          xEl.className = "yd-chip-badge-x";
-          xEl.setAttribute("aria-hidden", "true");
-          xEl.textContent = "×";
-          rec.btn.appendChild(xEl);
-        } else if (opMode === "edit") {
-          const editBadge = hd.createElement("span");
-          editBadge.className = "yd-chip-badge-edit";
-          editBadge.setAttribute("aria-hidden", "true");
-          editBadge.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
-            fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round",
-          }));
-          rec.btn.appendChild(editBadge);
-        }
-        rec.badgeKey = opMode;
-      }
-
-      if (opMode === "delete") {
-        rec.btn.setAttribute("aria-label", "删除模型方案 " + prof.label);
-        rec.btn.title = "点击删除「" + prof.label + "」";
-      } else if (opMode === "edit") {
-        rec.btn.setAttribute("aria-label", "重命名模型方案 " + prof.label);
-        rec.btn.title = "点击重命名「" + prof.label + "」";
-      } else {
-        rec.btn.removeAttribute("aria-label");
-        if (rec.btn.title) rec.btn.removeAttribute("title");
-      }
     }
 
     function renderParamsTab(preset) {
@@ -6019,38 +7527,8 @@
       }
       const view = paramsView;
       const cur = readPresetSettings(preset);
-      const store = readGlobalProfileStore();
-      const activeProfile = store.ok ? resolveActiveParamProfile(cur, store.profiles, store.activeId) : null;
-      if (!store.ok || !store.profiles.length) {
-        setProfileOpMode("none");
-      }
       const prevCur = view.prevCur;
-      view.state = { cur: cur, store: store, activeProfile: activeProfile };
-
-      const opMode = getProfileOpMode();
-      view.editModeBtn.classList.toggle("is-active", opMode === "edit");
-      view.editModeBtn.setAttribute("aria-pressed", String(opMode === "edit"));
-      view.manageModeBtn.classList.toggle("is-danger-active", opMode === "delete");
-      view.manageModeBtn.setAttribute("aria-pressed", String(opMode === "delete"));
-
-      if (!store.ok) {
-        view.storeErrEl.textContent = store.error + "（模型方案仅保存在酒馆助手全局存储，请先安装或启用酒馆助手）";
-        view.storeErrEl.style.display = "";
-      } else {
-        view.storeErrEl.style.display = "none";
-      }
-
-      const nextProfileRecs = {};
-      const desiredProfileBtns = [];
-      store.profiles.forEach(function (prof) {
-        const rec = view.profileRecs[prof.id] || createProfileChipRec(prof, view);
-        const isActive = Boolean(store.ok && activeProfile && activeProfile.id === prof.id);
-        syncProfileChipBtn(rec, prof, isActive, getProfileOpMode());
-        nextProfileRecs[prof.id] = rec;
-        desiredProfileBtns.push(rec.btn);
-      });
-      view.profileRecs = nextProfileRecs;
-      syncChildSequence(view.chipsWrap, desiredProfileBtns, null, view.addBtn);
+      view.state = { cur: cur };
 
       const hasMin = cur.reasoning_effort === "min";
       const effortOpts = hasMin
@@ -6213,12 +7691,12 @@
       const beautifyField = createDepthParamField(
         "美化渲染楼层",
         "beautify-depth",
-        "设 X 层：仅对最近 X 层（0~(X-1) 层）启用思考草稿/状态栏/笔记/摘要/总结美化卡片；设 0 表示全部楼层美化（剧情选项卡与历史选项隐藏窗口保持独立）"
+        "设 X 层：仅对最近 X 层（0~(X-1) 层）启用思考草稿/状态栏/笔记/摘要/总结美化卡片；设 0 表示全部楼层美化（剧情选项卡的近层显示与早期隐藏规则保持独立）"
       );
       const memoryField = createDepthParamField(
         "记忆分层楼层",
         "memory-depth",
-        "设 X 层：0~(X-1) 层只发正文不发 summary，X 层以上只发 summary、recap 与未归档 notes（设 0 则关闭近层剥离）"
+        "设 X 层：0~(X-1) 层保留正文与未归档 notes、不发 summary；X 层以上对含有效 summary/recap 的楼层剥离正文，只发 summary、recap 与未归档 notes（无摘要楼层及用户消息保留正文；设 0 则关闭近层剥离）"
       );
       paramsBar.appendChild(beautifyField.item);
       paramsBar.appendChild(memoryField.item);
@@ -6408,7 +7886,7 @@
           } else {
             showToast(nextDepth === 0
               ? "已设为 0 层：关闭近层摘要清理，远层从 0 层起生效"
-              : ("已设置记忆分层为 " + nextDepth + " 层（近层 0~" + (nextDepth - 1) + " 发正文，远层 " + nextDepth + "+ 发摘要与总结）"));
+              : ("已设置记忆分层为 " + nextDepth + " 层（近层 0~" + (nextDepth - 1) + " 保留正文与未归档笔记，远层 " + nextDepth + "+ 优先发摘要与总结）"));
           }
         } catch (err) {
           const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
@@ -7104,7 +8582,7 @@
           const divEl = hd.createElement("div");
           divEl.className = "yd-mem-divider";
           divEl.setAttribute("data-yd-mem-divider", "true");
-          divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域（开启分层后仅发摘要/总结）";
+          divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域（开启分层后，有摘要/总结的楼层优先发送摘要、总结与未归档笔记）";
           view.feed.appendChild(divEl);
         }
 
@@ -7318,15 +8796,76 @@
     };
   }
 
-  // Assistant tab controller: persona theme palette, pill position reset, remote update check, and defaults reset.
+  // Assistant tab controller: modern grouped settings list for Appearance, Updates, About, Factory Reset, and Copyright Footer.
   function createAssistantTab(ctx) {
-    const { hd, state, pill } = ctx;
+    const { hd, body } = ctx;
 
-    const { showToast, renderSection, openConfirmModal } = ctx.ui;
+    const { ICON_SPECS, createStrokeIcon, showToast, renderSection, openConfirmModal, copyTextToClipboard } = ctx.ui;
 
-    const { isCleaned, applyRelativePosition, setProfileOpMode, readGlobalProfileStore, mutateGlobalProfileStore, mutatePreset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate } = ctx;
+    const { applyFactoryReset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate } = ctx;
 
     let assistantView = null;
+
+    function findSwatchName(items, hex) {
+      const clean = normalizeHex(hex);
+      if (!clean) return "";
+      const match = (items || []).find(function (sw) { return sw.hex === clean; });
+      return match ? match.name : "";
+    }
+
+    function formatColorValue(items, hex) {
+      const clean = normalizeHex(hex) || "";
+      const name = findSwatchName(items, clean);
+      return name ? (name + " · " + clean) : ("自定义 · " + clean);
+    }
+
+    function resolveCompactUpdateDesc(btnState, baseVerLabel) {
+      const baseTag = formatVerTag(baseVerLabel || PRESET_VERSION);
+      if (!btnState) return "";
+      if (btnState.phase === "latest") return "已是最新版本";
+      if (btnState.phase === "checking") return "正在连接更新源...";
+      if (btnState.phase === "downloading") return "正在获取新版预设...";
+      if (btnState.phase === "update") {
+        const txt = String(btnState.statusText || "");
+        const prefix = "当前版本：" + baseTag + " · ";
+        return txt.indexOf(prefix) === 0 ? txt.slice(prefix.length) : txt;
+      }
+      if (btnState.phase === "error") return "暂未连接更新源，可点击右侧重新检查";
+      return "可点击右侧检查是否有新版本";
+    }
+
+    function syncCardAppearanceControls(view, resolved) {
+      if (!view || !resolved) return;
+      const cfg = resolved.config || loadCardTheme();
+      const isPresetBg = CARD_BG_SWATCHES.some(function (sw) { return sw.hex === cfg.bgHex; });
+      Object.keys(view.cardBgSwatches).forEach(function (hex) {
+        const dot = view.cardBgSwatches[hex];
+        if (dot) dot.classList.toggle("is-active", cfg.bgHex === hex);
+      });
+      view.cardBgCustomWrap.classList.toggle("is-active", !isPresetBg);
+      if (view.cardBgInput.value !== cfg.bgHex) {
+        view.cardBgInput.value = cfg.bgHex;
+      }
+      if (view.cardBgValueEl) {
+        view.cardBgValueEl.textContent = formatColorValue(CARD_BG_SWATCHES, cfg.bgHex);
+      }
+
+      const syncOn = Boolean(cfg.syncAccent);
+      view.cardSyncSwitch.classList.toggle("is-checked", syncOn);
+      view.cardSyncSwitch.setAttribute("aria-checked", String(syncOn));
+      view.cardAccentRow.style.display = syncOn ? "none" : "";
+      if (!syncOn) {
+        const isPresetAccent = COLOR_SWATCHES.some(function (sw) { return sw.hex === cfg.customAccentHex; });
+        Object.keys(view.cardAccentSwatches).forEach(function (hex) {
+          const dot = view.cardAccentSwatches[hex];
+          if (dot) dot.classList.toggle("is-active", cfg.customAccentHex === hex);
+        });
+        view.cardAccentCustomWrap.classList.toggle("is-active", !isPresetAccent);
+        if (view.cardAccentInput.value !== cfg.customAccentHex) {
+          view.cardAccentInput.value = cfg.customAccentHex;
+        }
+      }
+    }
 
     function syncAssistantUpdateControls(view, baseVerLabel) {
       if (!view) return;
@@ -7336,8 +8875,21 @@
         isDownloadingUpdate: upd.isDownloadingUpdate,
         baseVerLabel: baseVerLabel,
       });
-      view.statusEl.textContent = btnState.statusText;
-      view.autoBtn.classList.toggle("is-active", isAutoUpdateEnabled());
+      const baseTag = formatVerTag(baseVerLabel || PRESET_VERSION);
+      if (view.verTitleEl) {
+        view.verTitleEl.textContent = "当前版本 " + baseTag;
+      }
+      if (view.verBadgeEl) {
+        const hasNew = btnState.phase === "update";
+        view.verBadgeEl.style.display = hasNew ? "" : "none";
+        if (hasNew) {
+          view.verBadgeEl.textContent = formatVerTag(upd.updateCheckResult && upd.updateCheckResult.remoteVersion) + " 可用";
+        }
+      }
+      view.statusEl.textContent = resolveCompactUpdateDesc(btnState, baseVerLabel);
+      const autoOn = isAutoUpdateEnabled();
+      view.autoSwitch.classList.toggle("is-checked", autoOn);
+      view.autoSwitch.setAttribute("aria-checked", String(autoOn));
       if (view.updateActionBtn) {
         view.updateActionBtn.textContent = btnState.label;
         view.updateActionBtn.disabled = btnState.disabled;
@@ -7347,110 +8899,264 @@
       }
     }
 
-    function createAssistantView() {
-      const view = {
-        state: { activePersona: null, theme: null, mergedThemes: null, baseVerLabel: "", store: null },
-        swatches: {},
-      };
-
-      function saveAndApplyColor(chosenHex) {
-        const st = view.state;
-        if (!st.activePersona) return;
-        const nextThemes = Object.assign({}, st.mergedThemes);
-        nextThemes[st.activePersona.key] = chosenHex;
-        saveLocalThemes(nextThemes);
-        mutatePreset(function (p) {
-          writePresetThemeBinding(p, st.activePersona.key, chosenHex);
+    function createSwatchRow(items, onPickHex, pickerTitle) {
+      const swatchesWrap = hd.createElement("div");
+      swatchesWrap.className = "yd-swatches";
+      const swatches = {};
+      items.forEach(function (sw) {
+        const dotBtn = hd.createElement("button");
+        dotBtn.type = "button";
+        dotBtn.className = "yd-swatch";
+        dotBtn.style.background = sw.hex;
+        dotBtn.title = sw.name + " (" + sw.hex + ")";
+        dotBtn.setAttribute("aria-label", sw.name);
+        dotBtn.addEventListener("click", function () {
+          onPickHex(sw.hex);
         });
+        swatchesWrap.appendChild(dotBtn);
+        swatches[sw.hex] = dotBtn;
+      });
+
+      const customWrap = hd.createElement("label");
+      customWrap.className = "yd-color-wrap";
+      customWrap.title = pickerTitle || "自定义颜色";
+      const colorInput = hd.createElement("input");
+      colorInput.type = "color";
+      colorInput.className = "yd-color-input";
+      colorInput.addEventListener("change", function () {
+        const chosen = normalizeHex(colorInput.value);
+        if (chosen) onPickHex(chosen);
+      });
+      customWrap.appendChild(colorInput);
+      swatchesWrap.appendChild(customWrap);
+
+      return { wrap: swatchesWrap, swatches: swatches, customWrap: customWrap, colorInput: colorInput };
+    }
+
+    function createKeyValueRow(opts) {
+      const isLink = Boolean(opts.href);
+      const rowEl = hd.createElement(isLink ? "a" : "button");
+      rowEl.className = "yd-pref-item";
+      if (isLink) {
+        rowEl.href = opts.href;
+        rowEl.target = "_blank";
+        rowEl.rel = "noopener noreferrer";
+      } else {
+        rowEl.type = "button";
+      }
+      if (opts.action) {
+        rowEl.setAttribute("data-yd-action", opts.action);
+      }
+      if (opts.title) {
+        rowEl.title = opts.title;
       }
 
-      renderSection("主题配色", function (wrap) {
-        COLOR_SWATCHES.forEach(function (sw) {
-          const dotBtn = hd.createElement("button");
-          dotBtn.type = "button";
-          dotBtn.className = "yd-swatch";
-          dotBtn.style.background = sw.hex;
-          dotBtn.title = sw.name;
-          dotBtn.setAttribute("data-yd-swatch", sw.hex);
-          dotBtn.addEventListener("click", function () {
-            saveAndApplyColor(sw.hex);
-          });
-          wrap.appendChild(dotBtn);
-          view.swatches[sw.hex] = dotBtn;
+      const leftLbl = hd.createElement("span");
+      leftLbl.className = "yd-pref-item-label";
+      leftLbl.textContent = opts.label;
+
+      const rightBox = hd.createElement("span");
+      rightBox.className = "yd-pref-item-right";
+      if (opts.value) {
+        const valEl = hd.createElement("span");
+        valEl.className = "yd-pref-item-val";
+        valEl.textContent = opts.value;
+        rightBox.appendChild(valEl);
+      }
+
+      const iconWrap = hd.createElement("span");
+      iconWrap.className = "yd-pref-item-icon";
+      const baseSpec = opts.iconSpec || ICON_SPECS.externalLink;
+      iconWrap.appendChild(createStrokeIcon(baseSpec));
+      rightBox.appendChild(iconWrap);
+
+      rowEl.appendChild(leftLbl);
+      rowEl.appendChild(rightBox);
+      return { el: rowEl, iconWrap: iconWrap, baseSpec: baseSpec };
+    }
+
+    function createAssistantView() {
+      const view = {
+        swatches: {},
+        cardBgSwatches: {},
+        cardAccentSwatches: {},
+        copyTimers: [],
+        extraNodes: [],
+      };
+
+      function clearCopyTimers() {
+        view.copyTimers.forEach(function (t) { clearTimeout(t); });
+        view.copyTimers = [];
+      }
+
+      function updateCardTheme(patch) {
+        const nextCfg = normalizeCardThemeConfig(Object.assign({}, loadCardTheme(), patch || {}));
+        saveCardTheme(nextCfg);
+        refreshCardTheme();
+      }
+
+      function saveAndApplyPanelColor(chosenHex) {
+        savePanelAccent(chosenHex);
+        renderFromPreset({ preserveScroll: true, reposition: false });
+      }
+
+      function setRowIcon(rowObj, spec) {
+        if (!rowObj || !rowObj.iconWrap) return;
+        rowObj.iconWrap.innerHTML = "";
+        rowObj.iconWrap.appendChild(createStrokeIcon(spec));
+      }
+
+      async function handleCopyRow(rowObj, text, label) {
+        const copied = await copyTextToClipboard(text);
+        showToast(copied ? ("已复制" + label + "：" + text) : (label + "：" + text));
+        if (copied && rowObj && rowObj.el) {
+          rowObj.el.classList.add("is-copied");
+          setRowIcon(rowObj, ICON_SPECS.check);
+          const timer = setTimeout(function () {
+            rowObj.el.classList.remove("is-copied");
+            setRowIcon(rowObj, rowObj.baseSpec);
+          }, 1400);
+          view.copyTimers.push(timer);
+        }
+      }
+
+      // 1. 外观（精简层级：面板主题色 / 卡片底色 / 卡片强调色跟随）
+      renderSection("外观", function (list) {
+        const panelRow = hd.createElement("div");
+        panelRow.className = "yd-pref-row";
+        panelRow.setAttribute("data-yd-theme-scope", "panel");
+        const panelHead = hd.createElement("div");
+        panelHead.className = "yd-pref-row-head";
+        const panelTitle = hd.createElement("span");
+        panelTitle.className = "yd-pref-title";
+        panelTitle.textContent = "面板主题色";
+        const panelHexEl = hd.createElement("span");
+        panelHexEl.className = "yd-pref-value";
+        panelHexEl.setAttribute("data-yd-panel-hex", "true");
+        panelHead.appendChild(panelTitle);
+        panelHead.appendChild(panelHexEl);
+        const panelPalette = createSwatchRow(COLOR_SWATCHES, saveAndApplyPanelColor, "自定义悬浮面板配色");
+        Object.keys(panelPalette.swatches).forEach(function (hex) {
+          panelPalette.swatches[hex].setAttribute("data-yd-swatch", hex);
         });
+        panelPalette.colorInput.setAttribute("data-yd-panel-accent-picker", "true");
+        panelPalette.colorInput.setAttribute("aria-label", "自定义悬浮面板配色");
+        panelRow.appendChild(panelHead);
+        panelRow.appendChild(panelPalette.wrap);
+        list.appendChild(panelRow);
 
-        const customWrap = hd.createElement("label");
-        customWrap.className = "yd-color-wrap";
-        customWrap.title = "自定义颜色";
-        const colorInput = hd.createElement("input");
-        colorInput.type = "color";
-        colorInput.className = "yd-color-input";
-        colorInput.addEventListener("change", function () {
-          const chosen = normalizeHex(colorInput.value);
-          if (chosen) saveAndApplyColor(chosen);
+        const bgRow = hd.createElement("div");
+        bgRow.className = "yd-pref-row";
+        bgRow.setAttribute("data-yd-theme-scope", "regex-card");
+        const bgHead = hd.createElement("div");
+        bgHead.className = "yd-pref-row-head";
+        const bgTitle = hd.createElement("span");
+        bgTitle.className = "yd-pref-title";
+        bgTitle.textContent = "消息卡片底色";
+        const bgValEl = hd.createElement("span");
+        bgValEl.className = "yd-pref-value";
+        bgValEl.setAttribute("data-yd-card-bg-label", "true");
+        bgHead.appendChild(bgTitle);
+        bgHead.appendChild(bgValEl);
+
+        const bgPalette = createSwatchRow(CARD_BG_SWATCHES, function (hex) {
+          updateCardTheme({ bgHex: hex });
+        }, "自定义消息卡片底色");
+        Object.keys(bgPalette.swatches).forEach(function (hex) {
+          bgPalette.swatches[hex].setAttribute("data-yd-card-bg", hex);
         });
-        customWrap.appendChild(colorInput);
-        wrap.appendChild(customWrap);
-        view.customWrap = customWrap;
-        view.colorInput = colorInput;
-      }, "yd-swatches");
+        bgPalette.colorInput.setAttribute("data-yd-card-bg-picker", "true");
+        bgPalette.colorInput.setAttribute("aria-label", "自定义消息卡片底色");
 
-      renderSection("悬浮球位置", function (wrap) {
-        const row = hd.createElement("div");
-        row.className = "yd-card-row";
-        const coord = hd.createElement("span");
-        coord.className = "yd-muted";
-        const resetBtn = hd.createElement("button");
-        resetBtn.type = "button";
-        resetBtn.className = "yd-chip";
-        resetBtn.setAttribute("data-yd-action", "reset-pill-pos");
-        resetBtn.textContent = "重置默认位置";
-        resetBtn.addEventListener("click", function () {
-          state.xRatio = 0.92;
-          state.yRatio = 0.24;
-          savePanelState(state);
-          applyRelativePosition();
-          renderFromPreset({ preserveScroll: true, reposition: false });
-          showToast("已恢复默认悬浮球位置");
+        bgRow.appendChild(bgHead);
+        bgRow.appendChild(bgPalette.wrap);
+        list.appendChild(bgRow);
+
+        const syncRow = hd.createElement("div");
+        syncRow.className = "yd-pref-row";
+        const syncInline = hd.createElement("div");
+        syncInline.className = "yd-pref-row-inline";
+        const syncMeta = hd.createElement("div");
+        syncMeta.className = "yd-pref-meta";
+        const syncTitle = hd.createElement("span");
+        syncTitle.className = "yd-pref-title";
+        syncTitle.textContent = "卡片强调色";
+        const syncDesc = hd.createElement("span");
+        syncDesc.className = "yd-pref-desc";
+        syncDesc.textContent = "跟随悬浮面板主题色";
+        syncMeta.appendChild(syncTitle);
+        syncMeta.appendChild(syncDesc);
+
+        const syncSwitch = hd.createElement("button");
+        syncSwitch.type = "button";
+        syncSwitch.className = "yd-switch";
+        syncSwitch.setAttribute("role", "switch");
+        syncSwitch.setAttribute("aria-label", "强调色同步悬浮面板");
+        syncSwitch.setAttribute("data-yd-action", "toggle-card-sync-accent");
+        const syncThumb = hd.createElement("span");
+        syncThumb.className = "yd-switch-thumb";
+        syncSwitch.appendChild(syncThumb);
+        syncSwitch.addEventListener("click", function () {
+          const cur = loadCardTheme();
+          updateCardTheme({ syncAccent: !cur.syncAccent });
         });
-        row.appendChild(coord);
-        row.appendChild(resetBtn);
-        wrap.appendChild(row);
-        view.coordEl = coord;
-      }, "yd-sec-stack");
+        syncInline.appendChild(syncMeta);
+        syncInline.appendChild(syncSwitch);
+        syncRow.appendChild(syncInline);
 
-      renderSection("版本与更新", function (wrap) {
-        const row = hd.createElement("div");
-        row.className = "yd-card-row";
-        const statusEl = hd.createElement("div");
-        statusEl.className = "yd-muted";
-
-        const link = hd.createElement("a");
-        link.className = "yd-link-btn";
-        link.href = GITHUB_CHANGELOG_URL;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "更新日志";
-        link.title = "前往 GitHub 查看更新日志与手动下载";
-
-        row.appendChild(statusEl);
-        row.appendChild(link);
-        wrap.appendChild(row);
-
-        const ctrlRow = hd.createElement("div");
-        ctrlRow.className = "yd-chips";
-        const autoBtn = hd.createElement("button");
-        autoBtn.type = "button";
-        autoBtn.className = "yd-chip";
-        autoBtn.setAttribute("data-yd-action", "toggle-auto-update");
-        autoBtn.textContent = "启动时自动检查更新";
-        autoBtn.title = "关闭后不再主动请求 GitHub/CDN，仅通过右侧按钮手动检查";
-        autoBtn.addEventListener("click", function () {
-          const next = !isAutoUpdateEnabled();
-          setAutoUpdateEnabled(next);
-          renderFromPreset({ preserveScroll: true, reposition: false });
-          showToast(next ? "已开启启动时自动检查更新" : "已关闭自动检查更新");
+        const accentPalette = createSwatchRow(COLOR_SWATCHES, function (hex) {
+          updateCardTheme({ syncAccent: false, customAccentHex: hex });
+        }, "自定义卡片强调色");
+        accentPalette.wrap.classList.add("yd-pref-subrow");
+        accentPalette.wrap.setAttribute("data-yd-card-accent-row", "true");
+        accentPalette.wrap.style.display = "none";
+        Object.keys(accentPalette.swatches).forEach(function (hex) {
+          accentPalette.swatches[hex].setAttribute("data-yd-card-swatch", hex);
         });
+        accentPalette.colorInput.setAttribute("data-yd-card-accent-picker", "true");
+        accentPalette.colorInput.setAttribute("aria-label", "自定义卡片强调色");
+        syncRow.appendChild(accentPalette.wrap);
+        list.appendChild(syncRow);
+
+        view.swatches = panelPalette.swatches;
+        view.customWrap = panelPalette.customWrap;
+        view.colorInput = panelPalette.colorInput;
+        view.panelHexEl = panelHexEl;
+        view.cardBgSwatches = bgPalette.swatches;
+        view.cardBgCustomWrap = bgPalette.customWrap;
+        view.cardBgInput = bgPalette.colorInput;
+        view.cardBgValueEl = bgValEl;
+        view.cardSyncSwitch = syncSwitch;
+        view.cardAccentRow = accentPalette.wrap;
+        view.cardAccentSwatches = accentPalette.swatches;
+        view.cardAccentCustomWrap = accentPalette.customWrap;
+        view.cardAccentInput = accentPalette.colorInput;
+      }, "yd-pref-list");
+
+      // 2. 更新（版本状态与检查 / 自动检查开关 / 更新日志）
+      renderSection("更新", function (list) {
+        const verRow = hd.createElement("div");
+        verRow.className = "yd-pref-row";
+        const verInline = hd.createElement("div");
+        verInline.className = "yd-pref-row-inline";
+        const verMeta = hd.createElement("div");
+        verMeta.className = "yd-pref-meta";
+        const verTop = hd.createElement("div");
+        verTop.className = "yd-pref-row-head";
+        const verTitleEl = hd.createElement("span");
+        verTitleEl.className = "yd-pref-title";
+        verTitleEl.textContent = "当前版本 v" + PRESET_VERSION;
+        const verBadgeEl = hd.createElement("span");
+        verBadgeEl.className = "yd-pref-badge is-update";
+        verBadgeEl.style.display = "none";
+        verTop.appendChild(verTitleEl);
+        verTop.appendChild(verBadgeEl);
+
+        const statusEl = hd.createElement("span");
+        statusEl.className = "yd-pref-desc";
+        statusEl.setAttribute("data-yd-update-status", "true");
+        verMeta.appendChild(verTop);
+        verMeta.appendChild(statusEl);
 
         const updateActionBtn = hd.createElement("button");
         updateActionBtn.type = "button";
@@ -7473,72 +9179,159 @@
           }
         });
 
-        ctrlRow.appendChild(autoBtn);
-        ctrlRow.appendChild(updateActionBtn);
-        wrap.appendChild(ctrlRow);
+        verInline.appendChild(verMeta);
+        verInline.appendChild(updateActionBtn);
+        verRow.appendChild(verInline);
+        list.appendChild(verRow);
+
+        const autoRow = hd.createElement("div");
+        autoRow.className = "yd-pref-row";
+        const autoInline = hd.createElement("div");
+        autoInline.className = "yd-pref-row-inline";
+        const autoMeta = hd.createElement("div");
+        autoMeta.className = "yd-pref-meta";
+        const autoTitle = hd.createElement("span");
+        autoTitle.className = "yd-pref-title";
+        autoTitle.textContent = "启动时自动检查";
+        const autoDesc = hd.createElement("span");
+        autoDesc.className = "yd-pref-desc";
+        autoDesc.textContent = "开启后进入面板时自动连接更新源";
+        autoMeta.appendChild(autoTitle);
+        autoMeta.appendChild(autoDesc);
+
+        const autoSwitch = hd.createElement("button");
+        autoSwitch.type = "button";
+        autoSwitch.className = "yd-switch";
+        autoSwitch.setAttribute("role", "switch");
+        autoSwitch.setAttribute("aria-label", "启动时自动检查更新");
+        autoSwitch.setAttribute("data-yd-action", "toggle-auto-update");
+        autoSwitch.title = "关闭后不再主动请求 GitHub/CDN，仅通过手动按钮检查";
+        const autoThumb = hd.createElement("span");
+        autoThumb.className = "yd-switch-thumb";
+        autoSwitch.appendChild(autoThumb);
+        autoSwitch.addEventListener("click", function () {
+          const next = !isAutoUpdateEnabled();
+          setAutoUpdateEnabled(next);
+          renderFromPreset({ preserveScroll: true, reposition: false });
+          showToast(next ? "已开启启动时自动检查更新" : "已关闭自动检查更新");
+        });
+        autoInline.appendChild(autoMeta);
+        autoInline.appendChild(autoSwitch);
+        autoRow.appendChild(autoInline);
+        list.appendChild(autoRow);
+
+        const changelogRow = createKeyValueRow({
+          label: "更新日志",
+          value: "查看版本记录",
+          href: GITHUB_CHANGELOG_URL,
+          action: "open-changelog",
+          title: "前往 GitHub 查看更新日志与手动下载",
+          iconSpec: ICON_SPECS.externalLink,
+        });
+        list.appendChild(changelogRow.el);
+
+        view.verTitleEl = verTitleEl;
+        view.verBadgeEl = verBadgeEl;
         view.statusEl = statusEl;
-        view.autoBtn = autoBtn;
+        view.autoSwitch = autoSwitch;
         view.updateActionBtn = updateActionBtn;
-      }, "yd-sec-stack");
+      }, "yd-pref-list");
 
-      renderSection("默认设置", function (wrap) {
-        const row = hd.createElement("div");
-        row.className = "yd-card-row";
-        const desc = hd.createElement("span");
-        desc.className = "yd-muted";
-
-        const resetProfilesBtn = hd.createElement("button");
-        resetProfilesBtn.type = "button";
-        resetProfilesBtn.className = "yd-chip";
-        resetProfilesBtn.setAttribute("data-yd-action", "reset-default-profiles");
-        resetProfilesBtn.textContent = "恢复默认方案";
-        resetProfilesBtn.title = "将酒馆全局存储中的模型方案列表重置为出厂默认 " + PARAM_PROFILES.length + " 套";
-        resetProfilesBtn.addEventListener("click", function () {
-          const store = view.state.store;
-          if (!store || !store.ok) {
-            showToast((store && store.error) || "方案存储未就绪", true);
-            return;
-          }
-          openConfirmModal({
-            title: "恢复默认模型方案",
-            message: "确认将酒馆存储中的模型方案重置为出厂默认 " + PARAM_PROFILES.length + " 套？该操作会清除个人新增、重命名或修改过的方案（不影响当前已选的参数数值）。",
-            confirmLabel: "确认恢复",
-            cancelLabel: "取消",
-            danger: true,
-            onConfirm: async function () {
-              await mutateGlobalProfileStore(function () {
-                return { profiles: getDefaultParamProfiles(), activeId: "" };
-              });
-              setProfileOpMode("none");
-              if (isCleaned()) return;
-              await renderFromPreset({ preserveScroll: true, reposition: false });
-              showToast("已恢复默认 " + PARAM_PROFILES.length + " 套模型方案");
-            },
-          });
+      // 3. 关于（开源仓库 / 邮箱 / Discord 全宽键值列表行）
+      renderSection("关于", function (list) {
+        const repoRow = createKeyValueRow({
+          label: "开源仓库",
+          value: GITHUB_REPO,
+          href: GITHUB_REPO_URL,
+          action: "open-git-repo",
+          title: "打开 GitHub 项目仓库主页",
+          iconSpec: ICON_SPECS.externalLink,
         });
 
-        row.appendChild(desc);
-        row.appendChild(resetProfilesBtn);
-        wrap.appendChild(row);
-        view.defaultDescEl = desc;
-      }, "yd-sec-stack");
+        const emailRow = createKeyValueRow({
+          label: "联系邮箱",
+          value: CONTACT_EMAIL,
+          action: "copy-email",
+          title: "点击复制联系邮箱 " + CONTACT_EMAIL,
+          iconSpec: ICON_SPECS.copy,
+        });
+        emailRow.el.addEventListener("click", function () {
+          handleCopyRow(emailRow, CONTACT_EMAIL, "联系邮箱");
+        });
 
+        const discordRow = createKeyValueRow({
+          label: "Discord",
+          value: CONTACT_DISCORD,
+          action: "copy-discord",
+          title: "点击复制 Discord 账号 " + CONTACT_DISCORD,
+          iconSpec: ICON_SPECS.copy,
+        });
+        discordRow.el.addEventListener("click", function () {
+          handleCopyRow(discordRow, CONTACT_DISCORD, "Discord");
+        });
+
+        list.appendChild(repoRow.el);
+        list.appendChild(emailRow.el);
+        list.appendChild(discordRow.el);
+      }, "yd-pref-list");
+
+      // 4. 独立轻量化恢复出厂行 + 无框居中版权落款
+      const dangerCard = hd.createElement("div");
+      dangerCard.className = "yd-pref-danger-card";
+      const dangerMeta = hd.createElement("div");
+      dangerMeta.className = "yd-pref-meta";
+      const dangerTitle = hd.createElement("span");
+      dangerTitle.className = "yd-pref-title";
+      dangerTitle.textContent = "恢复出厂默认";
+      const dangerDesc = hd.createElement("span");
+      dangerDesc.className = "yd-pref-desc";
+      dangerDesc.textContent = "还原预设开关、参数、内置正则与外观（保留自建条目）";
+      dangerMeta.appendChild(dangerTitle);
+      dangerMeta.appendChild(dangerDesc);
+
+      const factoryResetBtn = hd.createElement("button");
+      factoryResetBtn.type = "button";
+      factoryResetBtn.className = "yd-btn-danger";
+      factoryResetBtn.setAttribute("data-yd-action", "factory-reset");
+      factoryResetBtn.textContent = "重置";
+      factoryResetBtn.title = "一键还原预设开关、模型参数、内置正则、全局方案、悬浮位置与外观偏好（保留自建条目）";
+      factoryResetBtn.addEventListener("click", function () {
+        openConfirmModal({
+          title: "恢复出厂默认",
+          message: "确认将功能开关、模型参数、内置正则（含禁词）、全局方案列表与面板/卡片外观全部恢复为出厂默认？你自建的第三方正则与自定义提示词条目会予以保留。",
+          confirmLabel: "确认重置",
+          cancelLabel: "取消",
+          danger: true,
+          onConfirm: async function () {
+            await applyFactoryReset();
+          },
+        });
+      });
+      dangerCard.appendChild(dangerMeta);
+      dangerCard.appendChild(factoryResetBtn);
+      body.appendChild(dangerCard);
+
+      const legalFooter = hd.createElement("div");
+      legalFooter.className = "yd-pref-footer";
+      legalFooter.setAttribute("data-yd-legal-notice", "true");
+      const legalHead = hd.createElement("strong");
+      legalHead.textContent = LICENSE_NAME + " · Copyright © NoahFoya";
+      const legalDesc = hd.createElement("span");
+      legalDesc.textContent = "源码公开仅供个人免费使用与学习，严禁商业用途及未授权二次创作、修改或倒卖。";
+      legalFooter.appendChild(legalHead);
+      legalFooter.appendChild(legalDesc);
+      body.appendChild(legalFooter);
+
+      view.clearCopyTimers = clearCopyTimers;
+      view.extraNodes.push(dangerCard, legalFooter);
       return view;
     }
 
-    function renderAssistantTab(activePersona, theme, mergedThemes, baseVerLabel) {
+    function renderAssistantTab(theme, baseVerLabel, cardResolved) {
       if (!assistantView) {
         assistantView = createAssistantView();
       }
       const view = assistantView;
-      const store = readGlobalProfileStore();
-      view.state = {
-        activePersona: activePersona,
-        theme: theme,
-        mergedThemes: mergedThemes,
-        baseVerLabel: baseVerLabel,
-        store: store,
-      };
 
       const isPresetColor = COLOR_SWATCHES.some(function (sw) { return sw.hex === theme.accent; });
       COLOR_SWATCHES.forEach(function (sw) {
@@ -7549,21 +9342,28 @@
       if (view.colorInput.value !== theme.accent) {
         view.colorInput.value = theme.accent;
       }
+      if (view.panelHexEl) {
+        view.panelHexEl.textContent = formatColorValue(COLOR_SWATCHES, theme.accent);
+      }
 
-      view.coordEl.textContent = formatPillPosition(state.xRatio, state.yRatio);
       syncAssistantUpdateControls(view, baseVerLabel);
-
-      view.defaultDescEl.textContent = store.ok
-        ? ("酒馆存储中共有 " + store.profiles.length + " 套模型方案")
-        : store.error;
+      syncCardAppearanceControls(view, cardResolved || resolveCardThemeTokens(loadCardTheme(), theme.accent));
     }
 
     return {
       renderAssistantTab: renderAssistantTab,
+      syncCardAppearance: function (resolved) {
+        syncCardAppearanceControls(assistantView, resolved);
+      },
       syncUpdateControls: function (baseVerLabel) {
         syncAssistantUpdateControls(assistantView, baseVerLabel);
       },
-      resetView: function () { assistantView = null; },
+      resetView: function () {
+        if (assistantView && typeof assistantView.clearCopyTimers === "function") {
+          assistantView.clearCopyTimers();
+        }
+        assistantView = null;
+      },
     };
   }
 
@@ -7579,6 +9379,7 @@
     const existing = hd.getElementById(ROOT_EL_ID);
     if (existing) existing.remove();
     ensureStyles(hd);
+    ensureCardStyles(hd);
 
     const state = loadPanelState();
     const rootEl = hd.createElement("div");
@@ -7619,7 +9420,7 @@
     saveBtn.type = "button";
     saveBtn.className = "yd-icon-btn";
     saveBtn.textContent = "保存";
-    saveBtn.title = "将当前预设、正则与AI人设配色写入已加载预设";
+    saveBtn.title = "将当前预设开关、参数与内置正则写入已加载预设";
     const closeBtn = hd.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "yd-icon-btn is-icon-only";
@@ -7644,7 +9445,13 @@
       tbtn.textContent = tab.label;
       tbtn.addEventListener("click", function () {
         if (state.activeTab === tab.key) return;
-        profileOpMode = "none";
+        if (tab.key === "preset" || tab.key === "params") {
+          if (schemeDrawer && schemeDrawer.isOpen()) {
+            schemeDrawer.switchDomain(tab.key === "params" ? "param" : "feature");
+          }
+        } else if (schemeDrawer) {
+          schemeDrawer.close({ restoreFocus: false });
+        }
         state.activeTab = tab.key;
         savePanelState(state);
         renderFromPreset({ preserveScroll: false, reposition: false });
@@ -7653,8 +9460,12 @@
       tabsBar.appendChild(tbtn);
     });
 
+    const contentStage = hd.createElement("div");
+    contentStage.className = "yd-content-stage";
+
     const body = hd.createElement("div");
     body.className = "yd-body";
+    contentStage.appendChild(body);
 
     const toast = hd.createElement("div");
     toast.className = "yd-toast";
@@ -7677,7 +9488,7 @@
 
     drawer.appendChild(head);
     drawer.appendChild(tabsBar);
-    drawer.appendChild(body);
+    drawer.appendChild(contentStage);
     drawer.appendChild(toast);
     drawer.appendChild(helpPopover);
 
@@ -7714,26 +9525,31 @@
         const dpos = computeDrawerPosition(pos.left, pos.top, pm.w, pm.h, vw, vh, dw, dh);
         drawer.style.left = dpos.left + "px";
         drawer.style.top = dpos.top + "px";
+        if (schemeDrawer && typeof schemeDrawer.applyHandlePosition === "function") {
+          schemeDrawer.applyHandlePosition();
+        }
       }
     }
 
     let selfUpdateCount = 0;
     let isAligningTaskRenders = false;
     let globalProfileQueue = Promise.resolve();
-    let globalSeedStarted = false;
-    let profileOpMode = "none";
+    let draftSanitizeQueue = Promise.resolve();
+    let isSanitizingDraft = false;
     let updateCheckResult = null;
     let hasCheckedUpdateOnLoad = false;
     let isCheckingUpdate = false;
     let isDownloadingUpdate = false;
     let activeRenderedTab = "";
-    let lastPillPersonaDesc = "ST-PresetAssistant";
     let lastTaskSpec = DEFAULT_CORE_TASK_SPEC;
+    let lastPanelAccent = DEFAULT_PANEL_ACCENT;
+    let lastCardThemeJson = "";
     let chatEventSubs = [];
     let cleaned = false;
     let presetChangedSub = null;
     let recapAutoOffSub = null;
     let ui = null;
+    let schemeDrawer = null;
     let presetTab = null;
     let paramsTab = null;
     let regexTab = null;
@@ -7749,83 +9565,112 @@
       activeRenderedTab = "";
     }
 
-    function ensureSeedGlobalProfiles() {
-      if (globalSeedStarted) return;
-      globalSeedStarted = true;
-      mutateGlobalProfileStore(function (profiles, activeId) {
-        return { profiles: profiles, activeId: activeId };
-      }).catch(function () {
-        globalSeedStarted = false;
-      });
-    }
-
-    function readGlobalProfileStore() {
-      const gApi = resolveGlobalVarsApi();
-      if (!gApi) {
-        return {
-          ok: false,
-          error: "未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）",
-          profiles: getDefaultParamProfiles(),
-          activeId: "",
-        };
+    function createUnifiedProfileStore() {
+      let seedStarted = false;
+      function ensureSeed() {
+        if (seedStarted) return;
+        seedStarted = true;
+        mutateAll(function (cur) { return cur; }).catch(function () {
+          seedStarted = false;
+        });
       }
-      try {
-        const gVars = gApi.getVariables({ type: "global" });
-        if (!gVars || typeof gVars !== "object") {
-          return {
-            ok: false,
-            error: "酒馆全局变量返回格式异常",
-            profiles: getDefaultParamProfiles(),
-            activeId: "",
-          };
-        }
-        const hasProfiles = Object.prototype.hasOwnProperty.call(gVars, GLOBAL_PARAM_PROFILES_VAR) && gVars[GLOBAL_PARAM_PROFILES_VAR] !== undefined;
-        const profiles = hasProfiles
-          ? normalizeParamProfilesList(gVars[GLOBAL_PARAM_PROFILES_VAR])
-          : getDefaultParamProfiles();
-        const rawActive = typeof gVars[GLOBAL_ACTIVE_PROFILE_VAR] === "string" ? gVars[GLOBAL_ACTIVE_PROFILE_VAR] : "";
-        const activeId = profiles.some(function (p) { return p.id === rawActive; }) ? rawActive : "";
-        if (!hasProfiles) ensureSeedGlobalProfiles();
-        return { ok: true, error: "", profiles: profiles, activeId: activeId };
-      } catch (err) {
-        return {
-          ok: false,
-          error: "读取酒馆全局变量失败：" + (err && err.message ? err.message : String(err)),
-          profiles: getDefaultParamProfiles(),
-          activeId: "",
-        };
-      }
-    }
-
-    function mutateGlobalProfileStore(transformFn) {
-      const next = globalProfileQueue.then(async function () {
+      function readAll() {
         const gApi = resolveGlobalVarsApi();
         if (!gApi) {
-          throw new Error("未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）");
+          return Object.assign({
+            ok: false,
+            error: "未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）",
+          }, getDefaultGlobalProfilesState());
         }
-        let outcome = null;
-        await gApi.updateVariablesWith(function (vars) {
-          const safeVars = vars && typeof vars === "object" ? Object.assign({}, vars) : {};
-          const hasProfiles = Object.prototype.hasOwnProperty.call(safeVars, GLOBAL_PARAM_PROFILES_VAR) && safeVars[GLOBAL_PARAM_PROFILES_VAR] !== undefined;
-          const curProfiles = hasProfiles
-            ? normalizeParamProfilesList(safeVars[GLOBAL_PARAM_PROFILES_VAR])
-            : getDefaultParamProfiles();
-          const curActive = typeof safeVars[GLOBAL_ACTIVE_PROFILE_VAR] === "string" ? safeVars[GLOBAL_ACTIVE_PROFILE_VAR] : "";
-          const res = transformFn(curProfiles, curActive, safeVars) || {};
-          const nextProfiles = Array.isArray(res.profiles) ? normalizeParamProfilesList(res.profiles) : curProfiles;
-          const nextActive = typeof res.activeId === "string"
-            ? (nextProfiles.some(function (p) { return p.id === res.activeId; }) ? res.activeId : "")
-            : (nextProfiles.some(function (p) { return p.id === curActive; }) ? curActive : "");
-          safeVars[GLOBAL_PARAM_PROFILES_VAR] = nextProfiles;
-          safeVars[GLOBAL_ACTIVE_PROFILE_VAR] = nextActive;
-          outcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
-          return safeVars;
-        }, { type: "global" });
-        return outcome;
-      });
-      globalProfileQueue = next.catch(function () {});
-      return next;
+        try {
+          const gVars = gApi.getVariables({ type: "global" });
+          if (!gVars || typeof gVars !== "object") {
+            return Object.assign({
+              ok: false,
+              error: "酒馆全局变量返回格式异常",
+            }, getDefaultGlobalProfilesState());
+          }
+          const hasVar = Object.prototype.hasOwnProperty.call(gVars, GLOBAL_PROFILES_VAR) && gVars[GLOBAL_PROFILES_VAR] !== undefined;
+          const norm = normalizeGlobalProfilesState(hasVar ? gVars[GLOBAL_PROFILES_VAR] : null);
+          if (!hasVar) ensureSeed();
+          return {
+            ok: true,
+            error: "",
+            params: norm.params,
+            features: norm.features,
+          };
+        } catch (err) {
+          return Object.assign({
+            ok: false,
+            error: "读取酒馆全局变量失败：" + (err && err.message ? err.message : String(err)),
+          }, getDefaultGlobalProfilesState());
+        }
+      }
+      function readDomain(domain) {
+        const all = readAll();
+        const slice = domain === "feature" ? all.features : all.params;
+        return {
+          ok: all.ok,
+          error: all.error,
+          profiles: slice.list,
+          activeId: slice.activeId,
+        };
+      }
+      function mutateAll(transformFn) {
+        const next = globalProfileQueue.then(async function () {
+          const gApi = resolveGlobalVarsApi();
+          if (!gApi) {
+            throw new Error("未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）");
+          }
+          let outcome = null;
+          await gApi.updateVariablesWith(function (vars) {
+            const safeVars = vars && typeof vars === "object" ? Object.assign({}, vars) : {};
+            const hasVar = Object.prototype.hasOwnProperty.call(safeVars, GLOBAL_PROFILES_VAR) && safeVars[GLOBAL_PROFILES_VAR] !== undefined;
+            const curAll = normalizeGlobalProfilesState(hasVar ? safeVars[GLOBAL_PROFILES_VAR] : null);
+            const res = transformFn(curAll, safeVars) || curAll;
+            const nextAll = normalizeGlobalProfilesState(res);
+            safeVars[GLOBAL_PROFILES_VAR] = nextAll;
+            outcome = nextAll;
+            return safeVars;
+          }, { type: "global" });
+          return outcome;
+        });
+        globalProfileQueue = next.catch(function () {});
+        return next;
+      }
+      function mutateDomain(domain, transformFn) {
+        const key = domain === "feature" ? "features" : "params";
+        const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
+        let sliceOutcome = null;
+        return mutateAll(function (curAll, safeVars) {
+          const slice = curAll[key];
+          const res = transformFn(slice.list, slice.activeId, safeVars) || {};
+          const nextProfiles = Array.isArray(res.profiles) ? ops.normalizeList(res.profiles) : slice.list;
+          const candidateActive = typeof res.activeId === "string" ? res.activeId : slice.activeId;
+          const nextActive = nextProfiles.some(function (p) { return p.id === candidateActive; }) ? candidateActive : "";
+          const nextAll = Object.assign({}, curAll);
+          nextAll[key] = { list: nextProfiles, activeId: nextActive };
+          sliceOutcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
+          return nextAll;
+        }).then(function () {
+          return sliceOutcome;
+        });
+      }
+      function resetToFactory() {
+        return mutateAll(function () {
+          return getDefaultGlobalProfilesState();
+        });
+      }
+      return {
+        readAll: readAll,
+        readDomain: readDomain,
+        mutateAll: mutateAll,
+        mutateDomain: mutateDomain,
+        resetToFactory: resetToFactory,
+      };
     }
+
+    const profileStore = createUnifiedProfileStore();
 
     function beginSelfUpdate() {
       selfUpdateCount += 1;
@@ -7838,17 +9683,41 @@
     }
 
     function isAutoUpdateEnabled() {
-      try {
-        const raw = hw.localStorage && hw.localStorage.getItem(AUTO_UPDATE_STORAGE_KEY);
-        if (raw === "0" || raw === "false") return false;
-      } catch (e) {}
-      return true;
+      return loadAutoUpdatePref();
     }
 
     function setAutoUpdateEnabled(val) {
+      saveAutoUpdatePref(Boolean(val));
+    }
+
+    async function runDraftTagSanitize(targetIdHint) {
+      if (cleaned || isSanitizingDraft) return false;
+      const chatApi = resolveChatMessagesApi();
+      if (!chatApi) return false;
+      const target = readLatestAssistantMessage(chatApi, targetIdHint);
+      if (!target || !target.text) return false;
+      const nextText = sanitizeDraftInnerTags(target.text);
+      if (nextText === target.text) return false;
+      isSanitizingDraft = true;
+      beginSelfUpdate();
       try {
-        if (hw.localStorage) hw.localStorage.setItem(AUTO_UPDATE_STORAGE_KEY, val ? "1" : "0");
-      } catch (e) {}
+        await Promise.resolve(
+          chatApi.setChatMessages([{ message_id: target.messageId, message: nextText }], { refresh: "affected" })
+        );
+        return true;
+      } catch (e) {
+        return false;
+      } finally {
+        isSanitizingDraft = false;
+        endSelfUpdate();
+      }
+    }
+
+    function queueDraftTagSanitize(targetIdHint) {
+      if (cleaned || isSanitizingDraft) return;
+      draftSanitizeQueue = draftSanitizeQueue.then(function () {
+        return runDraftTagSanitize(targetIdHint);
+      }).catch(function () {});
     }
 
     function getCurrentBaseVerTag() {
@@ -7861,8 +9730,7 @@
       return formatVerTag(curVer);
     }
 
-    function applyPillMeta(personaDesc, taskSpec) {
-      lastPillPersonaDesc = personaDesc || "ST-PresetAssistant";
+    function applyPillMeta(taskSpec) {
       const nextSpec = (taskSpec && typeof taskSpec === "object") ? taskSpec : DEFAULT_CORE_TASK_SPEC;
       lastTaskSpec = {
         pillClass: nextSpec.pillClass || "",
@@ -7871,11 +9739,11 @@
       TASK_PILL_CLASSES.forEach(function (cls) {
         pill.classList.toggle(cls, cls === lastTaskSpec.pillClass);
       });
-      pill.title = lastPillPersonaDesc
+      pill.title = "ST-PresetAssistant"
         + (lastTaskSpec.pillHint ? (" · " + lastTaskSpec.pillHint) : "")
         + (updateCheckResult && updateCheckResult.hasUpdate ? " · 发现新版本" : "")
         + "（点击展开，按住拖动）";
-      pill.setAttribute("aria-label", lastPillPersonaDesc);
+      pill.setAttribute("aria-label", "打开 ST-PresetAssistant 面板");
     }
 
     function syncUpdateIndicators(baseVerLabelOpt) {
@@ -7894,7 +9762,7 @@
           ? ("当前已是最新版本 (" + baseVerLabel + ") · 点击前往 GitHub 查看更新日志")
           : "点击前往 GitHub 查看更新日志";
       }
-      applyPillMeta(lastPillPersonaDesc, lastTaskSpec);
+      applyPillMeta(lastTaskSpec);
       if (assistantTab && activeRenderedTab === "assistant") {
         assistantTab.syncUpdateControls(baseVerLabel);
       }
@@ -8022,21 +9890,51 @@
     }
 
     function applyThemeColors(theme) {
+      lastPanelAccent = (theme && theme.accent) || DEFAULT_PANEL_ACCENT;
       rootEl.style.setProperty("--yd-accent", theme.accent);
       rootEl.style.setProperty("--yd-accent-fg", theme.accentFg || "#ffffff");
       rootEl.style.setProperty("--yd-accent-soft", theme.accentSoft);
       rootEl.style.setProperty("--yd-accent-border", theme.accentBorder);
       rootEl.style.setProperty("--yd-glow", theme.glow);
-      rootEl.setAttribute("data-yd-persona", theme.key);
       rootEl.setAttribute("data-yd-accent", theme.accent);
     }
 
+    function applyCardThemeTokens(accentHex) {
+      const cfg = loadCardTheme();
+      const resolved = resolveCardThemeTokens(cfg, accentHex || lastPanelAccent);
+      const serialized = JSON.stringify({ cfg: resolved.config, tokens: resolved.tokens });
+      if (serialized !== lastCardThemeJson) {
+        lastCardThemeJson = serialized;
+        const rootDocStyle = hd.documentElement && hd.documentElement.style;
+        if (rootDocStyle && typeof rootDocStyle.setProperty === "function") {
+          CARD_TOKEN_NAMES.forEach(function (name) {
+            rootDocStyle.setProperty(name, resolved.tokens[name]);
+          });
+        }
+        saveCardTheme(resolved.config, resolved.tokens);
+        const frameHost = hd.body || hd.documentElement;
+        if (frameHost && typeof frameHost.querySelectorAll === "function") {
+          try {
+            const frames = frameHost.querySelectorAll("iframe");
+            frames.forEach(function (fr) {
+              try {
+                if (fr && fr.contentWindow && typeof fr.contentWindow.postMessage === "function") {
+                  fr.contentWindow.postMessage({ type: "yd-card-theme", tokens: resolved.tokens }, "*");
+                }
+              } catch (e) {}
+            });
+          } catch (e) {}
+        }
+      }
+      return resolved;
+    }
+
     async function mutatePreset(updaterFn, toastMsg) {
-      if (cleaned) return;
+      if (cleaned) return false;
       const api = resolvePresetApi();
       if (!api) {
         ui.showToast("未检测到预设接口");
-        return;
+        return false;
       }
       beginSelfUpdate();
       try {
@@ -8044,13 +9942,148 @@
           updaterFn(preset);
           return preset;
         }, { render: "debounced" });
-        if (cleaned) return;
+        if (cleaned) return false;
         await renderFromPreset({ preserveScroll: true, reposition: false });
         if (toastMsg) ui.showToast(toastMsg);
+        return true;
       } catch (err) {
         ui.showToast("更新失败：" + (err && err.message ? err.message : String(err)));
+        return false;
       } finally {
         endSelfUpdate();
+      }
+    }
+
+    async function applySchemeProfile(domain, prof) {
+      if (cleaned || !prof) return false;
+      const api = resolvePresetApi();
+      if (!api) {
+        ui.showToast("未检测到预设接口");
+        return false;
+      }
+      const noun = domain === "feature" ? "功能方案" : "参数方案";
+      beginSelfUpdate();
+      let presetUpdated = false;
+      try {
+        const latestStore = profileStore.readDomain(domain);
+        const liveList = latestStore.ok && latestStore.profiles.length ? latestStore.profiles : [prof];
+        const liveTarget = liveList.find(function (p) { return p.id === prof.id; }) || prof;
+        await api.updatePresetWith("in_use", function (p) {
+          if (domain === "feature") {
+            applyFeatureProfile(p.prompts || [], liveTarget);
+          } else {
+            applyParamProfile(p, liveTarget.id, liveList);
+          }
+          return p;
+        }, { render: "debounced" });
+        presetUpdated = true;
+        if (cleaned) return false;
+        try {
+          await profileStore.mutateDomain(domain, function (profiles) {
+            return { profiles: profiles, activeId: liveTarget.id };
+          });
+        } catch (storeErr) {
+          ui.showToast("方案激活状态写入失败：" + (storeErr && storeErr.message ? storeErr.message : String(storeErr)), true);
+        }
+        if (cleaned) return false;
+        await renderFromPreset({ preserveScroll: true, reposition: false });
+        ui.showToast("已应用「" + liveTarget.label + "」" + noun);
+        return true;
+      } catch (err) {
+        if (!presetUpdated) {
+          ui.showToast("更新失败：" + (err && err.message ? err.message : String(err)));
+        }
+        return false;
+      } finally {
+        endSelfUpdate();
+      }
+    }
+
+    async function updateSchemeProfile(domain, prof) {
+      if (cleaned || !prof) return false;
+      const api = resolvePresetApi();
+      if (!api) {
+        ui.showToast("未检测到预设接口");
+        return false;
+      }
+      const noun = domain === "feature" ? "功能方案" : "参数方案";
+      let preset;
+      try {
+        preset = api.getPreset("in_use");
+      } catch (err) {
+        ui.showToast("读取当前预设失败：" + (err && err.message ? err.message : String(err)), true);
+        return false;
+      }
+      const nextData = domain === "feature"
+        ? captureFeatureSnapshot((preset && preset.prompts) || [])
+        : readPresetSettings(preset);
+      try {
+        const out = await profileStore.mutateDomain(domain, function (profiles) {
+          const res = domain === "feature"
+            ? FEATURE_PROFILE_OPS.update(profiles, prof.id, { snapshot: nextData })
+            : PARAM_PROFILE_OPS.update(profiles, prof.id, { settings: nextData });
+          return {
+            ok: res.ok,
+            error: res.error,
+            profiles: res.ok ? res.profiles : profiles,
+            activeId: res.ok ? prof.id : "",
+          };
+        });
+        if (!out || !out.ok) {
+          ui.showToast((out && out.error) || ("更新" + noun + "失败"), true);
+          return false;
+        }
+        if (cleaned) return false;
+        await renderFromPreset({ preserveScroll: true, reposition: false });
+        ui.showToast("已更新「" + prof.label + "」" + noun);
+        return true;
+      } catch (err) {
+        ui.showToast("更新" + noun + "失败：" + (err && err.message ? err.message : String(err)), true);
+        return false;
+      }
+    }
+
+    async function applyFactoryReset() {
+      if (cleaned) return false;
+      const api = resolvePresetApi();
+      if (!api) {
+        ui.showToast("未检测到预设接口", true);
+        return false;
+      }
+      try {
+        const presetBefore = api.getPreset("in_use");
+        const fallbackPresetScripts = (presetBefore && presetBefore.extensions && Array.isArray(presetBefore.extensions.regex_scripts))
+          ? presetBefore.extensions.regex_scripts.slice()
+          : null;
+        await syncRegexChange({
+          tavernUpdater: function (list) {
+            return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, DEFAULT_BANNED_WORDS, fallbackPresetScripts);
+          },
+          presetUpdater: function (preset) {
+            applyFactoryResetToPreset(preset, FACTORY_BASELINE);
+          },
+        });
+        if (cleaned) return false;
+        if (resolveGlobalVarsApi()) {
+          await profileStore.resetToFactory();
+          if (cleaned) return false;
+        }
+        const nextPrefs = resetAssistantPrefs({ open: state.open, activeTab: state.activeTab });
+        state.xRatio = nextPrefs.panel.xRatio;
+        state.yRatio = nextPrefs.panel.yRatio;
+        state.schemeSide = nextPrefs.panel.schemeSide;
+        state.schemeYRatio = nextPrefs.panel.schemeYRatio;
+        state.collapsedSections = Object.assign({}, nextPrefs.panel.collapsedSections);
+        lastCardThemeJson = "";
+        if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
+        applyRelativePosition();
+        await renderFromPreset({ preserveScroll: false, reposition: true });
+        syncUpdateIndicators(getCurrentBaseVerTag());
+        ui.showToast("已恢复全部出厂默认设置");
+        return true;
+      } catch (err) {
+        ui.showToast("恢复出厂默认失败：" + (err && err.message ? err.message : String(err)), true);
+        return false;
       }
     }
 
@@ -8097,12 +10130,18 @@
       const preserveScroll = options.preserveScroll !== false;
       const shouldReposition = Boolean(options.reposition);
       syncHostColors();
+      const theme = resolvePanelTheme(loadPanelAccent());
+      applyThemeColors(theme);
       const api = resolvePresetApi();
-      if (!api) return;
+      if (!api) {
+        if (!lastCardThemeJson) applyCardThemeTokens(theme.accent);
+        return;
+      }
       let preset;
       try {
         preset = api.getPreset("in_use");
       } catch (e) {
+        if (!lastCardThemeJson) applyCardThemeTokens(theme.accent);
         return;
       }
       const prompts = (preset && preset.prompts) || [];
@@ -8111,14 +10150,9 @@
       syncUpdateIndicators(baseVerLabel);
       headTitle.title = loadedName ? ("当前酒馆预设：" + loadedName) : "ST-PresetAssistant";
 
-      const personas = discoverPersonas(prompts);
-      const activePersona = resolveActivePersona(prompts, personas);
-      const mergedThemes = Object.assign({}, loadLocalThemes(), readPresetThemes(preset));
-      const theme = getPersonaTheme(activePersona, mergedThemes);
-      applyThemeColors(theme);
+      const cardResolved = applyCardThemeTokens(theme.accent);
       const activeTask = resolveActiveCoreTask(prompts);
-      const pillPersonaDesc = activePersona.label ? ("ST-PresetAssistant · " + activePersona.label) : "ST-PresetAssistant";
-      applyPillMeta(pillPersonaDesc, activeTask.spec);
+      applyPillMeta(activeTask.spec);
 
       syncTabButtons();
       ui.closeHelpPopover();
@@ -8157,9 +10191,39 @@
       } else if (tabKey === "memory") {
         memoryTab.renderMemoryTab(preset);
       } else if (tabKey === "assistant") {
-        assistantTab.renderAssistantTab(activePersona, theme, mergedThemes, baseVerLabel);
+        assistantTab.renderAssistantTab(theme, baseVerLabel, cardResolved);
       } else {
         presetTab.renderPresetTab(prompts);
+      }
+
+      if (schemeDrawer) {
+        const curSettings = readPresetSettings(preset);
+        const pStore = profileStore.readDomain("param");
+        const fStore = profileStore.readDomain("feature");
+        const pSel = pStore.ok
+          ? resolveDomainSelectionState(pStore.profiles, pStore.activeId, function (prof) {
+              return profileMatchesSettings(prof, curSettings);
+            })
+          : { activeProfile: null, isDirty: false };
+        const fSel = fStore.ok
+          ? resolveDomainSelectionState(fStore.profiles, fStore.activeId, function (prof) {
+              return featureSnapshotMatches(prof.snapshot, prompts);
+            })
+          : { activeProfile: null, isDirty: false };
+        schemeDrawer.sync({
+          prompts: prompts,
+          settings: curSettings,
+          param: {
+            store: pStore,
+            activeProfile: pSel.activeProfile,
+            isDirty: pSel.isDirty,
+          },
+          feature: {
+            store: fStore,
+            activeProfile: fSel.activeProfile,
+            isDirty: fSel.isDirty,
+          },
+        });
       }
 
       if (!preserveScroll) {
@@ -8177,6 +10241,7 @@
       rootEl: rootEl,
       pill: pill,
       drawer: drawer,
+      contentStage: contentStage,
       head: head,
       headTitle: headTitle,
       verBadge: verBadge,
@@ -8188,16 +10253,29 @@
       isCleaned: function () { return cleaned; },
       beginSelfUpdate: beginSelfUpdate,
       endSelfUpdate: endSelfUpdate,
-      getProfileOpMode: function () { return profileOpMode; },
-      setProfileOpMode: function (mode) { profileOpMode = mode; },
-      readGlobalProfileStore: readGlobalProfileStore,
-      mutateGlobalProfileStore: mutateGlobalProfileStore,
+      profileStore: profileStore,
       mutatePreset: mutatePreset,
+      applySchemeProfile: applySchemeProfile,
+      updateSchemeProfile: updateSchemeProfile,
+      applyFactoryReset: applyFactoryReset,
+      closeSchemeDrawer: function () {
+        if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
+      },
+      closeSchemeDrawerOnEsc: function () {
+        return Boolean(schemeDrawer && schemeDrawer.close({ restoreFocus: true }));
+      },
       syncRegexChange: syncRegexChange,
       switchBackToContinue: switchBackToContinue,
       applyRelativePosition: applyRelativePosition,
       isAutoUpdateEnabled: isAutoUpdateEnabled,
       setAutoUpdateEnabled: setAutoUpdateEnabled,
+      refreshCardTheme: function () {
+        const resolved = applyCardThemeTokens(lastPanelAccent);
+        if (assistantTab && typeof assistantTab.syncCardAppearance === "function") {
+          assistantTab.syncCardAppearance(resolved);
+        }
+        return resolved;
+      },
       getCurrentBaseVerTag: getCurrentBaseVerTag,
       getUpdateState: function () {
         return {
@@ -8215,6 +10293,11 @@
 
     ui = createUiShared(ctx);
     ctx.ui = ui;
+
+    schemeDrawer = createSchemeDrawer(ctx);
+    contentStage.appendChild(schemeDrawer.layerEl);
+    contentStage.appendChild(schemeDrawer.handleBtn);
+    schemeDrawer.applyHandlePosition();
 
     const orbitSvg = ui.createSvgIcon("0 0 56 56", [
       { tag: "circle", cx: 28, cy: 28, r: 24, fill: "none", stroke: "currentColor", "stroke-width": 0.9, "stroke-dasharray": "16 14 7 18", "stroke-linecap": "round", opacity: 0.45 },
@@ -8377,13 +10460,57 @@
       }
     }
 
+    const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-list", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-banned-tags"];
+    const scrollResetTargets = new Set();
+
+    function markElementScrolling(el) {
+      if (!el || !el.classList || cleaned) return;
+      if (el.__ydScrollTimer) clearTimeout(el.__ydScrollTimer);
+      el.classList.add("is-scrolling");
+      scrollResetTargets.add(el);
+      el.__ydScrollTimer = setTimeout(function () {
+        el.__ydScrollTimer = null;
+        scrollResetTargets.delete(el);
+        if (el.classList) el.classList.remove("is-scrolling");
+      }, 900);
+    }
+
+    function clearAllScrollTimers() {
+      scrollResetTargets.forEach(function (el) {
+        if (el && el.__ydScrollTimer) {
+          clearTimeout(el.__ydScrollTimer);
+          el.__ydScrollTimer = null;
+        }
+        if (el && el.classList) el.classList.remove("is-scrolling");
+      });
+      scrollResetTargets.clear();
+    }
+
     function handleBodyScroll() {
       if (ui.hasActiveHelpTopic()) ui.closeHelpPopover();
     }
 
+    function handlePanelScrollCapture(ev) {
+      const target = ev && ev.target;
+      if (!target || !target.classList) return;
+      if (target === body) handleBodyScroll();
+      if (PANEL_SCROLL_CLASSES.some(function (cls) { return target.classList.contains(cls); })) {
+        markElementScrolling(target);
+      }
+    }
+
+    function handleCardScrollCapture(ev) {
+      const target = ev && ev.target;
+      if (!target || !target.classList) return;
+      if (target.classList.contains("yd-think-body") || target.classList.contains("yd-recap-body")) {
+        markElementScrolling(target);
+      }
+    }
+
     hd.addEventListener("click", handleOutsideHelpClick);
+    hd.addEventListener("scroll", handleCardScrollCapture, { passive: true, capture: true });
     hw.addEventListener("keydown", handlePanelEsc);
-    body.addEventListener("scroll", handleBodyScroll, { passive: true });
+    rootEl.addEventListener("scroll", handlePanelScrollCapture, { passive: true, capture: true });
 
     let isSaving = false;
     saveBtn.addEventListener("click", async function () {
@@ -8436,6 +10563,7 @@
       ui.closeAllModals();
       ui.closeHelpPopover();
       ui.resetToastOnCleanup();
+      if (schemeDrawer) schemeDrawer.resetView();
       resetTabViews();
       if (presetChangedSub && typeof presetChangedSub.stop === "function") {
         try { presetChangedSub.stop(); } catch (e) {}
@@ -8454,8 +10582,10 @@
         hw.visualViewport.removeEventListener("resize", handleResize);
       }
       hd.removeEventListener("click", handleOutsideHelpClick);
+      hd.removeEventListener("scroll", handleCardScrollCapture, true);
       hw.removeEventListener("keydown", handlePanelEsc);
-      body.removeEventListener("scroll", handleBodyScroll);
+      rootEl.removeEventListener("scroll", handlePanelScrollCapture, true);
+      clearAllScrollTimers();
       window.removeEventListener("pagehide", cleanupPanel);
       if (typeof window.$ === "function") {
         try { window.$(window).off("pagehide", cleanupPanel); } catch (e) {}
@@ -8465,6 +10595,18 @@
       if (el) el.remove();
       const st = hd.getElementById(STYLE_EL_ID);
       if (st) st.remove();
+      const cst = hd.getElementById(CARD_STYLE_EL_ID);
+      if (cst) cst.remove();
+      const rootDocStyle = hd.documentElement && hd.documentElement.style;
+      if (rootDocStyle) {
+        CARD_TOKEN_NAMES.forEach(function (name) {
+          if (typeof rootDocStyle.removeProperty === "function") {
+            rootDocStyle.removeProperty(name);
+          } else if (typeof rootDocStyle.setProperty === "function") {
+            rootDocStyle.setProperty(name, "");
+          }
+        });
+      }
       if (hw && hw.__ydPanelCleanup === cleanupPanel) {
         try { delete hw.__ydPanelCleanup; } catch (e) { hw.__ydPanelCleanup = undefined; }
       }
@@ -8489,7 +10631,11 @@
         "MESSAGE_SWIPED",
       ].forEach(function (evName) {
         if (!tev[evName]) return;
-        const sub = hwEvents(tev[evName], function () {
+        const sub = hwEvents(tev[evName], function (evArg) {
+          if (!cleaned && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+            const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
+            queueDraftTagSanitize(hintId);
+          }
           if (!cleaned && selfUpdateCount === 0 && state.open && state.activeTab === "memory") {
             renderFromPreset({ preserveScroll: true, reposition: false });
           }

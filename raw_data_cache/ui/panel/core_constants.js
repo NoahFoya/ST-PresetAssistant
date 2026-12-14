@@ -1,18 +1,48 @@
 // Pure constants, task specs, param profiles, regex constants, tooltip & help dictionaries.
 const PRESET_VERSION = "__PRESET_VERSION__";
 const GITHUB_REPO = "NoahFoya/ST-PresetAssistant";
+const GITHUB_REPO_URL = "https://github.com/" + GITHUB_REPO;
 const GITHUB_CHANGELOG_URL = "https://github.com/" + GITHUB_REPO + "/blob/main/CHANGELOG.md";
+const CONTACT_EMAIL = "noahfoya@gmail.com";
+const CONTACT_DISCORD = "noahfoya";
+const LICENSE_NAME = "CC BY-NC-ND 4.0";
 const GITHUB_PACKAGE_URLS = [
   "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/package.json",
   "https://cdn.jsdelivr.net/gh/" + GITHUB_REPO + "@main/package.json",
 ];
 const ROOT_EL_ID = "yd-floating-root";
 const STYLE_EL_ID = "yd-floating-style";
-const STORAGE_KEY = "yd_assistant_floating_state_v2";
-const THEME_STORAGE_KEY = "yd_assistant_persona_themes_v1";
-const GLOBAL_PARAM_PROFILES_VAR = "yd_param_profiles_v1";
-const GLOBAL_ACTIVE_PROFILE_VAR = "yd_active_param_profile_v1";
+const CARD_STYLE_EL_ID = "yd-card-style";
+const PREFS_STORAGE_KEY = "yd_assistant_prefs";
+const GLOBAL_PROFILES_VAR = "yd_assistant_profiles";
+const CARD_TOKEN_NAMES = [
+  "--yd-card-bg",
+  "--yd-card-surface",
+  "--yd-card-fg",
+  "--yd-card-muted",
+  "--yd-card-border",
+  "--yd-card-accent",
+  "--yd-card-accent-fg",
+  "--yd-card-accent-soft",
+];
+const CARD_BG_SWATCHES = [
+  { hex: "#17171c", name: "曜石黑" },
+  { hex: "#1d2f45", name: "普鲁士蓝" },
+  { hex: "#2e241f", name: "咖啡棕" },
+  { hex: "#2c2538", name: "烟灰紫" },
+  { hex: "#efe4d2", name: "羊皮米" },
+  { hex: "#e3ece7", name: "冰雾青" },
+  { hex: "#faf8fb", name: "云白纸" },
+];
+const DEFAULT_CARD_THEME_CONFIG = {
+  bgHex: "#17171c",
+  syncAccent: true,
+  customAccentHex: "#c69352",
+};
+const FEATURE_PROFILE_EXCLUDED_GROUPS = ["核心任务", "核心规则", "输入处理", "代写边界", "格式要求", "记忆"];
+const FEATURE_TIER_GROUP = "主思考";
 const RENDER_MODULE_IDS = ["yd_writing_spec_render", "yd_add_settings_render", "yd_exec_rules_render"];
+const DEFAULT_EXPANDED_PRESET_CATEGORY = "core_settings";
 const DEFAULT_CORE_TASK_ID = "yd_task_continue";
 const DEFAULT_CORE_TASK_SPEC = {
   enableRenders: true,
@@ -49,9 +79,9 @@ const TASK_PILL_CLASSES = Object.keys(CORE_TASK_SPECS)
   .filter(Boolean);
 const PRESET_CATEGORIES = [
   {
-    key: "core_persona",
-    title: "核心人设",
-    groups: ["AI人设", "核心规则"],
+    key: "core_settings",
+    title: "核心设置",
+    groups: ["AI人设", "核心规则", "核心任务"],
   },
   {
     key: "narrative",
@@ -66,7 +96,7 @@ const PRESET_CATEGORIES = [
   {
     key: "execution",
     title: "执行规则",
-    groups: ["输入处理", "代写边界", "主思考", "思考增强", "格式要求", "记忆", "核心任务"],
+    groups: ["输入处理", "代写边界", "前置思考", "主思考", "格式要求", "记忆"],
   },
 ];
 
@@ -80,41 +110,7 @@ const COLOR_SWATCHES = [
   { hex: "#828c9c", name: "石板" },
 ];
 
-const DEFAULT_PERSONA_COLORS = {
-  lilith: "#d46b94",
-  lingyin: "#9575d8",
-  ark: "#3b9eff",
-  dafeiyu: "#18a4e0",
-  none: "#c69352",
-  custom: "#9575d8",
-};
-
-const BUILTIN_PERSONAS = {
-  yd_persona_lilith: {
-    id: "yd_persona_lilith",
-    key: "lilith",
-    label: "莉莉丝：肉文写手",
-    themeKey: "lilith",
-  },
-  yd_persona_lingyin: {
-    id: "yd_persona_lingyin",
-    key: "lingyin",
-    label: "泠音：剧情小说",
-    themeKey: "lingyin",
-  },
-  yd_persona_ark: {
-    id: "yd_persona_ark",
-    key: "ark",
-    label: "Ark：角色扮演",
-    themeKey: "ark",
-  },
-  yd_persona_dafeiyu: {
-    id: "yd_persona_dafeiyu",
-    key: "dafeiyu",
-    label: "大肥鱼：努力干饭",
-    themeKey: "dafeiyu",
-  },
-};
+const DEFAULT_PANEL_ACCENT = "#c69352";
 
 const PANEL_TABS = [
   { key: "preset", label: "功能列表" },
@@ -149,8 +145,8 @@ const PRESET_HELP_MAP = {
   "NSFW设定": "nsfw_settings",
   "输入处理": "input_mode",
   "代写边界": "player_control",
+  "前置思考": "think_pre",
   "主思考": "think_main",
-  "思考增强": "think_addon",
   "格式要求": "format_spec",
   "记忆": "memory_group",
   "核心任务": "core_task",
@@ -158,19 +154,19 @@ const PRESET_HELP_MAP = {
 
 const HELP_TOPICS = {
   ai_persona: [
-    { k: "本组功能", v: "设定陪伴写作的 AI 助手人设，影响其创作倾向、交互口吻与默认主题配色。" },
+    { k: "本组功能", v: "设定陪伴写作的创作搭档人设，影响其交流方式、关注重点与创作表现。" },
     { k: "使用规则", v: "单选且可关闭；全部关闭时由无额外人设修饰的默认助手承接。" },
   ],
   core_rules: [
     { k: "本组功能", v: "设定互动模式，决定由玩家固定扮演主角，还是由 AI 统筹扮演故事中的全部角色。" },
-    { k: "跨组联动", v: "单选且必选一项；切换至「故事模式」时自动隐藏「代写边界」，并同步切换「输入处理 / 主思考」的对应条目。" },
+    { k: "跨组联动", v: "单选且必选一项；切换至「故事模式」时自动隐藏「代写边界」，并同步切换「主思考」的对应条目。" },
   ],
   pov: [
     { k: "本组功能", v: "设定正文默认采用的人称视角，以及叙述可覆盖的见闻与心理范围。" },
     { k: "使用提醒", v: "单选且可关闭；若角色卡或开场白已约定特定人称，切换前需留意是否一致。" },
   ],
   style: [
-    { k: "本组功能", v: "统一正文的语言质感、句式节奏与对白风格，涵盖日常、冲突与NSFW场景。" },
+    { k: "本组功能", v: "决定正文的语言质感、句式节奏、表达审美与对白风格，适配日常、冲突与NSFW场景。" },
     { k: "适用范围", v: "单选且可关闭；仅调整文字表达方式，不改变原有世界观与人物设定。" },
   ],
   pace: [
@@ -194,15 +190,15 @@ const HELP_TOPICS = {
     { k: "使用规则", v: "支持多选或全部关闭；按当前场景需要勾选，同时开启过多会增加描写密度。" },
   ],
   nsfw_bias: [
-    { k: "本组功能", v: "设定NSFW场景默认描写焦距与共用推进规则：中性向按实际情境顺势分配笔墨，男性向与女性向各偏重视觉张力或主观体感。" },
-    { k: "设定优先", v: "单选且可关闭；人物实际生理构造与互动关系以故事设定和前文为准。" },
+    { k: "本组功能", v: "决定写NSFW场景时笔墨优先落在哪类细节上：中性向均衡呈现，男性向偏重体态神情与动作张力，女性向偏重切肤体感与心绪起伏。" },
+    { k: "设定优先", v: "单选且可关闭；只管描写关注方向，不预设性别站位或主被动关系，人物行为仍由性格与因果决定。" },
   ],
   nsfw_addon: [
-    { k: "本组功能", v: "为NSFW场景叠加表现手法，调整拟声词与台词风格、生理表现幅度，或启用事后才结算现实反馈的非写实演绎。" },
+    { k: "本组功能", v: "给NSFW场景增添表现效果：可按需启用漫画风拟声词与台词、夸张生理反应，或在场景中暂不顾忌体力极限放开写、事后再算真实余波。" },
     { k: "独立生效", v: "支持多选或全部关闭；即使关闭上方「NSFW倾向」，已勾选条目仍照常生效。" },
   ],
   plot_tendency: [
-    { k: "本组功能", v: "为剧情附加额外的事件走位倾向（如自我攻略、迪化脑补、修罗场、巧合或喜剧反差）。" },
+    { k: "本组功能", v: "为剧情附加额外的故事走向倾向（如自我攻略、迪化脑补、修罗场、巧合或喜剧反差）。" },
     { k: "使用规则", v: "支持多选或全部关闭；作为外在剧情倾向叠加，仍保留各角色原有身份与性格。" },
   ],
   personality_tendency: [
@@ -210,40 +206,44 @@ const HELP_TOPICS = {
     { k: "组合提醒", v: "支持多选或全部关闭；方向相反的倾向同时开启会互相抵消。" },
   ],
   nsfw_settings: [
-    { k: "本组功能", v: "在NSFW场景中叠加长期持续的情欲、恶堕、理想化非写实生理前提、主动推进或露骨挑逗等附加设定。" },
-    { k: "生效方式", v: "支持多选或全部关闭；开启后随对话发展持续生效，同时保留角色原有性格差异。" },
+    { k: "本组功能", v: "收纳偏成人向的世界观与体质设定（无论日常互动还是NSFW场景皆作为故事前提持续成立，仅在相关人物或气氛触及时自然体现）。" },
+    { k: "生效方式", v: "支持多选或全部关闭；在无关日常场景不强求显露，开启后仍保留各角色原有性格差异。" },
   ],
   input_mode: [
     { k: "本组功能", v: "决定模型如何处理玩家本轮输入——直接承接其结果往下写，或先将其扩写为本轮开场再续写。" },
-    { k: "模式联动", v: "单选且可关闭；具体生效规则随「核心规则」在角色扮演与故事模式间自动切换。" },
+    { k: "使用规则", v: "单选且可关闭；在角色扮演与故事模式下通用，配合当前控制边界生效。" },
   ],
   player_control: [
     { k: "本组功能", v: "限定模型在角色扮演模式下可代写玩家主角（{{user}}）言行与反应的边界。" },
     { k: "显示条件", v: "单选且可关闭；仅在「角色扮演」模式下显示，切至「故事模式」自动隐藏；各档位均保留玩家明确给出的拒绝与底线。" },
   ],
-  think_main: [
-    { k: "本组功能", v: "设定写前构思路径：「轻量」简明核对；「重度」五步深度推演；「多轮复审」出初案后至多三轮迭代自查定案；「角色代入推演」按角色第一人称立场切入。" },
-    { k: "与输出面板区别", v: "单选且可关闭；本组只定构思方式，是否输出思考草稿区块由「格式要求」控制。" },
+  think_pre: [
+    { k: "本组功能", v: "专治AI跑团常见毛病：防偷看剧本乱让步（防谄媚读心）、防多人戏配角变背景板（群像演绎）、防同人卡乱剧透或掰回原著（同人设定校准）。" },
+    { k: "使用规则", v: "可多选也可全关；不开启下方「主思考」照样能单独起效。" },
   ],
-  think_addon: [
-    { k: "本组功能", v: "在写前构思中追加专项：多角色同场、潜台词、伏笔与角色差异化归入「构思补充」，防谄媚读心与防复读套话在「落笔前复核」集中纠偏。" },
-    { k: "使用规则", v: "支持多选或全部关闭；勾选越多构思步骤越长，按实际需求选择性开启即可。" },
+  think_main: [
+    { k: "本组功能", v: "管AI下笔前怎么想剧情：轻量推演快查走势，深度推演细扣见闻与代价，多轮复审打草稿查两三遍，角色代入推演站进各人脑子里盘算。" },
+    { k: "显示开关", v: "单选且可关闭；这里只管怎么想，想的过程要不要在正文前显示出来，由下方「输出思考面板」控制。" },
   ],
   format_spec: [
-    { k: "本组功能", v: "控制正文之外附带输出的结构化标签块（<draft>、<scene>、<options>）及外部格式兼容规则。" },
-    { k: "正则联动", v: "支持多选或全部关闭；生成的标签可在「正则」页配置美化渲染或界面隐藏。" },
+    { k: "本组功能", v: "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。" },
+    { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页配置美化卡片或界面隐藏，整组不包含在功能方案快照中以免覆盖你的显示偏好。" },
   ],
   memory_group: [
-    { k: "本组功能", v: "控制是否在正文后输出结构化剧情笔记（<notes>）或单轮摘要小结（<summary>）。" },
-    { k: "跨页联动", v: "支持多选或全部关闭；生成后的记录可在「记忆」页编辑归档，并配合「正则」历史清洗控制上下文长度。" },
+    { k: "本组功能", v: "让AI在正文后顺手记两样防忘记录：跨轮重要便签（<notes>，标签可自拟）和本轮一句话摘要（<summary>）。" },
+    { k: "跨页联动", v: "可多选也可全关；记下的内容都能在「记忆」页改标签、修改或归档，配合「正则」远近分层省上下文。" },
   ],
   core_task: [
     { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、生成全文总结，或进入空载模式。" },
-    { k: "切换机制", v: "单选且必选一项；「全文总结」与「空载模式」均会临时关闭叙事、附加设定与执行汇总并在切回「续写故事」时自动恢复；「全文总结」生成一轮后自动切回。" },
+    { k: "切换机制", v: "单选且必选一项；「全文总结」与「空载模式」仅暂缓叙事约定、附加设定与执行规则三张汇总输出（保留你原有的全部开关），切回「续写故事」后自动恢复；「全文总结」生成一轮后自动切回。" },
   ],
   profiles: [
-    { k: "本组功能", v: "一键切换内置或自定义的模型参数方案，仅修改 API 请求参数，不改动任何提示词。" },
-    { k: "存储方式", v: "方案保存在酒馆助手全局存储中，升级预设不丢失；可通过右上角「重命名 / 删除」维护，或在助手设置恢复出厂默认。" },
+    { k: "本组功能", v: "保存与一键切换参数方案，所有方案均可应用、更新、改名或删除，仅修改 API 请求参数，不改动任何提示词。" },
+    { k: "快照更新", v: "主面板修改参数仅作用于当前使用预设；配置变动后，在抽屉条目旁点击「更新」即可显式覆盖已选方案（可在助手设置恢复出厂默认）。" },
+  ],
+  feature_profiles: [
+    { k: "本组功能", v: "保存与一键切换 AI 人设、视角、文风、节奏、篇幅、描写、NSFW 与思考配置等风味方案；严格不改动核心规则、核心任务、输入处理、代写边界、格式要求与记忆。" },
+    { k: "模式适配与更新", v: "主思考按逻辑档位保存，应用时随当前「角色扮演 / 故事模式」自动匹配；主面板改动受管开关后不会自动改写方案，可随时在抽屉条目旁点击「更新」覆写快照。" },
   ],
   budget: [
     { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -251,11 +251,11 @@ const HELP_TOPICS = {
   ],
   sampling: [
     { k: "本组功能", v: "调节模型采样的随机发散度（Temperature）与候选词概率截断范围（Top-P）。" },
-    { k: "使用说明", v: "一般可直接使用上方模型方案的预设值，按实际输出表现再做微调。" },
+    { k: "使用说明", v: "一般可直接使用方案抽屉中的参数方案预设值，按实际输出表现再做微调。" },
   ],
   advanced: [
     { k: "本组功能", v: "配置次级采样截断（Top-K / Min-P / Top-A）与重复词惩罚参数（频率 / 存在 / 重复惩罚）。" },
-    { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击右上角可一键清零惩罚项。" },
+    { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" },
   ],
   regex_beautify: [
     { k: "本组功能", v: "将正文中的结构化 XML 标签在聊天界面渲染为折叠框、信息卡片或可点击选项卡。" },
@@ -278,114 +278,100 @@ const HELP_TOPICS = {
     { k: "跳过规则", v: "不修改界面显示与本地存档，自动跳过对话引号、代码块、记忆笔记与外部标签；纯英文词按整词匹配。" },
   ],
   memory_panel: [
-    { k: "本组功能", v: "扫描当前聊天全部楼层的 <notes>、<summary> 与 <recap> 记录并按时间轴展示，支持筛选、新增、编辑、删除与归档。" },
+    { k: "本组功能", v: "把聊天每一楼的便签（<notes>）、摘要（<summary>）和全文总结（<recap>）全扫出来按时间排好；便签带 6 个常用标签也能自己起名（留空默认记作「备忘」）。" },
     { k: "分层与归档", v: "红虚线以下对应「正则」页设置的远层压缩区；单条笔记标记「归档」后仅本地保留，配合清理正则后不再发给模型。" },
   ],
 };
 
 const ITEM_TOOLTIPS = {
-  yd_persona_lingyin: "设定为沉静平和的剧情向写手助手，侧重日常起居、市井细节与人物因果推进。",
-  yd_persona_lilith: "设定为直爽热烈的成人向与爽文写手助手，侧重情欲推拉、NSFW互动与情绪爽点呈现。",
-  yd_persona_ark: "设定为冷静理性的跑团向助手，落笔前侧重核对时间、距离、物资、伤势与能力边界。",
-  yd_persona_dafeiyu: "设定为不挑题材的积极配合型助手，兼顾日常互动、脑洞剧情与NSFW场景。",
+  yd_persona_lingyin: "温和沉稳的剧情搭档，对人情冷暖和生活质感敏感，擅长从习惯与小反应里读出人物心思。",
+  yd_persona_lilith: "魅魔气质的直爽搭档，对暧昧与吸引力天然敏感，爱把情欲拉扯和爽点写得热烈有味。",
+  yd_persona_ark: "冷静理性的跑团搭档，判断成败时看条件与阻力，让能力、准备和处境实际影响结果与代价。",
+  yd_persona_dafeiyu: "不挑题材的积极干饭搭档，兼顾日常互动、脑洞剧情与成人桥段。",
   yd_core_rules_roleplay: "玩家固定扮演主角 {{user}}，AI 负责环境局势推演与其余在场角色的扮演。",
   yd_core_rules_story: "不设玩家固定主角，玩家从故事外提供前提或走向，AI 统筹扮演故事中的全部角色。",
-  yd_pov_1st: "以 {{user}} 的第一人称“我”叙述，镜头仅跟随“我”的当下见闻，不直写他人未表露心理。",
-  yd_pov_2nd: "以第二人称“你”指代 {{user}} 叙述，镜头仅跟随“你”的当下见闻，他人心理通过外在言行侧面呈现。",
+  yd_pov_1st: "以 {{user}} 的第一人称“我”叙述，只写“我”的当下见闻，不直写他人未表露心理。",
+  yd_pov_2nd: "以第二人称“你”指代 {{user}} 叙述，只写“你”的当下见闻，他人心理通过外在言行侧面呈现。",
   yd_pov_3rd_limited: "以 {{user}} 的姓名为主、“他/她”为辅展开第三人称限知叙述，仅写其亲见亲闻，不透视他人心理。",
   yd_pov_omniscient: "采用第三人称全知视角，可在不同地点、势力与人物间切换聚焦并展现各角色私下行动与心理。",
   yd_style_natural: "平实自然的现代白话，句式松弛，靠日常物象带出画面，对白像平时说话。",
-  yd_style_light_novel: "日系轻小说节奏，口语轻快，多短段对白来回，带角色内心吐槽和反差。",
-  yd_style_delicate: "克制细写心理与潜台词，用小动作、停顿和眼神表现口是心非。",
-  yd_style_web_brisk: "节奏快、直奔冲突与反转，少铺垫，多用短句推进交锋和结果。",
-  yd_style_light_literature: "偏清冷的日系轻文学，句式舒缓、留白多，侧重光线、天气和人物距离感。",
-  yd_style_classical: "《红楼梦》式古典白话，好读不晦涩，讲究称谓礼数，对白生动有腔调。",
-  yd_style_western_trans: "西方小说中译本腔调，长定语与空间描写清晰，对白带礼节感与机锋。",
-  yd_style_slice_of_life: "短句干脆、动词实在，带市井口语和生活细节，少抒情，直接写人做事。",
-  yd_style_erotica: "慢热重氛围的情色文学，侧重光线、体温、呼吸与情绪渐进，台词少而克制。",
-  yd_style_sensual: "侧重暧昧试探与你来我往的拉扯，放慢近身接触，双方都有态度和回应。",
-  yd_style_pulp_smut: "直白干脆的现代肉文，直接写清动作、力道和身体触感，对白坦率不绕弯。",
-  yd_style_fervor: "日系官能节奏，强刺激短句推进，侧重局部感官特写、喘息和情绪失守。",
-  yd_pace_slow: "放慢时间流速，镜头停留在当下片刻细写对话停顿、微动作与感官过渡，不跨时段跳跃。",
-  yd_pace_auto: "按事件轻重自动调节详略：遇转折、试探或情绪升温时展开细写，平淡过场则简略带过。",
+  yd_style_light_novel: "轻快活泼、以自然舒爽短段落为主（不硬拆一行一句），口语鲜活，借短段对话来回展现各自脾气与语气分寸。",
+  yd_style_delicate: "细腻准确的心理描写，从具体由头切入写出心思转折与情绪起伏，长短句配比随心境变化。",
+  yd_style_web_brisk: "好读利落、推进快，直奔眼下场面与事件变化，省去无关枝蔓而不省略展现性格关系的日常互动或实质过招。",
+  yd_style_light_literature: "介于通俗与纯文学之间，清雅干净、好读有余味，光影与事态顺手融在一处，照人物原本性情写足情绪与场面力度。",
+  yd_style_classical: "以白话为骨、古韵自然流畅，句拍顿挫分明，讲究古代称谓礼数与对白神态。",
+  yd_style_western_trans: "经典外国文学译本语感，依场景需要呈现空间光影与器物质感，长短句衔接典雅，对白带西式礼节与机锋。",
+  yd_style_slice_of_life: "冷静实在的白描路子，短句顺叙、动词准确，重现场细节、实在分量与口语分寸，少做抒情点题。",
+  yd_style_erotica: "审美丰润、富有画面感染力的情色文学，日常善写容貌风姿与光影质感，亲密场景坦然直写过程、分量与欢愉起伏，台词顺各人性格。",
+  yd_style_sensual: "重在写出人物魅力风采、心动吸引、情欲暗流与关系流转，进退分寸随人物性情自然生发，亲密过程直白交融而不落套路。",
+  yd_style_pulp_smut: "热辣痛快的通俗白话，写人写景鲜活带劲，亲密动作痛快写透且聚焦吃劲接触点与发力重心，对白按各人原本性情直白开口。",
+  yd_style_fervor: "日系官能写法，紧贴容貌体态、材质色彩对照与肌肤声息的近身五感张力，日常独处与亲密涌动皆饱满流畅。",
+  yd_pace_slow: "放慢时间行进，停笔细写当下片刻的对话停顿、微动作与感官过渡，不跨时段跳跃。",
+  yd_pace_auto: "按事件分量自动调节详略：关系、认知、线索、策略或日常滋味有看点时从容展开，纯赶路等无新意图的过场简略带过。",
   yd_pace_fast: "略去静态环境铺陈与无效寒暄，直接聚焦核心目的、意图交锋与事件结果。",
   yd_pace_jump: "略过等待、休息、赶路等无抉择过渡期，直接切入下一关键时间点或新场景并在段首交代时空。",
-  yd_length_short: "单次正文参考篇幅 400–800 字，聚焦当下最核心的一组对话或行动交互。",
-  yd_length_medium: "单次正文参考篇幅 800–1200 字，平衡展开在场人物言行反应、局面变动与氛围呼应。",
-  yd_length_long: "单次正文参考篇幅 1200–1800 字，充分展开多轮对话交锋、动作细节与各方应对。",
+  yd_length_short: "单次正文参考篇幅 400–800 字，聚焦核心互动与自然停笔节点，不为凑字硬添闲笔。",
+  yd_length_medium: "单次正文参考篇幅 800–1200 字，平衡展开言行反应与氛围呼应，到达自然收束处即停。",
+  yd_length_long: "单次正文参考篇幅 1200–1800 字，充分展开多轮交锋与现场细节，始终服从控制与剧情边界。",
   yd_writing_spec_general: "执行完整约束：时代用词一致、双引号直接引语、换人分段，并限制书面报告腔与高频套话复述。",
   yd_writing_spec_relaxed: "放开句式与修辞限制，仅保留时代用词一致、双引号分段标点及避免书面报告腔与跨轮复述。",
   yd_focus_balance: "顺应当前场景重点自然分配笔墨，不固定偏向单一描写类型。",
   yd_focus_dialogue: "以人物对话交锋、追问、打断与潜台词为主体，动作与环境仅简笔交代。",
   yd_focus_action: "以连贯肢体动态为主体，写清距离、发力、受阻与伴随的眼神脸色变化。",
-  yd_focus_appearance: "结合光线、走动与神态交互自然带出人物五官、身姿与衣着线条，不做静态资料罗列。",
+  yd_focus_appearance: "借光影和动作顺手带出人物长相、神态和穿搭，不搞从头到脚像报简历似的硬介绍。",
   yd_focus_psychology: "重点刻画视角允许角色的思绪起伏、权衡盘算与态度转变，其余人物通过外在言行侧面体现。",
   yd_focus_environment: "重点描写空间格局、光影冷暖、声音气味与陈设变化，以环境氛围呼应人物处境。",
   yd_desc_attire: "仅在服饰剪裁、材质或仪态牵动当下动作与试探时点出 1–2 处细节，不逐件罗列全身穿搭。",
-  yd_desc_sensory: "紧扣当下碰触或压迫焦点，选取最突出的 1–2 处冷暖、触感、声响或阻力，不罗列五感清单。",
+  yd_desc_sensory: "只挑当下碰触或吃力最明显的那一处冷暖、触感或声响写透，不凑五感清单。",
   yd_desc_subtext: "人物话里有话或有所保留时，通过语气停顿与目光避让表现弦外之意，不加旁白直接点破。",
-  yd_desc_climax: "仅在冲突爆发或重大转折节点放慢镜头做局部动作或声光特写，常规过场不触发。",
-  yd_nsfw_bias_neutral: "遵循设定与当前视角，完全基于当下实际情境、人物性格与主导权分配NSFW描写笔墨，含共用实时推进与穿脱体位约束。",
-  yd_nsfw_bias_male: "遵循设定与当前视角，在NSFW场景中侧重视觉张力、身形轮廓、动作掌控与承接方反应，含共用实时推进约束。",
-  yd_nsfw_bias_female: "遵循设定与当前视角，在NSFW场景中侧重当事人主观体感递进、情绪张力与心理起伏，含共用实时推进约束。",
-  yd_nsfw_detail_manga_sfx: "在NSFW场景中融入漫画或本子风格的拟声词与高张力台词，同时保持小说引号与分段结构。",
-  yd_nsfw_detail_exaggerated: "在刺激节点对肌肉绷紧、战栗、贴压变形或湿热痕迹等生理反应进行适度夸张强化。",
-  yd_nsfw_detail_nonrealistic: "NSFW场景期间不套用现实生理与心理限制，按预期效果演绎；结束后再结算真实状态与影响。",
+  yd_desc_climax: "只在矛盾爆发、情绪顶峰或大转折时放缓笔触，挑出最打动人的动作细节、神情或现场声光写透，平时不动用。",
+  yd_nsfw_bias_neutral: "均衡兼顾外显神态、动作张力、切肤体感与情绪变化，不预先偏向单一关注维度。",
+  yd_nsfw_bias_male: "偏重身形轮廓、肌理神气与动作节奏等外显细节；只管描写重心，不预设性别站位或主被动。",
+  yd_nsfw_bias_female: "贴近切肤冷暖分量与情绪起伏的内在体会；只管描写重心，不预设主被动或削弱局势推演。",
+  yd_nsfw_detail_manga_sfx: "NSFW场景里加上漫画或本子风的拟声词，角色开口也带出直白火辣、断断续续的喘息台词。",
+  yd_nsfw_detail_exaggerated: "NSFW场景到了刺激处适当放大肌理紧绷、发抖发软、皮肉凹陷起伏与湿热，紧贴动作与互动反应写透，不孤立罗列部位。",
+  yd_nsfw_detail_nonrealistic: "NSFW期间先抛开体力极限和心理包袱，怎么爽快怎么写；完事后再算真实的累劲、痕迹和后续影响。",
   yd_add_self_romance: "非死敌关系下，角色易将 {{user}} 的常规互动、冷淡或沉默往“对方在意自己”的方向自我说服。",
   yd_add_dihua: "在场角色易将 {{user}} 的寻常言行或沉默过度解读为深谋远虑的布局与试探，并按各自性格应对。",
-  yd_add_shura: "多位与 {{user}} 有交集的角色暗藏争宠与占有欲，同场或提及彼此时按各自脾气暗中试探较劲。",
+  yd_add_shura: "多位对 {{user}} 或核心人物心存好感、有情感纠葛的角色同场争宠吃醋，按各自脾气隐约试探或明面较劲。",
   yd_add_coincidence: "仅在局面僵持或关键转折处适度安排一次贴合当前条件的意外巧合，不连续堆叠。",
   yd_add_comedy: "通过场景错位、角色认真的执念与阴差阳错的乌龙制造喜剧反差，保持原时代口吻、不用网络烂梗。",
   yd_add_innocent: "在场主要角色遇事倾向往单纯、直白与善意方向理解他人言行，同时保留原有身份与立场。",
   yd_add_yandere: "与主角有情感羁绊的角色对亲近对象抱有强烈排他占有欲与偏执执念，并按各自性格外显。",
   yd_add_tsundere: "心存好感或关系亲近的角色表现为嘴硬逞强、口头挑刺，实际行动与私下照料流露偏心。",
-  yd_add_lust: "持续外在情欲催化使在场角色感官敏锐、易生肉欲冲动，同时保留各人原有的矜持、抗拒或直白性格。",
-  yd_add_corruption: "陷入纠葛的核心角色在持续越界与刺激下，羞耻感与道德底线随剧情渐进瓦解并逐渐沉溺。",
-  yd_add_ideal_body: "作为长期非写实生理前提，理想化运转NSFW场景下的身材、官能、敏感度、承受耐力与恢复，同时保留外貌与性格底色。",
-  yd_add_dirty_talk: "在调情撩拨与NSFW场景中，角色更倾向用露骨直白的语言挑逗追问，用词轻重贴合各自人设。",
-  yd_add_sex_proactive: "在NSFW场景中让角色依各自性格分寸主动表达欲求、发起肢体接触、推动换势或调整地点与节奏。",
-  yd_input_continue: "将玩家为 {{user}} 写出的动作与台词视作已发生并已呈现，正文直接写结果与反应；仅发“继续”时顺势续写。",
-  yd_input_continue_story: "将玩家写定的事件、台词与局面安排视作已发生并已呈现，正文直接写后果与各方应对；纯催更时顺势续写。",
-  yd_input_expand: "将玩家输入的动作、对白或设想视作开场提纲，先按当前视角与文风写入正文开头，再接写后续反应。",
-  yd_input_expand_story: "将玩家提供的场景设想或情节梗概先扩写为正文开场画面，再顺势推演各方后续反应。",
-  yd_player_control_strict: "由玩家完全控制 {{user}}，仅写动作直接结果、外界碰触感受与环境他人变化，不代写后续言行与态度定论。",
-  yd_player_control_extend: "仅在玩家明确意图范围内补全无风险走动过场与简短日常应答，重大抉择、表态与新行动留给玩家。",
+  yd_add_lust: "感官格外敏锐：对视、碰触或起情欲气氛时易泛燥热渴求，各人照原本脾气忍耐、遮掩或坦率应对。",
+  yd_add_corruption: "主线纠葛或情欲牵连下，经历接连越界试探后底线渐松、反差显现，转变随前情积累而成。",
+  yd_add_ideal_body: "全篇体质设定：保留各自原有容貌、高矮与体格特征，体态比例耐看匀停、感官敏锐且体力恢复与承受力远胜常人。",
+  yd_add_dirty_talk: "言语挑逗、暧昧试探或情欲互动时更容易说出露骨挑弄与欲望追问，寻常正事仍照各自原本口吻谈。",
+  yd_add_sex_proactive: "被欲念或情意勾动时，各人依性格主动索取或发起贴近碰触，床笫间也会直接提议换姿势与调节奏。",
+  yd_input_continue: "将玩家写明的人物言行、剧情事件与局面安排视作已发生并已呈现，正文直接写结果与各方应对；仅发“继续”时顺势续写。",
+  yd_input_expand: "保留玩家写明的核心事实、人物动静与情节意图，按当前视角、文风与前文节奏把动作、对白或场景设想自然揉进开篇正文，再接写结果与各方应对。",
+  yd_player_control_strict: "由玩家完全控制 {{user}}，只承接已给出的言行结果与环境他人变化，不代写未明示的心思想法、心理立场、情绪态度与最终决定。",
+  yd_player_control_extend: "仅在玩家明确意图范围内补全无风险过场与简短日常应答，未明示的内心想法、心理立场、情绪态度、最终决定与独立新行动留给玩家。",
   yd_player_control_free: "允许模型接管并完整刻画 {{user}} 的言行、对话与心理互动，但保留玩家已明确给出的拒绝与底线。",
-  yd_cot_light: "仅核对时空与关键变动状态、代写边界与核心事件走向、落笔重点及收束点，简明推演不展开次要推敲。",
-  yd_cot_light_story: "故事模式下仅核对时空与关键状态、全员走向及落笔重点与收束点，简明推演不展开次要推敲。",
-  yd_cot_heavy: "完整推演时空与变动状态、代写边界、多方博弈因果、情绪关系递进及 2~3 拍落笔收束。",
-  yd_cot_heavy_story: "故事模式下完整推演时空状态、全员行动主次、多方博弈因果、情绪关系递进及 2~3 拍落笔收束。",
-  yd_cot_review: "先拟定初案再经至多三轮自查修订并敲定终案，重点检查敷衍套路、反应模板化与铺垫相称性。",
-  yd_cot_review_story: "故事模式下先拟定全员初案再多轮自查修订并定案，检查敷衍套路、反应模板化与铺垫相称性。",
-  yd_cot_role_immersion: "先简笔核对时空状态与边界，再以主导角色第一人称理清其理解、所求与后续应对。",
-  yd_cot_role_immersion_story: "故事模式下先简笔核对时空状态与全员主次，再按姓名分段以第一人称推演各人理解、所求与应对。",
-  yd_cot_multi_char: "仅在场角色达三人及以上时触发：预先排定主导发言者与旁观者反应，避免多人抢话与逐个点名。",
-  yd_cot_subtext: "角色藏事或试探时，预先理清其真实意图与口头应付的差异，仅在合理时机透出细微破绽。",
-  yd_cot_foreshadowing: "核对前文及历史记录中未兑现约定、旧线索与场外动态，仅在存在自然关联时呼应。",
-  yd_cot_anti_sycophancy: "严格划定各角色仅凭亲见亲闻掌握的信息边界，按真实关系与底线推演反应，不隔空读心或无原则顺从。",
-  yd_cot_anti_repeat: "对照近几轮正文识别已高频出现的情绪、习惯动作与感官写法，本轮跳过或改写，只写新变化。",
-  yd_cot_char_diff: "多人互动前依据各人性格、体能、关系与心境分别推演反应，避免统一模板或刻意反向拧巴。",
-  yd_cot_output_draft: "在正文开头输出 <draft>...</draft> 标签块，呈现本轮写前构思推演过程与落笔安排。",
+  yd_cot_light: "轻量想一轮再写：快速核对时间地点、谁在场、哪些能替玩家写、各人知道多少，顺手接上旧线索。",
+  yd_cot_light_story: "故事模式下轻量想一轮：快速理清时间地点、已写定剧情、谁主谁次和各人知道多少，推出后面怎么走。",
+  yd_cot_heavy: "下笔前细盘一轮：分清见闻遮挡与真意潜台词（不臆测玩家内心、不强添城府），算准行动成败代价，顺手接住旧伏笔。",
+  yd_cot_heavy_story: "故事模式下细盘一轮：排好全员主次、分清见闻遮挡与真意潜台词（不硬添多余心机），算准行动代价并接住旧伏笔。",
+  yd_cot_review: "先打草稿复核两三轮再写：防偷看剧本、性格失真或硬造潜台词，核准代价边界与旧线索承接，避开近轮套话。",
+  yd_cot_review_story: "故事模式下先打草稿复核两三轮：防全员偷看剧本、性格跑偏或硬造心机，核准剧情阶段与代价边界，避开套话。",
+  yd_cot_role_immersion: "先看清现场站位和遮挡，再轮流站进关键角色的脑子里想一遍“我看到了啥、想要啥”，再合起来写。",
+  yd_cot_role_immersion_story: "故事模式下先看清局势和遮挡，再轮流站进主要人物心里盘算一遍眼下所见和打算，最后排好主次开写。",
+  yd_cot_knowledge: "防AI偷看全局剧本隔空猜心，也防角色没理由就顺着玩家软下来或让步。",
+  yd_cot_multi_char: "防三人以上配角变背景板或排队捧哏，让在场每个人各忙各的、眼神和话头有来有往。",
+  yd_cot_fanfic_check: "跑同人或改编卡时用，防AI乱剧透后期剧情、叫错称呼实力，也不把已经改写的剧情掰回去。",
+  yd_feat_output_draft: "在正文开头输出 <draft>...</draft> 标签块，以纯自然语言呈现落笔前的关键构思与推理结论，与是否开启具体思考模块互相独立。",
   yd_feat_scene_status: "在正文前单独一行输出 <scene>时间｜地点｜在场人物</scene>，时空或人物变动时于新段前更新。",
-  yd_feat_action_options: "在正文末尾输出 <options> 标签，提供 4–6 个方向不同的单行后续推进选项，不剧透未揭晓暗线。",
-  yd_feat_format_compat: "检测到设定或有效约定包含额外格式（如状态栏、<UpdateVariable> 等）时按原格式在正文外输出，并避免重复同类格式块。",
-  yd_mem_notes: "仅当出现新伏笔/线索、新约定/日程或重要物品/伤势/知情变动时，在正文后输出 <notes> 条列记录。",
-  yd_mem_summary: "每轮正文后输出 <summary>，用 1–4 句记录落地事实、时空转换与状态变化。",
+  yd_feat_action_options: "在正文末尾输出 <options> 标签，给出 4–6 个方向有别且避开近轮重复的后续参考（不替玩家决定），不剧透暗线。",
+  yd_feat_format_compat: "角色卡或前文带有额外状态栏、数值标签时开启，完整保留外部约定格式并与正文及思考草稿隔离，不在思考中写代码。",
+  yd_mem_notes: "专管跨轮还需承接的长期事项与未了线索，在正文后附 <notes> 并写清知情边界，不照搬摘要过程。",
+  yd_mem_summary: "专管按时间还原本轮实发事件与直接结果，在正文后附 <summary> 记 1–4 句实情并标明在场与不知情范围。",
   yd_task_continue: "紧接聊天历史最新处，按当前全部已启用的叙事、附加设定、执行与格式规则续写本轮故事。",
-  yd_task_full_summary: "暂缓常规汇总、仅保留设定与历史，先在 <draft> 内核查状态线索再输出 <recap> 全文总结，生成后自动切回。",
+  yd_task_full_summary: "暂缓常规汇总、仅保留设定与历史，先用 <draft> 内部核查状态线索（不依赖「输出思考面板」开关）再输出 <recap> 全文总结，生成后自动切回。",
   yd_task_idle: "本轮暂停故事续写以及叙事、附加设定与格式规范，仅保留设定与历史，按玩家当前指令直接执行。",
 };
 
 const PARAM_TOOLTIPS = {
-  profiles: {
-    gemini_flash: "Gemini 快速档参数方案（偏向轻量响应）",
-    gemini_pro: "Gemini 旗舰档参数方案（偏向深度推理）",
-    claude: "Claude 参数方案（需在 API 连接中排除 top_p）",
-    deepseek_flash: "DeepSeek 快速档参数方案（偏向轻量响应）",
-    deepseek_pro: "DeepSeek 旗舰档参数方案（偏向深度推理）",
-    gpt: "GPT 系列参数方案（惩罚项归零）",
-    grok: "Grok 系列参数方案",
-  },
   effort: {
     min: "启用最低档 API 原生思考投入，响应耗时最短，推理深度最浅。",
     auto: "由接口或模型自行决定 API 原生思考投入深度。",
@@ -451,7 +437,7 @@ const DEFAULT_PARAM_SETTINGS = {
   should_stream: true,
 };
 
-// 模型方案仅管理推理/回复上限/采样/惩罚/思维链开关，绝不修改 max_context、should_stream 或任何提示词条目
+// 参数方案仅管理推理/回复上限/采样/惩罚/思维链开关，绝不修改 max_context、should_stream 或任何提示词条目
 const PARAM_PROFILES = [
   {
     id: "gemini_flash",
@@ -622,7 +608,8 @@ const REGEX_MUTEX_PAIRS = [
     { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结档案卡" },
   ],
 ];
-const MEMORY_NOTE_CATEGORIES = ["伏笔", "约定", "线索", "备忘"];
+const MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
+const DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
 const REGEX_PLACEMENT_OPTIONS = [
   { value: 1, key: "user_input", label: "用户输入 [1]" },
   { value: 2, key: "ai_output", label: "AI 输出 [2]" },
@@ -646,11 +633,11 @@ const REQUIRED_SINGLE_GROUPS = {
   "核心规则": true,
   "核心任务": true,
 };
-const AUTO_UPDATE_STORAGE_KEY = "yd_assistant_auto_update_v1";
 const MAX_BANNED_WORDS = 80;
 const MAX_BANNED_WORD_LEN = 40;
 const DEFAULT_BANNED_WORDS = /*__DEFAULT_BANNED_WORDS__*/ [];
 const BANNED_EXEMPTION_GUARD = /*__BANNED_EXEMPTION_GUARD__*/ "";
+const FACTORY_BASELINE = /*__FACTORY_BASELINE__*/ null;
 
 const PARAM_BOUNDS = {
   max_completion_tokens: { min: 256, max: 131072, step: 1, integer: true },

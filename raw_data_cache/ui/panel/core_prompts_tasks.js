@@ -1,9 +1,9 @@
-// Pure prompt parsing, grouping, persona theme computation, core task state machine, and help model.
+// Pure prompt parsing, grouping, unified theme computation, core task state machine, and help model.
 function resolveItemTooltip(sec, item) {
   if (!item) return "";
   if (ITEM_TOOLTIPS[item.id]) return ITEM_TOOLTIPS[item.id];
   if (sec && sec.key === "AI人设") {
-    return "用户自建的写手搭档预设，切换为该角色口吻及主题配色。";
+    return "用户自建的写手搭档预设，开启后以该角色设定的口吻与风格承接写作。";
   }
   return "开启或切换当前条目对应的自定义提示词规则。";
 }
@@ -46,6 +46,144 @@ function buildThemeFromHex(hex, key) {
     accentSoft: hexToRgba(clean, 0.16),
     accentBorder: hexToRgba(clean, 0.48),
     glow: hexToRgba(clean, 0.28),
+  };
+}
+
+function computeContrastRatio(hexA, hexB) {
+  const la = computeHexRelativeLuminance(hexA);
+  const lb = computeHexRelativeLuminance(hexB);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function pickHigherContrastForeground(bgHex) {
+  const lightFg = "#ffffff";
+  const darkFg = "#16131a";
+  const cLight = computeContrastRatio(bgHex, lightFg);
+  const cDark = computeContrastRatio(bgHex, darkFg);
+  if (Math.max(cLight, cDark) >= 4.5) return cDark > cLight ? darkFg : lightFg;
+  return computeContrastRatio(bgHex, "#000000") > cLight ? "#000000" : lightFg;
+}
+
+function mixRgbToward(hexA, hexB, weightB) {
+  const a = normalizeHex(hexA) || "#000000";
+  const b = normalizeHex(hexB) || "#ffffff";
+  const t = Math.min(Math.max(Number(weightB) || 0, 0), 1);
+  const na = parseInt(a.slice(1), 16);
+  const nb = parseInt(b.slice(1), 16);
+  const mix = function (c1, c2) {
+    return Math.min(255, Math.max(0, Math.round(c1 + (c2 - c1) * t)));
+  };
+  const r = mix((na >> 16) & 255, (nb >> 16) & 255);
+  const g = mix((na >> 8) & 255, (nb >> 8) & 255);
+  const bl = mix(na & 255, nb & 255);
+  return "#" + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
+}
+
+function ensureAccentLegible(rawAccentHex, bgHex, fgHex) {
+  const clean = normalizeHex(rawAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
+  if (computeContrastRatio(clean, bgHex) >= 4.5) return clean;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    const cand = mixRgbToward(clean, fgHex, mid);
+    if (computeContrastRatio(cand, bgHex) >= 4.55) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  const res = mixRgbToward(clean, fgHex, hi);
+  return computeContrastRatio(res, bgHex) >= 4.5 ? res : fgHex;
+}
+
+function resolveCardTextColors(bgHex) {
+  const lightPref = "#eee9f2";
+  const darkPref = "#221b28";
+  const cLight = computeContrastRatio(bgHex, lightPref);
+  const cDark = computeContrastRatio(bgHex, darkPref);
+  let fgHex = cDark >= cLight ? darkPref : lightPref;
+  let isLightBg = cDark >= cLight;
+  if (Math.max(cLight, cDark) < 4.6) {
+    const pureLight = "#ffffff";
+    const pureDark = "#110e15";
+    const cPureL = computeContrastRatio(bgHex, pureLight);
+    const cPureD = computeContrastRatio(bgHex, pureDark);
+    fgHex = cPureD >= cPureL ? pureDark : pureLight;
+    isLightBg = cPureD >= cPureL;
+    if (Math.max(cPureL, cPureD) < 4.55) {
+      const cBlack = computeContrastRatio(bgHex, "#000000");
+      if (cBlack >= cPureL) {
+        fgHex = "#000000";
+        isLightBg = true;
+      } else {
+        fgHex = "#ffffff";
+        isLightBg = false;
+      }
+    }
+  }
+  let mutedHex = mixRgbToward(fgHex, bgHex, 0.28);
+  if (computeContrastRatio(bgHex, mutedHex) < 4.5) {
+    let lo = 0;
+    let hi = 0.28;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2;
+      if (computeContrastRatio(bgHex, mixRgbToward(fgHex, bgHex, mid)) >= 4.55) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    mutedHex = mixRgbToward(fgHex, bgHex, lo);
+  }
+  return { fgHex: fgHex, mutedHex: mutedHex, isLightBg: isLightBg };
+}
+
+function normalizeCardThemeConfig(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const bgHex = normalizeHex(src.bgHex) || DEFAULT_CARD_THEME_CONFIG.bgHex;
+  const syncAccent = typeof src.syncAccent === "boolean" ? src.syncAccent : DEFAULT_CARD_THEME_CONFIG.syncAccent;
+  const customAccentHex = normalizeHex(src.customAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
+  return {
+    bgHex: bgHex,
+    syncAccent: syncAccent,
+    customAccentHex: customAccentHex,
+  };
+}
+
+function resolveCardThemeTokens(rawConfig, panelAccentHex) {
+  const cfg = normalizeCardThemeConfig(rawConfig);
+  const bgHex = cfg.bgHex;
+  const textPair = resolveCardTextColors(bgHex);
+  const fgHex = textPair.fgHex;
+  const mutedHex = textPair.mutedHex;
+  const isLightBg = textPair.isLightBg;
+  const bgCss = hexToRgba(bgHex, isLightBg ? 0.97 : 0.95);
+  const surfaceCss = hexToRgba(fgHex, isLightBg ? 0.04 : 0.055);
+  const borderCss = hexToRgba(fgHex, isLightBg ? 0.14 : 0.16);
+
+  const rawAccent = cfg.syncAccent
+    ? (normalizeHex(panelAccentHex) || DEFAULT_PANEL_ACCENT)
+    : cfg.customAccentHex;
+  const effectiveAccent = ensureAccentLegible(rawAccent, bgHex, fgHex);
+  const accentFg = pickHigherContrastForeground(effectiveAccent);
+
+  return {
+    config: cfg,
+    effectiveBgHex: bgHex,
+    effectiveAccentHex: effectiveAccent,
+    tokens: {
+      "--yd-card-bg": bgCss,
+      "--yd-card-surface": surfaceCss,
+      "--yd-card-fg": fgHex,
+      "--yd-card-muted": mutedHex,
+      "--yd-card-border": borderCss,
+      "--yd-card-accent": effectiveAccent,
+      "--yd-card-accent-fg": accentFg,
+      "--yd-card-accent-soft": hexToRgba(effectiveAccent, 0.14),
+    },
   };
 }
 
@@ -177,73 +315,9 @@ function categorizePresetSections(sections) {
   return out;
 }
 
-function discoverPersonas(prompts) {
-  const list = [];
-  const safePrompts = Array.isArray(prompts) ? prompts : [];
-
-  safePrompts.forEach(function (p) {
-    const pid = getPromptId(p);
-    if (!pid) return;
-    const parsed = parsePromptEntry(p);
-    if (!parsed || parsed.group !== "AI人设") return;
-    if (BUILTIN_PERSONAS[pid]) {
-      list.push(Object.assign({}, BUILTIN_PERSONAS[pid], { label: parsed.label || BUILTIN_PERSONAS[pid].label }));
-    } else {
-      list.push({
-        id: pid,
-        key: "custom:" + pid,
-        label: parsed.label,
-        themeKey: "custom",
-      });
-    }
-  });
-
-  return list;
-}
-
-function resolveActivePersona(prompts, personas) {
-  const safePrompts = Array.isArray(prompts) ? prompts : [];
-  const candidates = personas || discoverPersonas(safePrompts);
-  for (let i = 0; i < candidates.length; i++) {
-    const item = candidates[i];
-    if (!item.id) continue;
-    const found = safePrompts.find(function (p) { return getPromptId(p) === item.id; });
-    if (found && found.enabled) return item;
-  }
-  return {
-    id: null,
-    key: "none",
-    label: "",
-    themeKey: "none",
-  };
-}
-
-function readPresetThemes(preset) {
-  const ext = preset && preset.extensions;
-  const thVars = ext && ext.tavern_helper && ext.tavern_helper.variables;
-  const raw = thVars && thVars.yd_persona_themes;
-  return raw && typeof raw === "object" ? Object.assign({}, raw) : {};
-}
-
-function writePresetThemeBinding(preset, personaKey, hex) {
-  const clean = normalizeHex(hex);
-  if (!preset || !personaKey || !clean) return null;
-  if (!preset.extensions) preset.extensions = {};
-  if (!preset.extensions.tavern_helper) preset.extensions.tavern_helper = { scripts: [], variables: {} };
-  if (!preset.extensions.tavern_helper.variables) preset.extensions.tavern_helper.variables = {};
-  const prev = preset.extensions.tavern_helper.variables.yd_persona_themes;
-  const map = prev && typeof prev === "object" ? Object.assign({}, prev) : {};
-  map[personaKey] = clean;
-  preset.extensions.tavern_helper.variables.yd_persona_themes = map;
-  return map;
-}
-
-function getPersonaTheme(activePersona, savedThemes) {
-  const pKey = (activePersona && activePersona.key) || "none";
-  const tKey = (activePersona && activePersona.themeKey) || "none";
-  const boundHex = savedThemes && normalizeHex(savedThemes[pKey]);
-  const fallbackHex = DEFAULT_PERSONA_COLORS[tKey] || DEFAULT_PERSONA_COLORS.none;
-  return buildThemeFromHex(boundHex || fallbackHex, pKey);
+function resolvePanelTheme(accentHex) {
+  const clean = normalizeHex(accentHex) || DEFAULT_PANEL_ACCENT;
+  return buildThemeFromHex(clean, "unified");
 }
 
 function applyDynamicToggle(prompts, sec, targetId) {
@@ -326,11 +400,10 @@ function applyDynamicToggle(prompts, sec, targetId) {
       ensureVisibleGroupDefault("代写边界", "yd_player_control_extend");
     }
     if (!hadCoreOnBefore) {
+      ensureVisibleGroupDefault("输入处理", "yd_input_continue");
       if (targetId === "yd_core_rules_roleplay") {
-        ensureVisibleGroupDefault("输入处理", "yd_input_continue");
         ensureVisibleGroupDefault("主思考", "yd_cot_heavy");
       } else {
-        ensureVisibleGroupDefault("输入处理", "yd_input_continue_story");
         ensureVisibleGroupDefault("主思考", "yd_cot_heavy_story");
       }
     }
@@ -425,6 +498,23 @@ function resolvePresetSectionRule(sec) {
   return { key: "multi", label: "多选" };
 }
 
+function createDefaultCollapsedSections() {
+  const out = {};
+  PRESET_CATEGORIES.forEach(function (cat) {
+    if (cat && cat.key && cat.key !== DEFAULT_EXPANDED_PRESET_CATEGORY) {
+      out["cat:" + cat.key] = true;
+    }
+  });
+  return out;
+}
+
+function toggleCollapsedSection(collapsedMap, sectionKey) {
+  const next = Object.assign({}, collapsedMap && typeof collapsedMap === "object" ? collapsedMap : {});
+  if (!sectionKey) return next;
+  next[sectionKey] = !Boolean(next[sectionKey]);
+  return next;
+}
+
 function summarizeCategorySelections(cat) {
   const secs = (cat && Array.isArray(cat.sections)) ? cat.sections : [];
   const byKey = {};
@@ -440,13 +530,18 @@ function summarizeCategorySelections(cat) {
     return String(lbl || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
   }
 
-  if (cat && cat.key === "core_persona") {
+  if (cat && cat.key === "core_settings") {
     const personaActive = getActiveItems("AI人设")[0];
     const ruleActive = getActiveItems("核心规则")[0];
+    const taskActive = getActiveItems("核心任务")[0];
+    const taskSpec = taskActive ? getCoreTaskSpec(taskActive.id) : DEFAULT_CORE_TASK_SPEC;
     const personaStr = personaActive
       ? (String(personaActive.label || "").split(/[：:]/)[0].trim() || personaActive.label)
       : "默认助手";
     const ruleStr = ruleActive ? ruleActive.label : "未选规则";
+    if (taskSpec.summaryText) {
+      return { text: personaStr + " · " + ruleStr + " · " + taskSpec.summaryText, warn: Boolean(taskSpec.warn) };
+    }
     return { text: personaStr + " · " + ruleStr, warn: false };
   }
 
@@ -482,20 +577,18 @@ function summarizeCategorySelections(cat) {
   }
 
   if (cat && cat.key === "execution") {
-    const taskActive = getActiveItems("核心任务")[0];
-    const taskSpec = taskActive ? getCoreTaskSpec(taskActive.id) : DEFAULT_CORE_TASK_SPEC;
-    if (taskSpec.summaryText) {
-      return { text: taskSpec.summaryText, warn: Boolean(taskSpec.warn) };
-    }
     const parts = [];
-    ["输入处理", "代写边界"].forEach(function (gKey) {
+    ["输入处理", "代写边界", "主思考"].forEach(function (gKey) {
       const first = getActiveItems(gKey)[0];
       if (first) parts.push(first.label);
     });
-    if (taskActive) {
-      parts.push(taskActive.id === DEFAULT_CORE_TASK_ID ? "续写" : taskActive.label);
+    const preCount = getActiveItems("前置思考").length;
+    if (preCount > 0) parts.push("+" + preCount + "前置");
+    if (!parts.length) {
+      const anyOn = secs.some(function (s) { return getActiveItems(s.key).length > 0; });
+      return { text: anyOn ? "已自选" : "已关闭", warn: false };
     }
-    return { text: parts.length ? parts.join(" · ") : "已配置", warn: false };
+    return { text: parts.join(" · "), warn: false };
   }
 
   const totalOn = secs.reduce(function (sum, s) { return sum + getActiveItems(s.key).length; }, 0);
@@ -517,8 +610,20 @@ function buildHelpPopoverModel(topicKey, context) {
         active: Boolean(item.prompt && item.prompt.enabled),
       });
     });
+  } else if (ctx.kind === "feature_profiles") {
+    title = title || "功能方案";
+    const list = Array.isArray(ctx.profiles)
+      ? ctx.profiles
+      : (ctx.store && Array.isArray(ctx.store.profiles) ? ctx.store.profiles : []);
+    list.forEach(function (prof) {
+      entries.push({
+        name: prof.label,
+        desc: resolveFeatureProfileTooltip(prof, ctx.prompts),
+        active: Boolean(ctx.activeProfile && ctx.activeProfile.id === prof.id),
+      });
+    });
   } else if (ctx.kind === "profiles") {
-    title = title || "模型方案";
+    title = title || "参数方案";
     const list = Array.isArray(ctx.profiles)
       ? ctx.profiles
       : (ctx.store && Array.isArray(ctx.store.profiles) ? ctx.store.profiles : PARAM_PROFILES);
@@ -624,7 +729,7 @@ function buildHelpPopoverModel(topicKey, context) {
     title = title || "楼层记忆总览";
     entries.push({
       name: "剧情笔记 <notes>",
-      desc: "记录伏笔、约定、线索与关键状态变动，支持在「记忆」页逐条编辑、修改分类、删除或归档。",
+      desc: "记录影响后续走向的主线、关系、伏笔、线索、约定、状态等跨轮要点，支持按需自定义分类，并在「记忆」页逐条编辑、删除或归档。",
       active: false,
     });
     entries.push({
@@ -634,7 +739,7 @@ function buildHelpPopoverModel(topicKey, context) {
     });
     entries.push({
       name: "全文总结 <recap>",
-      desc: "手动触发生成的长篇回顾档案，汇总主线进展、人物状态、未解伏笔与当前定格画面。",
+      desc: "手动触发生成的长篇回顾档案，汇总主线进展、人物状态、未解伏笔与当前眼前局面。",
       active: false,
     });
     entries.push({
@@ -649,4 +754,221 @@ function buildHelpPopoverModel(topicKey, context) {
     overview: overview,
     entries: entries,
   };
+}
+
+function isFeatureManagedGroup(groupKey) {
+  const key = String(groupKey || "").trim();
+  if (!key) return false;
+  return FEATURE_PROFILE_EXCLUDED_GROUPS.indexOf(key) === -1;
+}
+
+function extractThinkTierKey(promptId) {
+  const pid = String(promptId || "").trim();
+  if (!pid) return "";
+  if (pid.indexOf("yd_cot_") === 0) {
+    return pid.slice("yd_cot_".length).replace(/_story$/, "");
+  }
+  return pid;
+}
+
+function resolveActiveCoreRuleMode(prompts) {
+  const safePrompts = Array.isArray(prompts) ? prompts : [];
+  for (let i = 0; i < safePrompts.length; i++) {
+    const p = safePrompts[i];
+    if (!p || !p.enabled) continue;
+    const pid = getPromptId(p);
+    if (pid === "yd_core_rules_roleplay") return "角色扮演";
+    if (pid === "yd_core_rules_story") return "故事模式";
+    const meta = parsePromptEntry(p);
+    if (meta && meta.group === "核心规则") return meta.label;
+  }
+  return "";
+}
+
+function normalizeFeatureSnapshot(rawSnapshot) {
+  const src = rawSnapshot && typeof rawSnapshot === "object" && !Array.isArray(rawSnapshot) ? rawSnapshot : {};
+  const out = {};
+  Object.keys(src).forEach(function (groupKey) {
+    if (!isFeatureManagedGroup(groupKey)) return;
+    const rawList = Array.isArray(src[groupKey]) ? src[groupKey] : [];
+    const seen = {};
+    const clean = [];
+    rawList.forEach(function (val) {
+      const s = String(val || "").trim();
+      if (!s || seen[s]) return;
+      seen[s] = true;
+      clean.push(s);
+    });
+    out[groupKey] = clean;
+  });
+  return out;
+}
+
+function captureFeatureSnapshot(prompts) {
+  const safePrompts = Array.isArray(prompts) ? prompts : [];
+  const sections = buildPresetSections(safePrompts);
+  const out = {};
+  sections.forEach(function (sec) {
+    if (!isFeatureManagedGroup(sec.key)) return;
+    const picked = [];
+    const seen = {};
+    sec.items.forEach(function (item) {
+      if (!item || !item.prompt || !item.prompt.enabled) return;
+      const val = sec.key === FEATURE_TIER_GROUP ? extractThinkTierKey(item.id) : item.id;
+      if (!val || seen[val]) return;
+      seen[val] = true;
+      picked.push(val);
+    });
+    out[sec.key] = picked;
+  });
+  return out;
+}
+
+function sameStringSet(aList, bList) {
+  const a = Array.isArray(aList) ? aList : [];
+  const b = Array.isArray(bList) ? bList : [];
+  if (a.length !== b.length) return false;
+  const mapA = {};
+  for (let i = 0; i < a.length; i++) mapA[a[i]] = true;
+  for (let j = 0; j < b.length; j++) {
+    if (!mapA[b[j]]) return false;
+  }
+  return true;
+}
+
+function featureSnapshotMatches(snapshot, prompts) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return false;
+  const keys = Object.keys(snapshot).filter(isFeatureManagedGroup);
+  if (!keys.length) return false;
+  const current = captureFeatureSnapshot(prompts);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const targetVals = Array.isArray(snapshot[k]) ? snapshot[k] : [];
+    const curVals = Array.isArray(current[k]) ? current[k] : [];
+    if (!sameStringSet(targetVals, curVals)) return false;
+  }
+  return true;
+}
+
+function applyFeatureProfile(prompts, profileOrId, profileList) {
+  const safePrompts = Array.isArray(prompts) ? prompts : [];
+  let prof = null;
+  if (profileOrId && typeof profileOrId === "object") {
+    prof = profileOrId;
+  } else if (typeof profileOrId === "string" && Array.isArray(profileList)) {
+    prof = profileList.find(function (p) { return p && p.id === profileOrId; }) || null;
+  }
+  if (!prof || !prof.snapshot || typeof prof.snapshot !== "object") return null;
+
+  const snapshot = normalizeFeatureSnapshot(prof.snapshot);
+  const sections = buildPresetSections(safePrompts);
+  const secByKey = {};
+  sections.forEach(function (sec) {
+    secByKey[sec.key] = sec;
+  });
+  const activeModeLabel = resolveActiveCoreRuleMode(safePrompts);
+
+  Object.keys(snapshot).forEach(function (groupKey) {
+    if (!isFeatureManagedGroup(groupKey)) return;
+    const sec = secByKey[groupKey];
+    if (!sec || !sec.items.length) return;
+    const want = snapshot[groupKey];
+
+    if (groupKey === FEATURE_TIER_GROUP) {
+      if (!activeModeLabel) return;
+      const modeCandidates = sec.items.filter(function (it) {
+        return !it.bindNames.length || it.bindNames.indexOf(activeModeLabel) !== -1;
+      });
+      if (!modeCandidates.length) return;
+      if (want.length === 0) {
+        sec.items.forEach(function (it) { it.prompt.enabled = false; });
+        return;
+      }
+      const matched = [];
+      want.forEach(function (tierKey) {
+        const hit = modeCandidates.find(function (it) {
+          return extractThinkTierKey(it.id) === tierKey || it.id === tierKey;
+        });
+        if (hit && matched.indexOf(hit.id) === -1) matched.push(hit.id);
+      });
+      if (!matched.length) return;
+      const enableId = matched[0];
+      sec.items.forEach(function (it) {
+        it.prompt.enabled = it.id === enableId;
+      });
+      return;
+    }
+
+    if (want.length === 0) {
+      if (!REQUIRED_SINGLE_GROUPS[groupKey]) {
+        sec.items.forEach(function (it) { it.prompt.enabled = false; });
+      }
+      return;
+    }
+
+    const isSingle = sec.items.some(function (it) { return it.selectType === "single"; });
+    const wantMap = {};
+    want.forEach(function (id) { wantMap[id] = true; });
+    const matchedIds = sec.items.filter(function (it) { return Boolean(wantMap[it.id]); }).map(function (it) { return it.id; });
+    if (!matchedIds.length) return;
+
+    const enableSet = {};
+    if (isSingle) {
+      enableSet[matchedIds[0]] = true;
+    } else {
+      matchedIds.forEach(function (id) { enableSet[id] = true; });
+    }
+    sec.items.forEach(function (it) {
+      it.prompt.enabled = Boolean(enableSet[it.id]);
+    });
+  });
+
+  syncBoundVisibility(safePrompts);
+  return prof;
+}
+
+function formatFeatureProfileSummary(prof, prompts) {
+  const snap = (prof && prof.snapshot && typeof prof.snapshot === "object") ? prof.snapshot : {};
+  const labelById = {};
+  const labelByTier = {};
+  buildPresetSections(Array.isArray(prompts) ? prompts : []).forEach(function (sec) {
+    sec.items.forEach(function (it) {
+      labelById[it.id] = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      if (sec.key === FEATURE_TIER_GROUP) {
+        const tier = extractThinkTierKey(it.id);
+        if (tier && !labelByTier[tier]) labelByTier[tier] = labelById[it.id];
+      }
+    });
+  });
+
+  const parts = [];
+  const personaId = (snap["AI人设"] || [])[0];
+  if (personaId) {
+    const rawPersona = labelById[personaId] || personaId;
+    parts.push(rawPersona.split(/[：:]/)[0].trim() || rawPersona);
+  }
+  ["文风", "篇幅", "节奏"].forEach(function (gKey) {
+    const firstId = (snap[gKey] || [])[0];
+    if (firstId && labelById[firstId]) parts.push(labelById[firstId]);
+  });
+  const tierKey = (snap[FEATURE_TIER_GROUP] || [])[0];
+  if (tierKey && parts.length < 3) {
+    parts.push(labelByTier[tierKey] || tierKey);
+  }
+  const extraCount = Object.keys(snap).reduce(function (sum, gKey) {
+    if (gKey === "AI人设" || gKey === "文风" || gKey === "篇幅" || gKey === "节奏" || gKey === FEATURE_TIER_GROUP) return sum;
+    return sum + (Array.isArray(snap[gKey]) ? snap[gKey].length : 0);
+  }, 0);
+  if (parts.length) {
+    return extraCount > 0 ? (parts.slice(0, 3).join(" · ") + " +" + extraCount) : parts.slice(0, 3).join(" · ");
+  }
+  const totalEnabled = Object.keys(snap).reduce(function (sum, k) {
+    return sum + (Array.isArray(snap[k]) ? snap[k].length : 0);
+  }, 0);
+  return totalEnabled > 0 ? ("已启 " + totalEnabled + " 项") : "空白风味方案";
+}
+
+function resolveFeatureProfileTooltip(prof, prompts) {
+  if (!prof) return "";
+  return "自定义功能方案「" + prof.label + "」：" + formatFeatureProfileSummary(prof, prompts) + "。";
 }

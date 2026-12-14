@@ -290,7 +290,7 @@ function createMemoryTab(ctx) {
         const divEl = hd.createElement("div");
         divEl.className = "yd-mem-divider";
         divEl.setAttribute("data-yd-mem-divider", "true");
-        divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域（开启分层后仅发摘要/总结）";
+        divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域（开启分层后，有摘要/总结的楼层优先发送摘要、总结与未归档笔记）";
         view.feed.appendChild(divEl);
       }
 

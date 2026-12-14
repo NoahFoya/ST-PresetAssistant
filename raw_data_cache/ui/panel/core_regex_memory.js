@@ -591,13 +591,6 @@ function deleteRegexFromPreset(preset, target) {
   return true;
 }
 
-function toggleCollapsedSection(collapsedMap, sectionKey) {
-  const next = Object.assign({}, collapsedMap && typeof collapsedMap === "object" ? collapsedMap : {});
-  if (!sectionKey) return next;
-  next[sectionKey] = !Boolean(next[sectionKey]);
-  return next;
-}
-
 function escapeRegexLiteral(text) {
   return String(text || "").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 }
@@ -693,6 +686,118 @@ function restoreBannedRegexInPreset(preset, words) {
     presetId: BANNED_REGEX_ID,
     name: BANNED_REGEX_NAME,
   });
+}
+
+function buildFactoryMetaSpecs(baseline) {
+  const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
+  const rawList = (b && Array.isArray(b.regexScripts)) ? b.regexScripts : [];
+  const specs = [];
+  const seen = {};
+  rawList.forEach(function (raw) {
+    if (!raw || typeof raw !== "object") return;
+    const norm = normalizeRegexEntry(raw);
+    if (!norm) return;
+    const key = norm.id || norm.name;
+    if (!key || seen[key]) return;
+    seen[key] = true;
+    specs.push({
+      id: norm.id,
+      name: norm.name,
+      enabled: norm.enabled,
+      placement: norm.placement.slice(),
+      markdownOnly: norm.markdownOnly,
+      promptOnly: norm.promptOnly,
+      runOnEdit: norm.runOnEdit,
+      substituteRegex: norm.substituteRegex,
+      minDepth: norm.minDepth,
+      maxDepth: norm.maxDepth,
+    });
+  });
+  return specs;
+}
+
+function restoreFactoryRegexRecords(curList, baseline, bannedWords, fallbackList, toRecordFn) {
+  const safeCur = Array.isArray(curList) ? curList : [];
+  const safeFallback = Array.isArray(fallbackList) ? fallbackList : [];
+  const bannedList = Array.isArray(bannedWords) ? bannedWords : DEFAULT_BANNED_WORDS;
+  const specs = buildFactoryMetaSpecs(baseline);
+  const consumed = {};
+  const restored = [];
+  let handledBanned = false;
+
+  specs.forEach(function (meta) {
+    const target = { id: meta.id, presetId: meta.id, name: meta.name };
+    const hitIndices = findRegexTargetIndices(safeCur, target);
+    hitIndices.forEach(function (idx) { consumed[idx] = true; });
+    const curRaw = hitIndices.length ? safeCur[hitIndices[0]] : null;
+
+    if (meta.id === BANNED_REGEX_ID || meta.name === BANNED_REGEX_NAME) {
+      handledBanned = true;
+      const bannedData = Object.assign(buildDefaultBannedRegexData(bannedList), {
+        id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
+        presetId: meta.id,
+        name: meta.name || BANNED_REGEX_NAME,
+        enabled: meta.enabled,
+        placement: meta.placement.slice(),
+        markdownOnly: meta.markdownOnly,
+        promptOnly: meta.promptOnly,
+        runOnEdit: meta.runOnEdit,
+        substituteRegex: meta.substituteRegex,
+        minDepth: meta.minDepth,
+        maxDepth: meta.maxDepth,
+      });
+      restored.push(toRecordFn(bannedData, curRaw));
+      return;
+    }
+
+    const fbIndices = (!curRaw && safeFallback.length) ? findRegexTargetIndices(safeFallback, target) : [];
+    const srcRaw = curRaw || (fbIndices.length ? safeFallback[fbIndices[0]] : null);
+    if (!srcRaw) return;
+    const srcNorm = normalizeRegexEntry(srcRaw);
+    if (!srcNorm || !srcNorm.findRegex) return;
+
+    const mergedData = Object.assign({}, srcNorm, {
+      id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
+      presetId: meta.id,
+      name: meta.name,
+      enabled: meta.enabled,
+      placement: meta.placement.slice(),
+      markdownOnly: meta.markdownOnly,
+      promptOnly: meta.promptOnly,
+      runOnEdit: meta.runOnEdit,
+      substituteRegex: meta.substituteRegex,
+      minDepth: meta.minDepth,
+      maxDepth: meta.maxDepth,
+    });
+    restored.push(toRecordFn(mergedData, curRaw));
+  });
+
+  if (!handledBanned) {
+    const bannedHits = findRegexTargetIndices(safeCur, { id: BANNED_REGEX_ID, presetId: BANNED_REGEX_ID, name: BANNED_REGEX_NAME });
+    bannedHits.forEach(function (idx) { consumed[idx] = true; });
+    const bannedCur = bannedHits.length ? safeCur[bannedHits[0]] : null;
+    restored.push(toRecordFn(buildDefaultBannedRegexData(bannedList), bannedCur));
+  }
+
+  safeCur.forEach(function (item, idx) {
+    if (!consumed[idx]) restored.push(item);
+  });
+  return restored;
+}
+
+function restoreFactoryRegexesInTavernList(list, baseline, bannedWords, fallbackList) {
+  return restoreFactoryRegexRecords(list, baseline, bannedWords, fallbackList, toTavernRegexRecord);
+}
+
+function restoreFactoryRegexesInPreset(preset, baseline, bannedWords) {
+  if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
+  if (!preset.extensions) preset.extensions = {};
+  const cur = Array.isArray(preset.extensions.regex_scripts) ? preset.extensions.regex_scripts : [];
+  preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, bannedWords, null, function (data, curRaw) {
+    const keepRaw = curRaw && curRaw.id === (data.presetId || data.id) ? curRaw : null;
+    return toPresetRegexRecord(data, keepRaw);
+  });
+  return true;
 }
 
 function applyBannedRegexToTavernList(list, nextFindRegex) {
@@ -951,24 +1056,24 @@ function parseNoteItemLine(rawLine) {
     if (archMatch) {
       return {
         archived: true,
-        category: String(archMatch[1] || "").trim() || "备忘",
+        category: String(archMatch[1] || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY,
         text: bodyText,
       };
     }
     return {
       archived: false,
-      category: tagRaw || "备忘",
+      category: tagRaw || DEFAULT_MEMORY_NOTE_CATEGORY,
       text: bodyText,
     };
   }
   const plain = line.replace(/^[-*•·]\s*/, "").trim();
   if (!plain) return null;
-  return { archived: false, category: "备忘", text: plain };
+  return { archived: false, category: DEFAULT_MEMORY_NOTE_CATEGORY, text: plain };
 }
 
 function serializeNoteItemLine(item) {
   const it = item && typeof item === "object" ? item : {};
-  const cat = String(it.category || "").trim() || "备忘";
+  const cat = String(it.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
   const text = String(it.text || "").trim();
   if (!text) return "";
   if (it.archived) {
@@ -1320,5 +1425,198 @@ function upsertMemoryBlockInText(rawText, kind, nextInnerText, blockIndex) {
   }
   const tailTrim = src.replace(/\s+$/, "");
   return tailTrim ? (tailTrim + "\n\n" + formatted) : formatted;
+}
+
+const DRAFT_TAG_NAME_SRC = "[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*";
+const DRAFT_ATTR_SRC = "(?:[ \\t]+(?:[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*=(?:\"[^\"\\r\\n<>]*\"|'[^'\\r\\n<>]*'|[^\\s\"'<>`]+)|open|hidden|disabled|checked|selected|readonly))";
+const DRAFT_INNER_TAG_RE = new RegExp(
+  "<(?:\\/" + DRAFT_TAG_NAME_SRC + "[ \\t]*|" + DRAFT_TAG_NAME_SRC + "(?:" + DRAFT_ATTR_SRC + "*[ \\t]*\\/?))>",
+  "g"
+);
+const DRAFT_KEEP_TAG_RE = /^<\/?(?:br|hr)(?:[ \t]*\/?)?>$/i;
+
+function isDraftStartAnchor(src, idx) {
+  let k = idx - 1;
+  while (k >= 0 && (src[k] === " " || src[k] === "\t")) k -= 1;
+  if (k < 0 || src[k] === "\n") return true;
+  if (src[k] === ">") {
+    const tail = src.slice(Math.max(0, k - 63), k + 1);
+    return /<\/[a-zA-Z]+>$/.test(tail);
+  }
+  return false;
+}
+
+function skipInlineBacktickSpan(src, startIdx, eolIdx) {
+  let tickLen = 0;
+  while (startIdx + tickLen < eolIdx && src[startIdx + tickLen] === "`") {
+    tickLen += 1;
+  }
+  let scan = startIdx + tickLen;
+  while (scan < eolIdx) {
+    if (src[scan] === "`") {
+      let run = 0;
+      while (scan + run < eolIdx && src[scan + run] === "`") run += 1;
+      if (run === tickLen) return { closed: true, next: scan + run };
+      scan += run;
+    } else {
+      scan += 1;
+    }
+  }
+  return { closed: false, next: eolIdx };
+}
+
+function matchClosingFenceOffset(src, afterHeaderIdx, marker) {
+  const n = src.length;
+  let pos = afterHeaderIdx;
+  while (pos < n) {
+    const nl = src.indexOf("\n", pos);
+    if (nl === -1) return -1;
+    const lineStart = nl + 1;
+    const nextNl = src.indexOf("\n", lineStart);
+    const lineEnd = nextNl === -1 ? n : (src[nextNl - 1] === "\r" ? nextNl - 1 : nextNl);
+    const line = src.slice(lineStart, lineEnd);
+    const trimmed = line.replace(/^[ \t]+|[ \t]+$/g, "");
+    if (trimmed.indexOf(marker) === 0 && trimmed.replace(new RegExp("^" + marker[0] + "+"), "") === "") {
+      return lineEnd;
+    }
+    pos = lineStart;
+  }
+  return -1;
+}
+
+function matchClosingNativeThinkOffset(src, afterOpenIdx, tagName) {
+  const closeRe = new RegExp("</" + tagName + "\\b[^<>]*>", "gi");
+  closeRe.lastIndex = afterOpenIdx;
+  let m;
+  while ((m = closeRe.exec(src))) {
+    if (m.index === 0 || src[m.index - 1] !== "`") {
+      return m.index + m[0].length;
+    }
+  }
+  return -1;
+}
+
+function locateDraftBodies(src) {
+  const n = src.length;
+  const spans = [];
+  let i = 0;
+
+  while (i < n) {
+    if (i === 0 || src[i - 1] === "\n") {
+      const fenceHeader = src.slice(i).match(/^[ \t]*(```|~~~)[^\r\n]*/);
+      if (fenceHeader) {
+        const closedEnd = matchClosingFenceOffset(src, i + fenceHeader[0].length, fenceHeader[1]);
+        if (closedEnd === -1) break;
+        i = closedEnd;
+        continue;
+      }
+    }
+    if (src.startsWith("<!--", i)) {
+      const cEnd = src.indexOf("-->", i + 4);
+      if (cEnd === -1) break;
+      i = cEnd + 3;
+      continue;
+    }
+    if (src[i] === "`") {
+      const eol = src.indexOf("\n", i);
+      i = skipInlineBacktickSpan(src, i, eol === -1 ? n : eol).next;
+      continue;
+    }
+    if (src[i] === "<") {
+      const nativeOpen = src.slice(i).match(/^<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^<>]*>/i);
+      if (nativeOpen) {
+        const nativeEnd = matchClosingNativeThinkOffset(src, i + nativeOpen[0].length, nativeOpen[1]);
+        if (nativeEnd === -1) break;
+        i = nativeEnd;
+        continue;
+      }
+      if (isDraftStartAnchor(src, i)) {
+        const openMatch = src.slice(i).match(/^<draft(?=[\s>])[^<>]*>/i);
+        if (openMatch) {
+          const bodyStart = i + openMatch[0].length;
+          let j = bodyStart;
+          let closedDraft = false;
+
+          while (j < n) {
+            if (src[j - 1] === "\n") {
+              const innerFence = src.slice(j).match(/^[ \t]*(```|~~~)[^\r\n]*/);
+              if (innerFence) {
+                const innerFenceEnd = matchClosingFenceOffset(src, j + innerFence[0].length, innerFence[1]);
+                if (innerFenceEnd === -1) break;
+                j = innerFenceEnd;
+                continue;
+              }
+            }
+            if (src[j] === "`") {
+              const eol = src.indexOf("\n", j);
+              j = skipInlineBacktickSpan(src, j, eol === -1 ? n : eol).next;
+              continue;
+            }
+            if (src[j] === "<") {
+              if (src.startsWith("<!--", j)) {
+                const cEnd = src.indexOf("-->", j + 4);
+                if (cEnd !== -1) {
+                  j = cEnd + 3;
+                  continue;
+                }
+              }
+              const innerNative = src.slice(j).match(/^<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^<>]*>/i);
+              if (innerNative) {
+                const innerNativeEnd = matchClosingNativeThinkOffset(src, j + innerNative[0].length, innerNative[1]);
+                if (innerNativeEnd !== -1) {
+                  j = innerNativeEnd;
+                  continue;
+                }
+              }
+              const nestedInlineDraft = src.slice(j).match(/^<draft(?=[\s>])[^<>]*>(?:`[^`\r\n]*?`|[^\r\n<]|<(?!draft\b|\/draft\b[^<>]*>))*<\/draft\b[^<>]*>/i);
+              if (nestedInlineDraft) {
+                j += nestedInlineDraft[0].length;
+                continue;
+              }
+              if (j === 0 || src[j - 1] !== "`") {
+                const eolClose = src.slice(j).match(/^<\/draft\b[ \t]*>[ \t]*(?=\r?\n|$|<)/i);
+                if (eolClose) {
+                  spans.push({ start: bodyStart, end: j });
+                  i = j + eolClose[0].length;
+                  closedDraft = true;
+                  break;
+                }
+              }
+            }
+            j += 1;
+          }
+          if (closedDraft) continue;
+          break;
+        }
+      }
+    }
+    i += 1;
+  }
+  return spans;
+}
+
+function sanitizeDraftInnerTags(messageText) {
+  if (typeof messageText !== "string" || !/<draft(?=[\s>])/i.test(messageText)) {
+    return messageText;
+  }
+  const spans = locateDraftBodies(messageText);
+  if (!spans.length) return messageText;
+
+  let out = "";
+  let cursor = 0;
+  let changed = false;
+  for (let sIdx = 0; sIdx < spans.length; sIdx++) {
+    const sp = spans[sIdx];
+    const body = messageText.slice(sp.start, sp.end);
+    const next = body.replace(DRAFT_INNER_TAG_RE, function (m) {
+      if (DRAFT_KEEP_TAG_RE.test(m)) return m;
+      return "‹" + m.slice(1, -1) + "›";
+    });
+    if (next !== body) changed = true;
+    out += messageText.slice(cursor, sp.start) + next;
+    cursor = sp.end;
+  }
+  if (!changed) return messageText;
+  return out + messageText.slice(cursor);
 }
 

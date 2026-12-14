@@ -1,5 +1,6 @@
 // Host window/document resolution, TavernHelper API adapters, localStorage persistence, and style injection.
 const PANEL_CSS_TEXT = /*__PANEL_CSS__*/ "";
+const CARD_CSS_TEXT = /*__CARD_CSS__*/ "";
 
 function getHostWin() {
   try {
@@ -69,48 +70,154 @@ function resolveChatMessagesApi() {
   };
 }
 
-function loadPanelState() {
+function readLatestAssistantMessage(chatApi, targetIdHint) {
+  if (!chatApi || typeof chatApi.getChatMessages !== "function") return null;
   try {
-    const raw = getHostWin().localStorage.getItem(STORAGE_KEY);
+    let targetId = (typeof targetIdHint === "number" && isFinite(targetIdHint) && targetIdHint >= 0)
+      ? Math.floor(targetIdHint)
+      : null;
+    if (targetId === null && typeof chatApi.getLastMessageId === "function") {
+      const lastId = chatApi.getLastMessageId();
+      if (typeof lastId === "number" && isFinite(lastId) && lastId >= 0) {
+        targetId = Math.floor(lastId);
+      }
+    }
+    if (targetId === null) return null;
+    const list = chatApi.getChatMessages(targetId + "-" + targetId);
+    const msg = Array.isArray(list) ? list[0] : null;
+    if (!msg || typeof msg !== "object") return null;
+    const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+    if (isUser) return null;
+    const msgId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : targetId;
+    const rawText = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
+    return {
+      messageId: msgId,
+      text: typeof rawText === "string" ? rawText : String(rawText || ""),
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function createDefaultPanelState() {
+  return {
+    open: false,
+    activeTab: "preset",
+    xRatio: 0.92,
+    yRatio: 0.24,
+    schemeSide: "right",
+    schemeYRatio: 0.2,
+    collapsedSections: createDefaultCollapsedSections(),
+  };
+}
+
+function normalizePanelStateSlice(raw) {
+  const parsed = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const tab = parsed.activeTab;
+  const collapsed = (parsed.collapsedSections && typeof parsed.collapsedSections === "object" && !Array.isArray(parsed.collapsedSections))
+    ? Object.assign({}, parsed.collapsedSections)
+    : createDefaultCollapsedSections();
+  return {
+    open: Boolean(parsed.open),
+    activeTab: (tab === "params" || tab === "regex" || tab === "memory" || tab === "assistant") ? tab : "preset",
+    xRatio: typeof parsed.xRatio === "number" ? clampNumber(parsed.xRatio, 0, 1) : 0.92,
+    yRatio: typeof parsed.yRatio === "number" ? clampNumber(parsed.yRatio, 0, 1) : 0.24,
+    schemeSide: parsed.schemeSide === "left" ? "left" : "right",
+    schemeYRatio: typeof parsed.schemeYRatio === "number" ? clampNumber(parsed.schemeYRatio, 0, 1) : 0.2,
+    collapsedSections: collapsed,
+  };
+}
+
+function normalizePrefsObject(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const panelAccent = normalizeHex(src.panelAccent) || DEFAULT_PANEL_ACCENT;
+  const cardCfg = normalizeCardThemeConfig(src.cardTheme);
+  const resolvedTokens = (src.cardTheme && src.cardTheme.resolvedTokens && typeof src.cardTheme.resolvedTokens === "object")
+    ? Object.assign({}, src.cardTheme.resolvedTokens)
+    : null;
+  const cardTheme = resolvedTokens ? Object.assign({}, cardCfg, { resolvedTokens: resolvedTokens }) : cardCfg;
+  return {
+    panel: normalizePanelStateSlice(src.panel),
+    panelAccent: panelAccent,
+    cardTheme: cardTheme,
+    autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
+  };
+}
+
+function loadAssistantPrefs() {
+  try {
+    const raw = getHostWin().localStorage.getItem(PREFS_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      const tab = parsed.activeTab;
-      const collapsed = parsed.collapsedSections && typeof parsed.collapsedSections === "object" && !Array.isArray(parsed.collapsedSections)
-        ? parsed.collapsedSections
-        : {};
-      return {
-        open: Boolean(parsed.open),
-        activeTab: (tab === "params" || tab === "regex" || tab === "memory" || tab === "assistant") ? tab : "preset",
-        xRatio: typeof parsed.xRatio === "number" ? clampNumber(parsed.xRatio, 0, 1) : 0.92,
-        yRatio: typeof parsed.yRatio === "number" ? clampNumber(parsed.yRatio, 0, 1) : 0.24,
-        collapsedSections: collapsed,
-      };
+      return normalizePrefsObject(JSON.parse(raw));
     }
   } catch (e) {}
-  return { open: false, activeTab: "preset", xRatio: 0.92, yRatio: 0.24, collapsedSections: {} };
+  return normalizePrefsObject({});
+}
+
+function saveAssistantPrefs(prefs) {
+  try {
+    getHostWin().localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(normalizePrefsObject(prefs)));
+  } catch (e) {}
+}
+
+function resetAssistantPrefs(keepOpenTab) {
+  const keep = keepOpenTab && typeof keepOpenTab === "object" ? keepOpenTab : {};
+  const basePanel = createDefaultPanelState();
+  if ("open" in keep) basePanel.open = Boolean(keep.open);
+  if (keep.activeTab) basePanel.activeTab = normalizePanelStateSlice({ activeTab: keep.activeTab }).activeTab;
+  const resolved = resolveCardThemeTokens(DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT);
+  const nextPrefs = {
+    panel: basePanel,
+    panelAccent: DEFAULT_PANEL_ACCENT,
+    cardTheme: Object.assign({}, resolved.config, { resolvedTokens: resolved.tokens }),
+    autoUpdate: true,
+  };
+  saveAssistantPrefs(nextPrefs);
+  return nextPrefs;
+}
+
+function loadPanelState() {
+  return loadAssistantPrefs().panel;
 }
 
 function savePanelState(state) {
-  try {
-    getHostWin().localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {}
+  const prefs = loadAssistantPrefs();
+  prefs.panel = normalizePanelStateSlice(state);
+  saveAssistantPrefs(prefs);
 }
 
-function loadLocalThemes() {
-  try {
-    const raw = getHostWin().localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") return parsed;
-    }
-  } catch (e) {}
-  return {};
+function loadPanelAccent() {
+  return loadAssistantPrefs().panelAccent || DEFAULT_PANEL_ACCENT;
 }
 
-function saveLocalThemes(themes) {
-  try {
-    getHostWin().localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(themes || {}));
-  } catch (e) {}
+function savePanelAccent(hex) {
+  const prefs = loadAssistantPrefs();
+  prefs.panelAccent = normalizeHex(hex) || DEFAULT_PANEL_ACCENT;
+  saveAssistantPrefs(prefs);
+  return prefs.panelAccent;
+}
+
+function loadCardTheme() {
+  return normalizeCardThemeConfig(loadAssistantPrefs().cardTheme);
+}
+
+function saveCardTheme(cfg, resolvedTokens) {
+  const prefs = loadAssistantPrefs();
+  const norm = normalizeCardThemeConfig(cfg);
+  prefs.cardTheme = resolvedTokens && typeof resolvedTokens === "object"
+    ? Object.assign({}, norm, { resolvedTokens: resolvedTokens })
+    : norm;
+  saveAssistantPrefs(prefs);
+}
+
+function loadAutoUpdatePref() {
+  return Boolean(loadAssistantPrefs().autoUpdate);
+}
+
+function saveAutoUpdatePref(enabled) {
+  const prefs = loadAssistantPrefs();
+  prefs.autoUpdate = Boolean(enabled);
+  saveAssistantPrefs(prefs);
 }
 
 function ensureStyles(hd) {
@@ -119,5 +226,14 @@ function ensureStyles(hd) {
   const style = hd.createElement("style");
   style.id = STYLE_EL_ID;
   style.textContent = PANEL_CSS_TEXT;
+  (hd.head || hd.documentElement).appendChild(style);
+}
+
+function ensureCardStyles(hd) {
+  const old = hd.getElementById(CARD_STYLE_EL_ID);
+  if (old) old.remove();
+  const style = hd.createElement("style");
+  style.id = CARD_STYLE_EL_ID;
+  style.textContent = CARD_CSS_TEXT;
   (hd.head || hd.documentElement).appendChild(style);
 }

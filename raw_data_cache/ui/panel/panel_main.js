@@ -10,6 +10,7 @@ function mountPanel() {
   const existing = hd.getElementById(ROOT_EL_ID);
   if (existing) existing.remove();
   ensureStyles(hd);
+  ensureCardStyles(hd);
 
   const state = loadPanelState();
   const rootEl = hd.createElement("div");
@@ -50,7 +51,7 @@ function mountPanel() {
   saveBtn.type = "button";
   saveBtn.className = "yd-icon-btn";
   saveBtn.textContent = "保存";
-  saveBtn.title = "将当前预设、正则与AI人设配色写入已加载预设";
+  saveBtn.title = "将当前预设开关、参数与内置正则写入已加载预设";
   const closeBtn = hd.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "yd-icon-btn is-icon-only";
@@ -75,7 +76,13 @@ function mountPanel() {
     tbtn.textContent = tab.label;
     tbtn.addEventListener("click", function () {
       if (state.activeTab === tab.key) return;
-      profileOpMode = "none";
+      if (tab.key === "preset" || tab.key === "params") {
+        if (schemeDrawer && schemeDrawer.isOpen()) {
+          schemeDrawer.switchDomain(tab.key === "params" ? "param" : "feature");
+        }
+      } else if (schemeDrawer) {
+        schemeDrawer.close({ restoreFocus: false });
+      }
       state.activeTab = tab.key;
       savePanelState(state);
       renderFromPreset({ preserveScroll: false, reposition: false });
@@ -84,8 +91,12 @@ function mountPanel() {
     tabsBar.appendChild(tbtn);
   });
 
+  const contentStage = hd.createElement("div");
+  contentStage.className = "yd-content-stage";
+
   const body = hd.createElement("div");
   body.className = "yd-body";
+  contentStage.appendChild(body);
 
   const toast = hd.createElement("div");
   toast.className = "yd-toast";
@@ -108,7 +119,7 @@ function mountPanel() {
 
   drawer.appendChild(head);
   drawer.appendChild(tabsBar);
-  drawer.appendChild(body);
+  drawer.appendChild(contentStage);
   drawer.appendChild(toast);
   drawer.appendChild(helpPopover);
 
@@ -145,26 +156,31 @@ function mountPanel() {
       const dpos = computeDrawerPosition(pos.left, pos.top, pm.w, pm.h, vw, vh, dw, dh);
       drawer.style.left = dpos.left + "px";
       drawer.style.top = dpos.top + "px";
+      if (schemeDrawer && typeof schemeDrawer.applyHandlePosition === "function") {
+        schemeDrawer.applyHandlePosition();
+      }
     }
   }
 
   let selfUpdateCount = 0;
   let isAligningTaskRenders = false;
   let globalProfileQueue = Promise.resolve();
-  let globalSeedStarted = false;
-  let profileOpMode = "none";
+  let draftSanitizeQueue = Promise.resolve();
+  let isSanitizingDraft = false;
   let updateCheckResult = null;
   let hasCheckedUpdateOnLoad = false;
   let isCheckingUpdate = false;
   let isDownloadingUpdate = false;
   let activeRenderedTab = "";
-  let lastPillPersonaDesc = "ST-PresetAssistant";
   let lastTaskSpec = DEFAULT_CORE_TASK_SPEC;
+  let lastPanelAccent = DEFAULT_PANEL_ACCENT;
+  let lastCardThemeJson = "";
   let chatEventSubs = [];
   let cleaned = false;
   let presetChangedSub = null;
   let recapAutoOffSub = null;
   let ui = null;
+  let schemeDrawer = null;
   let presetTab = null;
   let paramsTab = null;
   let regexTab = null;
@@ -180,83 +196,112 @@ function mountPanel() {
     activeRenderedTab = "";
   }
 
-  function ensureSeedGlobalProfiles() {
-    if (globalSeedStarted) return;
-    globalSeedStarted = true;
-    mutateGlobalProfileStore(function (profiles, activeId) {
-      return { profiles: profiles, activeId: activeId };
-    }).catch(function () {
-      globalSeedStarted = false;
-    });
-  }
-
-  function readGlobalProfileStore() {
-    const gApi = resolveGlobalVarsApi();
-    if (!gApi) {
-      return {
-        ok: false,
-        error: "未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）",
-        profiles: getDefaultParamProfiles(),
-        activeId: "",
-      };
+  function createUnifiedProfileStore() {
+    let seedStarted = false;
+    function ensureSeed() {
+      if (seedStarted) return;
+      seedStarted = true;
+      mutateAll(function (cur) { return cur; }).catch(function () {
+        seedStarted = false;
+      });
     }
-    try {
-      const gVars = gApi.getVariables({ type: "global" });
-      if (!gVars || typeof gVars !== "object") {
-        return {
-          ok: false,
-          error: "酒馆全局变量返回格式异常",
-          profiles: getDefaultParamProfiles(),
-          activeId: "",
-        };
-      }
-      const hasProfiles = Object.prototype.hasOwnProperty.call(gVars, GLOBAL_PARAM_PROFILES_VAR) && gVars[GLOBAL_PARAM_PROFILES_VAR] !== undefined;
-      const profiles = hasProfiles
-        ? normalizeParamProfilesList(gVars[GLOBAL_PARAM_PROFILES_VAR])
-        : getDefaultParamProfiles();
-      const rawActive = typeof gVars[GLOBAL_ACTIVE_PROFILE_VAR] === "string" ? gVars[GLOBAL_ACTIVE_PROFILE_VAR] : "";
-      const activeId = profiles.some(function (p) { return p.id === rawActive; }) ? rawActive : "";
-      if (!hasProfiles) ensureSeedGlobalProfiles();
-      return { ok: true, error: "", profiles: profiles, activeId: activeId };
-    } catch (err) {
-      return {
-        ok: false,
-        error: "读取酒馆全局变量失败：" + (err && err.message ? err.message : String(err)),
-        profiles: getDefaultParamProfiles(),
-        activeId: "",
-      };
-    }
-  }
-
-  function mutateGlobalProfileStore(transformFn) {
-    const next = globalProfileQueue.then(async function () {
+    function readAll() {
       const gApi = resolveGlobalVarsApi();
       if (!gApi) {
-        throw new Error("未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）");
+        return Object.assign({
+          ok: false,
+          error: "未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）",
+        }, getDefaultGlobalProfilesState());
       }
-      let outcome = null;
-      await gApi.updateVariablesWith(function (vars) {
-        const safeVars = vars && typeof vars === "object" ? Object.assign({}, vars) : {};
-        const hasProfiles = Object.prototype.hasOwnProperty.call(safeVars, GLOBAL_PARAM_PROFILES_VAR) && safeVars[GLOBAL_PARAM_PROFILES_VAR] !== undefined;
-        const curProfiles = hasProfiles
-          ? normalizeParamProfilesList(safeVars[GLOBAL_PARAM_PROFILES_VAR])
-          : getDefaultParamProfiles();
-        const curActive = typeof safeVars[GLOBAL_ACTIVE_PROFILE_VAR] === "string" ? safeVars[GLOBAL_ACTIVE_PROFILE_VAR] : "";
-        const res = transformFn(curProfiles, curActive, safeVars) || {};
-        const nextProfiles = Array.isArray(res.profiles) ? normalizeParamProfilesList(res.profiles) : curProfiles;
-        const nextActive = typeof res.activeId === "string"
-          ? (nextProfiles.some(function (p) { return p.id === res.activeId; }) ? res.activeId : "")
-          : (nextProfiles.some(function (p) { return p.id === curActive; }) ? curActive : "");
-        safeVars[GLOBAL_PARAM_PROFILES_VAR] = nextProfiles;
-        safeVars[GLOBAL_ACTIVE_PROFILE_VAR] = nextActive;
-        outcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
-        return safeVars;
-      }, { type: "global" });
-      return outcome;
-    });
-    globalProfileQueue = next.catch(function () {});
-    return next;
+      try {
+        const gVars = gApi.getVariables({ type: "global" });
+        if (!gVars || typeof gVars !== "object") {
+          return Object.assign({
+            ok: false,
+            error: "酒馆全局变量返回格式异常",
+          }, getDefaultGlobalProfilesState());
+        }
+        const hasVar = Object.prototype.hasOwnProperty.call(gVars, GLOBAL_PROFILES_VAR) && gVars[GLOBAL_PROFILES_VAR] !== undefined;
+        const norm = normalizeGlobalProfilesState(hasVar ? gVars[GLOBAL_PROFILES_VAR] : null);
+        if (!hasVar) ensureSeed();
+        return {
+          ok: true,
+          error: "",
+          params: norm.params,
+          features: norm.features,
+        };
+      } catch (err) {
+        return Object.assign({
+          ok: false,
+          error: "读取酒馆全局变量失败：" + (err && err.message ? err.message : String(err)),
+        }, getDefaultGlobalProfilesState());
+      }
+    }
+    function readDomain(domain) {
+      const all = readAll();
+      const slice = domain === "feature" ? all.features : all.params;
+      return {
+        ok: all.ok,
+        error: all.error,
+        profiles: slice.list,
+        activeId: slice.activeId,
+      };
+    }
+    function mutateAll(transformFn) {
+      const next = globalProfileQueue.then(async function () {
+        const gApi = resolveGlobalVarsApi();
+        if (!gApi) {
+          throw new Error("未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）");
+        }
+        let outcome = null;
+        await gApi.updateVariablesWith(function (vars) {
+          const safeVars = vars && typeof vars === "object" ? Object.assign({}, vars) : {};
+          const hasVar = Object.prototype.hasOwnProperty.call(safeVars, GLOBAL_PROFILES_VAR) && safeVars[GLOBAL_PROFILES_VAR] !== undefined;
+          const curAll = normalizeGlobalProfilesState(hasVar ? safeVars[GLOBAL_PROFILES_VAR] : null);
+          const res = transformFn(curAll, safeVars) || curAll;
+          const nextAll = normalizeGlobalProfilesState(res);
+          safeVars[GLOBAL_PROFILES_VAR] = nextAll;
+          outcome = nextAll;
+          return safeVars;
+        }, { type: "global" });
+        return outcome;
+      });
+      globalProfileQueue = next.catch(function () {});
+      return next;
+    }
+    function mutateDomain(domain, transformFn) {
+      const key = domain === "feature" ? "features" : "params";
+      const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
+      let sliceOutcome = null;
+      return mutateAll(function (curAll, safeVars) {
+        const slice = curAll[key];
+        const res = transformFn(slice.list, slice.activeId, safeVars) || {};
+        const nextProfiles = Array.isArray(res.profiles) ? ops.normalizeList(res.profiles) : slice.list;
+        const candidateActive = typeof res.activeId === "string" ? res.activeId : slice.activeId;
+        const nextActive = nextProfiles.some(function (p) { return p.id === candidateActive; }) ? candidateActive : "";
+        const nextAll = Object.assign({}, curAll);
+        nextAll[key] = { list: nextProfiles, activeId: nextActive };
+        sliceOutcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
+        return nextAll;
+      }).then(function () {
+        return sliceOutcome;
+      });
+    }
+    function resetToFactory() {
+      return mutateAll(function () {
+        return getDefaultGlobalProfilesState();
+      });
+    }
+    return {
+      readAll: readAll,
+      readDomain: readDomain,
+      mutateAll: mutateAll,
+      mutateDomain: mutateDomain,
+      resetToFactory: resetToFactory,
+    };
   }
+
+  const profileStore = createUnifiedProfileStore();
 
   function beginSelfUpdate() {
     selfUpdateCount += 1;
@@ -269,17 +314,41 @@ function mountPanel() {
   }
 
   function isAutoUpdateEnabled() {
-    try {
-      const raw = hw.localStorage && hw.localStorage.getItem(AUTO_UPDATE_STORAGE_KEY);
-      if (raw === "0" || raw === "false") return false;
-    } catch (e) {}
-    return true;
+    return loadAutoUpdatePref();
   }
 
   function setAutoUpdateEnabled(val) {
+    saveAutoUpdatePref(Boolean(val));
+  }
+
+  async function runDraftTagSanitize(targetIdHint) {
+    if (cleaned || isSanitizingDraft) return false;
+    const chatApi = resolveChatMessagesApi();
+    if (!chatApi) return false;
+    const target = readLatestAssistantMessage(chatApi, targetIdHint);
+    if (!target || !target.text) return false;
+    const nextText = sanitizeDraftInnerTags(target.text);
+    if (nextText === target.text) return false;
+    isSanitizingDraft = true;
+    beginSelfUpdate();
     try {
-      if (hw.localStorage) hw.localStorage.setItem(AUTO_UPDATE_STORAGE_KEY, val ? "1" : "0");
-    } catch (e) {}
+      await Promise.resolve(
+        chatApi.setChatMessages([{ message_id: target.messageId, message: nextText }], { refresh: "affected" })
+      );
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      isSanitizingDraft = false;
+      endSelfUpdate();
+    }
+  }
+
+  function queueDraftTagSanitize(targetIdHint) {
+    if (cleaned || isSanitizingDraft) return;
+    draftSanitizeQueue = draftSanitizeQueue.then(function () {
+      return runDraftTagSanitize(targetIdHint);
+    }).catch(function () {});
   }
 
   function getCurrentBaseVerTag() {
@@ -292,8 +361,7 @@ function mountPanel() {
     return formatVerTag(curVer);
   }
 
-  function applyPillMeta(personaDesc, taskSpec) {
-    lastPillPersonaDesc = personaDesc || "ST-PresetAssistant";
+  function applyPillMeta(taskSpec) {
     const nextSpec = (taskSpec && typeof taskSpec === "object") ? taskSpec : DEFAULT_CORE_TASK_SPEC;
     lastTaskSpec = {
       pillClass: nextSpec.pillClass || "",
@@ -302,11 +370,11 @@ function mountPanel() {
     TASK_PILL_CLASSES.forEach(function (cls) {
       pill.classList.toggle(cls, cls === lastTaskSpec.pillClass);
     });
-    pill.title = lastPillPersonaDesc
+    pill.title = "ST-PresetAssistant"
       + (lastTaskSpec.pillHint ? (" · " + lastTaskSpec.pillHint) : "")
       + (updateCheckResult && updateCheckResult.hasUpdate ? " · 发现新版本" : "")
       + "（点击展开，按住拖动）";
-    pill.setAttribute("aria-label", lastPillPersonaDesc);
+    pill.setAttribute("aria-label", "打开 ST-PresetAssistant 面板");
   }
 
   function syncUpdateIndicators(baseVerLabelOpt) {
@@ -325,7 +393,7 @@ function mountPanel() {
         ? ("当前已是最新版本 (" + baseVerLabel + ") · 点击前往 GitHub 查看更新日志")
         : "点击前往 GitHub 查看更新日志";
     }
-    applyPillMeta(lastPillPersonaDesc, lastTaskSpec);
+    applyPillMeta(lastTaskSpec);
     if (assistantTab && activeRenderedTab === "assistant") {
       assistantTab.syncUpdateControls(baseVerLabel);
     }
@@ -453,21 +521,51 @@ function mountPanel() {
   }
 
   function applyThemeColors(theme) {
+    lastPanelAccent = (theme && theme.accent) || DEFAULT_PANEL_ACCENT;
     rootEl.style.setProperty("--yd-accent", theme.accent);
     rootEl.style.setProperty("--yd-accent-fg", theme.accentFg || "#ffffff");
     rootEl.style.setProperty("--yd-accent-soft", theme.accentSoft);
     rootEl.style.setProperty("--yd-accent-border", theme.accentBorder);
     rootEl.style.setProperty("--yd-glow", theme.glow);
-    rootEl.setAttribute("data-yd-persona", theme.key);
     rootEl.setAttribute("data-yd-accent", theme.accent);
   }
 
+  function applyCardThemeTokens(accentHex) {
+    const cfg = loadCardTheme();
+    const resolved = resolveCardThemeTokens(cfg, accentHex || lastPanelAccent);
+    const serialized = JSON.stringify({ cfg: resolved.config, tokens: resolved.tokens });
+    if (serialized !== lastCardThemeJson) {
+      lastCardThemeJson = serialized;
+      const rootDocStyle = hd.documentElement && hd.documentElement.style;
+      if (rootDocStyle && typeof rootDocStyle.setProperty === "function") {
+        CARD_TOKEN_NAMES.forEach(function (name) {
+          rootDocStyle.setProperty(name, resolved.tokens[name]);
+        });
+      }
+      saveCardTheme(resolved.config, resolved.tokens);
+      const frameHost = hd.body || hd.documentElement;
+      if (frameHost && typeof frameHost.querySelectorAll === "function") {
+        try {
+          const frames = frameHost.querySelectorAll("iframe");
+          frames.forEach(function (fr) {
+            try {
+              if (fr && fr.contentWindow && typeof fr.contentWindow.postMessage === "function") {
+                fr.contentWindow.postMessage({ type: "yd-card-theme", tokens: resolved.tokens }, "*");
+              }
+            } catch (e) {}
+          });
+        } catch (e) {}
+      }
+    }
+    return resolved;
+  }
+
   async function mutatePreset(updaterFn, toastMsg) {
-    if (cleaned) return;
+    if (cleaned) return false;
     const api = resolvePresetApi();
     if (!api) {
       ui.showToast("未检测到预设接口");
-      return;
+      return false;
     }
     beginSelfUpdate();
     try {
@@ -475,13 +573,148 @@ function mountPanel() {
         updaterFn(preset);
         return preset;
       }, { render: "debounced" });
-      if (cleaned) return;
+      if (cleaned) return false;
       await renderFromPreset({ preserveScroll: true, reposition: false });
       if (toastMsg) ui.showToast(toastMsg);
+      return true;
     } catch (err) {
       ui.showToast("更新失败：" + (err && err.message ? err.message : String(err)));
+      return false;
     } finally {
       endSelfUpdate();
+    }
+  }
+
+  async function applySchemeProfile(domain, prof) {
+    if (cleaned || !prof) return false;
+    const api = resolvePresetApi();
+    if (!api) {
+      ui.showToast("未检测到预设接口");
+      return false;
+    }
+    const noun = domain === "feature" ? "功能方案" : "参数方案";
+    beginSelfUpdate();
+    let presetUpdated = false;
+    try {
+      const latestStore = profileStore.readDomain(domain);
+      const liveList = latestStore.ok && latestStore.profiles.length ? latestStore.profiles : [prof];
+      const liveTarget = liveList.find(function (p) { return p.id === prof.id; }) || prof;
+      await api.updatePresetWith("in_use", function (p) {
+        if (domain === "feature") {
+          applyFeatureProfile(p.prompts || [], liveTarget);
+        } else {
+          applyParamProfile(p, liveTarget.id, liveList);
+        }
+        return p;
+      }, { render: "debounced" });
+      presetUpdated = true;
+      if (cleaned) return false;
+      try {
+        await profileStore.mutateDomain(domain, function (profiles) {
+          return { profiles: profiles, activeId: liveTarget.id };
+        });
+      } catch (storeErr) {
+        ui.showToast("方案激活状态写入失败：" + (storeErr && storeErr.message ? storeErr.message : String(storeErr)), true);
+      }
+      if (cleaned) return false;
+      await renderFromPreset({ preserveScroll: true, reposition: false });
+      ui.showToast("已应用「" + liveTarget.label + "」" + noun);
+      return true;
+    } catch (err) {
+      if (!presetUpdated) {
+        ui.showToast("更新失败：" + (err && err.message ? err.message : String(err)));
+      }
+      return false;
+    } finally {
+      endSelfUpdate();
+    }
+  }
+
+  async function updateSchemeProfile(domain, prof) {
+    if (cleaned || !prof) return false;
+    const api = resolvePresetApi();
+    if (!api) {
+      ui.showToast("未检测到预设接口");
+      return false;
+    }
+    const noun = domain === "feature" ? "功能方案" : "参数方案";
+    let preset;
+    try {
+      preset = api.getPreset("in_use");
+    } catch (err) {
+      ui.showToast("读取当前预设失败：" + (err && err.message ? err.message : String(err)), true);
+      return false;
+    }
+    const nextData = domain === "feature"
+      ? captureFeatureSnapshot((preset && preset.prompts) || [])
+      : readPresetSettings(preset);
+    try {
+      const out = await profileStore.mutateDomain(domain, function (profiles) {
+        const res = domain === "feature"
+          ? FEATURE_PROFILE_OPS.update(profiles, prof.id, { snapshot: nextData })
+          : PARAM_PROFILE_OPS.update(profiles, prof.id, { settings: nextData });
+        return {
+          ok: res.ok,
+          error: res.error,
+          profiles: res.ok ? res.profiles : profiles,
+          activeId: res.ok ? prof.id : "",
+        };
+      });
+      if (!out || !out.ok) {
+        ui.showToast((out && out.error) || ("更新" + noun + "失败"), true);
+        return false;
+      }
+      if (cleaned) return false;
+      await renderFromPreset({ preserveScroll: true, reposition: false });
+      ui.showToast("已更新「" + prof.label + "」" + noun);
+      return true;
+    } catch (err) {
+      ui.showToast("更新" + noun + "失败：" + (err && err.message ? err.message : String(err)), true);
+      return false;
+    }
+  }
+
+  async function applyFactoryReset() {
+    if (cleaned) return false;
+    const api = resolvePresetApi();
+    if (!api) {
+      ui.showToast("未检测到预设接口", true);
+      return false;
+    }
+    try {
+      const presetBefore = api.getPreset("in_use");
+      const fallbackPresetScripts = (presetBefore && presetBefore.extensions && Array.isArray(presetBefore.extensions.regex_scripts))
+        ? presetBefore.extensions.regex_scripts.slice()
+        : null;
+      await syncRegexChange({
+        tavernUpdater: function (list) {
+          return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, DEFAULT_BANNED_WORDS, fallbackPresetScripts);
+        },
+        presetUpdater: function (preset) {
+          applyFactoryResetToPreset(preset, FACTORY_BASELINE);
+        },
+      });
+      if (cleaned) return false;
+      if (resolveGlobalVarsApi()) {
+        await profileStore.resetToFactory();
+        if (cleaned) return false;
+      }
+      const nextPrefs = resetAssistantPrefs({ open: state.open, activeTab: state.activeTab });
+      state.xRatio = nextPrefs.panel.xRatio;
+      state.yRatio = nextPrefs.panel.yRatio;
+      state.schemeSide = nextPrefs.panel.schemeSide;
+      state.schemeYRatio = nextPrefs.panel.schemeYRatio;
+      state.collapsedSections = Object.assign({}, nextPrefs.panel.collapsedSections);
+      lastCardThemeJson = "";
+      if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
+      applyRelativePosition();
+      await renderFromPreset({ preserveScroll: false, reposition: true });
+      syncUpdateIndicators(getCurrentBaseVerTag());
+      ui.showToast("已恢复全部出厂默认设置");
+      return true;
+    } catch (err) {
+      ui.showToast("恢复出厂默认失败：" + (err && err.message ? err.message : String(err)), true);
+      return false;
     }
   }
 
@@ -528,12 +761,18 @@ function mountPanel() {
     const preserveScroll = options.preserveScroll !== false;
     const shouldReposition = Boolean(options.reposition);
     syncHostColors();
+    const theme = resolvePanelTheme(loadPanelAccent());
+    applyThemeColors(theme);
     const api = resolvePresetApi();
-    if (!api) return;
+    if (!api) {
+      if (!lastCardThemeJson) applyCardThemeTokens(theme.accent);
+      return;
+    }
     let preset;
     try {
       preset = api.getPreset("in_use");
     } catch (e) {
+      if (!lastCardThemeJson) applyCardThemeTokens(theme.accent);
       return;
     }
     const prompts = (preset && preset.prompts) || [];
@@ -542,14 +781,9 @@ function mountPanel() {
     syncUpdateIndicators(baseVerLabel);
     headTitle.title = loadedName ? ("当前酒馆预设：" + loadedName) : "ST-PresetAssistant";
 
-    const personas = discoverPersonas(prompts);
-    const activePersona = resolveActivePersona(prompts, personas);
-    const mergedThemes = Object.assign({}, loadLocalThemes(), readPresetThemes(preset));
-    const theme = getPersonaTheme(activePersona, mergedThemes);
-    applyThemeColors(theme);
+    const cardResolved = applyCardThemeTokens(theme.accent);
     const activeTask = resolveActiveCoreTask(prompts);
-    const pillPersonaDesc = activePersona.label ? ("ST-PresetAssistant · " + activePersona.label) : "ST-PresetAssistant";
-    applyPillMeta(pillPersonaDesc, activeTask.spec);
+    applyPillMeta(activeTask.spec);
 
     syncTabButtons();
     ui.closeHelpPopover();
@@ -588,9 +822,39 @@ function mountPanel() {
     } else if (tabKey === "memory") {
       memoryTab.renderMemoryTab(preset);
     } else if (tabKey === "assistant") {
-      assistantTab.renderAssistantTab(activePersona, theme, mergedThemes, baseVerLabel);
+      assistantTab.renderAssistantTab(theme, baseVerLabel, cardResolved);
     } else {
       presetTab.renderPresetTab(prompts);
+    }
+
+    if (schemeDrawer) {
+      const curSettings = readPresetSettings(preset);
+      const pStore = profileStore.readDomain("param");
+      const fStore = profileStore.readDomain("feature");
+      const pSel = pStore.ok
+        ? resolveDomainSelectionState(pStore.profiles, pStore.activeId, function (prof) {
+            return profileMatchesSettings(prof, curSettings);
+          })
+        : { activeProfile: null, isDirty: false };
+      const fSel = fStore.ok
+        ? resolveDomainSelectionState(fStore.profiles, fStore.activeId, function (prof) {
+            return featureSnapshotMatches(prof.snapshot, prompts);
+          })
+        : { activeProfile: null, isDirty: false };
+      schemeDrawer.sync({
+        prompts: prompts,
+        settings: curSettings,
+        param: {
+          store: pStore,
+          activeProfile: pSel.activeProfile,
+          isDirty: pSel.isDirty,
+        },
+        feature: {
+          store: fStore,
+          activeProfile: fSel.activeProfile,
+          isDirty: fSel.isDirty,
+        },
+      });
     }
 
     if (!preserveScroll) {
@@ -608,6 +872,7 @@ function mountPanel() {
     rootEl: rootEl,
     pill: pill,
     drawer: drawer,
+    contentStage: contentStage,
     head: head,
     headTitle: headTitle,
     verBadge: verBadge,
@@ -619,16 +884,29 @@ function mountPanel() {
     isCleaned: function () { return cleaned; },
     beginSelfUpdate: beginSelfUpdate,
     endSelfUpdate: endSelfUpdate,
-    getProfileOpMode: function () { return profileOpMode; },
-    setProfileOpMode: function (mode) { profileOpMode = mode; },
-    readGlobalProfileStore: readGlobalProfileStore,
-    mutateGlobalProfileStore: mutateGlobalProfileStore,
+    profileStore: profileStore,
     mutatePreset: mutatePreset,
+    applySchemeProfile: applySchemeProfile,
+    updateSchemeProfile: updateSchemeProfile,
+    applyFactoryReset: applyFactoryReset,
+    closeSchemeDrawer: function () {
+      if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
+    },
+    closeSchemeDrawerOnEsc: function () {
+      return Boolean(schemeDrawer && schemeDrawer.close({ restoreFocus: true }));
+    },
     syncRegexChange: syncRegexChange,
     switchBackToContinue: switchBackToContinue,
     applyRelativePosition: applyRelativePosition,
     isAutoUpdateEnabled: isAutoUpdateEnabled,
     setAutoUpdateEnabled: setAutoUpdateEnabled,
+    refreshCardTheme: function () {
+      const resolved = applyCardThemeTokens(lastPanelAccent);
+      if (assistantTab && typeof assistantTab.syncCardAppearance === "function") {
+        assistantTab.syncCardAppearance(resolved);
+      }
+      return resolved;
+    },
     getCurrentBaseVerTag: getCurrentBaseVerTag,
     getUpdateState: function () {
       return {
@@ -646,6 +924,11 @@ function mountPanel() {
 
   ui = createUiShared(ctx);
   ctx.ui = ui;
+
+  schemeDrawer = createSchemeDrawer(ctx);
+  contentStage.appendChild(schemeDrawer.layerEl);
+  contentStage.appendChild(schemeDrawer.handleBtn);
+  schemeDrawer.applyHandlePosition();
 
   const orbitSvg = ui.createSvgIcon("0 0 56 56", [
     { tag: "circle", cx: 28, cy: 28, r: 24, fill: "none", stroke: "currentColor", "stroke-width": 0.9, "stroke-dasharray": "16 14 7 18", "stroke-linecap": "round", opacity: 0.45 },
@@ -808,13 +1091,57 @@ function mountPanel() {
     }
   }
 
+  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-list", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-banned-tags"];
+  const scrollResetTargets = new Set();
+
+  function markElementScrolling(el) {
+    if (!el || !el.classList || cleaned) return;
+    if (el.__ydScrollTimer) clearTimeout(el.__ydScrollTimer);
+    el.classList.add("is-scrolling");
+    scrollResetTargets.add(el);
+    el.__ydScrollTimer = setTimeout(function () {
+      el.__ydScrollTimer = null;
+      scrollResetTargets.delete(el);
+      if (el.classList) el.classList.remove("is-scrolling");
+    }, 900);
+  }
+
+  function clearAllScrollTimers() {
+    scrollResetTargets.forEach(function (el) {
+      if (el && el.__ydScrollTimer) {
+        clearTimeout(el.__ydScrollTimer);
+        el.__ydScrollTimer = null;
+      }
+      if (el && el.classList) el.classList.remove("is-scrolling");
+    });
+    scrollResetTargets.clear();
+  }
+
   function handleBodyScroll() {
     if (ui.hasActiveHelpTopic()) ui.closeHelpPopover();
   }
 
+  function handlePanelScrollCapture(ev) {
+    const target = ev && ev.target;
+    if (!target || !target.classList) return;
+    if (target === body) handleBodyScroll();
+    if (PANEL_SCROLL_CLASSES.some(function (cls) { return target.classList.contains(cls); })) {
+      markElementScrolling(target);
+    }
+  }
+
+  function handleCardScrollCapture(ev) {
+    const target = ev && ev.target;
+    if (!target || !target.classList) return;
+    if (target.classList.contains("yd-think-body") || target.classList.contains("yd-recap-body")) {
+      markElementScrolling(target);
+    }
+  }
+
   hd.addEventListener("click", handleOutsideHelpClick);
+  hd.addEventListener("scroll", handleCardScrollCapture, { passive: true, capture: true });
   hw.addEventListener("keydown", handlePanelEsc);
-  body.addEventListener("scroll", handleBodyScroll, { passive: true });
+  rootEl.addEventListener("scroll", handlePanelScrollCapture, { passive: true, capture: true });
 
   let isSaving = false;
   saveBtn.addEventListener("click", async function () {
@@ -867,6 +1194,7 @@ function mountPanel() {
     ui.closeAllModals();
     ui.closeHelpPopover();
     ui.resetToastOnCleanup();
+    if (schemeDrawer) schemeDrawer.resetView();
     resetTabViews();
     if (presetChangedSub && typeof presetChangedSub.stop === "function") {
       try { presetChangedSub.stop(); } catch (e) {}
@@ -885,8 +1213,10 @@ function mountPanel() {
       hw.visualViewport.removeEventListener("resize", handleResize);
     }
     hd.removeEventListener("click", handleOutsideHelpClick);
+    hd.removeEventListener("scroll", handleCardScrollCapture, true);
     hw.removeEventListener("keydown", handlePanelEsc);
-    body.removeEventListener("scroll", handleBodyScroll);
+    rootEl.removeEventListener("scroll", handlePanelScrollCapture, true);
+    clearAllScrollTimers();
     window.removeEventListener("pagehide", cleanupPanel);
     if (typeof window.$ === "function") {
       try { window.$(window).off("pagehide", cleanupPanel); } catch (e) {}
@@ -896,6 +1226,18 @@ function mountPanel() {
     if (el) el.remove();
     const st = hd.getElementById(STYLE_EL_ID);
     if (st) st.remove();
+    const cst = hd.getElementById(CARD_STYLE_EL_ID);
+    if (cst) cst.remove();
+    const rootDocStyle = hd.documentElement && hd.documentElement.style;
+    if (rootDocStyle) {
+      CARD_TOKEN_NAMES.forEach(function (name) {
+        if (typeof rootDocStyle.removeProperty === "function") {
+          rootDocStyle.removeProperty(name);
+        } else if (typeof rootDocStyle.setProperty === "function") {
+          rootDocStyle.setProperty(name, "");
+        }
+      });
+    }
     if (hw && hw.__ydPanelCleanup === cleanupPanel) {
       try { delete hw.__ydPanelCleanup; } catch (e) { hw.__ydPanelCleanup = undefined; }
     }
@@ -920,7 +1262,11 @@ function mountPanel() {
       "MESSAGE_SWIPED",
     ].forEach(function (evName) {
       if (!tev[evName]) return;
-      const sub = hwEvents(tev[evName], function () {
+      const sub = hwEvents(tev[evName], function (evArg) {
+        if (!cleaned && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+          const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
+          queueDraftTagSanitize(hintId);
+        }
         if (!cleaned && selfUpdateCount === 0 && state.open && state.activeTab === "memory") {
           renderFromPreset({ preserveScroll: true, reposition: false });
         }

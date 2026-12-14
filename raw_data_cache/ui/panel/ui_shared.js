@@ -2,7 +2,7 @@
 function createUiShared(ctx) {
   const { hw, hd, rootEl, drawer, head, body, toast, toastMsgEl, toastActionBtn, helpPopover } = ctx;
 
-  const { isCleaned, setProfileOpMode, mutateGlobalProfileStore, syncRegexChange, renderFromPreset } = ctx;
+  const { isCleaned, syncRegexChange, renderFromPreset } = ctx;
 
   let toastTimer = null;
   let activeToastAction = null;
@@ -72,6 +72,23 @@ function createUiShared(ctx) {
     ],
     chevronDown: [
       { d: "m6 9 6 6 6-6" },
+    ],
+    layers: [
+      { d: "m12 2 9 4.5-9 4.5-9-4.5L12 2Z" },
+      { d: "m3 12 9 4.5 9-4.5" },
+      { d: "m3 17.5 9 4.5 9-4.5" },
+    ],
+    externalLink: [
+      { d: "M15 3h6v6" },
+      { d: "M10 14 21 3" },
+      { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" },
+    ],
+    copy: [
+      { tag: "rect", width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 },
+      { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" },
+    ],
+    check: [
+      { d: "M20 6 9 17l-5-5" },
     ],
   };
 
@@ -471,16 +488,20 @@ function createUiShared(ctx) {
     if (activeParamProfileModal) activeParamProfileModal.close();
   }
 
-  function openParamProfileModal(opts) {
+  function openProfileNameModal(opts) {
     closeHelpPopover();
     closeParamProfileModal();
     const options = opts || {};
+    const domain = options.domain === "feature" ? "feature" : "param";
+    const noun = domain === "feature" ? "功能方案" : "参数方案";
     const isRename = options.mode === "rename" && options.profile;
     const targetProf = options.profile || null;
     const curSettings = options.settings || DEFAULT_PARAM_SETTINGS;
+    const curSnapshot = options.snapshot || {};
+    const curPrompts = options.prompts || [];
 
     const shell = createModalShell({
-      title: isRename ? ("重命名方案：" + targetProf.label) : "新增自定义模型方案",
+      title: isRename ? ("重命名" + noun + "：" + targetProf.label) : ("新增自定义" + noun),
       role: "dialog",
       modalKey: "param-profile",
       isConfirm: true,
@@ -503,14 +524,17 @@ function createUiShared(ctx) {
     nameInput.className = "yd-input";
     nameInput.maxLength = MAX_PARAM_PROFILE_NAME_LEN;
     nameInput.value = isRename ? targetProf.label : "";
-    nameInput.placeholder = "例如：我的长文慢节奏";
+    nameInput.placeholder = domain === "feature" ? "例如：古风长文重度思考" : "例如：我的长文慢节奏";
     nameInput.setAttribute("data-yd-profile-name-input", "true");
+    const createHint = domain === "feature"
+      ? ("当前快照：" + formatFeatureProfileSummary({ snapshot: curSnapshot }, curPrompts) + "（仅包含人设、文风、描写与思考配置，跨预设版本共享）")
+      : ("当前快照：" + formatParamProfileSummary({ settings: curSettings }) + "（保存至酒馆助手全局存储，跨预设版本共享）");
     card.appendChild(createEditorField(
       "方案名称",
       nameInput,
       isRename
-        ? "仅修改方案显示名称，已绑定参数与生效状态保持不变。"
-        : ("当前快照：" + formatParamProfileSummary({ settings: curSettings }) + "（保存至酒馆助手全局存储，跨预设版本共享）")
+        ? "仅修改方案显示名称，已绑定配置与生效状态保持不变。"
+        : createHint
     ));
     shell.body.appendChild(card);
 
@@ -537,10 +561,16 @@ function createUiShared(ctx) {
       errBanner.style.display = "none";
       errBanner.textContent = "";
       try {
-        const out = await mutateGlobalProfileStore(function (profiles, curActive) {
+        const profileStore = ctx.profileStore;
+        if (!profileStore || typeof profileStore.mutateDomain !== "function") {
+          throw new Error("方案存储接口未就绪");
+        }
+        const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
+        const rawData = domain === "feature" ? curSnapshot : curSettings;
+        const out = await profileStore.mutateDomain(domain, function (profiles, curActive) {
           const res = isRename
-            ? updateParamProfile(profiles, targetProf.id, { label: nameInput.value })
-            : createParamProfile(profiles, nameInput.value, curSettings);
+            ? ops.update(profiles, targetProf.id, { label: nameInput.value })
+            : ops.create(profiles, nameInput.value, rawData);
           if (!res.ok) {
             throw new Error(res.error || "保存失败");
           }
@@ -550,12 +580,11 @@ function createUiShared(ctx) {
             activeId: isRename ? curActive : res.profile.id,
           };
         });
-        if (isRename) setProfileOpMode("none");
         shell.close();
         if (isCleaned()) return;
         await renderFromPreset({ preserveScroll: true, reposition: false });
         const savedLabel = out && out.profile ? out.profile.label : nameInput.value.trim();
-        showToast(isRename ? ("已重命名为「" + savedLabel + "」") : ("已保存模型方案「" + savedLabel + "」"));
+        showToast(isRename ? ("已重命名为「" + savedLabel + "」") : ("已保存" + noun + "「" + savedLabel + "」"));
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
         errBanner.textContent = msg;
@@ -1307,8 +1336,12 @@ function createUiShared(ctx) {
       }
     }
 
-    const initItem = (opts && opts.item) || { category: MEMORY_NOTE_CATEGORIES[0], archived: false, text: "" };
-    let currentCat = String(initItem.category || MEMORY_NOTE_CATEGORIES[0]);
+    const initItem = (opts && opts.item) || {
+      category: MEMORY_NOTE_CATEGORIES[0] || DEFAULT_MEMORY_NOTE_CATEGORY,
+      archived: false,
+      text: "",
+    };
+    let currentCat = String(initItem.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
     let currentArchived = Boolean(initItem.archived);
 
     const titleMap = {
@@ -1400,7 +1433,7 @@ function createUiShared(ctx) {
     catInput.type = "text";
     catInput.className = "yd-input";
     catInput.value = currentCat;
-    catInput.placeholder = "自定义类别（默认 备忘）";
+    catInput.placeholder = "自定义类别（可自由填写，留空记为 " + DEFAULT_MEMORY_NOTE_CATEGORY + "）";
     catInput.setAttribute("data-yd-mem-field", "category");
 
     const catBtns = {};
@@ -1425,7 +1458,7 @@ function createUiShared(ctx) {
       catChipsWrap.appendChild(cBtn);
     });
     catInput.addEventListener("input", function () {
-      currentCat = catInput.value.trim() || "备忘";
+      currentCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
       refreshCatButtons();
     });
 
@@ -1496,15 +1529,17 @@ function createUiShared(ctx) {
       saving = true;
       saveMemBtn.disabled = true;
       try {
+        const resolvedCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
+        currentCat = resolvedCat;
         if (isCreate) {
           const payloadText = currentKind === "notes"
-            ? serializeNoteItemLine({ archived: currentArchived, category: currentCat, text: bodyVal })
+            ? serializeNoteItemLine({ archived: currentArchived, category: resolvedCat, text: bodyVal })
             : bodyVal;
           await ctx.applyChatMemoryUpdate(selectedFloorId, function (raw) {
             return upsertMemoryBlockInText(raw, currentKind, payloadText, -1);
           }, "已将新记忆写入第 #" + selectedFloorId + " 楼");
         } else if (isItemEdit) {
-          const nextNote = { archived: currentArchived, category: currentCat, text: bodyVal };
+          const nextNote = { archived: currentArchived, category: resolvedCat, text: bodyVal };
           await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
             return updateNoteItemInText(raw, opts.blockIndex, opts.itemIndex, nextNote);
           }, "已保存剧情笔记修改");
@@ -1542,6 +1577,9 @@ function createUiShared(ctx) {
     closeMemoryModal();
     closeParamProfileModal();
     closeRegexModal();
+    if (typeof ctx.closeSchemeDrawer === "function") {
+      ctx.closeSchemeDrawer();
+    }
   }
 
   function closeTopModalOnEsc() {
@@ -1556,6 +1594,35 @@ function createUiShared(ctx) {
     if (activeParamProfileModal) { closeParamProfileModal(); return true; }
     if (activeRegexModal) { closeRegexModal(); return true; }
     if (activeHelpTopic) { closeHelpPopover(); return true; }
+    if (typeof ctx.closeSchemeDrawerOnEsc === "function" && ctx.closeSchemeDrawerOnEsc()) {
+      return true;
+    }
+    return false;
+  }
+
+  async function copyTextToClipboard(text) {
+    const value = String(text || "");
+    if (!value) return false;
+    const nav = (hw && hw.navigator) || (typeof navigator !== "undefined" ? navigator : null);
+    if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+      try {
+        await nav.clipboard.writeText(value);
+        return true;
+      } catch (e) {}
+    }
+    try {
+      const ta = hd.createElement("textarea");
+      ta.value = value;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.opacity = "0";
+      (hd.body || hd.documentElement).appendChild(ta);
+      if (typeof ta.select === "function") ta.select();
+      const ok = typeof hd.execCommand === "function" && hd.execCommand("copy");
+      ta.remove();
+      if (ok) return true;
+    } catch (e) {}
     return false;
   }
 
@@ -1565,6 +1632,7 @@ function createUiShared(ctx) {
     createStrokeIcon: createStrokeIcon,
     createCheckOption: createCheckOption,
     syncChildSequence: syncChildSequence,
+    copyTextToClipboard: copyTextToClipboard,
     hideToast: hideToast,
     showToast: showToast,
     isTaskToastActive: function () { return isTaskToastActive; },
@@ -1583,7 +1651,7 @@ function createUiShared(ctx) {
     closeParamProfileModal: closeParamProfileModal,
     closeAllModals: closeAllModals,
     closeTopModalOnEsc: closeTopModalOnEsc,
-    openParamProfileModal: openParamProfileModal,
+    openProfileNameModal: openProfileNameModal,
     openConfirmModal: openConfirmModal,
     openRegexDeleteConfirm: openRegexDeleteConfirm,
     openRegexModal: openRegexModal,

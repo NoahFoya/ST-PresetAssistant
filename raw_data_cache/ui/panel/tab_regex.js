@@ -108,12 +108,12 @@ function createRegexTab(ctx) {
     const beautifyField = createDepthParamField(
       "美化渲染楼层",
       "beautify-depth",
-      "设 X 层：仅对最近 X 层（0~(X-1) 层）启用思考草稿/状态栏/笔记/摘要/总结美化卡片；设 0 表示全部楼层美化（剧情选项卡与历史选项隐藏窗口保持独立）"
+      "设 X 层：仅对最近 X 层（0~(X-1) 层）启用思考草稿/状态栏/笔记/摘要/总结美化卡片；设 0 表示全部楼层美化（剧情选项卡的近层显示与早期隐藏规则保持独立）"
     );
     const memoryField = createDepthParamField(
       "记忆分层楼层",
       "memory-depth",
-      "设 X 层：0~(X-1) 层只发正文不发 summary，X 层以上只发 summary、recap 与未归档 notes（设 0 则关闭近层剥离）"
+      "设 X 层：0~(X-1) 层保留正文与未归档 notes、不发 summary；X 层以上对含有效 summary/recap 的楼层剥离正文，只发 summary、recap 与未归档 notes（无摘要楼层及用户消息保留正文；设 0 则关闭近层剥离）"
     );
     paramsBar.appendChild(beautifyField.item);
     paramsBar.appendChild(memoryField.item);
@@ -303,7 +303,7 @@ function createRegexTab(ctx) {
         } else {
           showToast(nextDepth === 0
             ? "已设为 0 层：关闭近层摘要清理，远层从 0 层起生效"
-            : ("已设置记忆分层为 " + nextDepth + " 层（近层 0~" + (nextDepth - 1) + " 发正文，远层 " + nextDepth + "+ 发摘要与总结）"));
+            : ("已设置记忆分层为 " + nextDepth + " 层（近层 0~" + (nextDepth - 1) + " 保留正文与未归档笔记，远层 " + nextDepth + "+ 优先发摘要与总结）"));
         }
       } catch (err) {
         const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
