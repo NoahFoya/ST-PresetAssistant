@@ -1,8 +1,8 @@
 {
   "identifier": "yd_add_self_romance",
-  "name": "[剧情倾向] 角色自我攻略 [多选]",
+  "name": "[剧情倾向] 自我攻略 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_self_romance::\n### 角色自我攻略\n- 只要并非不可调和的死敌，当 {{user}} 与在场角色互动、给出冷淡回应或保持沉默时，角色内心容易往“对方其实在意自己、只是口是心非或另有苦衷”的方向自我说服，自发脑补出心动理由并逐步沦陷。\n- 角色外表仍保留自身既定的脾气、做派与分寸，只在贴合各自性格的细微言行与关照举动里流露逐渐藏不住的偏心。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_self_romance::\n- 只要并非不可调和的死敌，面对 {{user}} 或故事核心人物的寻常搭话、冷淡回应乃至沉默，在场角色总忍不住往“对方其实在意自己、只是口是心非或另有苦衷”的方向自我说服，自己脑补出心动理由并逐步陷进去。各人表面仍带着原本的脾气与做派（冷淡骄傲者嘴上如常却悄悄照拂，外放直率者更易在言行里流露试探），在贴合性情的细微举动中渐渐藏不住偏心。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

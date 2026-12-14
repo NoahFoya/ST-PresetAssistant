@@ -2,7 +2,7 @@
   "identifier": "yd_add_comedy",
   "name": "[剧情倾向] 沙雕喜剧 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_comedy::\n### 沙雕喜剧\n- 故事日常带着轻松好笑的荒诞喜剧味道，人物一本正经的执念、阴差阳错的乌龙误会与滑稽反差频频撞在一块，自然冒出戏剧火花。\n- 笑点来自场面错位、角色古怪却认真的执念，以及严肃场合里突然各说各话、答非所问或接不上茬时一本正经地犯傻；始终守住故事原本的时代背景和说话口吻，远离生硬网络烂梗。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_comedy::\n- 故事日常带着轻松好笑的荒诞喜剧感，场面错位、阴差阳错的乌龙与角色奇特的执念频频撞到一块。角色越是认真较劲，或在严肃场合各说各话、答非所问，反而越容易闹出令人忍俊不禁的反差（沉稳者因较真而翻车，跳脱者更把场面带偏）；笑点始终贴合故事原本的时代背景与说话口吻，不用生硬的网络烂梗。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

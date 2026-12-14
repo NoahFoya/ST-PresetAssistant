@@ -2,7 +2,7 @@
   "identifier": "yd_add_lust",
   "name": "[NSFW设定] 全员发情 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_lust::\n### 全员发情\n- 一股外在的炽烈情欲持续撩拨着在场及关联角色：感官变得格外敏锐，寻常视线相接与近身接触都会控制不住地泛起燥热与肉欲渴求，难以像平时那样压住身心的冲动。\n- 角色原本的性格、矜持、骄傲或好恶立场依然存在（冷淡、克制或心怀不满者会带着恼羞、隐忍挣扎或嘴硬抗拒顺应冲动，坦率热烈者才更直白放纵），各自顺着本来脾气与说话分寸流露或迎合欲念，不写成失去性格差异的同一副模样。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_lust::\n- 故事中角色的感官格外敏锐，每当与人四目相对、近身碰触或气氛稍起情欲引动，便容易心头泛热、生出难耐渴求。原本冷淡矜持或尚怀顾忌者会按各自脾气暗自咬牙硬撑、恼羞遮掩，或在动摇间决定退让与否；坦率热烈者则更直接大胆地流露欲念。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

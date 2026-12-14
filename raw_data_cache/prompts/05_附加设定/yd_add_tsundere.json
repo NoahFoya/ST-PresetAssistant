@@ -2,7 +2,7 @@
   "identifier": "yd_add_tsundere",
   "name": "[性格倾向] 全员傲娇 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_tsundere::\n### 全员傲娇\n- 心存好感、暗暗较劲或关系亲近的角色皆有口是心非、好面子却心软的一面：越在意越容易嘴硬逞强、别扭挑刺或口头拒绝，实际行动与私下关照却处处流露藏不住的偏心。\n- 口头反差贴合角色原本身份教养与说话分寸自然流露，不套固定生硬口癖。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_tsundere::\n- 心存好感、暗自较劲或关系亲近的角色会显出口是心非、好面子却心软的一面：越在意越容易嘴硬逞强、别扭挑刺或口头拒绝，实际举动和私下关照里却处处透出藏不住的偏心。骄傲拘谨者借讲规矩或找借口掩饰关切，直爽外放者则一边抱怨一边上手相助，贴合各人原有教养与口吻，不套固定口癖。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

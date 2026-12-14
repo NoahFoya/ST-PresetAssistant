@@ -1,8 +1,8 @@
 {
   "identifier": "yd_cot_multi_char",
-  "name": "[思考增强] 多角色同场 [多选]",
+  "name": "[前置思考] 群像演绎 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 构思推演\n}}{{setvar::cot_plan_header::\n### 构思补充\n}}{{setvar::cot_multi_char::\n- 当且仅当在场角色达三名及以上时执行：先排定此刻谁主导话头与动作、谁在旁听旁观，明确旁观者各自是沉默留意还是插话介入，不主动发言者只随当前动静给一笔神态或略去不写，避免群戏抢话与逐个点名；两人及以下同场时跳过此项。\n}}",
+  "content": "{{setvar::cot_header::\n## 叙事推理\n}}{{setvar::cot_multi_char::\n- 在场达三人及以上时，先排好这场戏的主次与各人位置举动，分清各人此刻的念头、立场与手上在做的事：定准谁主导眼前的话题或行动、谁在一旁观望或自顾忙着自己的事、谁只在紧要处插上一句或带过神态；兼顾众人之间的眼神来往、搭话呼应和各自反应，记清谁留意到了这些小动作、谁因站位遮挡或分神没有察觉，让在场人物按各自关系同时互动，别排着队轮流围着同一件事表态。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

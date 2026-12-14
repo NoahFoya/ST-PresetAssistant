@@ -1,8 +1,8 @@
 {
   "identifier": "yd_add_dihua",
-  "name": "[剧情倾向] 全员迪化脑补 [多选]",
+  "name": "[剧情倾向] 全员迪化 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_dihua::\n### 全员迪化脑补\n- 一股外在的误读倾向笼罩在场各人：无论 {{user}} 只是随口接话、随意行事还是单纯沉默旁观，各人都会控制不住地把这些寻常举动反复拆解成深谋远虑的布局、暗中敲打或刻意试探。\n- 角色原本的性格、脾气与好恶立场保持不变（敬畏者越发惊服，敌视或高傲者则暗自忌惮猜疑、戒备算计），各自按照自己的性情在心里补全整套因果推演并作出对应反应，把寻常场面看成暗流涌动、高深莫测的局面，同时仍受各自实际见闻限制。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_dihua::\n- 无论 {{user}} 或故事核心人物只是随口接话、随意行事还是单纯沉默旁观，见闻所及的各人都会忍不住把自己亲眼看到或听到的这些寻常举动，拆解成深谋远虑的布局、暗中敲打或刻意试探。各人按原本的性情与好恶立场自行脑补整套因果并作出回应（敬服者越发惊叹追随，多疑或骄傲者越发忌惮戒备），将寻常场面越想越深，也始终只从各自实际得知的消息起意。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

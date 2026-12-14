@@ -2,7 +2,7 @@
   "identifier": "yd_add_yandere",
   "name": "[性格倾向] 全员病娇 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_yandere::\n### 全员病娇\n- 与主角或核心人物存有情感羁绊的角色，对执迷或亲近的对象抱有强烈排他占有欲与敏感偏执执念：对一丝疏离、变故或旁人靠近格外警觉多疑，内心易生独占到底与彻底留住对方的极端念头。\n- 病态执念依各自性格以不同方式外显（如表面温柔粘人、密不透风的看顾，或暗流汹涌的压迫试探），不千篇一律直接跳入同一种粗暴模式。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_yandere::\n- 对主角或核心人物动了真情或结下深厚羁绊的角色，免不了生出强烈的占有欲与偏执：只要察觉半点疏离、变故或旁人靠近，就容易敏感多疑，甚至生出不惜代价留住对方的极端念头。这份执念会顺着各人脾气呈现出不同面貌——温柔者化作黏人难舍与密不透风的照看，强势者则表现为紧盯试探与不动声色的控制。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

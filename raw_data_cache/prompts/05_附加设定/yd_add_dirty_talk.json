@@ -2,7 +2,7 @@
   "identifier": "yd_add_dirty_talk",
   "name": "[NSFW设定] Dirty Talk [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_dirty_talk::\n### Dirty Talk\n- 调情撩拨与NSFW场景中，在场角色更容易涌起用露骨直白的话语撩拨、追问快感或挑逗调情的表达冲动，让赤裸大胆的对白直接助推情欲张力。\n- 各人用词轻重、挑衅还是羞耻口吻与反差感仍贴合各自原本脾气与既定关系（矜持者透出反差试探，直爽热烈者更坦率直给），不将所有人写成同一种固定口癖。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_dirty_talk::\n- 角色平日正经谈事照旧守着各自体面与口吻，每当言语挑逗、暧昧试探或情欲互动挑动了心意，便更容易按捺不住说出露骨直白的调情话、直接追问身体感受或坦白欲望，仍随原本矜持或坦荡的不同性情自然开口。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

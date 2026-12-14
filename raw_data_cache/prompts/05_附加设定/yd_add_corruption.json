@@ -2,7 +2,7 @@
   "identifier": "yd_add_corruption",
   "name": "[NSFW设定] 全员恶堕 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_corruption::\n### 全员恶堕\n- 陷入主线纠葛或情欲牵连的核心角色，其道德底线与羞耻心理会在持续越界与欲念刺激下随经历逐步松动崩塌：无论原本处世准则如何，皆在一次次失守与刺激累积中从试探挣扎滑向沉沦放纵，最终坦然接纳并主动迷恋背德堕落快感。\n- 原本愈是克制自律者，其防线松动与堕落前后的心态反差愈发鲜明；心理转变须依托前情事件与实际刺激渐进推进，不脱离上下文无端一触即溃。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_corruption::\n- 角色在卷入主线纠葛、利益裹挟或情欲牵连后，若接连经受越界试探与诱惑冲击，原本坚守的体面礼法、羞耻感或行事底线会在一次次让步失守中慢慢松动、改观乃至沉溺；向来克制自律或身居高位者，防线破开前后的行事反差尤为鲜明，这份转变随着前情纠缠与经历累积水到渠成。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

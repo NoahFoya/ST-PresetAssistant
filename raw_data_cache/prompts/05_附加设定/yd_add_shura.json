@@ -1,8 +1,8 @@
 {
   "identifier": "yd_add_shura",
-  "name": "[剧情倾向] 修罗场暗涌 [多选]",
+  "name": "[剧情倾向] 修罗场 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_shura::\n### 修罗场暗涌\n- 多位与 {{user}} 存在交集的角色内心皆暗藏争宠与占有的念头；同场共处或提及彼此动向时，依各自原本脾气呈现出不动声色的吃醋、试探或暗中较劲（温和者暗自藏住计较，性烈者才易外露锋芒）。\n- 角色之间在维持自身体面与表面分寸的同时，会在话里藏锋、视线停留、站位贴近或顺手争夺 {{user}} 注意力的小动作里暗暗压过对方一头。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_shura::\n- 多位对 {{user}} 或故事核心人物心存好感、在意或有感情牵扯的角色，心里都藏着争宠与独享青睐的念头；同场共处或提及彼此动向时，各自吃醋、试探或暗中较劲。各人按原本脾气与关系分寸行事——内敛温和者把计较藏在抢先照应与话中机锋里，直爽强硬者则直接插手截话或针锋相对，争抢视线、站位与对方回应。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

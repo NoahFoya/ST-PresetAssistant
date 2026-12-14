@@ -1,8 +1,8 @@
 {
   "identifier": "yd_input_expand",
-  "name": "[输入处理] 演绎展开 [单选]&角色扮演",
+  "name": "[输入处理] 演绎展开 [单选]",
   "role": "system",
-  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家输入且写出具体内容，将玩家（user）为 {{user}} 写出的动作、对白或场景设想视作本轮开场提纲，按当前叙事视角与文风自然铺入正文开头写活，再顺势接写结果与在场反应；若未写出具体推进内容、仅发送“继续”等纯催更提示或无玩家新输入时，紧接上文画面自然续写。\n}}",
+  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家新输入且写出具体内容，完整保留其中写定的核心事实、人物动静与情节意图，顺应当前的叙事视角、选定文风与前文节奏，将动作、对白或场景设想自然展开揉进本轮开篇正文，再接写结果与各方应对；若无具体新内容，紧接上文画面续写。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

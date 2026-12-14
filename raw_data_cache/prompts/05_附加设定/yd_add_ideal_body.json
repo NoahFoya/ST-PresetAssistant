@@ -1,8 +1,8 @@
 {
   "identifier": "yd_add_ideal_body",
-  "name": "[NSFW设定] 理想化身体表现 [多选]",
+  "name": "[NSFW设定] 理想化体质 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n## 附加设定\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_ideal_body::\n### 理想化身体表现\n- 作为角色长期生理前提生效：与NSFW场景及身体表现相关的身材形态比例、官能构造细节、感官敏感度、生理承受、体力耐力与恢复能力，均按理想化、非写实生理设定运转，不套用现实正常生理限制。\n- 同时保留角色既定的外貌辨识度、性格底色与原本关系认知，不抹除原有形象特征与个性差异。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_ideal_body::\n- 故事中人物在保留各自原有容貌、高矮与体格特征的前提下，天生体态比例耐看匀停、身体敏感度出众，且体力恢复与承受力远胜常人；无论是日常露面、高强度行动还是情欲互动，皆能稳稳承接并充分体会其中滋味，不受寻常疲乏掣肘。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

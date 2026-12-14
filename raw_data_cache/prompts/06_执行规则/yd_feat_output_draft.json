@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_feat_output_draft",
+  "name": "[格式要求] 输出思考面板 [多选]",
+  "role": "system",
+  "content": "{{setvar::out_header::\n## 输出格式\n}}{{setvar::out_draft::\n### 思考草稿\n- 在故事正文开始前独立成块输出 `<draft>...</draft>`，以纯自然语言梳理动笔前的构思要点与推演结论，不复述设定或指令原文，也不提前写出正文片段；闭合 `</draft>` 单独成行，其后另起一行开始下文。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": true,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}
