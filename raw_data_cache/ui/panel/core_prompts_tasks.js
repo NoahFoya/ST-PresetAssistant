@@ -1,4 +1,4 @@
-// Pure prompt parsing, grouping, unified theme computation, core task state machine, and help model.
+// Pure prompt parsing, grouping, mode coupling, core tasks, feature profiles, and help model.
 function resolveItemTooltip(sec, item) {
   if (!item) return "";
   if (ITEM_TOOLTIPS[item.id]) return ITEM_TOOLTIPS[item.id];
@@ -6,185 +6,6 @@ function resolveItemTooltip(sec, item) {
     return "用户自建的写手搭档预设，开启后以该角色设定的口吻与风格承接写作。";
   }
   return "开启或切换当前条目对应的自定义提示词规则。";
-}
-
-function normalizeHex(hex) {
-  const raw = String(hex || "").trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
-  if (/^#[0-9a-fA-F]{3}$/.test(raw)) {
-    return ("#" + raw[1] + raw[1] + raw[2] + raw[2] + raw[3] + raw[3]).toLowerCase();
-  }
-  return null;
-}
-
-function hexToRgba(hex, alpha) {
-  const clean = normalizeHex(hex) || "#828c9c";
-  const n = parseInt(clean.slice(1), 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
-}
-
-function computeHexRelativeLuminance(hex) {
-  const clean = normalizeHex(hex) || "#828c9c";
-  const n = parseInt(clean.slice(1), 16);
-  const toLinear = function (c) {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * toLinear((n >> 16) & 255) + 0.7152 * toLinear((n >> 8) & 255) + 0.0722 * toLinear(n & 255);
-}
-
-function buildThemeFromHex(hex, key) {
-  const clean = normalizeHex(hex) || "#828c9c";
-  const lum = computeHexRelativeLuminance(clean);
-  return {
-    key: key || "custom",
-    accent: clean,
-    accentFg: lum > 0.42 ? "#1b181d" : "#ffffff",
-    accentSoft: hexToRgba(clean, 0.16),
-    accentBorder: hexToRgba(clean, 0.48),
-    glow: hexToRgba(clean, 0.28),
-  };
-}
-
-function computeContrastRatio(hexA, hexB) {
-  const la = computeHexRelativeLuminance(hexA);
-  const lb = computeHexRelativeLuminance(hexB);
-  const hi = Math.max(la, lb);
-  const lo = Math.min(la, lb);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-function pickHigherContrastForeground(bgHex) {
-  const lightFg = "#ffffff";
-  const darkFg = "#16131a";
-  const cLight = computeContrastRatio(bgHex, lightFg);
-  const cDark = computeContrastRatio(bgHex, darkFg);
-  if (Math.max(cLight, cDark) >= 4.5) return cDark > cLight ? darkFg : lightFg;
-  return computeContrastRatio(bgHex, "#000000") > cLight ? "#000000" : lightFg;
-}
-
-function mixRgbToward(hexA, hexB, weightB) {
-  const a = normalizeHex(hexA) || "#000000";
-  const b = normalizeHex(hexB) || "#ffffff";
-  const t = Math.min(Math.max(Number(weightB) || 0, 0), 1);
-  const na = parseInt(a.slice(1), 16);
-  const nb = parseInt(b.slice(1), 16);
-  const mix = function (c1, c2) {
-    return Math.min(255, Math.max(0, Math.round(c1 + (c2 - c1) * t)));
-  };
-  const r = mix((na >> 16) & 255, (nb >> 16) & 255);
-  const g = mix((na >> 8) & 255, (nb >> 8) & 255);
-  const bl = mix(na & 255, nb & 255);
-  return "#" + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
-}
-
-function ensureAccentLegible(rawAccentHex, bgHex, fgHex) {
-  const clean = normalizeHex(rawAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
-  if (computeContrastRatio(clean, bgHex) >= 4.5) return clean;
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 20; i++) {
-    const mid = (lo + hi) / 2;
-    const cand = mixRgbToward(clean, fgHex, mid);
-    if (computeContrastRatio(cand, bgHex) >= 4.55) {
-      hi = mid;
-    } else {
-      lo = mid;
-    }
-  }
-  const res = mixRgbToward(clean, fgHex, hi);
-  return computeContrastRatio(res, bgHex) >= 4.5 ? res : fgHex;
-}
-
-function resolveCardTextColors(bgHex) {
-  const lightPref = "#eee9f2";
-  const darkPref = "#221b28";
-  const cLight = computeContrastRatio(bgHex, lightPref);
-  const cDark = computeContrastRatio(bgHex, darkPref);
-  let fgHex = cDark >= cLight ? darkPref : lightPref;
-  let isLightBg = cDark >= cLight;
-  if (Math.max(cLight, cDark) < 4.6) {
-    const pureLight = "#ffffff";
-    const pureDark = "#110e15";
-    const cPureL = computeContrastRatio(bgHex, pureLight);
-    const cPureD = computeContrastRatio(bgHex, pureDark);
-    fgHex = cPureD >= cPureL ? pureDark : pureLight;
-    isLightBg = cPureD >= cPureL;
-    if (Math.max(cPureL, cPureD) < 4.55) {
-      const cBlack = computeContrastRatio(bgHex, "#000000");
-      if (cBlack >= cPureL) {
-        fgHex = "#000000";
-        isLightBg = true;
-      } else {
-        fgHex = "#ffffff";
-        isLightBg = false;
-      }
-    }
-  }
-  let mutedHex = mixRgbToward(fgHex, bgHex, 0.28);
-  if (computeContrastRatio(bgHex, mutedHex) < 4.5) {
-    let lo = 0;
-    let hi = 0.28;
-    for (let i = 0; i < 12; i++) {
-      const mid = (lo + hi) / 2;
-      if (computeContrastRatio(bgHex, mixRgbToward(fgHex, bgHex, mid)) >= 4.55) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    mutedHex = mixRgbToward(fgHex, bgHex, lo);
-  }
-  return { fgHex: fgHex, mutedHex: mutedHex, isLightBg: isLightBg };
-}
-
-function normalizeCardThemeConfig(raw) {
-  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const bgHex = normalizeHex(src.bgHex) || DEFAULT_CARD_THEME_CONFIG.bgHex;
-  const syncAccent = typeof src.syncAccent === "boolean" ? src.syncAccent : DEFAULT_CARD_THEME_CONFIG.syncAccent;
-  const customAccentHex = normalizeHex(src.customAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
-  return {
-    bgHex: bgHex,
-    syncAccent: syncAccent,
-    customAccentHex: customAccentHex,
-  };
-}
-
-function resolveCardThemeTokens(rawConfig, panelAccentHex) {
-  const cfg = normalizeCardThemeConfig(rawConfig);
-  const bgHex = cfg.bgHex;
-  const textPair = resolveCardTextColors(bgHex);
-  const fgHex = textPair.fgHex;
-  const mutedHex = textPair.mutedHex;
-  const isLightBg = textPair.isLightBg;
-  const bgCss = hexToRgba(bgHex, isLightBg ? 0.97 : 0.95);
-  const surfaceCss = hexToRgba(fgHex, isLightBg ? 0.04 : 0.055);
-  const borderCss = hexToRgba(fgHex, isLightBg ? 0.14 : 0.16);
-
-  const rawAccent = cfg.syncAccent
-    ? (normalizeHex(panelAccentHex) || DEFAULT_PANEL_ACCENT)
-    : cfg.customAccentHex;
-  const effectiveAccent = ensureAccentLegible(rawAccent, bgHex, fgHex);
-  const accentFg = pickHigherContrastForeground(effectiveAccent);
-
-  return {
-    config: cfg,
-    effectiveBgHex: bgHex,
-    effectiveAccentHex: effectiveAccent,
-    tokens: {
-      "--yd-card-bg": bgCss,
-      "--yd-card-surface": surfaceCss,
-      "--yd-card-fg": fgHex,
-      "--yd-card-muted": mutedHex,
-      "--yd-card-border": borderCss,
-      "--yd-card-accent": effectiveAccent,
-      "--yd-card-accent-fg": accentFg,
-      "--yd-card-accent-soft": hexToRgba(effectiveAccent, 0.14),
-    },
-  };
 }
 
 function getPromptId(p) {
@@ -313,11 +134,6 @@ function categorizePresetSections(sections) {
     out.push({ key: "other_groups", title: "其他分组", sections: extraSecs });
   }
   return out;
-}
-
-function resolvePanelTheme(accentHex) {
-  const clean = normalizeHex(accentHex) || DEFAULT_PANEL_ACCENT;
-  return buildThemeFromHex(clean, "unified");
 }
 
 function applyDynamicToggle(prompts, sec, targetId) {
@@ -515,86 +331,6 @@ function toggleCollapsedSection(collapsedMap, sectionKey) {
   return next;
 }
 
-function summarizeCategorySelections(cat) {
-  const secs = (cat && Array.isArray(cat.sections)) ? cat.sections : [];
-  const byKey = {};
-  secs.forEach(function (s) {
-    if (s && s.key) byKey[s.key] = s;
-  });
-  function getActiveItems(secKey) {
-    const s = byKey[secKey];
-    if (!s || !Array.isArray(s.items)) return [];
-    return s.items.filter(function (it) { return it && it.prompt && it.prompt.enabled; });
-  }
-  function cleanShortLabel(lbl) {
-    return String(lbl || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
-  }
-
-  if (cat && cat.key === "core_settings") {
-    const personaActive = getActiveItems("AI人设")[0];
-    const ruleActive = getActiveItems("核心规则")[0];
-    const taskActive = getActiveItems("核心任务")[0];
-    const taskSpec = taskActive ? getCoreTaskSpec(taskActive.id) : DEFAULT_CORE_TASK_SPEC;
-    const personaStr = personaActive
-      ? (String(personaActive.label || "").split(/[：:]/)[0].trim() || personaActive.label)
-      : "默认助手";
-    const ruleStr = ruleActive ? ruleActive.label : "未选规则";
-    if (taskSpec.summaryText) {
-      return { text: personaStr + " · " + ruleStr + " · " + taskSpec.summaryText, warn: Boolean(taskSpec.warn) };
-    }
-    return { text: personaStr + " · " + ruleStr, warn: false };
-  }
-
-  if (cat && cat.key === "narrative") {
-    const parts = [];
-    ["文风", "篇幅", "视角", "节奏"].forEach(function (gKey) {
-      if (parts.length >= 2 && gKey === "视角") return;
-      if (parts.length >= 3) return;
-      const first = getActiveItems(gKey)[0];
-      if (first) parts.push(cleanShortLabel(first.label));
-    });
-    const multiCount = ["描写增强", "NSFW增强"].reduce(function (sum, gKey) {
-      return sum + getActiveItems(gKey).length;
-    }, 0);
-    if (multiCount > 0) parts.push("+" + multiCount + "增强");
-    if (!parts.length) {
-      const anyOn = secs.some(function (s) { return getActiveItems(s.key).length > 0; });
-      return { text: anyOn ? "已自选" : "未开启", warn: false };
-    }
-    return { text: parts.join(" · "), warn: false };
-  }
-
-  if (cat && cat.key === "additional") {
-    const activeNames = [];
-    secs.forEach(function (s) {
-      getActiveItems(s.key).forEach(function (it) {
-        activeNames.push(it.label);
-      });
-    });
-    if (!activeNames.length) return { text: "未开启", warn: false };
-    if (activeNames.length <= 2) return { text: activeNames.join(" · "), warn: false };
-    return { text: "已开 " + activeNames.length + " 项", warn: false };
-  }
-
-  if (cat && cat.key === "execution") {
-    const parts = [];
-    ["输入处理", "代写边界", "主思考"].forEach(function (gKey) {
-      const first = getActiveItems(gKey)[0];
-      if (first) parts.push(first.label);
-    });
-    const preCount = getActiveItems("前置思考").length;
-    if (preCount > 0) parts.push("+" + preCount + "前置");
-    if (!parts.length) {
-      const anyOn = secs.some(function (s) { return getActiveItems(s.key).length > 0; });
-      return { text: anyOn ? "已自选" : "已关闭", warn: false };
-    }
-    return { text: parts.join(" · "), warn: false };
-  }
-
-  const totalOn = secs.reduce(function (sum, s) { return sum + getActiveItems(s.key).length; }, 0);
-  return { text: totalOn > 0 ? ("已开 " + totalOn + " 项") : "未开启", warn: false };
-}
-
 function buildHelpPopoverModel(topicKey, context) {
   const overview = (topicKey && HELP_TOPICS[topicKey]) ? HELP_TOPICS[topicKey] : [];
   const ctx = context || {};
@@ -717,7 +453,7 @@ function buildHelpPopoverModel(topicKey, context) {
     const wordCount = typeof ctx.wordCount === "number" ? ctx.wordCount : DEFAULT_BANNED_WORDS.length;
     entries.push({
       name: "禁词清洗词表（" + wordCount + " / " + MAX_BANNED_WORDS + " 条）",
-      desc: "支持增删词条或恢复默认 " + DEFAULT_BANNED_WORDS.length + " 条，变更自动编译写入「清理历史正文高频套话禁词」正则。",
+      desc: "支持增删词条或恢复默认 " + DEFAULT_BANNED_WORDS.length + " 条，修改后自动同步到禁词清理正则。",
       active: wordCount > 0,
     });
     entries.push({
@@ -743,7 +479,7 @@ function buildHelpPopoverModel(topicKey, context) {
       active: false,
     });
     entries.push({
-      name: "仅看未归档与增删改",
+      name: "筛选与操作",
       desc: "点击条目的归档开关或右上角新增，可直接把变动保存进对应聊天楼层。",
       active: false,
     });
@@ -955,20 +691,125 @@ function formatFeatureProfileSummary(prof, prompts) {
   if (tierKey && parts.length < 3) {
     parts.push(labelByTier[tierKey] || tierKey);
   }
-  const extraCount = Object.keys(snap).reduce(function (sum, gKey) {
-    if (gKey === "AI人设" || gKey === "文风" || gKey === "篇幅" || gKey === "节奏" || gKey === FEATURE_TIER_GROUP) return sum;
-    return sum + (Array.isArray(snap[gKey]) ? snap[gKey].length : 0);
-  }, 0);
   if (parts.length) {
-    return extraCount > 0 ? (parts.slice(0, 3).join(" · ") + " +" + extraCount) : parts.slice(0, 3).join(" · ");
+    return parts.slice(0, 3).join(" · ");
   }
   const totalEnabled = Object.keys(snap).reduce(function (sum, k) {
     return sum + (Array.isArray(snap[k]) ? snap[k].length : 0);
   }, 0);
-  return totalEnabled > 0 ? ("已启 " + totalEnabled + " 项") : "空白风味方案";
+  return totalEnabled > 0 ? ("已启 " + totalEnabled + " 项") : "空白方案";
+}
+
+function buildFeatureLabelMaps(prompts) {
+  const labelById = {};
+  const labelByTier = {};
+  buildPresetSections(Array.isArray(prompts) ? prompts : []).forEach(function (sec) {
+    sec.items.forEach(function (it) {
+      labelById[it.id] = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      if (sec.key === FEATURE_TIER_GROUP) {
+        const tier = extractThinkTierKey(it.id);
+        if (tier && !labelByTier[tier]) labelByTier[tier] = labelById[it.id];
+      }
+    });
+  });
+  return { labelById: labelById, labelByTier: labelByTier };
+}
+
+function buildEnabledFeaturesOverview(prompts) {
+  const sections = buildVisiblePresetSections(Array.isArray(prompts) ? prompts : []);
+  const managed = [];
+  const core = [];
+  sections.forEach(function (sec) {
+    const labels = sec.items
+      .filter(function (it) { return it && it.prompt && it.prompt.enabled; })
+      .map(function (it) { return String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(); });
+    if (!labels.length) return;
+    if (isFeatureManagedGroup(sec.key)) managed.push({ group: sec.title, labels: labels });
+    else core.push({ group: sec.title, labels: labels });
+  });
+  return { managed: managed, core: core };
+}
+
+function buildFeatureProfileDetails(prof, prompts) {
+  const snap = normalizeFeatureSnapshot(prof && prof.snapshot);
+  const current = captureFeatureSnapshot(prompts);
+  const maps = buildFeatureLabelMaps(prompts);
+  const sections = buildPresetSections(Array.isArray(prompts) ? prompts : []);
+  const orderedGroups = [];
+  const seen = {};
+  sections.forEach(function (sec) {
+    if (isFeatureManagedGroup(sec.key) && !seen[sec.key]) {
+      seen[sec.key] = true;
+      orderedGroups.push(sec.key);
+    }
+  });
+  Object.keys(snap).forEach(function (gKey) {
+    if (isFeatureManagedGroup(gKey) && !seen[gKey]) {
+      seen[gKey] = true;
+      orderedGroups.push(gKey);
+    }
+  });
+
+  const rows = [];
+  orderedGroups.forEach(function (gKey) {
+    if (!Object.prototype.hasOwnProperty.call(snap, gKey)) return;
+    const want = Array.isArray(snap[gKey]) ? snap[gKey] : [];
+    const cur = Array.isArray(current[gKey]) ? current[gKey] : [];
+    const groupDiff = !sameStringSet(want, cur);
+    if (want.length === 0) {
+      if (groupDiff && cur.length > 0) {
+        const curNames = cur.map(function (v) {
+          return gKey === FEATURE_TIER_GROUP ? (maps.labelByTier[v] || v) : (maps.labelById[v] || v);
+        });
+        rows.push({
+          group: gKey,
+          items: [{ label: "关闭", status: "diff", note: "当前：" + curNames.join("、") }],
+          turnedOff: true,
+          hasDiff: true,
+        });
+      }
+      return;
+    }
+    const curMap = {};
+    cur.forEach(function (v) { curMap[v] = true; });
+    const items = want.map(function (v) {
+      const label = gKey === FEATURE_TIER_GROUP ? (maps.labelByTier[v] || v) : (maps.labelById[v] || v);
+      return {
+        label: label,
+        status: curMap[v] ? "match" : "diff",
+        note: curMap[v] ? "" : "当前未开",
+      };
+    });
+    const extraCur = cur.filter(function (v) { return want.indexOf(v) === -1; });
+    if (extraCur.length > 0) {
+      extraCur.forEach(function (v) {
+        const label = gKey === FEATURE_TIER_GROUP ? (maps.labelByTier[v] || v) : (maps.labelById[v] || v);
+        items.push({ label: label, status: "diff", note: "当前多开" });
+      });
+    }
+    rows.push({
+      group: gKey,
+      items: items,
+      turnedOff: false,
+      hasDiff: groupDiff,
+    });
+  });
+  return rows;
 }
 
 function resolveFeatureProfileTooltip(prof, prompts) {
   if (!prof) return "";
-  return "自定义功能方案「" + prof.label + "」：" + formatFeatureProfileSummary(prof, prompts) + "。";
+  return "功能方案「" + prof.label + "」：" + formatFeatureProfileSummary(prof, prompts) + "。";
+}
+
+function matchesSearchQuery(query, haystacks) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return true;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return true;
+  const safeList = Array.isArray(haystacks) ? haystacks : [haystacks];
+  const merged = safeList
+    .map(function (v) { return String(v === null || v === undefined ? "" : v).toLowerCase(); })
+    .join("\n");
+  return tokens.every(function (tok) { return merged.indexOf(tok) !== -1; });
 }

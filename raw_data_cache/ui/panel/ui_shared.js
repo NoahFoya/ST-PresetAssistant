@@ -1,16 +1,15 @@
-// Shared panel UI primitives: SVG icons, toast notifications, help popovers, section chrome, and modal dialogs.
+// Shared panel UI primitives: SVG icons, toast notifications, help popovers, section chrome, and modal shells.
 function createUiShared(ctx) {
   const { hw, hd, rootEl, drawer, head, body, toast, toastMsgEl, toastActionBtn, helpPopover } = ctx;
 
-  const { isCleaned, syncRegexChange, renderFromPreset } = ctx;
-
+  const { isCleaned, renderFromPreset } = ctx;
   let toastTimer = null;
   let activeToastAction = null;
   let isTaskToastActive = false;
+  let isMemoryUndoToastActive = false;
   let activeHelpTopic = null;
-  let activeRegexModal = null;
-  let activeMemoryModal = null;
   let activeParamProfileModal = null;
+  let activeReleaseNoticeModal = null;
   let activeConfirmModal = null;
 
   function createSvgIcon(viewBox, specs, attrs) {
@@ -252,6 +251,7 @@ function createUiShared(ctx) {
     }
     activeToastAction = null;
     isTaskToastActive = false;
+    isMemoryUndoToastActive = false;
     toast.classList.remove("show", "is-error", "is-warn", "has-action");
     toastActionBtn.style.display = "none";
   }
@@ -282,6 +282,7 @@ function createUiShared(ctx) {
       activeToastAction = null;
     }
     isTaskToastActive = Boolean(opts.isTaskToast);
+    isMemoryUndoToastActive = Boolean(opts.isMemoryUndoToast);
     toast.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
     const duration = typeof opts.durationMs === "number"
@@ -297,6 +298,7 @@ function createUiShared(ctx) {
     }
     activeToastAction = null;
     isTaskToastActive = false;
+    isMemoryUndoToastActive = false;
   }
 
   function buildHelpHead(secEl, titleText, topicKey, badgeText, extraRightNodes, headOpts) {
@@ -476,16 +478,138 @@ function createUiShared(ctx) {
     if (activeConfirmModal) activeConfirmModal.close();
   }
 
-  function closeRegexModal() {
-    if (activeRegexModal) activeRegexModal.close();
+  function closeMemoryConfirmModal() {
+    if (activeConfirmModal && activeConfirmModal.isMemoryConfirm) activeConfirmModal.close();
   }
 
-  function closeMemoryModal() {
-    if (activeMemoryModal) activeMemoryModal.close();
-  }
 
   function closeParamProfileModal() {
     if (activeParamProfileModal) activeParamProfileModal.close();
+  }
+
+  function closeReleaseNoticeModal(silentDismiss) {
+    if (activeReleaseNoticeModal) activeReleaseNoticeModal.close(silentDismiss);
+  }
+
+  function openReleaseNoticeModal(opts) {
+    closeHelpPopover();
+    closeReleaseNoticeModal(true);
+    const options = opts || {};
+    const notice = (typeof RELEASE_NOTICE === "object" && RELEASE_NOTICE) ? RELEASE_NOTICE : {
+      version: PRESET_VERSION,
+      title: "更新说明 · v" + PRESET_VERSION,
+      highlights: [],
+    };
+    let dismissed = false;
+    function fireDismissOnce() {
+      if (dismissed || !options.markSeenOnClose) return;
+      dismissed = true;
+      if (typeof options.onDismiss === "function") options.onDismiss();
+    }
+
+    const shell = createModalShell({
+      title: notice.title || ("更新说明 · v" + PRESET_VERSION),
+      role: "dialog",
+      modalKey: "release-notice",
+      isConfirm: true,
+      onClose: function () {
+        if (activeReleaseNoticeModal === controller) activeReleaseNoticeModal = null;
+        if (!controller.silentDismiss) fireDismissOnce();
+      },
+    });
+
+    const listEl = hd.createElement("ul");
+    listEl.className = "yd-notice-list";
+    (Array.isArray(notice.highlights) ? notice.highlights : []).forEach(function (txt) {
+      const li = hd.createElement("li");
+      li.textContent = String(txt || "");
+      listEl.appendChild(li);
+    });
+    shell.body.appendChild(listEl);
+
+    const importBox = hd.createElement("div");
+    importBox.className = "yd-notice-import-box";
+    importBox.setAttribute("data-yd-notice-import-box", "true");
+    const importText = hd.createElement("span");
+    importText.className = "yd-notice-import-text";
+    const importBtn = hd.createElement("button");
+    importBtn.type = "button";
+    importBtn.className = "yd-btn-sm";
+    importBtn.setAttribute("data-yd-action", "import-default-profiles");
+    importBtn.textContent = "导入缺失默认方案";
+    importBox.appendChild(importText);
+    importBox.appendChild(importBtn);
+    shell.body.appendChild(importBox);
+
+    function syncMissingState() {
+      const counts = typeof options.getMissingCounts === "function"
+        ? options.getMissingCounts()
+        : { ok: false, features: 0, params: 0, error: "" };
+      if (!counts || !counts.ok) {
+        importBox.style.display = "";
+        importText.textContent = (counts && counts.error) ? counts.error : "未检测到酒馆助手，暂无法导入默认方案。";
+        importBtn.style.display = "none";
+        return;
+      }
+      const totalMissing = (counts.features || 0) + (counts.params || 0);
+      if (totalMissing === 0) {
+        importBox.style.display = "none";
+        importBtn.style.display = "none";
+        return;
+      }
+      importBox.style.display = "";
+      importText.textContent = "发现未导入的默认方案，不影响已有方案。";
+      importBtn.textContent = "导入默认方案";
+      importBtn.style.display = "";
+    }
+    syncMissingState();
+
+    importBtn.addEventListener("click", async function () {
+      if (importBtn.disabled || typeof options.onImportDefaults !== "function") return;
+      importBtn.disabled = true;
+      try {
+        await options.onImportDefaults();
+        if (!isCleaned()) syncMissingState();
+      } catch (err) {
+        showToast("导入默认方案失败：" + (err && err.message ? err.message : String(err)), true);
+      } finally {
+        importBtn.disabled = false;
+      }
+    });
+
+    const changelogLink = hd.createElement("a");
+    changelogLink.className = "yd-notice-changelog-link";
+    changelogLink.href = GITHUB_CHANGELOG_URL;
+    changelogLink.target = "_blank";
+    changelogLink.rel = "noopener noreferrer";
+    changelogLink.setAttribute("data-yd-action", "open-changelog");
+    changelogLink.textContent = "详细更新日志";
+    changelogLink.appendChild(createStrokeIcon(ICON_SPECS.externalLink));
+    shell.foot.appendChild(changelogLink);
+
+    const rightBtns = hd.createElement("div");
+    rightBtns.className = "yd-modal-foot-right";
+    const okBtn = hd.createElement("button");
+    okBtn.type = "button";
+    okBtn.className = "yd-btn-primary";
+    okBtn.setAttribute("data-yd-action", "release-notice-ok");
+    okBtn.textContent = "知道了";
+    okBtn.addEventListener("click", function () {
+      shell.close();
+    });
+    rightBtns.appendChild(okBtn);
+    shell.foot.appendChild(rightBtns);
+
+    const controller = {
+      silentDismiss: false,
+      close: function (silent) {
+        if (silent) controller.silentDismiss = true;
+        shell.close();
+      },
+    };
+    activeReleaseNoticeModal = controller;
+    shell.focusEl(okBtn);
+    return controller;
   }
 
   function openProfileNameModal(opts) {
@@ -527,13 +651,13 @@ function createUiShared(ctx) {
     nameInput.placeholder = domain === "feature" ? "例如：古风长文重度思考" : "例如：我的长文慢节奏";
     nameInput.setAttribute("data-yd-profile-name-input", "true");
     const createHint = domain === "feature"
-      ? ("当前快照：" + formatFeatureProfileSummary({ snapshot: curSnapshot }, curPrompts) + "（仅包含人设、文风、描写与思考配置，跨预设版本共享）")
-      : ("当前快照：" + formatParamProfileSummary({ settings: curSettings }) + "（保存至酒馆助手全局存储，跨预设版本共享）");
+      ? ("将保存当前配置：" + formatFeatureProfileSummary({ snapshot: curSnapshot }, curPrompts))
+      : ("将保存当前配置：" + formatParamProfileSummary({ settings: curSettings }));
     card.appendChild(createEditorField(
       "方案名称",
       nameInput,
       isRename
-        ? "仅修改方案显示名称，已绑定配置与生效状态保持不变。"
+        ? "只修改名称，不改动方案内容。"
         : createHint
     ));
     shell.body.appendChild(card);
@@ -608,7 +732,7 @@ function createUiShared(ctx) {
     rightBtns.appendChild(okBtn);
     shell.foot.appendChild(rightBtns);
 
-    const controller = { close: shell.close };
+    const controller = { close: shell.close, isMemoryConfirm: Boolean(opts && opts.isMemoryConfirm) };
     activeParamProfileModal = controller;
     shell.focusEl(nameInput);
     return controller;
@@ -675,907 +799,36 @@ function createUiShared(ctx) {
     rightBtns.appendChild(okBtn);
     shell.foot.appendChild(rightBtns);
 
-    const controller = { close: shell.close };
+    const controller = { close: shell.close, isMemoryConfirm: Boolean(opts && opts.isMemoryConfirm) };
     activeConfirmModal = controller;
     shell.focusEl(cancelBtn);
     return controller;
   }
 
-  async function executeDeleteRegex(target) {
-    let deletedLive = false;
-    let deletedPreset = false;
-    await syncRegexChange({
-      tavernUpdater: function (list) {
-        if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-        deletedLive = findRegexTargetIndices(list, target).length > 0;
-        return deleteRegexFromTavernList(list, target);
-      },
-      presetUpdater: function (preset) {
-        deletedPreset = deleteRegexFromPreset(preset, target);
-      },
-    });
-    if (!deletedLive && !deletedPreset) {
-      throw new Error("未在酒馆或预设中找到目标正则「" + target.name + "」");
-    }
-    if (isCleaned()) return;
-    if (activeRegexModal && activeRegexModal.matchesTarget(target)) {
-      closeRegexModal();
-    }
-    await renderFromPreset({ preserveScroll: true, reposition: false });
-    showToast("已删除正则：" + formatRegexLabel(target.name));
-  }
-
-  function openRegexDeleteConfirm(target) {
-    const label = formatRegexLabel(target.name);
-    openConfirmModal({
-      title: "确认删除正则",
-      message: "确认删除正则「" + label + "」？删除后将同步从酒馆列表与当前预设移除，需重新导入预设才能恢复。",
-      confirmLabel: "确认删除",
-      cancelLabel: "取消",
-      danger: true,
-      onConfirm: function () {
-        return executeDeleteRegex(target);
-      },
-    });
-  }
-
-  function openRegexModal(rx) {
-    closeHelpPopover();
-    closeRegexModal();
-    const isNew = !rx;
-    const target = rx ? { id: rx.id, presetId: rx.presetId || rx.id, name: rx.name } : null;
-    const d = rx ? {
-      id: rx.id,
-      presetId: rx.presetId || rx.id,
-      name: rx.name || "",
-      enabled: rx.enabled !== false,
-      findRegex: rx.findRegex || "",
-      replaceString: rx.replaceString || "",
-      trimStringsText: (Array.isArray(rx.trimStrings) ? rx.trimStrings : []).join("\n"),
-      placement: Array.isArray(rx.placement) ? rx.placement.slice() : [],
-      markdownOnly: Boolean(rx.markdownOnly),
-      promptOnly: Boolean(rx.promptOnly),
-      runOnEdit: typeof rx.runOnEdit === "boolean" ? rx.runOnEdit : true,
-      substituteRegex: normalizeSubstituteRegex(rx.substituteRegex),
-      minDepth: (typeof rx.minDepth === "number" && isFinite(rx.minDepth)) ? String(rx.minDepth) : "",
-      maxDepth: (typeof rx.maxDepth === "number" && isFinite(rx.maxDepth)) ? String(rx.maxDepth) : "",
-    } : {
-      id: "",
-      presetId: "",
-      name: "",
-      enabled: true,
-      findRegex: "",
-      replaceString: "",
-      trimStringsText: "",
-      placement: [2],
-      markdownOnly: true,
-      promptOnly: false,
-      runOnEdit: true,
-      substituteRegex: 0,
-      minDepth: "",
-      maxDepth: "",
-    };
-
-    const shell = createModalShell({
-      title: isNew ? "新建正则规则" : ("编辑正则：" + formatRegexLabel(target.name)),
-      role: "dialog",
-      modalKey: "regex-editor",
-      onClose: function () {
-        if (activeRegexModal === controller) activeRegexModal = null;
-      },
-    });
-    const modalBody = shell.body;
-
-    const errBanner = hd.createElement("div");
-    errBanner.className = "yd-error-banner";
-    errBanner.setAttribute("data-yd-regex-error", "true");
-    errBanner.style.display = "none";
-    modalBody.appendChild(errBanner);
-
-    function setModalError(msg) {
-      errBanner.textContent = msg || "";
-      errBanner.style.display = msg ? "block" : "none";
-      if (msg) {
-        modalBody.scrollTop = 0;
-        showToast(msg, true);
-      }
-    }
-
-    // Card 1: 基础规则
-    const baseCard = hd.createElement("div");
-    baseCard.className = "yd-param-card";
-
-    const nameInput = hd.createElement("input");
-    nameInput.type = "text";
-    nameInput.className = "yd-input";
-    nameInput.value = d.name;
-    nameInput.placeholder = "例如：[美化] 自定义卡片 或 [历史清洗] 清理规则";
-    nameInput.setAttribute("data-yd-rx-field", "name");
-    nameInput.addEventListener("input", function () { d.name = nameInput.value; });
-    baseCard.appendChild(createEditorField("规则名称", nameInput));
-
-    baseCard.appendChild(createCheckOption({
-      label: "启用规则",
-      checked: d.enabled,
-      attrs: { "data-yd-rx-field": "enabled" },
-      onChange: function (checked) { d.enabled = checked; },
-    }));
-
-    [
-      {
-        label: "正则表达式",
-        key: "findRegex",
-        rows: 3,
-        placeholder: "/<example>([\\s\\S]*?)<\\/example>/gi",
-        hint: "格式需为 /pattern/flags；保存时自动检查 RegExp 语法。",
-      },
-      {
-        label: "替换为",
-        key: "replaceString",
-        rows: 2,
-        placeholder: "留空则直接剔除命中文本",
-        hint: "支持 {{match}} 与捕获组 $1；留空即删除命中内容。",
-      },
-      {
-        label: "修剪排除词",
-        key: "trimStringsText",
-        attrField: "trimStrings",
-        rows: 2,
-        placeholder: "每行一条需要从匹配中剥离的片段",
-        hint: "每行一条；执行替换前先从匹配结果中剥离这些片段。",
-      },
-    ].forEach(function (spec) {
-      const ta = hd.createElement("textarea");
-      ta.className = "yd-textarea";
-      ta.rows = spec.rows;
-      ta.value = d[spec.key];
-      ta.placeholder = spec.placeholder;
-      ta.setAttribute("data-yd-rx-field", spec.attrField || spec.key);
-      ta.addEventListener("input", function () { d[spec.key] = ta.value; });
-      baseCard.appendChild(createEditorField(spec.label, ta, spec.hint));
-    });
-    modalBody.appendChild(baseCard);
-
-    // Card 2: 适用来源 & 替换方式
-    const scopeCard = hd.createElement("div");
-    scopeCard.className = "yd-param-card";
-
-    const srcGrid = hd.createElement("div");
-    srcGrid.className = "yd-check-grid";
-    REGEX_PLACEMENT_OPTIONS.forEach(function (opt) {
-      srcGrid.appendChild(createCheckOption({
-        label: opt.label,
-        checked: d.placement.indexOf(opt.value) !== -1,
-        attrs: { "data-yd-rx-placement": opt.value },
-        onChange: function (checked) {
-          const next = d.placement.filter(function (v) { return v !== opt.value; });
-          if (checked) next.push(opt.value);
-          d.placement = next;
-        },
-      }));
-    });
-    scopeCard.appendChild(createEditorField("适用来源", srcGrid));
-
-    const modeGrid = hd.createElement("div");
-    modeGrid.className = "yd-check-grid";
-    [
-      { key: "markdownOnly", label: "仅影响显示" },
-      { key: "promptOnly", label: "仅影响提示词" },
-    ].forEach(function (opt) {
-      modeGrid.appendChild(createCheckOption({
-        label: opt.label,
-        checked: d[opt.key],
-        attrs: { "data-yd-rx-field": opt.key },
-        onChange: function (checked) { d[opt.key] = checked; },
-      }));
-    });
-    scopeCard.appendChild(createEditorField(
-      "替换方式",
-      modeGrid,
-      "都不勾选则直接改写并写入存档；勾选任意项则仅在对应阶段生效、不改存档。"
-    ));
-    modalBody.appendChild(scopeCard);
-
-    // Card 3: 触发与深度
-    const triggerCard = hd.createElement("div");
-    triggerCard.className = "yd-param-card";
-
-    triggerCard.appendChild(createCheckOption({
-      label: "编辑消息时运行",
-      checked: d.runOnEdit,
-      attrs: { "data-yd-rx-field": "runOnEdit" },
-      onChange: function (checked) { d.runOnEdit = checked; },
-    }));
-
-    const subSelect = hd.createElement("select");
-    subSelect.className = "yd-select";
-    subSelect.setAttribute("data-yd-rx-field", "substituteRegex");
-    REGEX_SUBSTITUTE_OPTIONS.forEach(function (opt) {
-      const op = hd.createElement("option");
-      op.value = String(opt.value);
-      op.textContent = opt.label;
-      if (normalizeSubstituteRegex(d.substituteRegex) === opt.value) op.selected = true;
-      subSelect.appendChild(op);
-    });
-    subSelect.addEventListener("change", function () {
-      d.substituteRegex = normalizeSubstituteRegex(subSelect.value);
-    });
-    triggerCard.appendChild(createEditorField("正则内宏展开", subSelect, "预设保存为 0 / 1 / 2；酒馆扩展实时列表不含该字段时仅同步至预设。"));
-
-    const depthGrid = hd.createElement("div");
-    depthGrid.className = "yd-param-grid2";
-    [
-      { label: "起始深度 (minDepth)", key: "minDepth" },
-      { label: "截止深度 (maxDepth)", key: "maxDepth" },
-    ].forEach(function (spec) {
-      const cell = hd.createElement("div");
-      cell.className = "yd-field";
-      const lbl = hd.createElement("span");
-      lbl.className = "yd-param-label";
-      lbl.textContent = spec.label;
-      const inp = hd.createElement("input");
-      inp.type = "number";
-      inp.min = "0";
-      inp.step = "1";
-      inp.className = "yd-input";
-      inp.placeholder = "不限";
-      inp.value = d[spec.key];
-      inp.setAttribute("data-yd-rx-field", spec.key);
-      inp.setAttribute("aria-label", spec.label);
-      inp.addEventListener("input", function () { d[spec.key] = inp.value; });
-      cell.appendChild(lbl);
-      cell.appendChild(inp);
-      depthGrid.appendChild(cell);
-    });
-    triggerCard.appendChild(depthGrid);
-    const depthHint = hd.createElement("div");
-    depthHint.className = "yd-field-hint";
-    depthHint.textContent = "0 = 最新消息；如起始深度填 8，即保留最近 8 条、从第 8 层起生效。";
-    triggerCard.appendChild(depthHint);
-    modalBody.appendChild(triggerCard);
-
-    // Footer actions
-    if (!isNew) {
-      const delRxBtn = hd.createElement("button");
-      delRxBtn.type = "button";
-      delRxBtn.className = "yd-btn-danger";
-      delRxBtn.setAttribute("data-yd-action", "delete-regex");
-      delRxBtn.textContent = "删除";
-      delRxBtn.addEventListener("click", function () {
-        openRegexDeleteConfirm(target);
-      });
-      shell.foot.appendChild(delRxBtn);
-    }
-
-    const rightBtns = hd.createElement("div");
-    rightBtns.className = "yd-modal-foot-right";
-
-    const cancelRxBtn = hd.createElement("button");
-    cancelRxBtn.type = "button";
-    cancelRxBtn.className = "yd-chip";
-    cancelRxBtn.setAttribute("data-yd-action", "cancel-regex");
-    cancelRxBtn.textContent = "取消";
-    cancelRxBtn.addEventListener("click", shell.close);
-
-    const saveRxBtn = hd.createElement("button");
-    saveRxBtn.type = "button";
-    saveRxBtn.className = "yd-btn-primary";
-    saveRxBtn.setAttribute("data-yd-action", "save-regex");
-    saveRxBtn.textContent = "保存";
-    saveRxBtn.addEventListener("click", async function () {
-      if (saveRxBtn.disabled) return;
-      const validated = validateAndBuildRegexPayload(d, target);
-      if (!validated.ok) {
-        setModalError(validated.error);
-        return;
-      }
-      saveRxBtn.disabled = true;
-      let mutedCounterpartName = "";
-      const counterTarget = validated.data.enabled
-        ? findRegexMutexCounterpart(target || { id: validated.data.id, presetId: validated.data.presetId, name: validated.data.name })
-        : null;
-      try {
-        await syncRegexChange({
-          tavernUpdater: function (list) {
-            if (counterTarget && Array.isArray(list)) {
-              findRegexTargetIndices(list, counterTarget).forEach(function (i) {
-                if (list[i] && list[i].enabled) {
-                  mutedCounterpartName = String(list[i].script_name || counterTarget.name || "");
-                }
-              });
-            }
-            return upsertRegexInTavernList(list, validated.data, target);
-          },
-          presetUpdater: function (preset) {
-            if (counterTarget && preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts)) {
-              const scripts = preset.extensions.regex_scripts;
-              findRegexTargetIndices(scripts, counterTarget).forEach(function (i) {
-                if (scripts[i] && !scripts[i].disabled && !mutedCounterpartName) {
-                  mutedCounterpartName = String(scripts[i].scriptName || counterTarget.name || "");
-                }
-              });
-            }
-            upsertRegexInPreset(preset, validated.data, target);
-          },
-        });
-        shell.close();
-        if (isCleaned()) return;
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast(
-          (isNew ? "已新建正则：" : "已保存正则：") + validated.data.name
-          + (mutedCounterpartName ? "（已自动关闭互斥项「" + formatRegexLabel(mutedCounterpartName) + "」）" : "")
-        );
-      } catch (err) {
-        saveRxBtn.disabled = false;
-        setModalError("保存正则失败：" + (err && err.message ? err.message : String(err)));
-      }
-    });
-
-    rightBtns.appendChild(cancelRxBtn);
-    rightBtns.appendChild(saveRxBtn);
-    shell.foot.appendChild(rightBtns);
-
-    const controller = {
-      close: shell.close,
-      matchesTarget: function (t) {
-        return Boolean(target && t && ((target.id && t.id === target.id) || (target.presetId && t.presetId === target.presetId) || target.name === t.name));
-      },
-    };
-    activeRegexModal = controller;
-    shell.focusEl(nameInput);
-    return controller;
-  }
-
-  function createFloorPickerControl(messages, initialFloorId, onSelectFloor, shell) {
-    const floorEntries = buildFloorPickerEntries(messages);
-    let currentFloorId = initialFloorId;
-    let isFloorOpen = false;
-    let searchQuery = "";
-    let filteredEntries = floorEntries.slice();
-    let activeIndex = -1;
-    let optionRefs = [];
-    let suppressEnterTriggerClick = false;
-    let suppressEnterTimer = null;
-
-    const picker = hd.createElement("div");
-    picker.className = "yd-floor-picker";
-    picker.setAttribute("data-yd-mem-field", "floor");
-
-    const triggerBtn = hd.createElement("button");
-    triggerBtn.type = "button";
-    triggerBtn.className = "yd-floor-trigger";
-    triggerBtn.setAttribute("role", "combobox");
-    triggerBtn.setAttribute("aria-haspopup", "listbox");
-    triggerBtn.setAttribute("aria-expanded", "false");
-    triggerBtn.setAttribute("aria-controls", "yd-floor-picker-list");
-    triggerBtn.setAttribute("aria-label", "写入目标楼层");
-
-    const triggerText = hd.createElement("span");
-    triggerText.className = "yd-floor-trigger-text";
-    const triggerChevron = hd.createElement("span");
-    triggerChevron.className = "yd-floor-chevron";
-    triggerChevron.appendChild(createStrokeIcon(ICON_SPECS.chevronDown));
-    triggerBtn.appendChild(triggerText);
-    triggerBtn.appendChild(triggerChevron);
-
-    const dropdown = hd.createElement("div");
-    dropdown.className = "yd-floor-dropdown";
-
-    const searchInput = hd.createElement("input");
-    searchInput.type = "text";
-    searchInput.className = "yd-input yd-floor-search";
-    searchInput.placeholder = "搜楼层号、D深度或关键词…";
-    searchInput.setAttribute("aria-label", "筛选目标楼层");
-
-    const metaEl = hd.createElement("div");
-    metaEl.className = "yd-floor-meta";
-
-    const listEl = hd.createElement("div");
-    listEl.id = "yd-floor-picker-list";
-    listEl.className = "yd-floor-list";
-    listEl.setAttribute("role", "listbox");
-    listEl.setAttribute("aria-label", "目标楼层列表");
-
-    dropdown.appendChild(searchInput);
-    dropdown.appendChild(metaEl);
-    dropdown.appendChild(listEl);
-    picker.appendChild(triggerBtn);
-    picker.appendChild(dropdown);
-
-    function safeFocus(el) {
-      if (el && typeof el.focus === "function") {
-        try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (_) {} }
-      }
-    }
-
-    function safeScrollIntoView(el) {
-      if (el && typeof el.scrollIntoView === "function") {
-        try { el.scrollIntoView({ block: "nearest" }); } catch (e) { try { el.scrollIntoView(); } catch (_) {} }
-      }
-    }
-
-    function syncTriggerDisplay() {
-      picker.setAttribute("data-yd-floor-value", String(currentFloorId));
-      const chosen = floorEntries.find(function (e) { return e.messageId === currentFloorId; });
-      if (chosen) {
-        triggerText.textContent = chosen.label + (chosen.preview ? " — " + chosen.preview : "");
-      } else if (floorEntries.length > 0 && currentFloorId >= 0) {
-        triggerText.textContent = "#" + currentFloorId;
-      } else {
-        triggerText.textContent = "当前没有可选楼层";
-      }
-    }
-
-    function syncActiveOption(shouldScroll) {
-      let activeOptId = "";
-      optionRefs.forEach(function (ref, idx) {
-        const isActive = idx === activeIndex;
-        ref.btn.classList.toggle("is-active", isActive);
-        if (isActive) {
-          activeOptId = ref.btn.id || "";
-          if (shouldScroll) safeScrollIntoView(ref.btn);
-        }
-      });
-      if (activeOptId) {
-        triggerBtn.setAttribute("aria-activedescendant", activeOptId);
-        searchInput.setAttribute("aria-activedescendant", activeOptId);
-      } else {
-        triggerBtn.removeAttribute("aria-activedescendant");
-        searchInput.removeAttribute("aria-activedescendant");
-      }
-    }
-
-    function closeDropdown(opts) {
-      if (!isFloorOpen) return;
-      isFloorOpen = false;
-      picker.classList.remove("is-open");
-      dropdown.classList.remove("is-open");
-      triggerBtn.setAttribute("aria-expanded", "false");
-      triggerBtn.removeAttribute("aria-activedescendant");
-      searchInput.removeAttribute("aria-activedescendant");
-      if (opts && opts.restoreFocus) safeFocus(triggerBtn);
-    }
-
-    function selectEntry(entry) {
-      if (!entry) return;
-      currentFloorId = entry.messageId;
-      if (typeof onSelectFloor === "function") onSelectFloor(entry.messageId);
-      syncTriggerDisplay();
-      closeDropdown({ restoreFocus: true });
-    }
-
-    function handlePickerKeydown(ev) {
-      if (!ev) return;
-      if (ev.key === "Escape") {
-        if (isFloorOpen) {
-          if (typeof ev.preventDefault === "function") ev.preventDefault();
-          if (typeof ev.stopPropagation === "function") ev.stopPropagation();
-          closeDropdown({ restoreFocus: true });
-        }
-        return;
-      }
-      if (!isFloorOpen) {
-        if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-          if (typeof ev.preventDefault === "function") ev.preventDefault();
-          openDropdown();
-        }
-        return;
-      }
-      if (ev.key === "ArrowDown") {
-        if (typeof ev.preventDefault === "function") ev.preventDefault();
-        if (optionRefs.length > 0) {
-          activeIndex = activeIndex < 0 ? 0 : Math.min(optionRefs.length - 1, activeIndex + 1);
-          syncActiveOption(true);
-        }
-        return;
-      }
-      if (ev.key === "ArrowUp") {
-        if (typeof ev.preventDefault === "function") ev.preventDefault();
-        if (optionRefs.length > 0) {
-          activeIndex = activeIndex <= 0 ? 0 : (activeIndex - 1);
-          syncActiveOption(true);
-        }
-        return;
-      }
-      if (ev.key === "Enter") {
-        if (typeof ev.preventDefault === "function") ev.preventDefault();
-        if (typeof ev.stopPropagation === "function") ev.stopPropagation();
-        if (activeIndex >= 0 && optionRefs[activeIndex]) {
-          suppressEnterTriggerClick = true;
-          if (suppressEnterTimer) clearTimeout(suppressEnterTimer);
-          suppressEnterTimer = setTimeout(function () {
-            suppressEnterTriggerClick = false;
-            suppressEnterTimer = null;
-          }, 150);
-          selectEntry(optionRefs[activeIndex].entry);
-        }
-      }
-    }
-
-    function renderOptions(scrollSelected) {
-      filteredEntries = filterFloorPickerEntries(floorEntries, searchQuery);
-      const hasQuery = Boolean(String(searchQuery || "").trim());
-      metaEl.textContent = hasQuery
-        ? ("匹配 " + filteredEntries.length + " / " + floorEntries.length + " 楼")
-        : ("共 " + floorEntries.length + " 楼");
-      listEl.innerHTML = "";
-      optionRefs = [];
-      if (!filteredEntries.length) {
-        activeIndex = -1;
-        const emptyEl = hd.createElement("div");
-        emptyEl.className = "yd-floor-empty";
-        emptyEl.textContent = floorEntries.length ? "未找到匹配的楼层" : "当前没有可写入的聊天楼层";
-        listEl.appendChild(emptyEl);
-        syncActiveOption(false);
-        return;
-      }
-      const selIdx = filteredEntries.findIndex(function (e) { return e.messageId === currentFloorId; });
-      activeIndex = selIdx !== -1 ? selIdx : 0;
-      filteredEntries.forEach(function (entry) {
-        const isSelected = entry.messageId === currentFloorId;
-        const optBtn = hd.createElement("button");
-        optBtn.type = "button";
-        optBtn.className = "yd-floor-option" + (isSelected ? " is-selected" : "");
-        optBtn.id = "yd-floor-opt-" + entry.messageId;
-        optBtn.setAttribute("role", "option");
-        optBtn.setAttribute("aria-selected", String(isSelected));
-        optBtn.setAttribute("data-yd-floor-opt", String(entry.messageId));
-
-        const headSpan = hd.createElement("span");
-        headSpan.className = "yd-floor-opt-head";
-        headSpan.textContent = "#" + entry.messageId + " · " + (entry.isUser ? "用户" : "AI") + " · D" + entry.depth + (entry.depth === 0 ? " 最新" : "");
-        optBtn.appendChild(headSpan);
-
-        if (entry.preview) {
-          const prevSpan = hd.createElement("span");
-          prevSpan.className = "yd-floor-opt-preview";
-          prevSpan.textContent = entry.preview;
-          optBtn.appendChild(prevSpan);
-        }
-
-        optBtn.addEventListener("click", function () {
-          selectEntry(entry);
-        });
-        optBtn.addEventListener("keydown", handlePickerKeydown);
-        listEl.appendChild(optBtn);
-        optionRefs.push({ entry: entry, btn: optBtn });
-      });
-      syncActiveOption(Boolean(scrollSelected));
-    }
-
-    function openDropdown() {
-      if (isFloorOpen) return;
-      isFloorOpen = true;
-      searchQuery = "";
-      searchInput.value = "";
-      picker.classList.add("is-open");
-      dropdown.classList.add("is-open");
-      triggerBtn.setAttribute("aria-expanded", "true");
-      renderOptions(true);
-      safeScrollIntoView(dropdown);
-      shell.focusEl(searchInput);
-    }
-
-    triggerBtn.addEventListener("click", function (ev) {
-      if (suppressEnterTriggerClick && (!ev || ev.detail === 0)) {
-        suppressEnterTriggerClick = false;
-        if (suppressEnterTimer) {
-          clearTimeout(suppressEnterTimer);
-          suppressEnterTimer = null;
-        }
-        return;
-      }
-      if (isFloorOpen) closeDropdown({ restoreFocus: false });
-      else openDropdown();
-    });
-    triggerBtn.addEventListener("keydown", handlePickerKeydown);
-    triggerBtn.addEventListener("keyup", function (ev) {
-      if (ev && ev.key === "Enter" && suppressEnterTriggerClick) {
-        setTimeout(function () {
-          suppressEnterTriggerClick = false;
-          if (suppressEnterTimer) {
-            clearTimeout(suppressEnterTimer);
-            suppressEnterTimer = null;
-          }
-        }, 0);
-      }
-    });
-    searchInput.addEventListener("input", function () {
-      searchQuery = searchInput.value;
-      renderOptions(false);
-    });
-    searchInput.addEventListener("keydown", handlePickerKeydown);
-
-    shell.backdrop.addEventListener("click", function (ev) {
-      if (!isFloorOpen) return;
-      const target = ev && ev.target;
-      if (target && picker.contains(target)) return;
-      closeDropdown({ restoreFocus: false });
-    });
-
-    syncTriggerDisplay();
-    return {
-      el: picker,
-      handleEsc: function () {
-        if (!isFloorOpen) return false;
-        closeDropdown({ restoreFocus: true });
-        return true;
-      },
-      destroy: function () {
-        if (suppressEnterTimer) {
-          clearTimeout(suppressEnterTimer);
-          suppressEnterTimer = null;
-        }
-        suppressEnterTriggerClick = false;
-      },
-    };
-  }
-
-  function openMemoryModal(opts) {
-    closeHelpPopover();
-    closeMemoryModal();
-    const mode = (opts && opts.mode) || "create";
-    const isCreate = mode === "create";
-    const isItemEdit = mode === "edit-item";
-    const messages = (opts && Array.isArray(opts.messages)) ? opts.messages : [];
-
-    let currentKind = (opts && opts.kind) || "notes";
-    let selectedFloorId = (opts && typeof opts.messageId === "number") ? opts.messageId : -1;
-    if (selectedFloorId < 0 && messages.length > 0) {
-      for (let i = messages.length - 1; i >= 0; i--) {
-        const msg = messages[i];
-        const isUsr = Boolean(msg && (msg.is_user || String(msg.role || "").toLowerCase() === "user"));
-        if (!isUsr) {
-          selectedFloorId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
-          break;
-        }
-      }
-      if (selectedFloorId < 0) {
-        const lastMsg = messages[messages.length - 1];
-        selectedFloorId = (lastMsg && typeof lastMsg.message_id === "number" && isFinite(lastMsg.message_id)) ? lastMsg.message_id : (messages.length - 1);
-      }
-    }
-
-    const initItem = (opts && opts.item) || {
-      category: MEMORY_NOTE_CATEGORIES[0] || DEFAULT_MEMORY_NOTE_CATEGORY,
-      archived: false,
-      text: "",
-    };
-    let currentCat = String(initItem.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-    let currentArchived = Boolean(initItem.archived);
-
-    const titleMap = {
-      create: "新增楼层记忆",
-      "edit-item": "编辑剧情笔记条目",
-      "edit-block": currentKind === "summary" ? "编辑摘要小结" : (currentKind === "recap" ? "编辑全文总结" : "编辑整块剧情笔记"),
-    };
-
-    const shell = createModalShell({
-      title: titleMap[mode] || "编辑记忆",
-      role: "dialog",
-      modalKey: "memory-editor",
-      onClose: function () {
-        if (floorPickerCtrl && typeof floorPickerCtrl.destroy === "function") {
-          floorPickerCtrl.destroy();
-        }
-        if (activeMemoryModal === controller) activeMemoryModal = null;
-      },
-    });
-    const modalBody = shell.body;
-
-    const errBanner = hd.createElement("div");
-    errBanner.className = "yd-error-banner";
-    errBanner.setAttribute("data-yd-memory-error", "true");
-    errBanner.style.display = "none";
-    modalBody.appendChild(errBanner);
-
-    function setModalError(msg) {
-      errBanner.textContent = msg || "";
-      errBanner.style.display = msg ? "block" : "none";
-      if (msg) {
-        modalBody.scrollTop = 0;
-        showToast(msg, true);
-      }
-    }
-
-    let floorPickerCtrl = null;
-    if (isCreate) {
-      const metaCard = hd.createElement("div");
-      metaCard.className = "yd-param-card";
-
-      const kindChips = hd.createElement("div");
-      kindChips.className = "yd-chips";
-      const kindBtns = {};
-      const kindDefs = [
-        { key: "notes", label: "笔记 <notes>" },
-        { key: "summary", label: "摘要 <summary>" },
-        { key: "recap", label: "总结 <recap>" },
-      ];
-      kindDefs.forEach(function (kd) {
-        const btn = hd.createElement("button");
-        btn.type = "button";
-        btn.className = "yd-chip" + (currentKind === kd.key ? " is-active" : "");
-        btn.setAttribute("data-yd-mem-kind-opt", kd.key);
-        btn.textContent = kd.label;
-        btn.addEventListener("click", function () {
-          currentKind = kd.key;
-          kindDefs.forEach(function (other) {
-            kindBtns[other.key].classList.toggle("is-active", currentKind === other.key);
-          });
-          syncKindVisibility();
-        });
-        kindBtns[kd.key] = btn;
-        kindChips.appendChild(btn);
-      });
-      metaCard.appendChild(createEditorField("记忆类型", kindChips));
-
-      floorPickerCtrl = createFloorPickerControl(
-        messages,
-        selectedFloorId,
-        function (nextFloorId) {
-          selectedFloorId = nextFloorId;
-        },
-        shell
-      );
-      metaCard.appendChild(createEditorField("写入目标楼层", floorPickerCtrl.el));
-      modalBody.appendChild(metaCard);
-    }
-
-    const contentCard = hd.createElement("div");
-    contentCard.className = "yd-param-card";
-
-    const noteControlsWrap = hd.createElement("div");
-    noteControlsWrap.className = "yd-sec-stack";
-
-    const catChipsWrap = hd.createElement("div");
-    catChipsWrap.className = "yd-chips";
-    const catInput = hd.createElement("input");
-    catInput.type = "text";
-    catInput.className = "yd-input";
-    catInput.value = currentCat;
-    catInput.placeholder = "自定义类别（可自由填写，留空记为 " + DEFAULT_MEMORY_NOTE_CATEGORY + "）";
-    catInput.setAttribute("data-yd-mem-field", "category");
-
-    const catBtns = {};
-    function refreshCatButtons() {
-      const trimmed = catInput.value.trim();
-      MEMORY_NOTE_CATEGORIES.forEach(function (c) {
-        if (catBtns[c]) catBtns[c].classList.toggle("is-active", trimmed === c);
-      });
-    }
-    MEMORY_NOTE_CATEGORIES.forEach(function (c) {
-      const cBtn = hd.createElement("button");
-      cBtn.type = "button";
-      cBtn.className = "yd-chip" + (currentCat === c ? " is-active" : "");
-      cBtn.setAttribute("data-yd-mem-cat", c);
-      cBtn.textContent = c;
-      cBtn.addEventListener("click", function () {
-        currentCat = c;
-        catInput.value = c;
-        refreshCatButtons();
-      });
-      catBtns[c] = cBtn;
-      catChipsWrap.appendChild(cBtn);
-    });
-    catInput.addEventListener("input", function () {
-      currentCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-      refreshCatButtons();
-    });
-
-    const archLabel = hd.createElement("label");
-    archLabel.className = "yd-check-item";
-    const archChk = hd.createElement("input");
-    archChk.type = "checkbox";
-    archChk.checked = currentArchived;
-    archChk.setAttribute("data-yd-mem-field", "archived");
-    archChk.addEventListener("change", function () {
-      currentArchived = Boolean(archChk.checked);
-    });
-    archLabel.appendChild(archChk);
-    archLabel.appendChild(hd.createTextNode("标为已归档（不随后续对话发送给模型，仍保留在存档中）"));
-
-    noteControlsWrap.appendChild(createEditorField("笔记类别", catChipsWrap));
-    noteControlsWrap.appendChild(createEditorField("类别名称", catInput));
-    noteControlsWrap.appendChild(archLabel);
-    contentCard.appendChild(noteControlsWrap);
-
-    const textArea = hd.createElement("textarea");
-    textArea.className = "yd-textarea";
-    textArea.rows = mode === "edit-block" ? 7 : 4;
-    textArea.value = isItemEdit
-      ? String(initItem.text || "")
-      : (mode === "edit-block" ? String((opts && opts.rawInner) || "") : "");
-    textArea.placeholder = mode === "edit-block"
-      ? "编辑内容（留空保存将从该楼层移除整块标签）"
-      : "请输入记忆内容...";
-    textArea.setAttribute("data-yd-mem-field", "content");
-    const contentField = createEditorField("记忆正文", textArea);
-    contentCard.appendChild(contentField);
-    modalBody.appendChild(contentCard);
-
-    function syncKindVisibility() {
-      const showNoteFields = isItemEdit || (isCreate && currentKind === "notes");
-      noteControlsWrap.style.display = showNoteFields ? "" : "none";
-    }
-    syncKindVisibility();
-
-    const rightBtns = hd.createElement("div");
-    rightBtns.className = "yd-modal-foot-right";
-    const cancelBtn = hd.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "yd-chip";
-    cancelBtn.setAttribute("data-yd-action", "memory-cancel");
-    cancelBtn.textContent = "取消";
-    cancelBtn.addEventListener("click", shell.close);
-
-    const saveMemBtn = hd.createElement("button");
-    saveMemBtn.type = "button";
-    saveMemBtn.className = "yd-btn-primary";
-    saveMemBtn.setAttribute("data-yd-action", "memory-save");
-    saveMemBtn.textContent = isCreate ? "写入楼层" : "保存修改";
-    let saving = false;
-
-    saveMemBtn.addEventListener("click", async function () {
-      if (saving) return;
-      const bodyVal = textArea.value.trim();
-      if ((isCreate || isItemEdit) && !bodyVal) {
-        setModalError("请填写记忆内容");
-        return;
-      }
-      if (isCreate && (typeof selectedFloorId !== "number" || selectedFloorId < 0)) {
-        setModalError("当前没有可写入的聊天楼层");
-        return;
-      }
-      saving = true;
-      saveMemBtn.disabled = true;
-      try {
-        const resolvedCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-        currentCat = resolvedCat;
-        if (isCreate) {
-          const payloadText = currentKind === "notes"
-            ? serializeNoteItemLine({ archived: currentArchived, category: resolvedCat, text: bodyVal })
-            : bodyVal;
-          await ctx.applyChatMemoryUpdate(selectedFloorId, function (raw) {
-            return upsertMemoryBlockInText(raw, currentKind, payloadText, -1);
-          }, "已将新记忆写入第 #" + selectedFloorId + " 楼");
-        } else if (isItemEdit) {
-          const nextNote = { archived: currentArchived, category: resolvedCat, text: bodyVal };
-          await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
-            return updateNoteItemInText(raw, opts.blockIndex, opts.itemIndex, nextNote);
-          }, "已保存剧情笔记修改");
-        } else {
-          await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
-            return upsertMemoryBlockInText(raw, currentKind, bodyVal, opts.blockIndex);
-          }, bodyVal ? "已更新楼层记忆" : "已移除空白记忆标签");
-        }
-        shell.close();
-      } catch (err) {
-        setModalError(err && err.message ? err.message : String(err));
-      } finally {
-        saving = false;
-        saveMemBtn.disabled = false;
-      }
-    });
-
-    rightBtns.appendChild(cancelBtn);
-    rightBtns.appendChild(saveMemBtn);
-    shell.foot.appendChild(rightBtns);
-
-    const controller = {
-      close: shell.close,
-      handleEsc: function () {
-        return Boolean(floorPickerCtrl && floorPickerCtrl.handleEsc());
-      },
-    };
-    activeMemoryModal = controller;
-    shell.focusEl(textArea);
-    return controller;
-  }
-
-  function closeAllModals() {
+  const sharedModalHelpers = {
+    ICON_SPECS: ICON_SPECS,
+    createStrokeIcon: createStrokeIcon,
+    createCheckOption: createCheckOption,
+    closeHelpPopover: closeHelpPopover,
+    showToast: showToast,
+    createEditorField: createEditorField,
+    createModalShell: createModalShell,
+    openConfirmModal: openConfirmModal,
+  };
+  const regexModals = createRegexModals(ctx, sharedModalHelpers);
+  const memoryModals = createMemoryModals(ctx, sharedModalHelpers);
+  const closeRegexModal = regexModals.closeRegexModal;
+  const openRegexDeleteConfirm = regexModals.openRegexDeleteConfirm;
+  const openRegexModal = regexModals.openRegexModal;
+  const closeMemoryModal = memoryModals.closeMemoryModal;
+  const openMemoryModal = memoryModals.openMemoryModal;
+
+  function closeAllModals(opts) {
+    const silentNotice = Boolean(opts && opts.silentNotice);
     closeConfirmModal();
     closeMemoryModal();
     closeParamProfileModal();
+    closeReleaseNoticeModal(silentNotice);
     closeRegexModal();
     if (typeof ctx.closeSchemeDrawer === "function") {
       ctx.closeSchemeDrawer();
@@ -1584,6 +837,7 @@ function createUiShared(ctx) {
 
   function closeTopModalOnEsc() {
     if (activeConfirmModal) { closeConfirmModal(); return true; }
+    const activeMemoryModal = memoryModals.getActiveModal();
     if (activeMemoryModal) {
       if (typeof activeMemoryModal.handleEsc === "function" && activeMemoryModal.handleEsc()) {
         return true;
@@ -1591,8 +845,9 @@ function createUiShared(ctx) {
       closeMemoryModal();
       return true;
     }
+    if (activeReleaseNoticeModal) { closeReleaseNoticeModal(false); return true; }
     if (activeParamProfileModal) { closeParamProfileModal(); return true; }
-    if (activeRegexModal) { closeRegexModal(); return true; }
+    if (regexModals.getActiveModal()) { closeRegexModal(); return true; }
     if (activeHelpTopic) { closeHelpPopover(); return true; }
     if (typeof ctx.closeSchemeDrawerOnEsc === "function" && ctx.closeSchemeDrawerOnEsc()) {
       return true;
@@ -1626,16 +881,98 @@ function createUiShared(ctx) {
     return false;
   }
 
+  function createSearchFilterBar(opts) {
+    const cfg = opts || {};
+    const wrap = hd.createElement("div");
+    wrap.className = "yd-search-bar";
+    if (cfg.scope) wrap.setAttribute("data-yd-search-bar", cfg.scope);
+    const input = hd.createElement("input");
+    input.type = "text";
+    input.className = "yd-search-input";
+    input.placeholder = cfg.placeholder || "搜索…";
+    input.setAttribute("aria-label", cfg.ariaLabel || cfg.placeholder || "搜索筛选");
+    if (cfg.scope) input.setAttribute("data-yd-search-input", cfg.scope);
+    input.value = String(cfg.initialValue || "");
+
+    const clearBtn = hd.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "yd-search-clear";
+    clearBtn.textContent = "×";
+    clearBtn.title = "清空筛选";
+    clearBtn.setAttribute("aria-label", "清空筛选");
+    if (cfg.scope) clearBtn.setAttribute("data-yd-search-clear", cfg.scope);
+    clearBtn.style.display = input.value ? "" : "none";
+
+    function notify(val) {
+      clearBtn.style.display = val ? "" : "none";
+      if (typeof cfg.onChange === "function") cfg.onChange(val);
+    }
+    input.addEventListener("input", function () {
+      notify(input.value);
+    });
+    input.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && input.value) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        input.value = "";
+        notify("");
+      }
+    });
+    clearBtn.addEventListener("click", function () {
+      input.value = "";
+      notify("");
+      if (typeof input.focus === "function") input.focus();
+    });
+
+    wrap.appendChild(input);
+    wrap.appendChild(clearBtn);
+    return {
+      el: wrap,
+      input: input,
+      clearBtn: clearBtn,
+      setValue: function (val) {
+        const next = String(val || "");
+        if (input.value !== next) input.value = next;
+        clearBtn.style.display = next ? "" : "none";
+      },
+      clear: function () {
+        input.value = "";
+        notify("");
+      },
+    };
+  }
+
+  function createSearchEmptyState(msg, onClear) {
+    const box = hd.createElement("div");
+    box.className = "yd-search-empty";
+    box.setAttribute("data-yd-search-empty", "true");
+    const txt = hd.createElement("span");
+    txt.textContent = msg || "未找到匹配内容。";
+    const btn = hd.createElement("button");
+    btn.type = "button";
+    btn.className = "yd-btn-sm";
+    btn.textContent = "清空筛选";
+    btn.addEventListener("click", function () {
+      if (typeof onClear === "function") onClear();
+    });
+    box.appendChild(txt);
+    box.appendChild(btn);
+    return box;
+  }
+
   return {
     ICON_SPECS: ICON_SPECS,
     createSvgIcon: createSvgIcon,
     createStrokeIcon: createStrokeIcon,
     createCheckOption: createCheckOption,
     syncChildSequence: syncChildSequence,
+    createSearchFilterBar: createSearchFilterBar,
+    createSearchEmptyState: createSearchEmptyState,
     copyTextToClipboard: copyTextToClipboard,
     hideToast: hideToast,
     showToast: showToast,
     isTaskToastActive: function () { return isTaskToastActive; },
+    isMemoryUndoToastActive: function () { return isMemoryUndoToastActive; },
     resetToastOnCleanup: resetToastOnCleanup,
     hasActiveHelpTopic: function () { return Boolean(activeHelpTopic); },
     syncHelpButtons: syncHelpButtons,
@@ -1646,12 +983,15 @@ function createUiShared(ctx) {
     createEditorField: createEditorField,
     createModalShell: createModalShell,
     closeConfirmModal: closeConfirmModal,
+    closeMemoryConfirmModal: closeMemoryConfirmModal,
     closeRegexModal: closeRegexModal,
     closeMemoryModal: closeMemoryModal,
     closeParamProfileModal: closeParamProfileModal,
+    closeReleaseNoticeModal: closeReleaseNoticeModal,
     closeAllModals: closeAllModals,
     closeTopModalOnEsc: closeTopModalOnEsc,
     openProfileNameModal: openProfileNameModal,
+    openReleaseNoticeModal: openReleaseNoticeModal,
     openConfirmModal: openConfirmModal,
     openRegexDeleteConfirm: openRegexDeleteConfirm,
     openRegexModal: openRegexModal,

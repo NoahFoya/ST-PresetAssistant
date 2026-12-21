@@ -54,7 +54,7 @@ function createParamsTab(ctx) {
     // 1. 推理参数
     const effortChips = hd.createElement("div");
     effortChips.className = "yd-effort-grid";
-    [{ value: "min", label: "min" }].concat(REASONING_EFFORT_OPTIONS).forEach(function (opt) {
+    REASONING_EFFORT_OPTIONS.forEach(function (opt) {
       const btn = hd.createElement("button");
       btn.type = "button";
       btn.className = "yd-chip";
@@ -318,20 +318,12 @@ function createParamsTab(ctx) {
     const prevCur = view.prevCur;
     view.state = { cur: cur };
 
-    const hasMin = cur.reasoning_effort === "min";
-    const effortOpts = hasMin
-      ? [{ value: "min", label: "min" }].concat(REASONING_EFFORT_OPTIONS)
-      : REASONING_EFFORT_OPTIONS;
-    view.effortChips.classList.toggle("has-min", hasMin);
-    const desiredEffortBtns = effortOpts.map(function (opt) {
+    const desiredEffortBtns = REASONING_EFFORT_OPTIONS.map(function (opt) {
       const btn = view.effortBtns[opt.value];
       btn.classList.toggle("is-active", cur.reasoning_effort === opt.value);
       return btn;
     });
     syncChildSequence(view.effortChips, desiredEffortBtns, null, null);
-    if (!hasMin && view.effortBtns.min) {
-      view.effortBtns.min.classList.remove("is-active");
-    }
 
     view.numBindings.forEach(function (b) {
       const nextStr = String(cur[b.key]);

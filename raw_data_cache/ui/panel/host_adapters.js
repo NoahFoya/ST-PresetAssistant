@@ -56,6 +56,31 @@ function resolveGlobalVarsApi() {
   };
 }
 
+function resolveActiveChatId() {
+  const hw = getHostWin();
+  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+  const getCurrentChatId = window.getCurrentChatId || (th && th.getCurrentChatId) || (hw && hw.getCurrentChatId) || null;
+  if (typeof getCurrentChatId === "function") {
+    try {
+      const val = getCurrentChatId();
+      const trimmed = typeof val === "string" ? val.trim() : (val === null || val === undefined ? "" : String(val).trim());
+      return { known: true, chatId: trimmed || null };
+    } catch (e) {}
+  }
+  const st = window.SillyTavern || (hw && hw.SillyTavern) || null;
+  if (st && typeof st.getContext === "function") {
+    try {
+      const stCtx = st.getContext();
+      if (stCtx && typeof stCtx === "object" && ("chatId" in stCtx)) {
+        const val = stCtx.chatId;
+        const trimmed = typeof val === "string" ? val.trim() : (val === null || val === undefined ? "" : String(val).trim());
+        return { known: true, chatId: trimmed || null };
+      }
+    } catch (e) {}
+  }
+  return { known: false, chatId: null };
+}
+
 function resolveChatMessagesApi() {
   const hw = getHostWin();
   const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
@@ -67,6 +92,20 @@ function resolveChatMessagesApi() {
     getLastMessageId: getLastMessageId,
     getChatMessages: getChatMessages,
     setChatMessages: setChatMessages,
+  };
+}
+
+function resolveHostEventsApi() {
+  const hw = getHostWin();
+  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+  const eventOn = window.eventOn || (th && th.eventOn) || (hw && hw.eventOn) || null;
+  const tavernEvents = window.tavern_events || (th && th.tavern_events) || (hw && hw.tavern_events) || null;
+  if (typeof eventOn !== "function" || !tavernEvents || typeof tavernEvents !== "object") {
+    return null;
+  }
+  return {
+    eventOn: eventOn,
+    tavernEvents: tavernEvents,
   };
 }
 
@@ -106,7 +145,7 @@ function createDefaultPanelState() {
     xRatio: 0.92,
     yRatio: 0.24,
     schemeSide: "right",
-    schemeYRatio: 0.2,
+    schemeYRatio: 0.88,
     collapsedSections: createDefaultCollapsedSections(),
   };
 }
@@ -123,7 +162,7 @@ function normalizePanelStateSlice(raw) {
     xRatio: typeof parsed.xRatio === "number" ? clampNumber(parsed.xRatio, 0, 1) : 0.92,
     yRatio: typeof parsed.yRatio === "number" ? clampNumber(parsed.yRatio, 0, 1) : 0.24,
     schemeSide: parsed.schemeSide === "left" ? "left" : "right",
-    schemeYRatio: typeof parsed.schemeYRatio === "number" ? clampNumber(parsed.schemeYRatio, 0, 1) : 0.2,
+    schemeYRatio: typeof parsed.schemeYRatio === "number" ? clampNumber(parsed.schemeYRatio, 0, 1) : 0.88,
     collapsedSections: collapsed,
   };
 }
@@ -137,10 +176,13 @@ function normalizePrefsObject(raw) {
     : null;
   const cardTheme = resolvedTokens ? Object.assign({}, cardCfg, { resolvedTokens: resolvedTokens }) : cardCfg;
   return {
+    schemaVersion: PREFS_SCHEMA_VERSION,
     panel: normalizePanelStateSlice(src.panel),
     panelAccent: panelAccent,
     cardTheme: cardTheme,
     autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
+    pillEdgeTuck: typeof src.pillEdgeTuck === "boolean" ? src.pillEdgeTuck : false,
+    lastSeenVersion: typeof src.lastSeenVersion === "string" ? src.lastSeenVersion.trim() : "",
   };
 }
 
@@ -171,6 +213,8 @@ function resetAssistantPrefs(keepOpenTab) {
     panelAccent: DEFAULT_PANEL_ACCENT,
     cardTheme: Object.assign({}, resolved.config, { resolvedTokens: resolved.tokens }),
     autoUpdate: true,
+    pillEdgeTuck: false,
+    lastSeenVersion: (typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) ? PRESET_VERSION : "",
   };
   saveAssistantPrefs(nextPrefs);
   return nextPrefs;
@@ -217,6 +261,26 @@ function loadAutoUpdatePref() {
 function saveAutoUpdatePref(enabled) {
   const prefs = loadAssistantPrefs();
   prefs.autoUpdate = Boolean(enabled);
+  saveAssistantPrefs(prefs);
+}
+
+function loadPillEdgeTuckPref() {
+  return Boolean(loadAssistantPrefs().pillEdgeTuck);
+}
+
+function savePillEdgeTuckPref(enabled) {
+  const prefs = loadAssistantPrefs();
+  prefs.pillEdgeTuck = Boolean(enabled);
+  saveAssistantPrefs(prefs);
+}
+
+function loadLastSeenVersion() {
+  return String(loadAssistantPrefs().lastSeenVersion || "").trim();
+}
+
+function saveLastSeenVersion(ver) {
+  const prefs = loadAssistantPrefs();
+  prefs.lastSeenVersion = String(ver || "").trim();
   saveAssistantPrefs(prefs);
 }
 

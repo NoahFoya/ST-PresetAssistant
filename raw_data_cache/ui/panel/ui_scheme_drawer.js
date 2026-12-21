@@ -1,4 +1,4 @@
-// In-panel left/right draggable floating scheme icon and matching side-slide drawer for Feature & Model Param Profiles.
+// In-panel left/right draggable floating scheme icon and tab-decoupled single-domain drawer.
 
 function getSchemeDomainNoun(domain) {
   return domain === "feature" ? "功能方案" : "参数方案";
@@ -14,7 +14,7 @@ function confirmDeleteSchemeProfile(ctx, domain, prof, afterDelete) {
   const noun = getSchemeDomainNoun(domain);
   ctx.ui.openConfirmModal({
     title: "确认删除" + noun,
-    message: "确认删除" + noun + "「" + prof.label + "」？该操作会将其从酒馆全局存储中移除，不影响当前已生效的配置。",
+    message: "确认删除" + noun + "「" + prof.label + "」？当前已开启的设置会保留。",
     confirmLabel: "确认删除",
     cancelLabel: "取消",
     danger: true,
@@ -36,6 +36,19 @@ function confirmDeleteSchemeProfile(ctx, domain, prof, afterDelete) {
   });
 }
 
+function confirmRestoreSchemeProfile(ctx, domain, prof) {
+  const noun = getSchemeDomainNoun(domain);
+  ctx.ui.openConfirmModal({
+    title: "确认还原方案",
+    message: "确认将当前配置还原为" + noun + "「" + prof.label + "」？",
+    confirmLabel: "确认还原",
+    cancelLabel: "取消",
+    onConfirm: async function () {
+      await ctx.applySchemeProfile(domain, prof);
+    },
+  });
+}
+
 function buildSchemeDrawerDom(hd, ui) {
   const handleBtn = hd.createElement("button");
   handleBtn.type = "button";
@@ -43,21 +56,18 @@ function buildSchemeDrawerDom(hd, ui) {
   handleBtn.setAttribute("data-yd-action", "toggle-scheme-drawer");
   handleBtn.setAttribute("data-yd-scheme-side", "right");
   handleBtn.setAttribute("aria-expanded", "false");
-  handleBtn.setAttribute("aria-label", "展开方案抽屉");
-  handleBtn.title = "方案管理（点击展开，按住可上下或左右拖动）";
+  handleBtn.setAttribute("aria-label", "展开方案管理器");
+  handleBtn.title = "方案管理器（点击展开，按住可上下或左右拖动）";
 
   const handleIcon = ui.createStrokeIcon(ui.ICON_SPECS.layers);
   handleIcon.classList.add("yd-scheme-handle-icon");
-  const handleDot = hd.createElement("span");
-  handleDot.className = "yd-scheme-handle-dot";
-  handleDot.setAttribute("aria-hidden", "true");
   handleBtn.appendChild(handleIcon);
-  handleBtn.appendChild(handleDot);
 
   const layerEl = hd.createElement("div");
   layerEl.className = "yd-scheme-layer";
   layerEl.setAttribute("data-yd-scheme-drawer", "true");
   layerEl.setAttribute("data-yd-scheme-side", "right");
+  layerEl.ariaHidden = "true";
   layerEl.setAttribute("aria-hidden", "true");
 
   const maskEl = hd.createElement("div");
@@ -68,50 +78,17 @@ function buildSchemeDrawerDom(hd, ui) {
   sheetEl.className = "yd-scheme-sheet";
   sheetEl.setAttribute("role", "dialog");
   sheetEl.setAttribute("aria-modal", "true");
-  sheetEl.setAttribute("aria-label", "方案管理抽屉");
+  sheetEl.setAttribute("aria-label", "方案管理器");
   sheetEl.tabIndex = -1;
 
   const sheetHead = hd.createElement("div");
   sheetHead.className = "yd-scheme-head";
 
-  const segWrap = hd.createElement("div");
-  segWrap.className = "yd-scheme-seg";
-  segWrap.setAttribute("role", "tablist");
-  segWrap.setAttribute("aria-label", "方案类型");
-
-  const featureSegBtn = hd.createElement("button");
-  featureSegBtn.type = "button";
-  featureSegBtn.className = "yd-scheme-seg-btn";
-  featureSegBtn.setAttribute("role", "tab");
-  featureSegBtn.setAttribute("data-yd-scheme-domain", "feature");
-  featureSegBtn.textContent = "功能方案";
-
-  const paramSegBtn = hd.createElement("button");
-  paramSegBtn.type = "button";
-  paramSegBtn.className = "yd-scheme-seg-btn";
-  paramSegBtn.setAttribute("role", "tab");
-  paramSegBtn.setAttribute("data-yd-scheme-domain", "param");
-  paramSegBtn.textContent = "参数方案";
-
-  segWrap.appendChild(featureSegBtn);
-  segWrap.appendChild(paramSegBtn);
-
-  const sheetCloseBtn = hd.createElement("button");
-  sheetCloseBtn.type = "button";
-  sheetCloseBtn.className = "yd-icon-btn is-icon-only";
-  sheetCloseBtn.setAttribute("data-yd-action", "close-scheme-drawer");
-  sheetCloseBtn.title = "收起方案抽屉";
-  sheetCloseBtn.setAttribute("aria-label", "收起方案抽屉");
-  sheetCloseBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.close));
-
-  sheetHead.appendChild(segWrap);
-  sheetHead.appendChild(sheetCloseBtn);
-
-  const subBar = hd.createElement("div");
-  subBar.className = "yd-scheme-subbar";
-
-  const subLeft = hd.createElement("div");
-  subLeft.className = "yd-scheme-subbar-left";
+  const titleWrap = hd.createElement("div");
+  titleWrap.className = "yd-scheme-title-wrap";
+  const titleEl = hd.createElement("span");
+  titleEl.className = "yd-scheme-title";
+  titleEl.setAttribute("data-yd-scheme-title", "true");
   const countEl = hd.createElement("span");
   countEl.className = "yd-sec-count";
   countEl.setAttribute("data-yd-scheme-count", "true");
@@ -122,17 +99,84 @@ function buildSchemeDrawerDom(hd, ui) {
   helpBtn.title = "查看方案说明";
   helpBtn.setAttribute("aria-label", "方案说明");
   helpBtn.setAttribute("data-yd-help-toggle", "feature_profiles");
-  subLeft.appendChild(countEl);
-  subLeft.appendChild(helpBtn);
+  titleWrap.appendChild(titleEl);
+  titleWrap.appendChild(countEl);
+  titleWrap.appendChild(helpBtn);
 
-  const manageBtn = hd.createElement("button");
-  manageBtn.type = "button";
-  manageBtn.className = "yd-mini-link";
-  manageBtn.setAttribute("data-yd-action", "toggle-profile-manage");
-  manageBtn.textContent = "管理";
+  function makeToolBtn(label, action, extraCls, titleText) {
+    const btn = hd.createElement("button");
+    btn.type = "button";
+    btn.className = "yd-scheme-tool-btn" + (extraCls ? (" " + extraCls) : "");
+    btn.setAttribute("data-yd-action", action);
+    btn.textContent = label;
+    btn.title = titleText;
+    return btn;
+  }
 
-  subBar.appendChild(subLeft);
-  subBar.appendChild(manageBtn);
+  const headActions = hd.createElement("div");
+  headActions.className = "yd-scheme-head-actions";
+  const saveAsBtn = makeToolBtn("+ 另存为", "add-custom-profile", "is-head-create", "将当前配置另存为新方案");
+
+  const sheetCloseBtn = hd.createElement("button");
+  sheetCloseBtn.type = "button";
+  sheetCloseBtn.className = "yd-icon-btn is-icon-only";
+  sheetCloseBtn.setAttribute("data-yd-action", "close-scheme-drawer");
+  sheetCloseBtn.title = "收起方案管理器";
+  sheetCloseBtn.setAttribute("aria-label", "收起方案管理器");
+  sheetCloseBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.close));
+
+  headActions.appendChild(saveAsBtn);
+  headActions.appendChild(sheetCloseBtn);
+  sheetHead.appendChild(titleWrap);
+  sheetHead.appendChild(headActions);
+
+  // Contextual dirty bar: only visible when active scheme differs from current live config.
+  const statusCard = hd.createElement("div");
+  statusCard.className = "yd-scheme-status-card is-clean";
+  statusCard.setAttribute("data-yd-scheme-status-card", "true");
+
+  const statusInfo = hd.createElement("div");
+  statusInfo.className = "yd-scheme-status-info";
+  const statusNameEl = hd.createElement("span");
+  statusNameEl.className = "yd-scheme-status-name";
+  statusNameEl.setAttribute("data-yd-scheme-active-name", "true");
+  const statusBadgeEl = hd.createElement("span");
+  statusBadgeEl.className = "yd-scheme-active-pill";
+  statusBadgeEl.setAttribute("data-yd-scheme-status-badge", "true");
+  statusBadgeEl.style.display = "none";
+  statusInfo.appendChild(statusNameEl);
+  statusInfo.appendChild(statusBadgeEl);
+
+  const dirtyActions = hd.createElement("div");
+  dirtyActions.className = "yd-scheme-dirty-actions";
+  const restoreBtn = makeToolBtn("还原", "restore-scheme", "", "还原为所选方案保存的配置");
+  const saveBtn = makeToolBtn("保存方案", "save-scheme", "is-primary", "用当前配置覆盖所选方案");
+  dirtyActions.appendChild(restoreBtn);
+  dirtyActions.appendChild(saveBtn);
+
+  statusCard.appendChild(statusInfo);
+  statusCard.appendChild(dirtyActions);
+
+  const overviewCard = hd.createElement("div");
+  overviewCard.className = "yd-scheme-overview is-collapsed";
+  overviewCard.setAttribute("data-yd-scheme-overview", "true");
+  const overviewToggle = hd.createElement("button");
+  overviewToggle.type = "button";
+  overviewToggle.className = "yd-scheme-overview-toggle";
+  overviewToggle.setAttribute("data-yd-action", "toggle-scheme-overview");
+  overviewToggle.setAttribute("aria-expanded", "false");
+  const overviewTitle = hd.createElement("span");
+  overviewTitle.textContent = "当前已启用";
+  const overviewChev = hd.createElement("span");
+  overviewChev.className = "yd-scheme-overview-chev";
+  overviewChev.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.chevronDown));
+  overviewToggle.appendChild(overviewTitle);
+  overviewToggle.appendChild(overviewChev);
+  const overviewBody = hd.createElement("div");
+  overviewBody.className = "yd-scheme-overview-body";
+  overviewBody.setAttribute("data-yd-scheme-overview-body", "true");
+  overviewCard.appendChild(overviewToggle);
+  overviewCard.appendChild(overviewBody);
 
   const storeErrEl = hd.createElement("div");
   storeErrEl.className = "yd-error-banner yd-scheme-err";
@@ -149,16 +193,22 @@ function buildSchemeDrawerDom(hd, ui) {
 
   const footEl = hd.createElement("div");
   footEl.className = "yd-scheme-foot";
-  const addBtn = hd.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "yd-btn-primary yd-scheme-add";
-  addBtn.setAttribute("data-yd-action", "add-custom-profile");
-  addBtn.textContent = "+ 新建当前方案";
-  addBtn.title = "将当前受管配置另存为方案（写入酒馆全局存储，跨预设版本共享）";
-  footEl.appendChild(addBtn);
+  const footNoteEl = hd.createElement("span");
+  footNoteEl.className = "yd-scheme-foot-note";
+  footNoteEl.textContent = "跨预设通用";
+  footNoteEl.title = "方案跨预设通用；改动预设请点顶栏「保存预设」";
+  const footActions = hd.createElement("div");
+  footActions.className = "yd-scheme-foot-actions";
+  const renameBtn = makeToolBtn("改名", "rename-profile", "is-ghost", "重命名当前选中方案");
+  const deleteBtn = makeToolBtn("删除", "delete-profile", "is-ghost is-danger", "删除当前选中方案");
+  footActions.appendChild(renameBtn);
+  footActions.appendChild(deleteBtn);
+  footEl.appendChild(footNoteEl);
+  footEl.appendChild(footActions);
 
   sheetEl.appendChild(sheetHead);
-  sheetEl.appendChild(subBar);
+  sheetEl.appendChild(statusCard);
+  sheetEl.appendChild(overviewCard);
   sheetEl.appendChild(storeErrEl);
   sheetEl.appendChild(listWrap);
   sheetEl.appendChild(emptyEl);
@@ -172,24 +222,189 @@ function buildSchemeDrawerDom(hd, ui) {
     layerEl: layerEl,
     maskEl: maskEl,
     sheetEl: sheetEl,
-    featureSegBtn: featureSegBtn,
-    paramSegBtn: paramSegBtn,
-    sheetCloseBtn: sheetCloseBtn,
+    titleEl: titleEl,
     countEl: countEl,
     helpBtn: helpBtn,
-    manageBtn: manageBtn,
+    sheetCloseBtn: sheetCloseBtn,
+    statusCard: statusCard,
+    statusNameEl: statusNameEl,
+    statusBadgeEl: statusBadgeEl,
+    saveBtn: saveBtn,
+    saveAsBtn: saveAsBtn,
+    restoreBtn: restoreBtn,
+    renameBtn: renameBtn,
+    deleteBtn: deleteBtn,
+    overviewCard: overviewCard,
+    overviewToggle: overviewToggle,
+    overviewTitle: overviewTitle,
+    overviewBody: overviewBody,
     storeErrEl: storeErrEl,
     listWrap: listWrap,
     emptyEl: emptyEl,
-    addBtn: addBtn,
   };
+}
+
+function renderOverviewContent(hd, container, domain, prompts, settings) {
+  container.innerHTML = "";
+  function appendGroupTitle(text) {
+    const t = hd.createElement("div");
+    t.className = "yd-scheme-kv-section-title";
+    t.textContent = text;
+    container.appendChild(t);
+  }
+  function appendKvRow(label, valueText) {
+    const row = hd.createElement("div");
+    row.className = "yd-scheme-kv-row";
+    const lbl = hd.createElement("span");
+    lbl.className = "yd-scheme-kv-label";
+    lbl.textContent = label;
+    const val = hd.createElement("span");
+    val.className = "yd-scheme-kv-val";
+    val.textContent = valueText;
+    row.appendChild(lbl);
+    row.appendChild(val);
+    container.appendChild(row);
+  }
+
+  if (domain === "feature") {
+    const ov = buildEnabledFeaturesOverview(prompts);
+    appendGroupTitle("随方案切换");
+    if (!ov.managed.length) {
+      appendKvRow("状态", "当前未开启任何选项");
+    } else {
+      const list = hd.createElement("div");
+      list.className = "yd-scheme-kv-list";
+      ov.managed.forEach(function (g) {
+        const row = hd.createElement("div");
+        row.className = "yd-scheme-kv-row";
+        const lbl = hd.createElement("span");
+        lbl.className = "yd-scheme-kv-label";
+        lbl.textContent = g.group;
+        const val = hd.createElement("span");
+        val.className = "yd-scheme-kv-val";
+        val.textContent = g.labels.join("、");
+        row.appendChild(lbl);
+        row.appendChild(val);
+        list.appendChild(row);
+      });
+      container.appendChild(list);
+    }
+    appendGroupTitle("不随方案切换");
+    if (!ov.core.length) {
+      appendKvRow("状态", "当前未开启任何选项");
+    } else {
+      const list = hd.createElement("div");
+      list.className = "yd-scheme-kv-list";
+      ov.core.forEach(function (g) {
+        const row = hd.createElement("div");
+        row.className = "yd-scheme-kv-row";
+        const lbl = hd.createElement("span");
+        lbl.className = "yd-scheme-kv-label";
+        lbl.textContent = g.group;
+        const val = hd.createElement("span");
+        val.className = "yd-scheme-kv-val";
+        val.textContent = g.labels.join("、");
+        row.appendChild(lbl);
+        row.appendChild(val);
+        list.appendChild(row);
+      });
+      container.appendChild(list);
+    }
+  } else {
+    const ov = buildParamSettingsOverview(settings);
+    appendGroupTitle("随方案切换（11 项）");
+    const mList = hd.createElement("div");
+    mList.className = "yd-scheme-kv-list";
+    ov.managed.forEach(function (it) {
+      const row = hd.createElement("div");
+      row.className = "yd-scheme-kv-row";
+      const lbl = hd.createElement("span");
+      lbl.className = "yd-scheme-kv-label";
+      lbl.textContent = it.label;
+      const val = hd.createElement("span");
+      val.className = "yd-scheme-kv-val";
+      val.textContent = it.value;
+      row.appendChild(lbl);
+      row.appendChild(val);
+      mList.appendChild(row);
+    });
+    container.appendChild(mList);
+
+    appendGroupTitle("不随方案切换");
+    const iList = hd.createElement("div");
+    iList.className = "yd-scheme-kv-list";
+    ov.independent.forEach(function (it) {
+      const row = hd.createElement("div");
+      row.className = "yd-scheme-kv-row";
+      const lbl = hd.createElement("span");
+      lbl.className = "yd-scheme-kv-label";
+      lbl.textContent = it.label;
+      const val = hd.createElement("span");
+      val.className = "yd-scheme-kv-val";
+      val.textContent = it.value;
+      row.appendChild(lbl);
+      row.appendChild(val);
+      iList.appendChild(row);
+    });
+    container.appendChild(iList);
+  }
+}
+
+function renderProfileDetailBody(hd, container, domain, prof, prompts, settings) {
+  container.innerHTML = "";
+  if (domain === "feature") {
+    const rows = buildFeatureProfileDetails(prof, prompts);
+    if (!rows.length) {
+      const note = hd.createElement("div");
+      note.className = "yd-scheme-detail-note";
+      note.textContent = "该方案未开启任何可切换选项，且与当前一致。";
+      container.appendChild(note);
+      return;
+    }
+    rows.forEach(function (r) {
+      const rowEl = hd.createElement("div");
+      rowEl.className = "yd-scheme-kv-row";
+      const lbl = hd.createElement("span");
+      lbl.className = "yd-scheme-kv-label";
+      lbl.textContent = r.group;
+      const tags = hd.createElement("div");
+      tags.className = "yd-scheme-detail-tags";
+      r.items.forEach(function (it) {
+        const tag = hd.createElement("span");
+        tag.className = "yd-scheme-detail-tag" + (it.status === "diff" ? " is-diff" : "");
+        tag.textContent = it.note ? (it.label + "（" + it.note + "）") : it.label;
+        tags.appendChild(tag);
+      });
+      rowEl.appendChild(lbl);
+      rowEl.appendChild(tags);
+      container.appendChild(rowEl);
+    });
+  } else {
+    const rows = buildParamProfileDetails(prof, settings);
+    rows.forEach(function (r) {
+      const rowEl = hd.createElement("div");
+      rowEl.className = "yd-scheme-kv-row";
+      const lbl = hd.createElement("span");
+      lbl.className = "yd-scheme-kv-label";
+      lbl.textContent = r.label;
+      const val = hd.createElement("span");
+      val.className = "yd-scheme-kv-val" + (r.diff ? " is-diff" : "");
+      val.textContent = r.diff ? (r.value + "（当前 " + r.currentValue + "）") : r.value;
+      rowEl.appendChild(lbl);
+      rowEl.appendChild(val);
+      container.appendChild(rowEl);
+    });
+  }
 }
 
 function createSchemeRowController(ctx, domain, prof, handlers) {
   const { hd, ui } = ctx;
+  const cardEl = hd.createElement("div");
+  cardEl.className = "yd-scheme-row-card";
+  cardEl.setAttribute("data-yd-profile-row", prof.id);
+
   const rowEl = hd.createElement("div");
   rowEl.className = "yd-scheme-row";
-  rowEl.setAttribute("data-yd-profile-row", prof.id);
 
   const btn = hd.createElement("button");
   btn.type = "button";
@@ -212,49 +427,30 @@ function createSchemeRowController(ctx, domain, prof, handlers) {
   btn.appendChild(topRow);
   btn.appendChild(metaEl);
 
-  const updateBtn = hd.createElement("button");
-  updateBtn.type = "button";
-  updateBtn.className = "yd-mini-link yd-scheme-update-btn";
-  updateBtn.setAttribute("data-yd-action", "update-profile");
-  updateBtn.setAttribute("data-yd-profile-update", prof.id);
-  updateBtn.textContent = "更新";
-  updateBtn.title = "使用当前主面板配置覆盖「" + prof.label + "」";
-  updateBtn.style.display = "none";
+  const detailBtn = hd.createElement("button");
+  detailBtn.type = "button";
+  detailBtn.className = "yd-scheme-detail-btn";
+  detailBtn.setAttribute("data-yd-profile-detail", prof.id);
+  detailBtn.setAttribute("aria-expanded", "false");
+  detailBtn.setAttribute("aria-label", "查看方案详情 " + prof.label);
+  detailBtn.title = "展开/收起方案详情（不应用方案）";
+  detailBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.chevronDown));
 
-  const actionsWrap = hd.createElement("div");
-  actionsWrap.className = "yd-scheme-actions";
-  actionsWrap.style.display = "none";
-
-  const renameBtn = hd.createElement("button");
-  renameBtn.type = "button";
-  renameBtn.className = "yd-icon-action";
-  renameBtn.setAttribute("data-yd-action", "rename-profile");
-  renameBtn.setAttribute("data-yd-profile-rename", prof.id);
-  renameBtn.title = "重命名";
-  renameBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.pencil));
-
-  const deleteBtn = hd.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className = "yd-icon-action is-danger";
-  deleteBtn.setAttribute("data-yd-action", "delete-profile");
-  deleteBtn.setAttribute("data-yd-profile-delete", prof.id);
-  deleteBtn.title = "删除";
-  deleteBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.trash));
-
-  actionsWrap.appendChild(renameBtn);
-  actionsWrap.appendChild(deleteBtn);
+  const detailBody = hd.createElement("div");
+  detailBody.className = "yd-scheme-detail-body";
+  detailBody.setAttribute("data-yd-profile-detail-body", prof.id);
+  detailBody.style.display = "none";
 
   rowEl.appendChild(btn);
-  rowEl.appendChild(updateBtn);
-  rowEl.appendChild(actionsWrap);
+  rowEl.appendChild(detailBtn);
+  cardEl.appendChild(rowEl);
+  cardEl.appendChild(detailBody);
 
   const rec = {
-    row: rowEl,
+    card: cardEl,
     btn: btn,
-    updateBtn: updateBtn,
-    actionsWrap: actionsWrap,
-    renameBtn: renameBtn,
-    deleteBtn: deleteBtn,
+    detailBtn: detailBtn,
+    detailBody: detailBody,
     nameEl: nameEl,
     badgeSlot: badgeSlot,
     metaEl: metaEl,
@@ -262,26 +458,18 @@ function createSchemeRowController(ctx, domain, prof, handlers) {
     badgeKey: null,
   };
 
-  updateBtn.addEventListener("click", function (ev) {
-    if (ev) ev.stopPropagation();
-    handlers.onUpdate(rec.prof, updateBtn);
-  });
-  renameBtn.addEventListener("click", function (ev) {
-    if (ev) ev.stopPropagation();
-    handlers.onRename(domain, rec.prof);
-  });
-  deleteBtn.addEventListener("click", function (ev) {
-    if (ev) ev.stopPropagation();
-    handlers.onDelete(domain, rec.prof);
-  });
   btn.addEventListener("click", function () {
     handlers.onSelect(domain, rec.prof);
+  });
+  detailBtn.addEventListener("click", function (ev) {
+    if (ev) ev.stopPropagation();
+    handlers.onToggleDetail(domain, rec.prof.id);
   });
 
   return rec;
 }
 
-function syncSchemeRowState(hd, domain, rec, prof, isActive, isDirty, isManaging, prompts) {
+function syncSchemeRowState(hd, domain, rec, prof, isActive, isDirty, isExpanded, prompts, settings) {
   rec.prof = prof;
   if (rec.nameEl.textContent !== prof.label) {
     rec.nameEl.textContent = prof.label;
@@ -293,13 +481,11 @@ function syncSchemeRowState(hd, domain, rec, prof, isActive, isDirty, isManaging
 
   const activeNow = Boolean(isActive);
   const dirtyNow = Boolean(activeNow && isDirty);
-  rec.row.classList.toggle("is-active", activeNow);
-  rec.row.classList.toggle("is-dirty", dirtyNow);
+  rec.card.classList.toggle("is-active", activeNow);
+  rec.card.classList.toggle("is-dirty", dirtyNow);
+  rec.card.classList.toggle("is-expanded", Boolean(isExpanded));
   rec.btn.classList.toggle("is-active", activeNow);
   rec.btn.classList.toggle("is-dirty", dirtyNow);
-
-  rec.updateBtn.style.display = (dirtyNow && !isManaging) ? "" : "none";
-  rec.actionsWrap.style.display = isManaging ? "" : "none";
 
   const badgeState = activeNow ? (dirtyNow ? "dirty" : "active") : "none";
   if (rec.badgeKey !== badgeState) {
@@ -307,23 +493,21 @@ function syncSchemeRowState(hd, domain, rec, prof, isActive, isDirty, isManaging
     if (badgeState !== "none") {
       const curBadge = hd.createElement("span");
       curBadge.className = "yd-scheme-active-pill" + (badgeState === "dirty" ? " is-dirty" : "");
-      curBadge.textContent = badgeState === "dirty" ? "已改" : "使用中";
+      curBadge.textContent = badgeState === "dirty" ? "与当前不同" : "使用中";
       rec.badgeSlot.appendChild(curBadge);
     }
     rec.badgeKey = badgeState;
   }
 
   const noun = getSchemeDomainNoun(domain);
-  rec.renameBtn.setAttribute("aria-label", "重命名" + noun + " " + prof.label);
-  rec.deleteBtn.setAttribute("aria-label", "删除" + noun + " " + prof.label);
-  if (isManaging) {
-    rec.btn.setAttribute("aria-label", noun + " " + prof.label);
-    rec.btn.title = "点击右侧按钮可重命名或删除，点「完成」返回应用模式";
-  } else {
-    rec.btn.setAttribute("aria-label", "应用" + noun + " " + prof.label);
-    rec.btn.title = dirtyNow
-      ? ("「" + prof.label + "」配置已改动，点击重新应用或点右侧「更新」覆写方案")
-      : ("点击应用「" + prof.label + "」");
+  rec.btn.setAttribute("aria-label", "应用" + noun + " " + prof.label);
+  rec.btn.title = dirtyNow
+    ? ("点击重新应用「" + prof.label + "」，或点「保存方案」覆盖")
+    : ("点击应用「" + prof.label + "」");
+  rec.detailBtn.setAttribute("aria-expanded", String(Boolean(isExpanded)));
+  rec.detailBody.style.display = isExpanded ? "" : "none";
+  if (isExpanded) {
+    renderProfileDetailBody(hd, rec.detailBody, domain, prof, prompts, settings);
   }
 }
 
@@ -334,7 +518,8 @@ function createSchemeDrawer(ctx) {
 
   const dom = buildSchemeDrawerDom(hd, ctx.ui);
   let isOpen = false;
-  let isManaging = false;
+  let overviewExpanded = false;
+  let expandedIds = { feature: {}, param: {} };
   let activeDomain = "feature";
   let lastPrompts = [];
   let lastSettings = DEFAULT_PARAM_SETTINGS;
@@ -347,6 +532,10 @@ function createSchemeDrawer(ctx) {
   let lastStageMetrics = { w: 360, h: 400 };
   let lastHandleMetrics = { w: 30, h: 30 };
   const HANDLE_MARGIN = 4;
+
+  function resolveTabDomain() {
+    return state.activeTab === "params" ? "param" : "feature";
+  }
 
   function getStageMetrics() {
     const cw = contentStage && contentStage.clientWidth;
@@ -399,7 +588,7 @@ function createSchemeDrawer(ctx) {
 
   function applyHandlePosition() {
     const side = state.schemeSide === "left" ? "left" : "right";
-    const yRatio = typeof state.schemeYRatio === "number" ? state.schemeYRatio : 0.2;
+    const yRatio = typeof state.schemeYRatio === "number" ? state.schemeYRatio : 0.88;
     const sm = getStageMetrics();
     const hm = getHandleMetrics();
     const pos = computeSchemeHandlePosition(side, yRatio, sm.w, sm.h, hm.w, hm.h, HANDLE_MARGIN);
@@ -411,41 +600,8 @@ function createSchemeDrawer(ctx) {
   }
 
   const rowHandlers = {
-    onUpdate: async function (prof, updateBtn) {
-      if (isCleaned() || isApplying) return;
-      isApplying = true;
-      updateBtn.disabled = true;
-      try {
-        await updateSchemeProfile(activeDomain, prof);
-      } finally {
-        updateBtn.disabled = false;
-        isApplying = false;
-      }
-    },
-    onRename: function (domain, prof) {
-      if (isCleaned() || isApplying) return;
-      const store = (lastSnapshotState[domain] || {}).store;
-      if (!store || !store.ok) {
-        showToast((store && store.error) || "方案存储未就绪", true);
-        return;
-      }
-      openProfileNameModal({ domain: domain, mode: "rename", profile: prof });
-    },
-    onDelete: function (domain, prof) {
-      if (isCleaned() || isApplying) return;
-      const store = (lastSnapshotState[domain] || {}).store;
-      if (!store || !store.ok) {
-        showToast((store && store.error) || "方案存储未就绪", true);
-        return;
-      }
-      confirmDeleteSchemeProfile(ctx, domain, prof, function (out) {
-        if (!out || !out.profiles || !out.profiles.length) {
-          isManaging = false;
-        }
-      });
-    },
     onSelect: async function (domain, prof) {
-      if (isCleaned() || isApplying || isManaging) return;
+      if (isCleaned() || isApplying) return;
       const store = (lastSnapshotState[domain] || {}).store;
       if (!store || !store.ok) {
         showToast((store && store.error) || "方案存储未就绪", true);
@@ -461,6 +617,11 @@ function createSchemeDrawer(ctx) {
         isApplying = false;
       }
     },
+    onToggleDetail: function (domain, profId) {
+      const map = expandedIds[domain] || (expandedIds[domain] = {});
+      map[profId] = !map[profId];
+      if (isOpen && activeDomain === domain) renderSheet();
+    },
   };
 
   function renderHandle() {
@@ -470,63 +631,82 @@ function createSchemeDrawer(ctx) {
     drawer.classList.toggle("is-scheme-open", Boolean(visible && isOpen));
     dom.handleBtn.style.display = visible ? "" : "none";
     if (!visible) return;
-    const barDomain = tabKey === "params" ? "param" : "feature";
-    const snap = lastSnapshotState[barDomain] || {};
-    const activeProf = snap.activeProfile || null;
-    const isDirty = Boolean(activeProf && snap.isDirty);
+    const barDomain = resolveTabDomain();
     const noun = getSchemeDomainNoun(barDomain);
-    dom.handleBtn.classList.toggle("has-active-profile", Boolean(activeProf));
-    dom.handleBtn.classList.toggle("is-dirty", isDirty);
     dom.handleBtn.setAttribute("data-yd-scheme-handle-domain", barDomain);
     dom.handleBtn.setAttribute("aria-expanded", String(isOpen));
-    dom.handleBtn.setAttribute("aria-label", (isOpen ? "收起" : "展开") + noun + "抽屉");
-    dom.handleBtn.title = activeProf
-      ? ("当前" + noun + "：" + activeProf.label + (isDirty ? "（已改）" : "") + (isOpen ? "（点击收起）" : "（点击展开，按住可上下或左右拖动）"))
-      : ((isOpen ? "收起" : "展开") + noun + "抽屉（按住可上下或左右拖动）");
+    dom.handleBtn.setAttribute("aria-label", (isOpen ? "收起" : "展开") + noun);
+    dom.handleBtn.title = (isOpen ? "收起" : "展开") + noun + "（按住可上下或左右拖动）";
     applyHandlePosition();
   }
 
   function renderSheet() {
+    activeDomain = resolveTabDomain();
     const snap = lastSnapshotState[activeDomain] || {};
     const store = snap.store || { ok: false, error: "", profiles: [], activeId: "" };
     const activeProfile = snap.activeProfile || null;
     const activeDirty = Boolean(activeProfile && snap.isDirty);
-    if (!store.ok || !store.profiles.length) {
-      isManaging = false;
-    }
     const noun = getSchemeDomainNoun(activeDomain);
 
-    dom.featureSegBtn.classList.toggle("is-active", activeDomain === "feature");
-    dom.featureSegBtn.setAttribute("aria-selected", String(activeDomain === "feature"));
-    dom.paramSegBtn.classList.toggle("is-active", activeDomain === "param");
-    dom.paramSegBtn.setAttribute("aria-selected", String(activeDomain === "param"));
-    dom.sheetEl.classList.toggle("is-managing", isManaging);
-
+    dom.titleEl.textContent = noun;
+    dom.sheetEl.setAttribute("aria-label", noun);
     dom.helpBtn.setAttribute("data-yd-help-toggle", activeDomain === "feature" ? "feature_profiles" : "profiles");
     dom.helpBtn.title = "查看" + noun + "说明";
     dom.countEl.textContent = store.ok ? (store.profiles.length + " / " + MAX_PARAM_PROFILES) : "未就绪";
 
-    dom.manageBtn.textContent = isManaging ? "完成" : "管理";
-    dom.manageBtn.title = "进入/退出" + noun + "管理模式";
-    dom.manageBtn.classList.toggle("is-active", isManaging);
-    dom.manageBtn.setAttribute("aria-pressed", String(isManaging));
+    dom.statusCard.classList.toggle("is-clean", !activeDirty);
+    dom.statusNameEl.textContent = activeProfile ? ("当前方案：" + activeProfile.label) : "未选定方案";
+    if (activeProfile) {
+      dom.statusBadgeEl.style.display = "";
+      dom.statusBadgeEl.textContent = activeDirty ? "与当前不同" : "使用中";
+      dom.statusBadgeEl.classList.toggle("is-dirty", activeDirty);
+    } else {
+      dom.statusBadgeEl.style.display = "none";
+    }
+
+    const storeReady = Boolean(store.ok);
+    dom.saveBtn.disabled = !storeReady || !activeProfile || !activeDirty;
+    dom.saveAsBtn.disabled = !storeReady || store.profiles.length >= MAX_PARAM_PROFILES;
+    dom.restoreBtn.disabled = !storeReady || !activeProfile || !activeDirty;
+    dom.renameBtn.disabled = !storeReady || !activeProfile;
+    dom.deleteBtn.disabled = !storeReady || !activeProfile;
+    dom.renameBtn.title = activeProfile ? ("重命名「" + activeProfile.label + "」") : "请先选中方案";
+    dom.deleteBtn.title = activeProfile ? ("删除「" + activeProfile.label + "」") : "请先选中方案";
+
+    dom.overviewTitle.textContent = activeDomain === "feature" ? "当前已启用" : "当前参数总览";
+    dom.overviewCard.classList.toggle("is-collapsed", !overviewExpanded);
+    dom.overviewToggle.setAttribute("aria-expanded", String(overviewExpanded));
+    if (overviewExpanded) {
+      renderOverviewContent(hd, dom.overviewBody, activeDomain, lastPrompts, lastSettings);
+    }
 
     if (!store.ok) {
-      dom.storeErrEl.textContent = store.error + "（方案仅保存在酒馆助手全局存储，请先安装或启用酒馆助手）";
+      dom.storeErrEl.textContent = store.error;
       dom.storeErrEl.style.display = "";
     } else {
       dom.storeErrEl.style.display = "none";
     }
 
     const domainRecs = itemRecs[activeDomain] || {};
+    const domainExpanded = expandedIds[activeDomain] || {};
     const nextRecs = {};
     const desiredEls = [];
     store.profiles.forEach(function (prof) {
       const rec = domainRecs[prof.id] || createSchemeRowController(ctx, activeDomain, prof, rowHandlers);
       const isActive = Boolean(store.ok && activeProfile && activeProfile.id === prof.id);
-      syncSchemeRowState(hd, activeDomain, rec, prof, isActive, isActive && activeDirty, isManaging, lastPrompts);
+      syncSchemeRowState(
+        hd,
+        activeDomain,
+        rec,
+        prof,
+        isActive,
+        isActive && activeDirty,
+        Boolean(domainExpanded[prof.id]),
+        lastPrompts,
+        lastSettings
+      );
       nextRecs[prof.id] = rec;
-      desiredEls.push(rec.row);
+      desiredEls.push(rec.card);
     });
     itemRecs[activeDomain] = nextRecs;
     syncChildSequence(dom.listWrap, desiredEls, null, null);
@@ -535,8 +715,8 @@ function createSchemeDrawer(ctx) {
       dom.listWrap.style.display = "none";
       dom.emptyEl.style.display = "";
       dom.emptyEl.textContent = activeDomain === "feature"
-        ? "暂无自定义功能方案，点击下方「+ 新建当前方案」保存当前叙事与人设开关。"
-        : "暂无参数方案，点击下方「+ 新建当前方案」或前往「助手设置」恢复出厂默认。";
+        ? "暂无功能方案，可点「另存为」新建，或在「更新说明」导入默认方案。"
+        : "暂无参数方案，可点「另存为」新建，或在「更新说明」导入默认方案。";
     } else {
       dom.listWrap.style.display = "";
       dom.emptyEl.style.display = "none";
@@ -565,23 +745,19 @@ function createSchemeDrawer(ctx) {
     const tabKey = state.activeTab;
     if (isOpen && tabKey !== "preset" && tabKey !== "params") {
       isOpen = false;
-      isManaging = false;
       dom.layerEl.classList.remove("is-open");
       dom.layerEl.setAttribute("aria-hidden", "true");
     }
+    activeDomain = resolveTabDomain();
     renderHandle();
     if (isOpen) renderSheet();
   }
 
-  function open(domainOpt) {
+  function open() {
     if (isCleaned()) return;
     closeHelpPopover();
-    activeDomain = domainOpt === "param" || domainOpt === "feature"
-      ? domainOpt
-      : (state.activeTab === "params" ? "param" : "feature");
-    refreshDomainSnapshot("feature");
-    refreshDomainSnapshot("param");
-    isManaging = false;
+    activeDomain = resolveTabDomain();
+    refreshDomainSnapshot(activeDomain);
     isOpen = true;
     dom.layerEl.classList.add("is-open");
     dom.layerEl.setAttribute("aria-hidden", "false");
@@ -597,7 +773,6 @@ function createSchemeDrawer(ctx) {
   function close(opts) {
     if (!isOpen) return false;
     closeHelpPopover();
-    isManaging = false;
     isOpen = false;
     dom.layerEl.classList.remove("is-open");
     dom.layerEl.setAttribute("aria-hidden", "true");
@@ -606,35 +781,6 @@ function createSchemeDrawer(ctx) {
       try { dom.handleBtn.focus({ preventScroll: true }); } catch (e) { try { dom.handleBtn.focus(); } catch (_) {} }
     }
     return true;
-  }
-
-  function switchDomain(nextDomain) {
-    if (activeDomain === nextDomain) return;
-    closeHelpPopover();
-    isManaging = false;
-    activeDomain = nextDomain;
-    refreshDomainSnapshot(nextDomain);
-    renderSheet();
-  }
-
-  function toggleManageMode() {
-    const store = (lastSnapshotState[activeDomain] || {}).store;
-    const noun = getSchemeDomainNoun(activeDomain);
-    if (!isManaging) {
-      if (!store || !store.ok) {
-        showToast((store && store.error) || "方案存储未就绪", true);
-        return;
-      }
-      if (!store.profiles || !store.profiles.length) {
-        showToast("暂无可管理的" + noun);
-        return;
-      }
-    }
-    isManaging = !isManaging;
-    renderSheet();
-    if (!isCleaned() && isManaging) {
-      showToast("已开启管理模式，点击右侧按钮可重命名或删除");
-    }
   }
 
   let isHandleDragging = false;
@@ -650,11 +796,12 @@ function createSchemeDrawer(ctx) {
       close({ restoreFocus: true });
       return;
     }
-    open(state.activeTab === "params" ? "param" : "feature");
+    open();
   }
 
   dom.handleBtn.addEventListener("pointerdown", function (ev) {
     if (isCleaned()) return;
+    if (ev && typeof ev.button === "number" && ev.button !== 0) return;
     applyHandlePosition();
     isHandleDragging = true;
     handleDragStartX = Number(ev && ev.clientX) || 0;
@@ -734,9 +881,11 @@ function createSchemeDrawer(ctx) {
   });
   dom.maskEl.addEventListener("click", function () { close({ restoreFocus: false }); });
   dom.sheetCloseBtn.addEventListener("click", function () { close({ restoreFocus: true }); });
-  dom.featureSegBtn.addEventListener("click", function () { switchDomain("feature"); });
-  dom.paramSegBtn.addEventListener("click", function () { switchDomain("param"); });
-  dom.manageBtn.addEventListener("click", toggleManageMode);
+
+  dom.overviewToggle.addEventListener("click", function () {
+    overviewExpanded = !overviewExpanded;
+    renderSheet();
+  });
 
   dom.helpBtn.addEventListener("click", function (ev) {
     ev.stopPropagation();
@@ -754,17 +903,59 @@ function createSchemeDrawer(ctx) {
     }, noun);
   });
 
-  dom.addBtn.addEventListener("click", function () {
-    const store = (lastSnapshotState[activeDomain] || {}).store;
-    if (!store || !store.ok) {
-      showToast((store && store.error) || "方案存储未就绪", true);
+  dom.saveBtn.addEventListener("click", async function () {
+    if (isCleaned() || isApplying || dom.saveBtn.disabled) return;
+    const snap = lastSnapshotState[activeDomain] || {};
+    if (!snap.activeProfile || !snap.isDirty) return;
+    isApplying = true;
+    dom.saveBtn.disabled = true;
+    try {
+      await updateSchemeProfile(activeDomain, snap.activeProfile);
+    } finally {
+      isApplying = false;
+      if (!isCleaned() && isOpen) renderSheet();
+    }
+  });
+
+  dom.restoreBtn.addEventListener("click", function () {
+    if (isCleaned() || isApplying || dom.restoreBtn.disabled) return;
+    const snap = lastSnapshotState[activeDomain] || {};
+    if (!snap.activeProfile || !snap.isDirty) return;
+    confirmRestoreSchemeProfile(ctx, activeDomain, snap.activeProfile);
+  });
+
+  dom.renameBtn.addEventListener("click", function () {
+    if (isCleaned() || isApplying || dom.renameBtn.disabled) return;
+    const snap = lastSnapshotState[activeDomain] || {};
+    if (!snap.store || !snap.store.ok) {
+      showToast((snap.store && snap.store.error) || "方案存储未就绪", true);
       return;
     }
-    if (store.profiles.length >= MAX_PARAM_PROFILES) {
+    if (!snap.activeProfile) return;
+    openProfileNameModal({ domain: activeDomain, mode: "rename", profile: snap.activeProfile });
+  });
+
+  dom.deleteBtn.addEventListener("click", function () {
+    if (isCleaned() || isApplying || dom.deleteBtn.disabled) return;
+    const snap = lastSnapshotState[activeDomain] || {};
+    if (!snap.store || !snap.store.ok) {
+      showToast((snap.store && snap.store.error) || "方案存储未就绪", true);
+      return;
+    }
+    if (!snap.activeProfile) return;
+    confirmDeleteSchemeProfile(ctx, activeDomain, snap.activeProfile);
+  });
+
+  dom.saveAsBtn.addEventListener("click", function () {
+    const snap = lastSnapshotState[activeDomain] || {};
+    if (!snap.store || !snap.store.ok) {
+      showToast((snap.store && snap.store.error) || "方案存储未就绪", true);
+      return;
+    }
+    if (snap.store.profiles.length >= MAX_PARAM_PROFILES) {
       showToast(getSchemeDomainNoun(activeDomain) + "最多支持 " + MAX_PARAM_PROFILES + " 个", true);
       return;
     }
-    isManaging = false;
     let livePrompts = lastPrompts;
     let liveSettings = lastSettings;
     try {
@@ -798,13 +989,13 @@ function createSchemeDrawer(ctx) {
     isOpen: function () { return isOpen; },
     getActiveDomain: function () { return activeDomain; },
     applyHandlePosition: applyHandlePosition,
-    switchDomain: switchDomain,
     open: open,
     close: close,
     sync: sync,
     resetView: function () {
       isOpen = false;
-      isManaging = false;
+      overviewExpanded = false;
+      expandedIds = { feature: {}, param: {} };
       isHandleDragging = false;
       handleMoved = false;
       dom.handleBtn.classList.remove("is-dragging");

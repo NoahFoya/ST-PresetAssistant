@@ -1,4 +1,4 @@
-// Pure regex normalization, merge/mutex, validation, banned words compiler, depth sync, and memory block parser.
+// Pure regex normalization, CRUD, validation, banned words compiler, depth sync, and draft inner-tag sanitization.
 function formatRegexDepthText(minDepth, maxDepth) {
   const hasMin = typeof minDepth === "number" && isFinite(minDepth);
   const hasMax = typeof maxDepth === "number" && isFinite(maxDepth);
@@ -279,50 +279,14 @@ function findRegexTargetIndices(list, target) {
   return byId.length > 0 ? byId : byName;
 }
 
-function regexEntryMatchesSpec(target, side) {
-  if (!target || !side) return false;
-  const spec = resolveRegexTarget(target);
-  if (side.id && spec.ids.indexOf(side.id) !== -1) return true;
-  return Boolean(side.name && spec.name === side.name);
-}
-
-function findRegexMutexCounterpart(target, list, hitIndices) {
-  const candidates = [target];
-  if (Array.isArray(list) && Array.isArray(hitIndices)) {
-    hitIndices.forEach(function (idx) {
-      if (list[idx]) {
-        const item = list[idx];
-        candidates.push({
-          id: item.id,
-          presetId: item.presetId || item.id,
-          name: isTavernRegexShape(item) ? item.script_name : (item.scriptName || item.name),
-        });
-      }
-    });
-  }
-  for (let i = 0; i < REGEX_MUTEX_PAIRS.length; i++) {
-    const pair = REGEX_MUTEX_PAIRS[i];
-    for (let c = 0; c < candidates.length; c++) {
-      if (regexEntryMatchesSpec(candidates[c], pair[0])) return pair[1];
-      if (regexEntryMatchesSpec(candidates[c], pair[1])) return pair[0];
-    }
-  }
-  return null;
-}
-
 function applyRegexToggleToTavernList(list, target, nextEnabled) {
   if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
   const hitIndices = findRegexTargetIndices(list, target);
   if (!hitIndices.length) return list.slice();
   const enableFlag = Boolean(nextEnabled);
-  const counter = enableFlag ? findRegexMutexCounterpart(target, list, hitIndices) : null;
-  const mutexIndices = counter ? findRegexTargetIndices(list, counter) : [];
   return list.map(function (item, idx) {
     if (hitIndices.indexOf(idx) !== -1) {
       return Object.assign({}, item, { enabled: enableFlag });
-    }
-    if (enableFlag && mutexIndices.indexOf(idx) !== -1) {
-      return Object.assign({}, item, { enabled: false });
     }
     return item;
   });
@@ -337,14 +301,6 @@ function applyRegexToggleToPreset(preset, target, nextEnabled) {
   hitIndices.forEach(function (idx) {
     scripts[idx].disabled = !enableFlag;
   });
-  if (enableFlag) {
-    const counter = findRegexMutexCounterpart(target, scripts, hitIndices);
-    if (counter) {
-      findRegexTargetIndices(scripts, counter).forEach(function (idx) {
-        scripts[idx].disabled = true;
-      });
-    }
-  }
   return true;
 }
 
@@ -528,15 +484,6 @@ function upsertRegexInTavernList(list, data, matchTarget) {
       }
     });
   }
-  if (Boolean(data.enabled)) {
-    const counter = findRegexMutexCounterpart({ id: data.id, presetId: data.presetId, name: data.name }, out, findRegexTargetIndices(out, target));
-    if (counter) {
-      const mutexIndices = findRegexTargetIndices(out, counter);
-      out = out.map(function (item, idx) {
-        return mutexIndices.indexOf(idx) !== -1 ? Object.assign({}, item, { enabled: false }) : item;
-      });
-    }
-  }
   return out;
 }
 
@@ -558,14 +505,6 @@ function upsertRegexInPreset(preset, data, matchTarget) {
       } else if (hitIndices.indexOf(i) !== -1) {
         scripts.splice(i, 1);
       }
-    }
-  }
-  if (Boolean(data.enabled)) {
-    const counter = findRegexMutexCounterpart({ id: data.id, presetId: data.presetId, name: data.name }, scripts, findRegexTargetIndices(scripts, target));
-    if (counter) {
-      findRegexTargetIndices(scripts, counter).forEach(function (idx) {
-        scripts[idx].disabled = true;
-      });
     }
   }
   return true;
@@ -912,7 +851,7 @@ function resolveSummaryDepthConfig(regexList) {
   } else if (nearRx && typeof nearRx.maxDepth === "number" && isFinite(nearRx.maxDepth)) {
     memoryDepth = Math.max(1, Math.floor(nearRx.maxDepth) + 1);
   }
-  let beautifyDepth = DEFAULT_BEAUTIFY_DEPTH;
+  let beautifyDepth = beautifyMatches.length > 0 ? 0 : DEFAULT_BEAUTIFY_DEPTH;
   for (let i = 0; i < beautifyMatches.length; i++) {
     const m = beautifyMatches[i];
     if (typeof m.maxDepth === "number" && isFinite(m.maxDepth)) {
@@ -931,22 +870,30 @@ function resolveSummaryDepthConfig(regexList) {
   };
 }
 
-function applyBeautifyDepthToTavernList(list, rawDepth) {
-  if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-  const depth = parseDepthInt(rawDepth, "美化渲染楼层");
+function collectRegexIndexSet(list, targets) {
   const indexSet = {};
-  BEAUTIFY_CARD_TARGETS.forEach(function (t) {
+  (targets || []).forEach(function (t) {
     findRegexTargetIndices(list, t).forEach(function (idx) {
       indexSet[idx] = true;
     });
   });
+  return indexSet;
+}
+
+function applyBeautifyDepthToTavernList(list, rawDepth) {
+  if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
+  const depth = parseDepthInt(rawDepth, "美化渲染楼层");
+  const beautifySet = collectRegexIndexSet(list, BEAUTIFY_CARD_TARGETS);
   const nextMax = depth === 0 ? null : (depth - 1);
   return list.map(function (item, idx) {
-    if (!item || !indexSet[idx]) return item;
-    return Object.assign({}, item, {
-      min_depth: null,
-      max_depth: nextMax,
-    });
+    if (!item) return item;
+    if (beautifySet[idx]) {
+      return Object.assign({}, item, {
+        min_depth: null,
+        max_depth: nextMax,
+      });
+    }
+    return item;
   });
 }
 
@@ -954,14 +901,16 @@ function applyBeautifyDepthToPreset(preset, rawDepth) {
   if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) return false;
   const depth = parseDepthInt(rawDepth, "美化渲染楼层");
   const scripts = preset.extensions.regex_scripts;
+  const beautifySet = collectRegexIndexSet(scripts, BEAUTIFY_CARD_TARGETS);
   const nextMax = depth === 0 ? null : (depth - 1);
   let touched = false;
-  BEAUTIFY_CARD_TARGETS.forEach(function (t) {
-    findRegexTargetIndices(scripts, t).forEach(function (idx) {
-      scripts[idx].minDepth = null;
-      scripts[idx].maxDepth = nextMax;
+  scripts.forEach(function (item, idx) {
+    if (!item) return;
+    if (beautifySet[idx]) {
+      item.minDepth = null;
+      item.maxDepth = nextMax;
       touched = true;
-    });
+    }
   });
   return touched;
 }
@@ -1017,414 +966,6 @@ function applyMemoryDepthToPreset(preset, rawDepth) {
     touched = true;
   });
   return touched;
-}
-
-function maskProtectedRegions(rawText) {
-  const src = String(rawText || "");
-  const chars = src.split("");
-  function maskSpan(start, end) {
-    for (let i = start; i < end; i++) {
-      if (chars[i] !== "\r" && chars[i] !== "\n") chars[i] = " ";
-    }
-  }
-  const skipPatterns = [
-    /(?:^|\n)[ \t]*```[^\r\n]*\r?\n[\s\S]*?(?:\r?\n[ \t]*```[ \t]*(?=\r?\n|$)|$)/g,
-    /(?:^|\n)[ \t]*~~~[^\r\n]*\r?\n[\s\S]*?(?:\r?\n[ \t]*~~~[ \t]*(?=\r?\n|$)|$)/g,
-    /<!--[\s\S]*?(?:-->|$)/g,
-    /<draft(?=[\s>])[^>]*>[\s\S]*?(?:<\/draft\b[^>]*>|$)/gi,
-    /<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^>]*>[\s\S]*?(?:<\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\b[^>]*>|$)/gi,
-  ];
-  skipPatterns.forEach(function (re) {
-    let m;
-    re.lastIndex = 0;
-    while ((m = re.exec(src)) !== null) {
-      if (m[0].length === 0) { re.lastIndex += 1; continue; }
-      maskSpan(m.index, m.index + m[0].length);
-    }
-  });
-  return chars.join("");
-}
-
-function parseNoteItemLine(rawLine) {
-  const line = String(rawLine || "").trim();
-  if (!line) return null;
-  const m = line.match(/^[-*•·]?\s*\[([^\]]*)\]\s*(.*)$/);
-  if (m) {
-    const tagRaw = String(m[1] || "").trim();
-    const bodyText = String(m[2] || "").trim();
-    const archMatch = tagRaw.match(/^已归档(?:\s*[|｜]\s*(.*))?$/);
-    if (archMatch) {
-      return {
-        archived: true,
-        category: String(archMatch[1] || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY,
-        text: bodyText,
-      };
-    }
-    return {
-      archived: false,
-      category: tagRaw || DEFAULT_MEMORY_NOTE_CATEGORY,
-      text: bodyText,
-    };
-  }
-  const plain = line.replace(/^[-*•·]\s*/, "").trim();
-  if (!plain) return null;
-  return { archived: false, category: DEFAULT_MEMORY_NOTE_CATEGORY, text: plain };
-}
-
-function serializeNoteItemLine(item) {
-  const it = item && typeof item === "object" ? item : {};
-  const cat = String(it.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-  const text = String(it.text || "").trim();
-  if (!text) return "";
-  if (it.archived) {
-    return "- [已归档|" + cat + "] " + text;
-  }
-  return "- [" + cat + "] " + text;
-}
-
-function parseNotesItems(bodyText) {
-  const lines = String(bodyText || "").split(/\r?\n/);
-  const out = [];
-  lines.forEach(function (ln) {
-    const parsed = parseNoteItemLine(ln);
-    if (parsed && parsed.text) out.push(parsed);
-  });
-  return out;
-}
-
-function serializeNotesItems(items) {
-  const list = Array.isArray(items) ? items : [];
-  return list.map(serializeNoteItemLine).filter(Boolean).join("\n");
-}
-
-function parseMessageMemoryBlocks(rawText) {
-  const src = String(rawText || "");
-  const masked = maskProtectedRegions(src);
-  const re = /<(notes|summary|recap)(?![^>]*\bclass=["']?yd-)(?=[\s>])[^>]*>([\s\S]*?)<\/\1\b[^>]*>/gi;
-  const counters = { notes: 0, summary: 0, recap: 0 };
-  const blocks = [];
-  let m;
-  while ((m = re.exec(masked)) !== null) {
-    const kind = String(m[1] || "").toLowerCase();
-    const closeBracket = m[0].indexOf(">");
-    const lastOpen = m[0].lastIndexOf("<");
-    if (closeBracket === -1 || lastOpen <= closeBracket) continue;
-    const start = m.index;
-    const end = m.index + m[0].length;
-    const innerStart = start + closeBracket + 1;
-    const innerEnd = start + lastOpen;
-    const inner = src.slice(innerStart, innerEnd).trim();
-    const blockIndex = counters[kind] || 0;
-    counters[kind] = blockIndex + 1;
-    blocks.push({
-      kind: kind,
-      blockIndex: blockIndex,
-      start: start,
-      end: end,
-      innerStart: innerStart,
-      innerEnd: innerEnd,
-      inner: inner,
-      items: kind === "notes" ? parseNotesItems(inner) : null,
-    });
-  }
-  return blocks;
-}
-
-function maskCodeRegionsForTagScan(rawText) {
-  const src = String(rawText || "");
-  const chars = src.split("");
-  function maskSpan(start, end) {
-    for (let i = start; i < end; i++) {
-      if (chars[i] !== "\r" && chars[i] !== "\n") chars[i] = " ";
-    }
-  }
-  const blockPatterns = [
-    /(?:^|\n)[ \t]*```[^\r\n]*\r?\n[\s\S]*?(?:\r?\n[ \t]*```[ \t]*(?=\r?\n|$)|$)/g,
-    /(?:^|\n)[ \t]*~~~[^\r\n]*\r?\n[\s\S]*?(?:\r?\n[ \t]*~~~[ \t]*(?=\r?\n|$)|$)/g,
-    /<!--[\s\S]*?(?:-->|$)/g,
-  ];
-  blockPatterns.forEach(function (re) {
-    let m;
-    re.lastIndex = 0;
-    while ((m = re.exec(src)) !== null) {
-      if (m[0].length === 0) { re.lastIndex += 1; continue; }
-      maskSpan(m.index, m.index + m[0].length);
-    }
-  });
-  const afterBlocks = chars.join("");
-  const inlineCodeRe = /``[^\r\n]*?``|`[^`\r\n]*?`/g;
-  let im;
-  while ((im = inlineCodeRe.exec(afterBlocks)) !== null) {
-    if (im[0].length === 0) { inlineCodeRe.lastIndex += 1; continue; }
-    maskSpan(im.index, im.index + im[0].length);
-  }
-  return chars.join("");
-}
-
-function stripMaskedTagBlocks(rawText, tagPatternSrc) {
-  const src = String(rawText || "");
-  if (!src) return "";
-  const masked = maskCodeRegionsForTagScan(src);
-  const re = new RegExp(
-    "<(" + tagPatternSrc + ")(?=[\\s>])[^>]*>[\\s\\S]*?(?:<\\/\\1\\b[^>]*>|$)",
-    "gi"
-  );
-  const out = [];
-  let cursor = 0;
-  let m;
-  while ((m = re.exec(masked)) !== null) {
-    if (m[0].length === 0) { re.lastIndex += 1; continue; }
-    if (m.index > cursor) out.push(src.slice(cursor, m.index));
-    out.push(" ");
-    cursor = m.index + m[0].length;
-  }
-  if (cursor < src.length) out.push(src.slice(cursor));
-  return out.join("");
-}
-
-function extractFloorPreviewText(rawText, maxLen) {
-  const limit = (typeof maxLen === "number" && isFinite(maxLen) && maxLen >= 0)
-    ? Math.floor(maxLen)
-    : 28;
-  const src = String(rawText || "");
-  if (!src || limit === 0) return "";
-  const withoutThinking = stripMaskedTagBlocks(
-    src,
-    "draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking"
-  );
-  const withoutBlocks = stripMaskedTagBlocks(
-    withoutThinking,
-    "scene|notes|summary|recap|options"
-  );
-  const cleaned = withoutBlocks
-    .replace(/<\/?ToBeContinue(?:\s*\/)?>/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (cleaned) return cleaned.slice(0, limit);
-  const fallbackWithoutThinking = withoutThinking
-    .replace(/<\/?ToBeContinue(?:\s*\/)?>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (fallbackWithoutThinking) return fallbackWithoutThinking.slice(0, limit);
-  return src
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, limit);
-}
-
-function buildFloorPickerEntries(messages) {
-  const list = Array.isArray(messages) ? messages : [];
-  const total = list.length;
-  const entries = [];
-  for (let i = total - 1; i >= 0; i--) {
-    const msg = list[i];
-    if (!msg || typeof msg !== "object") continue;
-    const rawContent = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
-    const messageId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
-    const depth = total - 1 - i;
-    const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
-    const roleLabel = isUser ? "用户" : "AI";
-    const label = "#" + messageId + " (" + roleLabel + " · D" + depth + (depth === 0 ? " 最新" : "") + ")";
-    const preview = extractFloorPreviewText(rawContent, 28);
-    const searchBody = extractFloorPreviewText(rawContent, 200);
-    const searchText = [
-      "#" + messageId,
-      String(messageId),
-      "d" + depth,
-      isUser ? "用户" : "ai",
-      depth === 0 ? "最新" : "",
-      searchBody,
-    ].filter(Boolean).join(" ").toLowerCase();
-    entries.push({
-      messageId: messageId,
-      depth: depth,
-      isUser: isUser,
-      label: label,
-      preview: preview,
-      searchText: searchText,
-    });
-  }
-  return entries;
-}
-
-function filterFloorPickerEntries(entries, rawQuery) {
-  const list = Array.isArray(entries) ? entries : [];
-  const q = String(rawQuery || "").trim().toLowerCase();
-  if (!q) return list.slice();
-  const tokens = q.split(/\s+/).filter(Boolean);
-  if (!tokens.length) return list.slice();
-  const matched = list.filter(function (entry) {
-    const hay = String((entry && entry.searchText) || "").toLowerCase();
-    return tokens.every(function (tok) {
-      return hay.indexOf(tok) !== -1;
-    });
-  });
-  const hasIdOrDepthToken = tokens.some(function (tok) {
-    return /^#?\d+$/.test(tok) || /^d\d+$/.test(tok);
-  });
-  if (!hasIdOrDepthToken || matched.length <= 1) return matched;
-  function exactScore(entry) {
-    if (!entry || typeof entry !== "object") return 0;
-    const idStr = typeof entry.messageId === "number" ? String(entry.messageId) : "";
-    const hashIdStr = idStr ? ("#" + idStr) : "";
-    const depthStr = typeof entry.depth === "number" ? ("d" + entry.depth) : "";
-    let score = 0;
-    tokens.forEach(function (tok) {
-      if ((hashIdStr && tok === hashIdStr) || (idStr && tok === idStr) || (depthStr && tok === depthStr)) {
-        score += 1;
-      }
-    });
-    return score;
-  }
-  return matched
-    .map(function (entry, idx) { return { entry: entry, idx: idx, score: exactScore(entry) }; })
-    .sort(function (a, b) { return (b.score - a.score) || (a.idx - b.idx); })
-    .map(function (item) { return item.entry; });
-}
-
-function buildMemoryTimeline(messages, summaryDepth) {
-  const list = Array.isArray(messages) ? messages : [];
-  const total = list.length;
-  const split = (typeof summaryDepth === "number" && isFinite(summaryDepth))
-    ? Math.max(0, Math.floor(summaryDepth))
-    : DEFAULT_MEMORY_DEPTH;
-  const floors = [];
-  for (let i = total - 1; i >= 0; i--) {
-    const msg = list[i];
-    if (!msg || typeof msg !== "object") continue;
-    const rawContent = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
-    const blocks = parseMessageMemoryBlocks(rawContent);
-    if (!blocks.length) continue;
-    const floorId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
-    const depth = total - 1 - i;
-    floors.push({
-      messageId: floorId,
-      floorNumber: floorId,
-      depth: depth,
-      isFarLayer: split > 0 ? depth >= split : false,
-      isUser: Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user",
-      senderName: String(msg.name || (msg.is_user ? "User" : "AI") || "AI"),
-      rawMessage: String(rawContent || ""),
-      blocks: blocks,
-    });
-  }
-  return floors;
-}
-
-function collapseRemovedBlockGap(rawText, start, end) {
-  const src = String(rawText || "");
-  const before = src.slice(0, start).replace(/[ \t]+$/, "");
-  const after = src.slice(end).replace(/^[ \t]+/, "");
-  const leftTrimmed = before.replace(/(?:\r?\n[ \t]*)+$/, "");
-  const rightTrimmed = after.replace(/^(?:[ \t]*\r?\n)+/, "");
-  if (!leftTrimmed) return rightTrimmed;
-  if (!rightTrimmed) return leftTrimmed;
-  return leftTrimmed + "\n\n" + rightTrimmed;
-}
-
-function deleteMemoryBlockInText(rawText, kind, blockIndex) {
-  const src = String(rawText || "");
-  const targetKind = String(kind || "").toLowerCase();
-  const targetIdx = typeof blockIndex === "number" ? blockIndex : 0;
-  const blocks = parseMessageMemoryBlocks(src).filter(function (b) { return b.kind === targetKind; });
-  const blk = blocks[targetIdx];
-  if (!blk) return src;
-  return collapseRemovedBlockGap(src, blk.start, blk.end);
-}
-
-function toggleNoteItemArchivedInText(rawText, blockIndex, itemIndex) {
-  const src = String(rawText || "");
-  const noteBlocks = parseMessageMemoryBlocks(src).filter(function (b) { return b.kind === "notes"; });
-  const blk = noteBlocks[typeof blockIndex === "number" ? blockIndex : 0];
-  if (!blk || !Array.isArray(blk.items) || !blk.items[itemIndex]) return src;
-  const nextItems = blk.items.map(function (it, idx) {
-    if (idx === itemIndex) return Object.assign({}, it, { archived: !it.archived });
-    return it;
-  });
-  const nextInner = serializeNotesItems(nextItems);
-  return src.slice(0, blk.start) + "<notes>\n" + nextInner + "\n</notes>" + src.slice(blk.end);
-}
-
-function updateNoteItemInText(rawText, blockIndex, itemIndex, nextItem) {
-  const src = String(rawText || "");
-  const noteBlocks = parseMessageMemoryBlocks(src).filter(function (b) { return b.kind === "notes"; });
-  const blk = noteBlocks[typeof blockIndex === "number" ? blockIndex : 0];
-  if (!blk || !Array.isArray(blk.items)) return src;
-  const normalized = parseNoteItemLine(serializeNoteItemLine(nextItem));
-  if (!normalized) return deleteNoteItemInText(src, blockIndex, itemIndex);
-  const nextItems = blk.items.slice();
-  if (itemIndex >= 0 && itemIndex < nextItems.length) {
-    nextItems[itemIndex] = normalized;
-  } else {
-    nextItems.push(normalized);
-  }
-  const nextInner = serializeNotesItems(nextItems);
-  return src.slice(0, blk.start) + "<notes>\n" + nextInner + "\n</notes>" + src.slice(blk.end);
-}
-
-function deleteNoteItemInText(rawText, blockIndex, itemIndex) {
-  const src = String(rawText || "");
-  const noteBlocks = parseMessageMemoryBlocks(src).filter(function (b) { return b.kind === "notes"; });
-  const blk = noteBlocks[typeof blockIndex === "number" ? blockIndex : 0];
-  if (!blk || !Array.isArray(blk.items) || !blk.items[itemIndex]) return src;
-  const nextItems = blk.items.filter(function (_it, idx) { return idx !== itemIndex; });
-  if (!nextItems.length) {
-    return collapseRemovedBlockGap(src, blk.start, blk.end);
-  }
-  const nextInner = serializeNotesItems(nextItems);
-  return src.slice(0, blk.start) + "<notes>\n" + nextInner + "\n</notes>" + src.slice(blk.end);
-}
-
-function findBlockInsertOffset(rawText, kind) {
-  const src = String(rawText || "");
-  const masked = maskProtectedRegions(src);
-  let stopTags;
-  if (kind === "notes") {
-    stopTags = /<(?:summary(?!\s+class=["']?yd-)|recap|options)(?=[\s>])|<\/?ToBeContinue\b/gi;
-  } else if (kind === "summary") {
-    stopTags = /<(?:recap|options)(?=[\s>])|<\/?ToBeContinue\b/gi;
-  } else {
-    stopTags = /<options(?=[\s>])|<\/?ToBeContinue\b/gi;
-  }
-  const m = stopTags.exec(masked);
-  return m ? m.index : -1;
-}
-
-function upsertMemoryBlockInText(rawText, kind, nextInnerText, blockIndex) {
-  const src = String(rawText || "");
-  const targetKind = String(kind || "").toLowerCase();
-  if (targetKind !== "notes" && targetKind !== "summary" && targetKind !== "recap") return src;
-  let body = String(nextInnerText || "").trim();
-  if (targetKind === "notes" && body) {
-    const parsed = parseNotesItems(body);
-    if (parsed.length) body = serializeNotesItems(parsed);
-  }
-  const existing = parseMessageMemoryBlocks(src).filter(function (b) { return b.kind === targetKind; });
-  if (typeof blockIndex === "number" && blockIndex >= 0 && existing[blockIndex]) {
-    if (!body) return deleteMemoryBlockInText(src, targetKind, blockIndex);
-    const blk = existing[blockIndex];
-    return src.slice(0, blk.start) + "<" + targetKind + ">\n" + body + "\n</" + targetKind + ">" + src.slice(blk.end);
-  }
-  if (!body) return src;
-  if (targetKind === "notes" && existing.length > 0) {
-    const firstBlk = existing[0];
-    const mergedItems = (firstBlk.items || []).concat(parseNotesItems(body));
-    const mergedBody = serializeNotesItems(mergedItems);
-    return src.slice(0, firstBlk.start) + "<notes>\n" + mergedBody + "\n</notes>" + src.slice(firstBlk.end);
-  }
-  const formatted = "<" + targetKind + ">\n" + body + "\n</" + targetKind + ">";
-  const insertAt = findBlockInsertOffset(src, targetKind);
-  if (insertAt !== -1) {
-    const before = src.slice(0, insertAt).replace(/[ \t]+$/, "");
-    const after = src.slice(insertAt);
-    const leftClean = before.replace(/(?:\r?\n[ \t]*)+$/, "");
-    const rightClean = after.replace(/^(?:[ \t]*\r?\n)+/, "");
-    return (leftClean ? leftClean + "\n\n" : "") + formatted + "\n\n" + rightClean;
-  }
-  const tailTrim = src.replace(/\s+$/, "");
-  return tailTrim ? (tailTrim + "\n\n" + formatted) : formatted;
 }
 
 const DRAFT_TAG_NAME_SRC = "[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*";
@@ -1619,4 +1160,3 @@ function sanitizeDraftInnerTags(messageText) {
   if (!changed) return messageText;
   return out + messageText.slice(cursor);
 }
-

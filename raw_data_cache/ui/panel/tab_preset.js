@@ -1,17 +1,45 @@
 // Preset tab controller: category grouping, quick task switches, mutex & dynamic prompt chips.
 function createPresetTab(ctx) {
-  const { hd, state, head, body } = ctx;
+  const { hd, state, head, body, presetSearchSlot } = ctx;
 
-  const { ICON_SPECS, createSvgIcon, syncChildSequence, closeHelpPopover, showToast, buildHelpHead } = ctx.ui;
+  const { ICON_SPECS, createSvgIcon, syncChildSequence, createSearchFilterBar, createSearchEmptyState, closeHelpPopover, showToast, buildHelpHead } = ctx.ui;
 
   const { switchBackToContinue, mutatePreset } = ctx;
 
   let presetView = null;
+  let presetSearchQuery = "";
+  let latestPrompts = [];
 
   function renderPresetTab(prompts) {
-    const sections = buildVisiblePresetSections(prompts);
-    if (!presetView) {
-      presetView = { cats: {}, emptySec: null };
+    latestPrompts = Array.isArray(prompts) ? prompts : [];
+    const sections = buildVisiblePresetSections(latestPrompts);
+    if (!ENABLE_PRESET_SEARCH) {
+      presetSearchQuery = "";
+      if (presetView && presetView.searchBar && presetView.searchBar.el && presetView.searchBar.el.parentNode) {
+        presetView.searchBar.el.remove();
+      }
+      if (!presetView) {
+        presetView = { cats: {}, emptySec: null, searchBar: null, searchEmptyEl: null };
+      }
+    } else {
+      if (!presetView || !presetView.searchBar) {
+        const searchBar = createSearchFilterBar({
+          scope: "preset",
+          placeholder: "搜索功能名称或说明…",
+          ariaLabel: "筛选功能列表",
+          initialValue: presetSearchQuery,
+          onChange: function (val) {
+            presetSearchQuery = val;
+            renderPresetTab(latestPrompts);
+          },
+        });
+        presetView = { cats: {}, emptySec: null, searchBar: searchBar, searchEmptyEl: null };
+      }
+      const searchHost = presetSearchSlot || body;
+      if (!presetView.searchBar.el.parentNode) {
+        searchHost.appendChild(presetView.searchBar.el);
+      }
+      presetView.searchBar.setValue(presetSearchQuery);
     }
 
     if (!sections.length) {
@@ -29,17 +57,33 @@ function createPresetTab(ctx) {
         presetView.emptySec = emptySec;
       }
       presetView.cats = {};
-      syncChildSequence(body, [presetView.emptySec], null, null);
+      syncChildSequence(body, [presetView.emptySec], (!presetSearchSlot && presetView.searchBar) ? presetView.searchBar.el : null, null);
       return;
     }
 
     const presetHelpMap = PRESET_HELP_MAP;
+    const hasQuery = Boolean(presetSearchQuery.trim());
 
     const categories = categorizePresetSections(sections);
     const nextCats = {};
     const desiredCatEls = [];
 
     categories.forEach(function (cat) {
+      const matchedSections = [];
+      cat.sections.forEach(function (sec) {
+        if (!hasQuery) {
+          matchedSections.push({ sec: sec, items: sec.items });
+          return;
+        }
+        const matchedItems = sec.items.filter(function (it) {
+          return matchesSearchQuery(presetSearchQuery, [it.label, sec.title, cat.title, resolveItemTooltip(it.id, it.label)]);
+        });
+        if (matchedItems.length) {
+          matchedSections.push({ sec: sec, items: matchedItems });
+        }
+      });
+      if (!matchedSections.length) return;
+
       const catSecKey = "cat:" + cat.key;
       let catRec = presetView.cats[cat.key];
       if (!catRec) {
@@ -59,10 +103,6 @@ function createPresetTab(ctx) {
         const catRight = hd.createElement("div");
         catRight.className = "yd-cat-right";
 
-        const catSummary = hd.createElement("span");
-        catSummary.className = "yd-cat-summary";
-        catSummary.setAttribute("data-yd-cat-summary", cat.key);
-
         const catChev = hd.createElement("span");
         catChev.className = "yd-cat-chevron";
         catChev.setAttribute("aria-hidden", "true");
@@ -78,11 +118,11 @@ function createPresetTab(ctx) {
           el: catEl,
           headEl: catHead,
           titleEl: catTitle,
-          summaryEl: catSummary,
           secs: {},
         };
 
         function toggleCat() {
+          if (Boolean(presetSearchQuery.trim())) return;
           closeHelpPopover();
           state.collapsedSections = toggleCollapsedSection(state.collapsedSections, catSecKey);
           savePanelState(state);
@@ -98,14 +138,13 @@ function createPresetTab(ctx) {
           }
         });
 
-        catRight.appendChild(catSummary);
         catRight.appendChild(catChev);
         catHead.appendChild(catTitle);
         catHead.appendChild(catRight);
         catEl.appendChild(catHead);
       }
 
-      const isCatCollapsed = Boolean(state.collapsedSections && state.collapsedSections[catSecKey]);
+      const isCatCollapsed = hasQuery ? false : Boolean(state.collapsedSections && state.collapsedSections[catSecKey]);
       catRec.el.classList.toggle("is-collapsed", isCatCollapsed);
       catRec.headEl.setAttribute("aria-expanded", String(!isCatCollapsed));
       catRec.headEl.setAttribute("aria-label", "展开或收起「" + cat.title + "」");
@@ -115,15 +154,12 @@ function createPresetTab(ctx) {
       if (catRec.titleEl.textContent !== cat.title) {
         catRec.titleEl.textContent = cat.title;
       }
-      const catSum = summarizeCategorySelections(cat);
-      if (catRec.summaryEl.textContent !== catSum.text) {
-        catRec.summaryEl.textContent = catSum.text;
-      }
-      catRec.summaryEl.classList.toggle("is-warn", Boolean(catSum.warn));
 
       const nextSecs = {};
       const desiredSecEls = [];
-      cat.sections.forEach(function (sec) {
+      matchedSections.forEach(function (ms) {
+        const sec = ms.sec;
+        const visibleItems = ms.items;
         const helpKey = presetHelpMap[sec.key] || null;
         const ruleMeta = resolvePresetSectionRule(sec);
         let secRec = catRec.secs[sec.key];
@@ -155,7 +191,7 @@ function createPresetTab(ctx) {
 
         const nextItems = {};
         const desiredBtns = [];
-        sec.items.forEach(function (item) {
+        visibleItems.forEach(function (item) {
           let itemRec = secRec.items[item.id];
           if (!itemRec) {
             const btn = hd.createElement("button");
@@ -217,11 +253,26 @@ function createPresetTab(ctx) {
     });
 
     presetView.cats = nextCats;
-    syncChildSequence(body, desiredCatEls, null, null);
+    const bodyAnchor = (!presetSearchSlot && presetView.searchBar) ? presetView.searchBar.el : null;
+    if (hasQuery && !desiredCatEls.length) {
+      if (!presetView.searchEmptyEl) {
+        presetView.searchEmptyEl = createSearchEmptyState("未找到匹配的功能条目。", function () {
+          presetView.searchBar.clear();
+        });
+      }
+      syncChildSequence(body, [presetView.searchEmptyEl], bodyAnchor, null);
+    } else {
+      syncChildSequence(body, desiredCatEls, bodyAnchor, null);
+    }
   }
 
   return {
     renderPresetTab: renderPresetTab,
-    resetView: function () { presetView = null; },
+    resetView: function () {
+      if (presetView && presetView.searchBar && presetView.searchBar.el && presetView.searchBar.el.parentNode) {
+        presetView.searchBar.el.remove();
+      }
+      presetView = null;
+    },
   };
 }

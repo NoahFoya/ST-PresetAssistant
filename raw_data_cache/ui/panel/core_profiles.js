@@ -130,10 +130,51 @@ const FEATURE_PROFILE_OPS = createProfileOps({
   normalizeData: function (raw) { return normalizeFeatureSnapshot(raw); },
 });
 
+function getDefaultFeatureProfiles() {
+  return FEATURE_PROFILES.map(function (p) {
+    return {
+      id: p.id,
+      label: p.label,
+      snapshot: normalizeFeatureSnapshot(p.snapshot),
+    };
+  });
+}
+
+function findMissingDefaultProfiles(existingList, defaultList) {
+  const existing = Array.isArray(existingList) ? existingList : [];
+  const defaults = Array.isArray(defaultList) ? defaultList : [];
+  const idSet = {};
+  const labelSet = {};
+  existing.forEach(function (p) {
+    if (!p) return;
+    if (p.id) idSet[p.id] = true;
+    if (p.label) labelSet[String(p.label).trim().toLowerCase()] = true;
+  });
+  return defaults.filter(function (d) {
+    if (!d || !d.id || !d.label) return false;
+    return !idSet[d.id] && !labelSet[String(d.label).trim().toLowerCase()];
+  });
+}
+
+function mergeMissingDefaultProfiles(existingList, defaultList, ops) {
+  const norm = ops && typeof ops.normalizeList === "function"
+    ? ops.normalizeList(existingList)
+    : (Array.isArray(existingList) ? existingList.slice() : []);
+  const missing = findMissingDefaultProfiles(norm, defaultList);
+  const avail = Math.max(0, MAX_PARAM_PROFILES - norm.length);
+  const toAdd = missing.slice(0, avail);
+  return {
+    added: toAdd.length,
+    skipped: missing.length - toAdd.length,
+    profiles: norm.concat(toAdd),
+  };
+}
+
 function getDefaultGlobalProfilesState() {
   return {
+    schemaVersion: PROFILES_SCHEMA_VERSION,
     params: { list: getDefaultParamProfiles(), activeId: "" },
-    features: { list: [], activeId: "" },
+    features: { list: getDefaultFeatureProfiles(), activeId: "" },
   };
 }
 
@@ -147,11 +188,13 @@ function normalizeGlobalProfilesState(raw) {
   const pActiveRaw = typeof pRaw.activeId === "string" ? pRaw.activeId : "";
   const pActive = pList.some(function (p) { return p.id === pActiveRaw; }) ? pActiveRaw : "";
 
-  const fList = Array.isArray(fRaw.list) ? FEATURE_PROFILE_OPS.normalizeList(fRaw.list) : [];
+  const hasFeaturesList = Array.isArray(fRaw.list);
+  const fList = hasFeaturesList ? FEATURE_PROFILE_OPS.normalizeList(fRaw.list) : getDefaultFeatureProfiles();
   const fActiveRaw = typeof fRaw.activeId === "string" ? fRaw.activeId : "";
   const fActive = fList.some(function (p) { return p.id === fActiveRaw; }) ? fActiveRaw : "";
 
   return {
+    schemaVersion: PROFILES_SCHEMA_VERSION,
     params: { list: pList, activeId: pActive },
     features: { list: fList, activeId: fActive },
   };

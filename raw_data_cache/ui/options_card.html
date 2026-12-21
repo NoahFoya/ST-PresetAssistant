@@ -16,7 +16,7 @@
     --yd-card-accent-soft: rgba(212, 107, 148, 0.14);
     --mainFontFamily: "PingFang SC", "Microsoft YaHei", sans-serif;
   }
-  * { box-sizing: border-box; }
+  *, *::before { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
@@ -293,7 +293,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .yd-opt-card:not(.is-collapsed) .yd-opt-body { animation: none; }
-    * { transition: none !important; }
+    *, *::before { transition: none !important; }
   }
 </style>
 </head>
@@ -474,7 +474,8 @@
   }
   function onMessageTheme(ev) {
     if (!ev || !ev.data || ev.data.type !== "yd-card-theme") return;
-    if (window.parent && window.parent !== window && ev.source && ev.source !== window.parent) return;
+    if (!ev.source) return;
+    if (window.parent && window.parent !== window && ev.source !== window.parent) return;
     applyTokenMap(ev.data.tokens);
   }
   window.addEventListener("storage", onStorageTheme);
@@ -545,7 +546,7 @@
   function htmlToPlainText(raw) {
     const str = String(raw || "");
     if (!/<(?:br|\/(?:p|div|li))>/i.test(str)) return str;
-    const norm = str.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n");
+    const norm = str.replace(/<br\s{0,}\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n");
     try {
       if (typeof DOMParser !== "undefined") {
         const doc = new DOMParser().parseFromString(norm, "text/html");
@@ -565,9 +566,9 @@
     if (!text) return [];
     const rawLines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
     const items = [];
-    const prefixRe = /^(?:([A-Za-z0-9]+)\s*[.、:：)\]]|[-*•·])\s*(.+)$/;
+    const prefixRe = /^(?:([A-Za-z0-9]+)\s{0,}[.、:：)\]]|[-\x2a•·])\s{0,}(.+)$/;
     const titleRe = /^(?:\[([^\]\n]+)\]|【([^】\n]+)】)\s*[：:.\-—]*\s*(.*)$/;
-    const colonTitleRe = /^([^：:\n，。！？“"‘']{1,16})(?:：\s*|:(?!\d|\/\/)\s*)(.+)$/;
+    const colonTitleRe = /^([^：:\n，。！？“\x22‘']{1,16})(?:：\s{0,}|:(?!\d|\/\/)\s{0,})(.+)$/;
     const stripTitleBold = function (s) {
       return String(s || "").trim().replace(/^(?:\*\*|__)(.+?)(?:\*\*|__)$/, function (_, inner) { return inner; }).trim();
     };
@@ -587,7 +588,7 @@
           const cm = body.match(colonTitleRe);
           if (cm) {
             const cleanCandidate = stripTitleBold(cm[1]);
-            if (cleanCandidate && !/^[“"‘']/.test(cm[1].trim()) && !/^\d+$/.test(cleanCandidate)) {
+            if (cleanCandidate && !/^[“\x22‘']/.test(cm[1].trim()) && !/^\d+$/.test(cleanCandidate)) {
               title = cleanCandidate;
               desc = cm[2].trim();
             }
@@ -674,26 +675,31 @@
             if (sendReady) {
               lastSendAt = now;
               sendBtn.click();
-              showToast("已发送：" + fillText);
+              showToast("已直接发送");
             } else {
-              showToast("发送按钮当前不可用，已清空并填入：" + fillText);
+              showToast("发送按钮不可用，已填入输入框");
             }
           } else {
-            const existingDraft = String(ta.value || "").trim();
+            const rawDraft = String(ta.value || "");
+            const existingDraft = rawDraft.trim();
             const appended = existingDraft.length > 0;
-            ta.value = appended ? (ta.value.replace(/\s+$/, "") + "\n" + fillText) : fillText;
+            if (appended && rawDraft.trimStart().charAt(0) === "/") {
+              showToast("输入框内已有酒馆命令，请先处理后再填入");
+              return;
+            }
+            ta.value = appended ? (rawDraft.replace(/\s+$/, "") + "\n" + fillText) : fillText;
             ta.dispatchEvent(new Event("input", { bubbles: true }));
             ta.dispatchEvent(new Event("change", { bubbles: true }));
             ta.focus();
             if (histBlocked) {
-              showToast(appended ? ("历史楼层不直接发送，已追加至输入框：" + fillText) : ("历史楼层不直接发送，已填入输入框：" + fillText));
+              showToast(appended ? "历史楼层仅追加至输入框" : "历史楼层仅填入输入框");
             } else {
-              showToast(appended ? ("已追加至输入框（保留原有草稿）：" + fillText) : ("已填入输入框：" + fillText));
+              showToast(appended ? "已追加至输入框" : "已填入输入框");
             }
           }
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(fillText).then(function () {
-            showToast("已复制建议内容：" + fillText);
+            showToast("已复制选项内容");
           }).catch(function () {
             showToast("未找到酒馆输入框，请长按复制文本");
           });

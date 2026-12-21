@@ -4,7 +4,7 @@ function createAssistantTab(ctx) {
 
   const { ICON_SPECS, createStrokeIcon, showToast, renderSection, openConfirmModal, copyTextToClipboard } = ctx.ui;
 
-  const { applyFactoryReset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate } = ctx;
+  const { applyFactoryReset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, isPillEdgeTuckEnabled, setPillEdgeTuckEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate, openReleaseNotice } = ctx;
 
   let assistantView = null;
 
@@ -55,6 +55,11 @@ function createAssistantTab(ctx) {
     const syncOn = Boolean(cfg.syncAccent);
     view.cardSyncSwitch.classList.toggle("is-checked", syncOn);
     view.cardSyncSwitch.setAttribute("aria-checked", String(syncOn));
+    if (view.pillTuckSwitch) {
+      const tuckOn = isPillEdgeTuckEnabled();
+      view.pillTuckSwitch.classList.toggle("is-checked", tuckOn);
+      view.pillTuckSwitch.setAttribute("aria-checked", String(tuckOn));
+    }
     view.cardAccentRow.style.display = syncOn ? "none" : "";
     if (!syncOn) {
       const isPresetAccent = COLOR_SWATCHES.some(function (sw) { return sw.hex === cfg.customAccentHex; });
@@ -320,6 +325,41 @@ function createAssistantTab(ctx) {
       syncRow.appendChild(accentPalette.wrap);
       list.appendChild(syncRow);
 
+      const tuckRow = hd.createElement("div");
+      tuckRow.className = "yd-pref-row";
+      const tuckInline = hd.createElement("div");
+      tuckInline.className = "yd-pref-row-inline";
+      const tuckMeta = hd.createElement("div");
+      tuckMeta.className = "yd-pref-meta";
+      const tuckTitle = hd.createElement("span");
+      tuckTitle.className = "yd-pref-title";
+      tuckTitle.textContent = "悬浮球贴边半隐藏";
+      const tuckDesc = hd.createElement("span");
+      tuckDesc.className = "yd-pref-desc";
+      tuckDesc.textContent = "靠边停放片刻后缩进一半，轻点展开";
+      tuckMeta.appendChild(tuckTitle);
+      tuckMeta.appendChild(tuckDesc);
+
+      const tuckSwitch = hd.createElement("button");
+      tuckSwitch.type = "button";
+      tuckSwitch.className = "yd-switch";
+      tuckSwitch.setAttribute("role", "switch");
+      tuckSwitch.setAttribute("aria-label", "悬浮球贴边半隐藏");
+      tuckSwitch.setAttribute("data-yd-action", "toggle-pill-edge-tuck");
+      const tuckThumb = hd.createElement("span");
+      tuckThumb.className = "yd-switch-thumb";
+      tuckSwitch.appendChild(tuckThumb);
+      tuckSwitch.addEventListener("click", function () {
+        const next = !isPillEdgeTuckEnabled();
+        setPillEdgeTuckEnabled(next);
+        syncCardAppearanceControls(view, resolveCardThemeTokens(loadCardTheme(), loadPanelAccent()));
+        showToast(next ? "已开启悬浮球贴边半隐藏" : "已关闭悬浮球贴边半隐藏");
+      });
+      tuckInline.appendChild(tuckMeta);
+      tuckInline.appendChild(tuckSwitch);
+      tuckRow.appendChild(tuckInline);
+      list.appendChild(tuckRow);
+
       view.swatches = panelPalette.swatches;
       view.customWrap = panelPalette.customWrap;
       view.colorInput = panelPalette.colorInput;
@@ -333,9 +373,10 @@ function createAssistantTab(ctx) {
       view.cardAccentSwatches = accentPalette.swatches;
       view.cardAccentCustomWrap = accentPalette.customWrap;
       view.cardAccentInput = accentPalette.colorInput;
+      view.pillTuckSwitch = tuckSwitch;
     }, "yd-pref-list");
 
-    // 2. 更新（版本状态与检查 / 自动检查开关 / 更新日志）
+    // 2. 更新（版本状态与检查 / 自动检查开关 / 更新说明）
     renderSection("更新", function (list) {
       const verRow = hd.createElement("div");
       verRow.className = "yd-pref-row";
@@ -407,7 +448,7 @@ function createAssistantTab(ctx) {
       autoSwitch.setAttribute("role", "switch");
       autoSwitch.setAttribute("aria-label", "启动时自动检查更新");
       autoSwitch.setAttribute("data-yd-action", "toggle-auto-update");
-      autoSwitch.title = "关闭后不再主动请求 GitHub/CDN，仅通过手动按钮检查";
+      autoSwitch.title = "关闭后只在手动点击时检查更新";
       const autoThumb = hd.createElement("span");
       autoThumb.className = "yd-switch-thumb";
       autoSwitch.appendChild(autoThumb);
@@ -422,15 +463,20 @@ function createAssistantTab(ctx) {
       autoRow.appendChild(autoInline);
       list.appendChild(autoRow);
 
-      const changelogRow = createKeyValueRow({
-        label: "更新日志",
-        value: "查看版本记录",
-        href: GITHUB_CHANGELOG_URL,
-        action: "open-changelog",
-        title: "前往 GitHub 查看更新日志与手动下载",
-        iconSpec: ICON_SPECS.externalLink,
+      const releaseNoticeRow = createKeyValueRow({
+        label: "更新说明",
+        value: "查看要点与日志",
+        action: "open-release-notice",
+        title: "查看更新要点、导入默认方案或打开日志",
+        iconSpec: ICON_SPECS.chevronDown,
       });
-      list.appendChild(changelogRow.el);
+      releaseNoticeRow.iconWrap.classList.add("is-right-chevron");
+      releaseNoticeRow.el.addEventListener("click", function () {
+        if (typeof openReleaseNotice === "function") {
+          openReleaseNotice({ markSeenOnClose: false });
+        }
+      });
+      list.appendChild(releaseNoticeRow.el);
 
       view.verTitleEl = verTitleEl;
       view.verBadgeEl = verBadgeEl;
@@ -487,7 +533,7 @@ function createAssistantTab(ctx) {
     dangerTitle.textContent = "恢复出厂默认";
     const dangerDesc = hd.createElement("span");
     dangerDesc.className = "yd-pref-desc";
-    dangerDesc.textContent = "还原预设开关、参数、内置正则与外观（保留自建条目）";
+    dangerDesc.textContent = "恢复默认设置，保留自建条目";
     dangerMeta.appendChild(dangerTitle);
     dangerMeta.appendChild(dangerDesc);
 
@@ -496,11 +542,11 @@ function createAssistantTab(ctx) {
     factoryResetBtn.className = "yd-btn-danger";
     factoryResetBtn.setAttribute("data-yd-action", "factory-reset");
     factoryResetBtn.textContent = "重置";
-    factoryResetBtn.title = "一键还原预设开关、模型参数、内置正则、全局方案、悬浮位置与外观偏好（保留自建条目）";
+    factoryResetBtn.title = "将各项设置与默认方案恢复出厂状态";
     factoryResetBtn.addEventListener("click", function () {
       openConfirmModal({
         title: "恢复出厂默认",
-        message: "确认将功能开关、模型参数、内置正则（含禁词）、全局方案列表与面板/卡片外观全部恢复为出厂默认？你自建的第三方正则与自定义提示词条目会予以保留。",
+        message: "确认将开关、参数、内置正则、方案与外观恢复为默认？自建提示词和第三方正则会保留。",
         confirmLabel: "确认重置",
         cancelLabel: "取消",
         danger: true,

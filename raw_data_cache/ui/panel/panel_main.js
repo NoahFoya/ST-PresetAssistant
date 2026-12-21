@@ -47,11 +47,13 @@ function mountPanel() {
 
   const headBtns = hd.createElement("div");
   headBtns.className = "yd-head-btns";
+  const SAVE_PRESET_TITLE = "保存当前设置到酒馆预设";
+  const SAVE_PRESET_DIRTY_TITLE = "有未保存改动，点击保存到酒馆预设";
   const saveBtn = hd.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "yd-icon-btn";
-  saveBtn.textContent = "保存";
-  saveBtn.title = "将当前预设开关、参数与内置正则写入已加载预设";
+  saveBtn.textContent = "保存预设";
+  saveBtn.title = SAVE_PRESET_TITLE;
   const closeBtn = hd.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "yd-icon-btn is-icon-only";
@@ -76,11 +78,7 @@ function mountPanel() {
     tbtn.textContent = tab.label;
     tbtn.addEventListener("click", function () {
       if (state.activeTab === tab.key) return;
-      if (tab.key === "preset" || tab.key === "params") {
-        if (schemeDrawer && schemeDrawer.isOpen()) {
-          schemeDrawer.switchDomain(tab.key === "params" ? "param" : "feature");
-        }
-      } else if (schemeDrawer) {
+      if (tab.key !== "preset" && tab.key !== "params" && schemeDrawer) {
         schemeDrawer.close({ restoreFocus: false });
       }
       state.activeTab = tab.key;
@@ -90,6 +88,11 @@ function mountPanel() {
     tabButtons[tab.key] = tbtn;
     tabsBar.appendChild(tbtn);
   });
+
+  const presetSearchSlot = hd.createElement("div");
+  presetSearchSlot.className = "yd-preset-search-slot";
+  presetSearchSlot.setAttribute("data-yd-preset-search-slot", "true");
+  presetSearchSlot.style.display = (ENABLE_PRESET_SEARCH && state.activeTab === "preset") ? "" : "none";
 
   const contentStage = hd.createElement("div");
   contentStage.className = "yd-content-stage";
@@ -119,6 +122,7 @@ function mountPanel() {
 
   drawer.appendChild(head);
   drawer.appendChild(tabsBar);
+  drawer.appendChild(presetSearchSlot);
   drawer.appendChild(contentStage);
   drawer.appendChild(toast);
   drawer.appendChild(helpPopover);
@@ -167,6 +171,8 @@ function mountPanel() {
   let globalProfileQueue = Promise.resolve();
   let draftSanitizeQueue = Promise.resolve();
   let isSanitizingDraft = false;
+  let activeSanitizeId = null;
+  const queuedDraftSanitizeIds = new Set();
   let updateCheckResult = null;
   let hasCheckedUpdateOnLoad = false;
   let isCheckingUpdate = false;
@@ -174,7 +180,12 @@ function mountPanel() {
   let activeRenderedTab = "";
   let lastTaskSpec = DEFAULT_CORE_TASK_SPEC;
   let lastPanelAccent = DEFAULT_PANEL_ACCENT;
+  let lastHostBgHex = "";
   let lastCardThemeJson = "";
+  let lastSavedPresetKey = "";
+  let lastLoadedPresetName = "";
+  let pillTuckTimer = null;
+  let isPillTucked = false;
   let chatEventSubs = [];
   let cleaned = false;
   let presetChangedSub = null;
@@ -210,7 +221,7 @@ function mountPanel() {
       if (!gApi) {
         return Object.assign({
           ok: false,
-          error: "未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）",
+          error: "未检测到方案存储接口，请确认已启用酒馆助手",
         }, getDefaultGlobalProfilesState());
       }
       try {
@@ -251,7 +262,7 @@ function mountPanel() {
       const next = globalProfileQueue.then(async function () {
         const gApi = resolveGlobalVarsApi();
         if (!gApi) {
-          throw new Error("未检测到酒馆助手全局变量接口（getVariables / updateVariablesWith）");
+          throw new Error("未检测到方案存储接口，请确认已启用酒馆助手");
         }
         let outcome = null;
         await gApi.updateVariablesWith(function (vars) {
@@ -321,8 +332,183 @@ function mountPanel() {
     saveAutoUpdatePref(Boolean(val));
   }
 
+  function isPillEdgeTuckEnabled() {
+    return loadPillEdgeTuckPref();
+  }
+
+  function clearPillTuckTimer() {
+    if (pillTuckTimer) {
+      clearTimeout(pillTuckTimer);
+      pillTuckTimer = null;
+    }
+  }
+
+  const EDGE_TUCK_THRESHOLD = 24;
+
+  function getPillEdgeState() {
+    const vp = getViewportSize();
+    const pm = getPillMetrics();
+    const pos = computePillPosition(state.xRatio, state.yRatio, vp.vw, vp.vh, pm.w, pm.h);
+    const leftDist = pos.left;
+    const rightDist = vp.vw - (pos.left + pm.w);
+    const nearLeft = leftDist <= EDGE_TUCK_THRESHOLD;
+    const nearRight = rightDist <= EDGE_TUCK_THRESHOLD;
+    return {
+      vw: vp.vw,
+      pm: pm,
+      left: pos.left,
+      nearLeft: nearLeft,
+      nearRight: nearRight,
+      isNearEdge: nearLeft || nearRight,
+      onRight: nearRight && (!nearLeft || rightDist <= leftDist),
+    };
+  }
+
+  function untuckPill() {
+    isPillTucked = false;
+    pill.classList.remove("is-tucked", "is-tucked-left", "is-tucked-right");
+    if (pill.style && typeof pill.style.removeProperty === "function") {
+      pill.style.removeProperty("--yd-tuck-x");
+    }
+  }
+
+  function tuckPillNow() {
+    if (cleaned || state.open || isDragging || !isPillEdgeTuckEnabled()) return;
+    const edge = getPillEdgeState();
+    if (!edge.isNearEdge) {
+      untuckPill();
+      return;
+    }
+    const tuckOffsetPx = edge.onRight
+      ? Math.round(edge.vw - edge.left - edge.pm.w * 0.5)
+      : -Math.round(edge.left + edge.pm.w * 0.5);
+    isPillTucked = true;
+    pill.classList.add("is-tucked");
+    pill.classList.toggle("is-tucked-right", edge.onRight);
+    pill.classList.toggle("is-tucked-left", !edge.onRight);
+    if (pill.style && typeof pill.style.setProperty === "function") {
+      pill.style.setProperty("--yd-tuck-x", tuckOffsetPx + "px");
+    }
+  }
+
+  function schedulePillTuck() {
+    clearPillTuckTimer();
+    if (cleaned || state.open || isDragging || !isPillEdgeTuckEnabled() || !getPillEdgeState().isNearEdge) {
+      untuckPill();
+      return;
+    }
+    pillTuckTimer = setTimeout(function () {
+      pillTuckTimer = null;
+      tuckPillNow();
+    }, 1800);
+  }
+
+  function setPillEdgeTuckEnabled(val) {
+    const enabled = Boolean(val);
+    savePillEdgeTuckPref(enabled);
+    if (!enabled) {
+      clearPillTuckTimer();
+      untuckPill();
+    } else {
+      schedulePillTuck();
+    }
+  }
+
+  function buildPresetCompareKey(presetObj) {
+    if (!presetObj || typeof presetObj !== "object") return "";
+    const prompts = Array.isArray(presetObj.prompts)
+      ? presetObj.prompts.map(function (p) { return [getPromptId(p), p && p.enabled ? 1 : 0]; })
+      : [];
+    const settings = readPresetSettings(presetObj);
+    const rxRaw = (presetObj.extensions && Array.isArray(presetObj.extensions.regex_scripts))
+      ? presetObj.extensions.regex_scripts
+      : [];
+    const rxMeta = rxRaw.map(function (r) {
+      return [
+        String((r && (r.id || r.scriptName)) || ""),
+        Boolean(r && r.disabled),
+        r && r.minDepth !== undefined ? r.minDepth : null,
+        r && r.maxDepth !== undefined ? r.maxDepth : null,
+        String((r && r.findRegex) || ""),
+        String((r && r.replaceString) || ""),
+        Array.isArray(r && r.trimStrings) ? r.trimStrings : [],
+        Array.isArray(r && r.placement) ? r.placement : [],
+        Boolean(r && r.markdownOnly),
+        Boolean(r && r.promptOnly),
+        Boolean(r && r.runOnEdit),
+        normalizeSubstituteRegex(r && r.substituteRegex),
+      ];
+    });
+    const thVars = (presetObj.extensions && presetObj.extensions.tavern_helper && presetObj.extensions.tavern_helper.variables) || {};
+    const banned = Array.isArray(thVars.yd_banned_words) ? thVars.yd_banned_words : [];
+    return JSON.stringify({ prompts: prompts, settings: settings, rxMeta: rxMeta, banned: banned });
+  }
+
+  function syncSaveButtonDirty(curPreset, loadedName, api, markSavedNow) {
+    const safeName = String(loadedName || "");
+    if (!curPreset || !safeName) {
+      saveBtn.classList.remove("is-unsaved");
+      saveBtn.title = SAVE_PRESET_TITLE;
+      return;
+    }
+    const curKey = buildPresetCompareKey(curPreset);
+    let savedKey = "";
+    if (markSavedNow) {
+      lastLoadedPresetName = safeName;
+      lastSavedPresetKey = curKey;
+      savedKey = curKey;
+    } else if (api && typeof api.getPreset === "function") {
+      try {
+        const diskPreset = api.getPreset(safeName);
+        if (diskPreset && typeof diskPreset === "object") {
+          savedKey = buildPresetCompareKey(diskPreset);
+          lastLoadedPresetName = safeName;
+          lastSavedPresetKey = savedKey;
+        }
+      } catch (e) {}
+    }
+    if (!savedKey) {
+      if (lastLoadedPresetName !== safeName || !lastSavedPresetKey) {
+        lastLoadedPresetName = safeName;
+        lastSavedPresetKey = curKey;
+      }
+      savedKey = lastSavedPresetKey;
+    }
+    const isDirty = Boolean(savedKey && curKey !== savedKey);
+    saveBtn.classList.toggle("is-unsaved", isDirty);
+    saveBtn.title = isDirty ? SAVE_PRESET_DIRTY_TITLE : SAVE_PRESET_TITLE;
+  }
+
+  function enhanceSceneCards() {
+    if (!hd || typeof hd.querySelectorAll !== "function") return;
+    const nodes = hd.querySelectorAll("#chat .yd-scene-card .yd-scene-text, #chat .custom-yd-scene-card .custom-yd-scene-text");
+    if (!nodes || !nodes.length) return;
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || (el.getAttribute && el.getAttribute("data-yd-scene-enhanced") === "1")) continue;
+      if (el.setAttribute) el.setAttribute("data-yd-scene-enhanced", "1");
+      const raw = String(el.textContent || "").trim();
+      const parts = raw.split("｜").map(function (s) { return s.trim(); });
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) continue;
+      el.classList.add("is-segmented");
+      el.innerHTML = "";
+      for (let j = 0; j < parts.length; j++) {
+        if (j > 0) {
+          const sep = hd.createElement("span");
+          sep.className = "yd-scene-sep";
+          sep.setAttribute("aria-hidden", "true");
+          el.appendChild(sep);
+        }
+        const seg = hd.createElement("span");
+        seg.className = "yd-scene-seg";
+        seg.textContent = parts[j];
+        el.appendChild(seg);
+      }
+    }
+  }
+
   async function runDraftTagSanitize(targetIdHint) {
-    if (cleaned || isSanitizingDraft) return false;
+    if (cleaned) return false;
     const chatApi = resolveChatMessagesApi();
     if (!chatApi) return false;
     const target = readLatestAssistantMessage(chatApi, targetIdHint);
@@ -330,6 +516,7 @@ function mountPanel() {
     const nextText = sanitizeDraftInnerTags(target.text);
     if (nextText === target.text) return false;
     isSanitizingDraft = true;
+    activeSanitizeId = target.messageId;
     beginSelfUpdate();
     try {
       await Promise.resolve(
@@ -340,15 +527,24 @@ function mountPanel() {
       return false;
     } finally {
       isSanitizingDraft = false;
+      activeSanitizeId = null;
       endSelfUpdate();
     }
   }
 
   function queueDraftTagSanitize(targetIdHint) {
-    if (cleaned || isSanitizingDraft) return;
+    if (cleaned) return;
+    const hasNumericId = typeof targetIdHint === "number" && isFinite(targetIdHint) && targetIdHint >= 0;
+    const key = hasNumericId ? Math.floor(targetIdHint) : "__latest__";
+    if (isSanitizingDraft && key === activeSanitizeId) return;
+    if (queuedDraftSanitizeIds.has(key)) return;
+    queuedDraftSanitizeIds.add(key);
     draftSanitizeQueue = draftSanitizeQueue.then(function () {
-      return runDraftTagSanitize(targetIdHint);
-    }).catch(function () {});
+      queuedDraftSanitizeIds.delete(key);
+      return runDraftTagSanitize(key === "__latest__" ? null : key);
+    }).catch(function () {
+      queuedDraftSanitizeIds.delete(key);
+    });
   }
 
   function getCurrentBaseVerTag() {
@@ -364,12 +560,10 @@ function mountPanel() {
   function applyPillMeta(taskSpec) {
     const nextSpec = (taskSpec && typeof taskSpec === "object") ? taskSpec : DEFAULT_CORE_TASK_SPEC;
     lastTaskSpec = {
-      pillClass: nextSpec.pillClass || "",
       pillHint: nextSpec.pillHint || "",
+      warn: Boolean(nextSpec.warn) || nextSpec.pillTone === "warn",
     };
-    TASK_PILL_CLASSES.forEach(function (cls) {
-      pill.classList.toggle(cls, cls === lastTaskSpec.pillClass);
-    });
+    pill.classList.toggle("is-task-warn", lastTaskSpec.warn);
     pill.title = "ST-PresetAssistant"
       + (lastTaskSpec.pillHint ? (" · " + lastTaskSpec.pillHint) : "")
       + (updateCheckResult && updateCheckResult.hasUpdate ? " · 发现新版本" : "")
@@ -481,7 +675,7 @@ function mountPanel() {
       } else {
         const reason = (res && res.error) ? res.error : "网络请求失败";
         ui.showToast({
-          msg: "下载失败：" + reason + "，请点击「更新日志」前往 GitHub 手动下载",
+          msg: "下载失败：" + reason + "，可在「助手设置 → 更新说明」查看日志",
           tone: "error",
           durationMs: 4200,
         });
@@ -490,7 +684,7 @@ function mountPanel() {
       if (!cleaned) {
         const errMsg = (err && err.message) ? String(err.message) : "文件保存失败";
         ui.showToast({
-          msg: "下载失败：" + errMsg + "，请点击「更新日志」前往 GitHub 手动下载",
+          msg: "下载失败：" + errMsg + "，可在「助手设置 → 更新说明」查看日志",
           tone: "error",
           durationMs: 4200,
         });
@@ -503,7 +697,27 @@ function mountPanel() {
     }
   }
 
+  function toMinAlphaBg(colorStr, minAlpha) {
+    const raw = String(colorStr || "").trim();
+    const m = raw.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)$/i);
+    if (m) {
+      const r = Math.round(clampNumber(Number(m[1]), 0, 255));
+      const g = Math.round(clampNumber(Number(m[2]), 0, 255));
+      const b = Math.round(clampNumber(Number(m[3]), 0, 255));
+      let a = 1;
+      if (m[4] !== undefined) {
+        a = m[4].endsWith("%") ? Number(m[4].slice(0, -1)) / 100 : Number(m[4]);
+      }
+      if (!isFinite(a)) a = 1;
+      return "rgba(" + r + ", " + g + ", " + b + ", " + Math.max(clampNumber(a, 0, 1), minAlpha).toFixed(2) + ")";
+    }
+    const hex = normalizeHex(raw);
+    if (hex) return hexToRgba(hex, minAlpha);
+    return "";
+  }
+
   function syncHostColors() {
+    const prevHostBgHex = lastHostBgHex;
     try {
       const rootStyle = hw.getComputedStyle(hd.documentElement);
       const bodyStyle = hw.getComputedStyle(hd.body);
@@ -516,18 +730,39 @@ function mountPanel() {
       if (fg) rootEl.style.setProperty("--yd-fg", fg);
       if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
         rootEl.style.setProperty("--yd-bg", bg);
+        const canvasBg = toMinAlphaBg(bg, 0.94);
+        const glassBg = toMinAlphaBg(bg, 0.92);
+        const modalBg = toMinAlphaBg(bg, 0.96);
+        if (canvasBg) rootEl.style.setProperty("--yd-canvas-bg", canvasBg);
+        else rootEl.style.removeProperty("--yd-canvas-bg");
+        if (glassBg) rootEl.style.setProperty("--yd-glass-bg", glassBg);
+        else rootEl.style.removeProperty("--yd-glass-bg");
+        if (modalBg) rootEl.style.setProperty("--yd-modal-bg", modalBg);
+        else rootEl.style.removeProperty("--yd-modal-bg");
+        lastHostBgHex = parseCssColorToHex(bg) || "";
       }
     } catch (e) {}
+    if (lastHostBgHex !== prevHostBgHex) {
+      applyThemeColors(resolvePanelTheme(lastPanelAccent));
+    }
   }
 
   function applyThemeColors(theme) {
     lastPanelAccent = (theme && theme.accent) || DEFAULT_PANEL_ACCENT;
-    rootEl.style.setProperty("--yd-accent", theme.accent);
-    rootEl.style.setProperty("--yd-accent-fg", theme.accentFg || "#ffffff");
-    rootEl.style.setProperty("--yd-accent-soft", theme.accentSoft);
-    rootEl.style.setProperty("--yd-accent-border", theme.accentBorder);
-    rootEl.style.setProperty("--yd-glow", theme.glow);
-    rootEl.setAttribute("data-yd-accent", theme.accent);
+    const pal = resolveHostPanelPalette(lastPanelAccent, lastHostBgHex);
+    rootEl.style.setProperty("--yd-accent", pal.accent);
+    rootEl.style.setProperty("--yd-accent-fg", pal.accentFg || "#ffffff");
+    rootEl.style.setProperty("--yd-accent-soft", pal.accentSoft);
+    rootEl.style.setProperty("--yd-accent-border", pal.accentBorder);
+    rootEl.style.setProperty("--yd-glow", pal.glow);
+    rootEl.style.setProperty("--yd-warn", pal.warn);
+    rootEl.style.setProperty("--yd-warn-fg", pal.warnFg);
+    rootEl.style.setProperty("--yd-warn-soft", pal.warnSoft);
+    rootEl.style.setProperty("--yd-warn-border", pal.warnBorder);
+    rootEl.style.setProperty("--yd-danger", pal.danger);
+    rootEl.style.setProperty("--yd-danger-soft", pal.dangerSoft);
+    rootEl.style.setProperty("--yd-danger-border", pal.dangerBorder);
+    rootEl.setAttribute("data-yd-accent", lastPanelAccent);
   }
 
   function applyCardThemeTokens(accentHex) {
@@ -543,10 +778,10 @@ function mountPanel() {
         });
       }
       saveCardTheme(resolved.config, resolved.tokens);
-      const frameHost = hd.body || hd.documentElement;
-      if (frameHost && typeof frameHost.querySelectorAll === "function") {
+      const chatHost = (hd && typeof hd.getElementById === "function" && hd.getElementById("chat")) || null;
+      if (chatHost && typeof chatHost.querySelectorAll === "function") {
         try {
-          const frames = frameHost.querySelectorAll("iframe");
+          const frames = chatHost.querySelectorAll("iframe");
           frames.forEach(function (fr) {
             try {
               if (fr && fr.contentWindow && typeof fr.contentWindow.postMessage === "function") {
@@ -666,12 +901,69 @@ function mountPanel() {
       }
       if (cleaned) return false;
       await renderFromPreset({ preserveScroll: true, reposition: false });
-      ui.showToast("已更新「" + prof.label + "」" + noun);
+      ui.showToast("已保存" + noun + "「" + prof.label + "」");
       return true;
     } catch (err) {
-      ui.showToast("更新" + noun + "失败：" + (err && err.message ? err.message : String(err)), true);
+      ui.showToast("保存" + noun + "失败：" + (err && err.message ? err.message : String(err)), true);
       return false;
     }
+  }
+
+  function getMissingDefaultCounts() {
+    const all = profileStore.readAll();
+    if (!all.ok) {
+      return { ok: false, features: 0, params: 0, error: all.error };
+    }
+    const missingFeat = findMissingDefaultProfiles(all.features.list, getDefaultFeatureProfiles()).length;
+    const missingParam = findMissingDefaultProfiles(all.params.list, getDefaultParamProfiles()).length;
+    return { ok: true, features: missingFeat, params: missingParam, error: "" };
+  }
+
+  async function importMissingDefaultProfiles() {
+    let addedFeatures = 0;
+    let addedParams = 0;
+    await profileStore.mutateAll(function (curAll) {
+      const featRes = mergeMissingDefaultProfiles(curAll.features.list, getDefaultFeatureProfiles(), FEATURE_PROFILE_OPS);
+      const paramRes = mergeMissingDefaultProfiles(curAll.params.list, getDefaultParamProfiles(), PARAM_PROFILE_OPS);
+      addedFeatures = featRes.added;
+      addedParams = paramRes.added;
+      return {
+        schemaVersion: PROFILES_SCHEMA_VERSION,
+        params: { list: paramRes.profiles, activeId: curAll.params.activeId },
+        features: { list: featRes.profiles, activeId: curAll.features.activeId },
+      };
+    });
+    if (cleaned) return { addedFeatures: 0, addedParams: 0 };
+    await renderFromPreset({ preserveScroll: true, reposition: false });
+    const parts = [];
+    if (addedFeatures > 0) parts.push(addedFeatures + " 套功能方案");
+    if (addedParams > 0) parts.push(addedParams + " 套参数方案");
+    ui.showToast(parts.length ? ("已导入 " + parts.join("、")) : "当前已包含全部默认方案");
+    return { addedFeatures: addedFeatures, addedParams: addedParams };
+  }
+
+  let releaseNoticeShownInMount = false;
+  function openReleaseNotice(opts) {
+    if (cleaned || !ui || typeof ui.openReleaseNoticeModal !== "function") return;
+    const markSeen = Boolean(opts && opts.markSeenOnClose);
+    ui.openReleaseNoticeModal({
+      markSeenOnClose: markSeen,
+      getMissingCounts: getMissingDefaultCounts,
+      onImportDefaults: importMissingDefaultProfiles,
+      onDismiss: function () {
+        if (!cleaned && typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) {
+          saveLastSeenVersion(PRESET_VERSION);
+        }
+      },
+    });
+  }
+
+  function maybeShowReleaseNotice() {
+    if (cleaned || releaseNoticeShownInMount) return;
+    if (typeof PRESET_VERSION !== "string" || /^__/.test(PRESET_VERSION)) return;
+    if (loadLastSeenVersion() === PRESET_VERSION) return;
+    releaseNoticeShownInMount = true;
+    openReleaseNotice({ markSeenOnClose: true });
   }
 
   async function applyFactoryReset() {
@@ -725,6 +1017,7 @@ function mountPanel() {
   }
 
   function syncTabButtons() {
+    presetSearchSlot.style.display = (ENABLE_PRESET_SEARCH && state.activeTab === "preset") ? "" : "none";
     PANEL_TABS.forEach(function (tab) {
       const btn = tabButtons[tab.key];
       if (!btn) return;
@@ -779,6 +1072,7 @@ function mountPanel() {
     const loadedName = api.getLoadedPresetName ? api.getLoadedPresetName() : "";
     const baseVerLabel = resolveVersionLabel(preset);
     syncUpdateIndicators(baseVerLabel);
+    syncSaveButtonDirty(preset, loadedName, api, false);
     headTitle.title = loadedName ? ("当前酒馆预设：" + loadedName) : "ST-PresetAssistant";
 
     const cardResolved = applyCardThemeTokens(theme.accent);
@@ -872,6 +1166,7 @@ function mountPanel() {
     rootEl: rootEl,
     pill: pill,
     drawer: drawer,
+    presetSearchSlot: presetSearchSlot,
     contentStage: contentStage,
     head: head,
     headTitle: headTitle,
@@ -900,6 +1195,8 @@ function mountPanel() {
     applyRelativePosition: applyRelativePosition,
     isAutoUpdateEnabled: isAutoUpdateEnabled,
     setAutoUpdateEnabled: setAutoUpdateEnabled,
+    isPillEdgeTuckEnabled: isPillEdgeTuckEnabled,
+    setPillEdgeTuckEnabled: setPillEdgeTuckEnabled,
     refreshCardTheme: function () {
       const resolved = applyCardThemeTokens(lastPanelAccent);
       if (assistantTab && typeof assistantTab.syncCardAppearance === "function") {
@@ -917,6 +1214,7 @@ function mountPanel() {
     },
     runInitialUpdateCheck: runInitialUpdateCheck,
     runDownloadPresetUpdate: runDownloadPresetUpdate,
+    openReleaseNotice: openReleaseNotice,
     renderFromPreset: renderFromPreset,
     ui: null,
     applyChatMemoryUpdate: null,
@@ -967,7 +1265,9 @@ function mountPanel() {
   let suppressClickUntil = 0;
 
   pill.addEventListener("pointerdown", function (ev) {
+    if (ev && typeof ev.button === "number" && ev.button !== 0) return;
     isDragging = true;
+    clearPillTuckTimer();
     dragStartX = ev.clientX;
     dragStartY = ev.clientY;
     const rect = rootEl.getBoundingClientRect();
@@ -984,6 +1284,7 @@ function mountPanel() {
     const dragThreshold = ev.pointerType === "touch" ? 8 : 5;
     if (Math.abs(dx) > dragThreshold || Math.abs(dy) > dragThreshold) {
       moved = true;
+      untuckPill();
       pill.classList.add("is-dragging");
     }
     if (moved) {
@@ -1005,10 +1306,14 @@ function mountPanel() {
   function openDrawer(opts) {
     if (cleaned) return;
     const focusDrawer = Boolean(opts && opts.focusDrawer);
+    clearPillTuckTimer();
+    untuckPill();
     state.open = true;
     rootEl.classList.add("is-open");
     savePanelState(state);
-    renderFromPreset({ preserveScroll: false, reposition: true });
+    renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
+      if (!cleaned && state.open) maybeShowReleaseNotice();
+    });
     if (focusDrawer && typeof closeBtn.focus === "function") {
       setTimeout(function () {
         if (!cleaned && state.open) {
@@ -1022,12 +1327,13 @@ function mountPanel() {
     if (cleaned) return;
     const restoreFocus = Boolean(opts && opts.restoreFocus);
     suppressClickUntil = 0;
-    ui.closeAllModals();
+    ui.closeAllModals({ silentNotice: true });
     ui.closeHelpPopover();
     state.open = false;
     rootEl.classList.remove("is-open");
     savePanelState(state);
     applyRelativePosition();
+    schedulePillTuck();
     if (restoreFocus && typeof pill.focus === "function") {
       try { pill.focus({ preventScroll: true }); } catch (e) { try { pill.focus(); } catch (_) {} }
     }
@@ -1040,6 +1346,10 @@ function mountPanel() {
     suppressClickUntil = Date.now() + 350;
     if (moved) {
       savePanelState(state);
+      schedulePillTuck();
+    } else if (isPillTucked) {
+      untuckPill();
+      schedulePillTuck();
     } else {
       openDrawer();
     }
@@ -1050,9 +1360,15 @@ function mountPanel() {
   pill.addEventListener("pointercancel", function () {
     isDragging = false;
     pill.classList.remove("is-dragging");
+    schedulePillTuck();
   });
   pill.addEventListener("click", function () {
     if (Date.now() < suppressClickUntil) return;
+    if (isPillTucked) {
+      untuckPill();
+      schedulePillTuck();
+      return;
+    }
     if (!state.open) openDrawer({ focusDrawer: true });
   });
   pill.addEventListener("keydown", function (ev) {
@@ -1061,6 +1377,11 @@ function mountPanel() {
     if (!isActivate) return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (isPillTucked) {
+      untuckPill();
+      schedulePillTuck();
+      return;
+    }
     if (!state.open) openDrawer({ focusDrawer: true });
   });
 
@@ -1133,7 +1454,12 @@ function mountPanel() {
   function handleCardScrollCapture(ev) {
     const target = ev && ev.target;
     if (!target || !target.classList) return;
-    if (target.classList.contains("yd-think-body") || target.classList.contains("yd-recap-body")) {
+    if (
+      target.classList.contains("yd-think-body")
+      || target.classList.contains("custom-yd-think-body")
+      || target.classList.contains("yd-recap-body")
+      || target.classList.contains("custom-yd-recap-body")
+    ) {
       markElementScrolling(target);
     }
   }
@@ -1159,21 +1485,31 @@ function mountPanel() {
     isSaving = true;
     saveBtn.disabled = true;
     saveBtn.textContent = "保存中…";
+    beginSelfUpdate();
     try {
       const cur = api.getPreset("in_use");
       await api.replacePreset(name, cur);
-      if (!cleaned) ui.showToast("已保存至预设：" + name);
+      if (!cleaned) {
+        syncSaveButtonDirty(cur, name, api, true);
+        ui.showToast("已保存至酒馆预设：" + name);
+      }
     } catch (err) {
-      if (!cleaned) ui.showToast("保存失败：" + (err && err.message ? err.message : String(err)));
+      if (!cleaned) ui.showToast("保存预设失败：" + (err && err.message ? err.message : String(err)));
     } finally {
+      endSelfUpdate();
       isSaving = false;
       saveBtn.disabled = false;
-      saveBtn.textContent = "保存";
+      saveBtn.textContent = "保存预设";
     }
   });
 
   function handleResize() {
     applyRelativePosition();
+    if (isPillTucked) {
+      tuckPillNow();
+    } else {
+      schedulePillTuck();
+    }
   }
   hw.addEventListener("resize", handleResize);
   if (hw.visualViewport) {
@@ -1191,6 +1527,9 @@ function mountPanel() {
   function cleanupPanel() {
     if (cleaned) return;
     cleaned = true;
+    clearPillTuckTimer();
+    untuckPill();
+    queuedDraftSanitizeIds.clear();
     ui.closeAllModals();
     ui.closeHelpPopover();
     ui.resetToastOnCleanup();
@@ -1245,8 +1584,9 @@ function mountPanel() {
 
   if (hw) hw.__ydPanelCleanup = cleanupPanel;
 
-  const hwEvents = window.eventOn || (window.TavernHelper && window.TavernHelper.eventOn);
-  const tev = window.tavern_events || (hw && hw.tavern_events);
+  const eventsApi = resolveHostEventsApi();
+  const hwEvents = eventsApi ? eventsApi.eventOn : null;
+  const tev = eventsApi ? eventsApi.tavernEvents : null;
   if (hwEvents && tev && tev.PRESET_CHANGED) {
     presetChangedSub = hwEvents(tev.PRESET_CHANGED, function () {
       if (!cleaned && selfUpdateCount === 0) renderFromPreset({ preserveScroll: true, reposition: false });
@@ -1260,6 +1600,7 @@ function mountPanel() {
       "MESSAGE_EDITED",
       "MESSAGE_DELETED",
       "MESSAGE_SWIPED",
+      "MESSAGE_RENDERED",
     ].forEach(function (evName) {
       if (!tev[evName]) return;
       const sub = hwEvents(tev[evName], function (evArg) {
@@ -1267,8 +1608,14 @@ function mountPanel() {
           const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
           queueDraftTagSanitize(hintId);
         }
-        if (!cleaned && selfUpdateCount === 0 && state.open && state.activeTab === "memory") {
-          renderFromPreset({ preserveScroll: true, reposition: false });
+        if (evName === "CHAT_CHANGED" && !cleaned && memoryTab && typeof memoryTab.handleChatChanged === "function") {
+          memoryTab.handleChatChanged();
+        }
+        if (!cleaned && (evName === "CHAT_CHANGED" || evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_RENDERED" || evName === "MESSAGE_SWIPED")) {
+          enhanceSceneCards();
+        }
+        if (!cleaned && evName !== "MESSAGE_RENDERED" && (evName === "CHAT_CHANGED" || selfUpdateCount === 0) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+          memoryTab.refreshMemoryTab();
         }
       });
       if (sub) chatEventSubs.push(sub);
@@ -1294,7 +1641,11 @@ function mountPanel() {
     try { window.$(window).on("pagehide", cleanupPanel); } catch (e) {}
   }
 
-  renderFromPreset({ preserveScroll: false, reposition: true });
+  enhanceSceneCards();
+  schedulePillTuck();
+  renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
+    if (!cleaned && state.open) maybeShowReleaseNotice();
+  });
   runInitialUpdateCheck();
   return { refresh: renderFromPreset, cleanup: cleanupPanel };
 }

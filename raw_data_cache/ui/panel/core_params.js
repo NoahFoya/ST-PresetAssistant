@@ -1,289 +1,4 @@
-// Pure param settings/profile CRUD, layout geometry calculators, GitHub dual-source updater, and CoreEngine export.
-function formatVerTag(rawVer) {
-  const cleaned = String(rawVer || PRESET_VERSION).trim().replace(/^[vV]/, "");
-  return "v" + (cleaned || PRESET_VERSION);
-}
-
-function resolveVersionLabel(preset) {
-  const ext = preset && preset.extensions;
-  const thVars = ext && ext.tavern_helper && ext.tavern_helper.variables;
-  const rawVer = (thVars && thVars.st_preset_version) || PRESET_VERSION;
-  return formatVerTag(rawVer);
-}
-
-function compareSemver(a, b) {
-  const parse = function (v) {
-    return String(v || "")
-      .trim()
-      .replace(/^[vV]/, "")
-      .split("-")[0]
-      .split(".")
-      .map(function (part) {
-        const n = parseInt(part, 10);
-        return isFinite(n) ? n : 0;
-      });
-  };
-  const pa = parse(a);
-  const pb = parse(b);
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i++) {
-    const va = pa[i] || 0;
-    const vb = pb[i] || 0;
-    if (va > vb) return 1;
-    if (va < vb) return -1;
-  }
-  return 0;
-}
-
-function normalizeRemotePresetFile(presetFile) {
-  if (typeof presetFile !== "string") return null;
-  let rel = presetFile.trim().replace(/\\/g, "/");
-  if (!rel || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rel) || rel.indexOf("//") === 0) {
-    return null;
-  }
-  rel = rel.replace(/^(?:\.\/)+/, "").replace(/^\/+/, "").replace(/\/+/g, "/");
-  if (!rel || /\/$/.test(rel) || !/\.json$/i.test(rel) || /(?:^|\/)\.\.(?:\/|$)/.test(rel)) {
-    return null;
-  }
-  return rel;
-}
-
-function resolveRemotePresetFilename(remoteVersion, presetFile) {
-  const cleanVer = String(remoteVersion || PRESET_VERSION).trim().replace(/^[vV]/, "") || PRESET_VERSION;
-  const rel = normalizeRemotePresetFile(presetFile);
-  if (rel) {
-    const tail = rel.split("/").pop();
-    if (tail && /\.json$/i.test(tail)) return tail;
-  }
-  return "ST-PresetAssistant_V" + cleanVer + ".json";
-}
-
-function buildRemotePresetUrls(remoteVersion, presetFile, preferredSource) {
-  const rel = normalizeRemotePresetFile(presetFile);
-  if (!rel) {
-    throw new Error("缺少有效的远程 presetFile 路径");
-  }
-  const encodedRel = rel.split("/").map(function (seg) {
-    return encodeURIComponent(seg);
-  }).join("/");
-  const rawUrl = "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/" + encodedRel;
-  const jsdelivrUrl = "https://cdn.jsdelivr.net/gh/" + GITHUB_REPO + "@main/" + encodedRel;
-  if (preferredSource === "jsdelivr") {
-    return [jsdelivrUrl, rawUrl];
-  }
-  return [rawUrl, jsdelivrUrl];
-}
-
-async function checkRemoteUpdateOnce(currentVer, customFetch) {
-  const fetcher = customFetch || (typeof fetch === "function" ? fetch : null);
-  if (!fetcher) {
-    return {
-      checked: false,
-      hasUpdate: false,
-      remoteVersion: null,
-      remotePresetFile: null,
-      preferredSource: null,
-      error: "当前运行环境不支持网络请求 (fetch)",
-    };
-  }
-  let lastError = "";
-  for (let i = 0; i < GITHUB_PACKAGE_URLS.length; i++) {
-    const url = GITHUB_PACKAGE_URLS[i];
-    let timer = null;
-    try {
-      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      if (ctrl) {
-        timer = setTimeout(function () { ctrl.abort(); }, 6000);
-      }
-      const resp = await fetcher(url, {
-        method: "GET",
-        signal: ctrl ? ctrl.signal : undefined,
-      });
-      if (!resp || !resp.ok) {
-        lastError = resp && resp.status ? ("HTTP " + resp.status) : "远端响应异常";
-        continue;
-      }
-      const data = await resp.json();
-      const remoteVer = data && typeof data.version === "string" ? data.version.trim() : "";
-      const remotePresetFile = normalizeRemotePresetFile(data && data.presetFile);
-      if (!remoteVer) {
-        lastError = "远程 package.json 缺少 version 字段";
-        continue;
-      }
-      if (!remotePresetFile) {
-        lastError = "远程 package.json 缺少有效 presetFile 字段";
-        continue;
-      }
-      const preferredSource = url.indexOf("cdn.jsdelivr.net") !== -1 ? "jsdelivr" : "raw";
-      return {
-        checked: true,
-        hasUpdate: compareSemver(remoteVer, currentVer) > 0,
-        remoteVersion: remoteVer,
-        remotePresetFile: remotePresetFile,
-        preferredSource: preferredSource,
-        sourceUrl: url,
-      };
-    } catch (e) {
-      lastError = (e && e.name === "AbortError")
-        ? "检查更新超时"
-        : ((e && e.message) ? String(e.message) : "网络连接失败");
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  }
-  return {
-    checked: false,
-    hasUpdate: false,
-    remoteVersion: null,
-    remotePresetFile: null,
-    preferredSource: null,
-    error: lastError || "暂未连接到更新源",
-  };
-}
-
-async function downloadRemotePresetOnce(remoteVersion, presetFile, preferredSource, customFetch) {
-  const fetcher = customFetch || (typeof fetch === "function" ? fetch : null);
-  if (!fetcher) {
-    return { ok: false, error: "当前运行环境不支持网络请求 (fetch)" };
-  }
-  let urls;
-  try {
-    urls = buildRemotePresetUrls(remoteVersion, presetFile, preferredSource);
-  } catch (pathErr) {
-    return {
-      ok: false,
-      error: (pathErr && pathErr.message) ? String(pathErr.message) : "无效的 presetFile 路径",
-    };
-  }
-  const filename = resolveRemotePresetFilename(remoteVersion, presetFile);
-  let lastError = "";
-  for (let i = 0; i < urls.length; i++) {
-    const url = urls[i];
-    let timer = null;
-    try {
-      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      if (ctrl) {
-        timer = setTimeout(function () { ctrl.abort(); }, 15000);
-      }
-      const resp = await fetcher(url, {
-        method: "GET",
-        signal: ctrl ? ctrl.signal : undefined,
-      });
-      if (!resp || !resp.ok) {
-        lastError = resp && resp.status ? ("HTTP " + resp.status) : "远程文件响应异常";
-        continue;
-      }
-      let text = "";
-      if (typeof resp.text === "function") {
-        text = await resp.text();
-      } else if (typeof resp.json === "function") {
-        text = JSON.stringify(await resp.json(), null, 2);
-      }
-      if (!text || !String(text).trim()) {
-        lastError = "下载响应内容为空";
-        continue;
-      }
-      let parsed = null;
-      try {
-        parsed = JSON.parse(text);
-      } catch (parseErr) {
-        lastError = "返回内容不是有效的 JSON";
-        continue;
-      }
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.prompts) || parsed.prompts.length === 0) {
-        lastError = "预设 JSON 缺少有效的 prompts 数组";
-        continue;
-      }
-      return {
-        ok: true,
-        filename: filename,
-        text: text,
-        sourceUrl: url,
-      };
-    } catch (e) {
-      lastError = (e && e.name === "AbortError")
-        ? "请求超时 (15s)"
-        : ((e && e.message) ? String(e.message) : "网络连接失败");
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  }
-  return {
-    ok: false,
-    error: lastError || "双源下载均失败",
-  };
-}
-
-function resolveUpdateButtonState(updateResult, opts) {
-  const options = opts && typeof opts === "object" ? opts : {};
-  const isChecking = Boolean(options.isCheckingUpdate || options.isChecking);
-  const isDownloading = Boolean(options.isDownloadingUpdate || options.isDownloading);
-  const baseVer = options.baseVerLabel ? formatVerTag(options.baseVerLabel) : formatVerTag(PRESET_VERSION);
-  const res = updateResult && typeof updateResult === "object" ? updateResult : null;
-
-  if (isDownloading) {
-    const nextVer = res && res.remoteVersion ? formatVerTag(res.remoteVersion) : "";
-    const dlName = resolveRemotePresetFilename(res && res.remoteVersion, res && res.remotePresetFile);
-    return {
-      phase: "downloading",
-      action: "busy",
-      label: "下载中...",
-      disabled: true,
-      highlighted: true,
-      title: "正在下载 " + dlName,
-      statusText: "当前版本：" + baseVer + " · 正在下载 " + (nextVer || "新版预设") + "...",
-    };
-  }
-  if (isChecking) {
-    return {
-      phase: "checking",
-      action: "busy",
-      label: "检查中...",
-      disabled: true,
-      highlighted: false,
-      title: "正在连接更新源检查更新...",
-      statusText: "当前版本：" + baseVer + " · 正在检查更新...",
-    };
-  }
-  if (res && res.hasUpdate && res.remoteVersion) {
-    const nextVer = formatVerTag(res.remoteVersion);
-    const filename = resolveRemotePresetFilename(res.remoteVersion, res.remotePresetFile);
-    return {
-      phase: "update",
-      action: "download",
-      label: "下载更新",
-      disabled: false,
-      highlighted: true,
-      title: "下载 " + filename,
-      statusText: "当前版本：" + baseVer + " · 发现新版本 " + nextVer,
-    };
-  }
-  if (res && res.checked && !res.hasUpdate) {
-    return {
-      phase: "latest",
-      action: "check",
-      label: "重新检查",
-      disabled: false,
-      highlighted: false,
-      title: "点击重新检查更新",
-      statusText: "当前版本：" + baseVer + " · 已是最新",
-    };
-  }
-  const errMsg = res && typeof res.error === "string" ? res.error : "";
-  const statusSuffix = res
-    ? (errMsg.indexOf("presetFile") !== -1 ? " · 更新信息异常（缺少 presetFile）" : " · 暂未连接更新源")
-    : "";
-  return {
-    phase: res ? "error" : "idle",
-    action: "check",
-    label: "检查更新",
-    disabled: false,
-    highlighted: false,
-    title: "立即连接更新源检查是否有新版本",
-    statusText: "当前版本：" + baseVer + statusSuffix,
-  };
-}
-
+// Pure param settings/profiles CRUD, factory reset, layout geometry calculators, and CoreEngine export.
 function clampNumber(val, min, max) {
   return Math.min(Math.max(val, min), max);
 }
@@ -426,6 +141,63 @@ function applyParamProfile(preset, profileId, profileList) {
 function resolveParamProfileTooltip(prof) {
   if (!prof) return "";
   return "参数方案「" + prof.label + "」：当前配置 " + formatParamProfileSummary(prof) + "。";
+}
+
+function formatParamDisplayValue(key, val) {
+  if (key === "request_thoughts" || key === "should_stream") return val ? "开" : "关";
+  if (key === "max_completion_tokens" || key === "max_context") {
+    const n = Number(val) || 0;
+    if (n >= 1048576 && n % 1048576 === 0) return (n / 1048576) + "M";
+    if (n >= 1024 && n % 1024 === 0) return (n / 1024) + "K";
+    return String(n);
+  }
+  return String(val);
+}
+
+const PARAM_DETAIL_LABELS = {
+  reasoning_effort: "思考深度",
+  max_completion_tokens: "最大回复长度",
+  max_context: "最大上下文",
+  temperature: "温度",
+  top_p: "Top-P",
+  top_k: "Top-K",
+  min_p: "Min-P",
+  top_a: "Top-A",
+  frequency_penalty: "频率惩罚",
+  presence_penalty: "存在惩罚",
+  repetition_penalty: "重复惩罚",
+  request_thoughts: "返回思考内容",
+  should_stream: "流式输出",
+};
+
+function buildParamSettingsOverview(settings) {
+  const s = settings && typeof settings === "object" ? settings : DEFAULT_PARAM_SETTINGS;
+  const managed = PROFILE_SETTING_KEYS.map(function (k) {
+    return { key: k, label: PARAM_DETAIL_LABELS[k] || k, value: formatParamDisplayValue(k, s[k]) };
+  });
+  const independent = ["max_context", "should_stream"].map(function (k) {
+    return { key: k, label: PARAM_DETAIL_LABELS[k] || k, value: formatParamDisplayValue(k, s[k]) };
+  });
+  return { managed: managed, independent: independent };
+}
+
+function buildParamProfileDetails(prof, curSettings) {
+  const spec = (prof && prof.settings) || {};
+  const cur = curSettings && typeof curSettings === "object" ? curSettings : DEFAULT_PARAM_SETTINGS;
+  return PROFILE_SETTING_KEYS.map(function (k) {
+    const targetVal = spec[k];
+    const curVal = cur[k];
+    const isDiff = typeof targetVal === "number"
+      ? Math.abs(Number(curVal) - targetVal) > 1e-4
+      : curVal !== targetVal;
+    return {
+      key: k,
+      label: PARAM_DETAIL_LABELS[k] || k,
+      value: formatParamDisplayValue(k, targetVal),
+      currentValue: formatParamDisplayValue(k, curVal),
+      diff: isDiff,
+    };
+  });
 }
 
 function formatParamProfileSummary(prof) {
@@ -645,7 +417,6 @@ const CoreEngine = {
   REGEX_SUBSTITUTE_OPTIONS: REGEX_SUBSTITUTE_OPTIONS,
   resolveItemTooltip: resolveItemTooltip,
   resolvePresetSectionRule: resolvePresetSectionRule,
-  summarizeCategorySelections: summarizeCategorySelections,
   buildHelpPopoverModel: buildHelpPopoverModel,
   formatRegexDepthText: formatRegexDepthText,
   formatRegexEffectLabel: formatRegexEffectLabel,
@@ -660,7 +431,9 @@ const CoreEngine = {
   restoreFactoryRegexesInPreset: restoreFactoryRegexesInPreset,
   applyFactoryResetToPreset: applyFactoryResetToPreset,
   DEFAULT_PARAM_SETTINGS: DEFAULT_PARAM_SETTINGS,
+  ENABLE_PRESET_SEARCH: ENABLE_PRESET_SEARCH,
   PARAM_PROFILES: PARAM_PROFILES,
+  FEATURE_PROFILES: FEATURE_PROFILES,
   PARAM_BOUNDS: PARAM_BOUNDS,
   PRESET_CATEGORIES: PRESET_CATEGORIES,
   DEFAULT_EXPANDED_PRESET_CATEGORY: DEFAULT_EXPANDED_PRESET_CATEGORY,
@@ -670,6 +443,7 @@ const CoreEngine = {
   PROFILE_SETTING_KEYS: PROFILE_SETTING_KEYS,
   PREFS_STORAGE_KEY: PREFS_STORAGE_KEY,
   GLOBAL_PROFILES_VAR: GLOBAL_PROFILES_VAR,
+  RELEASE_NOTICE: RELEASE_NOTICE,
   FACTORY_BASELINE: FACTORY_BASELINE,
   FEATURE_PROFILE_EXCLUDED_GROUPS: FEATURE_PROFILE_EXCLUDED_GROUPS,
   FEATURE_TIER_GROUP: FEATURE_TIER_GROUP,
@@ -688,7 +462,6 @@ const CoreEngine = {
   DEFAULT_BEAUTIFY_DEPTH: DEFAULT_BEAUTIFY_DEPTH,
   DEFAULT_MEMORY_DEPTH: DEFAULT_MEMORY_DEPTH,
   BEAUTIFY_CARD_TARGETS: BEAUTIFY_CARD_TARGETS,
-  REGEX_MUTEX_PAIRS: REGEX_MUTEX_PAIRS,
   MEMORY_NOTE_CATEGORIES: MEMORY_NOTE_CATEGORIES,
   DEFAULT_MEMORY_NOTE_CATEGORY: DEFAULT_MEMORY_NOTE_CATEGORY,
   MAX_BANNED_WORDS: MAX_BANNED_WORDS,
@@ -722,7 +495,6 @@ const CoreEngine = {
   normalizeRegexEntry: normalizeRegexEntry,
   mergePresetRegexes: mergePresetRegexes,
   classifyRegexSections: classifyRegexSections,
-  findRegexMutexCounterpart: findRegexMutexCounterpart,
   applyRegexToggleToTavernList: applyRegexToggleToTavernList,
   applyRegexToggleToPreset: applyRegexToggleToPreset,
   parseRegexLiteral: parseRegexLiteral,
@@ -780,9 +552,14 @@ const CoreEngine = {
   PARAM_PROFILE_OPS: PARAM_PROFILE_OPS,
   FEATURE_PROFILE_OPS: FEATURE_PROFILE_OPS,
   getDefaultParamProfiles: getDefaultParamProfiles,
+  getDefaultFeatureProfiles: getDefaultFeatureProfiles,
+  findMissingDefaultProfiles: findMissingDefaultProfiles,
+  mergeMissingDefaultProfiles: mergeMissingDefaultProfiles,
   profileMatchesSettings: profileMatchesSettings,
   applyParamProfile: applyParamProfile,
   formatParamProfileSummary: formatParamProfileSummary,
+  buildParamSettingsOverview: buildParamSettingsOverview,
+  buildParamProfileDetails: buildParamProfileDetails,
   resolveParamProfileTooltip: resolveParamProfileTooltip,
   isFeatureManagedGroup: isFeatureManagedGroup,
   extractThinkTierKey: extractThinkTierKey,
@@ -792,7 +569,10 @@ const CoreEngine = {
   featureSnapshotMatches: featureSnapshotMatches,
   applyFeatureProfile: applyFeatureProfile,
   formatFeatureProfileSummary: formatFeatureProfileSummary,
+  buildEnabledFeaturesOverview: buildEnabledFeaturesOverview,
+  buildFeatureProfileDetails: buildFeatureProfileDetails,
   resolveFeatureProfileTooltip: resolveFeatureProfileTooltip,
+  matchesSearchQuery: matchesSearchQuery,
   getDefaultGlobalProfilesState: getDefaultGlobalProfilesState,
   normalizeGlobalProfilesState: normalizeGlobalProfilesState,
   resolveDomainSelectionState: resolveDomainSelectionState,

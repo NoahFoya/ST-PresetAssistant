@@ -14,7 +14,18 @@ const ROOT_EL_ID = "yd-floating-root";
 const STYLE_EL_ID = "yd-floating-style";
 const CARD_STYLE_EL_ID = "yd-card-style";
 const PREFS_STORAGE_KEY = "yd_assistant_prefs";
+const PREFS_SCHEMA_VERSION = 1;
 const GLOBAL_PROFILES_VAR = "yd_assistant_profiles";
+const PROFILES_SCHEMA_VERSION = 1;
+const RELEASE_NOTICE = {
+  version: PRESET_VERSION,
+  title: "更新说明 · v" + PRESET_VERSION,
+  highlights: [
+    "右上角「保存预设」保存整个酒馆预设；边缘方案图标里的「保存方案」只保存常用搭配，两边分开不容易点错。",
+    "内置了多套常用功能方案，点开边缘的方案图标就能一键切换，也能展开查看当前开了哪些功能。",
+    "「AI人设」默认关闭，只是可选的搭档语气，不开也不影响写故事。",
+  ],
+};
 const CARD_TOKEN_NAMES = [
   "--yd-card-bg",
   "--yd-card-surface",
@@ -47,7 +58,7 @@ const DEFAULT_CORE_TASK_ID = "yd_task_continue";
 const DEFAULT_CORE_TASK_SPEC = {
   enableRenders: true,
   oneShot: false,
-  pillClass: "",
+  pillTone: "default",
   pillHint: "",
   summaryText: "",
   warn: false,
@@ -58,25 +69,31 @@ const CORE_TASK_SPECS = {
   yd_task_full_summary: {
     enableRenders: false,
     oneShot: true,
-    pillClass: "has-recap",
+    pillTone: "warn",
     pillHint: "全文总结已开启",
     summaryText: "全文总结中（本轮后切回）",
     warn: true,
     toastMsg: "已开启「全文总结」（暂缓常规汇总，本轮生成后自动切回）",
   },
+  yd_task_discuss: {
+    enableRenders: false,
+    oneShot: false,
+    pillTone: "warn",
+    pillHint: "剧情讨论中",
+    summaryText: "剧情讨论（暂缓汇总）",
+    warn: true,
+    toastMsg: "已开启「剧情讨论」（暂停剧情推进与格式汇总，可随时切回）",
+  },
   yd_task_idle: {
     enableRenders: false,
     oneShot: false,
-    pillClass: "has-idle",
+    pillTone: "warn",
     pillHint: "空载模式中",
     summaryText: "空载模式（暂缓汇总）",
     warn: true,
     toastMsg: "已开启「空载模式」（暂缓常规汇总，可随时切回）",
   },
 };
-const TASK_PILL_CLASSES = Object.keys(CORE_TASK_SPECS)
-  .map(function (k) { return CORE_TASK_SPECS[k].pillClass; })
-  .filter(Boolean);
 const PRESET_CATEGORIES = [
   {
     key: "core_settings",
@@ -152,10 +169,11 @@ const PRESET_HELP_MAP = {
   "核心任务": "core_task",
 };
 
+const ENABLE_PRESET_SEARCH = false;
 const HELP_TOPICS = {
   ai_persona: [
-    { k: "本组功能", v: "设定陪伴写作的创作搭档人设，影响其交流方式、关注重点与创作表现。" },
-    { k: "使用规则", v: "单选且可关闭；全部关闭时由无额外人设修饰的默认助手承接。" },
+    { k: "本组功能", v: "可选的写作搭档语气，默认关闭；不开也能正常写故事，其余功能照常生效。" },
+    { k: "使用规则", v: "单选且可关闭；全部关闭时由无额外修饰的默认助手承接。" },
   ],
   core_rules: [
     { k: "本组功能", v: "设定互动模式，决定由玩家固定扮演主角，还是由 AI 统筹扮演故事中的全部角色。" },
@@ -191,7 +209,7 @@ const HELP_TOPICS = {
   ],
   nsfw_bias: [
     { k: "本组功能", v: "决定写NSFW场景时笔墨优先落在哪类细节上：中性向均衡呈现，男性向偏重体态神情与动作张力，女性向偏重切肤体感与心绪起伏。" },
-    { k: "设定优先", v: "单选且可关闭；只管描写关注方向，不预设性别站位或主被动关系，人物行为仍由性格与因果决定。" },
+    { k: "设定优先", v: "单选且可关闭；只调整描写重心，不预设主被动关系。" },
   ],
   nsfw_addon: [
     { k: "本组功能", v: "给NSFW场景增添表现效果：可按需启用漫画风拟声词与台词、夸张生理反应，或在场景中暂不顾忌体力极限放开写、事后再算真实余波。" },
@@ -218,32 +236,32 @@ const HELP_TOPICS = {
     { k: "显示条件", v: "单选且可关闭；仅在「角色扮演」模式下显示，切至「故事模式」自动隐藏；各档位均保留玩家明确给出的拒绝与底线。" },
   ],
   think_pre: [
-    { k: "本组功能", v: "专治AI跑团常见毛病：防偷看剧本乱让步（防谄媚读心）、防多人戏配角变背景板（群像演绎）、防同人卡乱剧透或掰回原著（同人设定校准）。" },
-    { k: "使用规则", v: "可多选也可全关；不开启下方「主思考」照样能单独起效。" },
+    { k: "本组功能", v: "针对性约束常见生成偏差：防止偷看剧本与无原则让步（防谄媚读心）、保障群像互动自然（群像演绎）、校准同人卡边界与已改写设定（同人设定校准）。" },
+    { k: "使用规则", v: "支持多选或全部关闭；即使关闭「主思考」，本组仍独立生效。" },
   ],
   think_main: [
-    { k: "本组功能", v: "管AI下笔前怎么想剧情：轻量推演快查走势，深度推演细扣见闻与代价，多轮复审打草稿查两三遍，角色代入推演站进各人脑子里盘算。" },
-    { k: "显示开关", v: "单选且可关闭；这里只管怎么想，想的过程要不要在正文前显示出来，由下方「输出思考面板」控制。" },
+    { k: "本组功能", v: "控制模型落笔前的构思深度与方式：轻量推演梳理节奏，深度推演校准见闻与代价，多轮复审反复核查偏离，角色代入推演分别体会主要人物意图。" },
+    { k: "显示开关", v: "单选且可关闭；仅控制推理方法，是否在正文前输出思考过程由「输出思考面板」控制。" },
   ],
   format_spec: [
     { k: "本组功能", v: "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。" },
-    { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页配置美化卡片或界面隐藏，整组不包含在功能方案快照中以免覆盖你的显示偏好。" },
+    { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页美化或隐藏，本组不随功能方案切换。" },
   ],
   memory_group: [
-    { k: "本组功能", v: "让AI在正文后顺手记两样防忘记录：跨轮重要便签（<notes>，标签可自拟）和本轮一句话摘要（<summary>）。" },
-    { k: "跨页联动", v: "可多选也可全关；记下的内容都能在「记忆」页改标签、修改或归档，配合「正则」远近分层省上下文。" },
+    { k: "本组功能", v: "控制正文后输出的记忆辅助记录：跨轮延续的重要事项便签（<notes>）与本轮客观事件摘要（<summary>）。" },
+    { k: "跨页联动", v: "支持多选或全部关闭；生成内容可在「记忆」页修改、归档或自定义标签，并配合「正则」页实现远近分层。" },
   ],
   core_task: [
-    { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、生成全文总结，或进入空载模式。" },
-    { k: "切换机制", v: "单选且必选一项；「全文总结」与「空载模式」仅暂缓叙事约定、附加设定与执行规则三张汇总输出（保留你原有的全部开关），切回「续写故事」后自动恢复；「全文总结」生成一轮后自动切回。" },
+    { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、生成全文总结、暂停剧情商讨大纲与设定，或进入空载模式。" },
+    { k: "切换机制", v: "单选且必选一项；切换其他任务时暂缓常规写作规则并保留原开关，切回「续写故事」后恢复；「全文总结」一轮后自动切回。" },
   ],
   profiles: [
-    { k: "本组功能", v: "保存与一键切换参数方案，所有方案均可应用、更新、改名或删除，仅修改 API 请求参数，不改动任何提示词。" },
-    { k: "快照更新", v: "主面板修改参数仅作用于当前使用预设；配置变动后，在抽屉条目旁点击「更新」即可显式覆盖已选方案（可在助手设置恢复出厂默认）。" },
+    { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
+    { k: "本组功能", v: "保存 11 项常用模型参数，不含上下文长度与流式输出；支持保存方案、另存为、还原、改名与删除。" },
   ],
   feature_profiles: [
-    { k: "本组功能", v: "保存与一键切换 AI 人设、视角、文风、节奏、篇幅、描写、NSFW 与思考配置等风味方案；严格不改动核心规则、核心任务、输入处理、代写边界、格式要求与记忆。" },
-    { k: "模式适配与更新", v: "主思考按逻辑档位保存，应用时随当前「角色扮演 / 故事模式」自动匹配；主面板改动受管开关后不会自动改写方案，可随时在抽屉条目旁点击「更新」覆写快照。" },
+    { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
+    { k: "本组功能", v: "管理 15 组常用写作选项（不含核心规则、核心任务、输入处理、代写边界、格式要求与记忆）；支持保存方案、另存为、还原、改名与删除。" },
   ],
   budget: [
     { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -258,28 +276,28 @@ const HELP_TOPICS = {
     { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" },
   ],
   regex_beautify: [
-    { k: "本组功能", v: "将正文中的结构化 XML 标签在聊天界面渲染为折叠框、信息卡片或可点击选项卡。" },
-    { k: "作用边界", v: "仅作用于界面显示，不修改本地聊天存档，也不影响发送给模型的上下文；可在上方输入栏设定美化渲染楼层。" },
+    { k: "本组功能", v: "将正文中的结构化标签在聊天界面渲染为折叠面板、信息卡片或交互选项。" },
+    { k: "作用边界", v: "只改界面显示，不改聊天记录；默认作用于最近 10 层，先于隐藏规则执行。" },
   ],
   regex_hide: [
-    { k: "本组功能", v: "在聊天界面渲染前隐藏指定的结构化标签区块。" },
-    { k: "数据保留", v: "仅隐藏界面展示，底层文本仍保留在聊天记录中，可在「记忆」页查看编辑并按规则发给模型。" },
+    { k: "本组功能", v: "在界面中隐藏未被美化规则处理的原始结构化标签区块。" },
+    { k: "数据保留", v: "全楼层生效：仅隐藏显示，原始标签内容仍完整保留在聊天记录中。" },
   ],
   regex_cleaner: [
-    { k: "本组功能", v: "在发送历史记录给模型前，自动清理过期辅助标签、外泄原生思考标签或高频套话禁词。" },
-    { k: "作用边界", v: "仅修改发送给模型的提示词数据，不影响屏幕显示与本地存档；可在上方输入栏设定记忆分层楼层。" },
+    { k: "本组功能", v: "发送历史消息前自动清理过期标签、原生思考标签或高频套话禁词。" },
+    { k: "作用边界", v: "只在发送前清理历史消息，不改界面显示与聊天记录。" },
   ],
   regex_other: [
-    { k: "本组功能", v: "存放完结标记双端清理规则，以及第三方扩展或用户手动新建的自定义正则。" },
-    { k: "维护操作", v: "支持逐条开关、点击编辑图标修改正则参数或直接删除。" },
+    { k: "本组功能", v: "存放双端完结标记清理规则，以及第三方扩展或用户新建正则。" },
+    { k: "维护操作", v: "支持逐条开关、编辑参数或删除。" },
   ],
   banned: [
-    { k: "本组功能", v: "维护高频套话禁词表，在发送请求前自动剔除历史 AI 正文叙述中命中的词条。" },
-    { k: "跳过规则", v: "不修改界面显示与本地存档，自动跳过对话引号、代码块、记忆笔记与外部标签；纯英文词按整词匹配。" },
+    { k: "本组功能", v: "维护高频套话禁词表，发送前剔除历史 AI 正文中命中的词条。" },
+    { k: "跳过规则", v: "不影响界面显示与存档，自动跳过引号对白、代码块与标签块；英文按整词匹配。" },
   ],
   memory_panel: [
-    { k: "本组功能", v: "把聊天每一楼的便签（<notes>）、摘要（<summary>）和全文总结（<recap>）全扫出来按时间排好；便签带 6 个常用标签也能自己起名（留空默认记作「备忘」）。" },
-    { k: "分层与归档", v: "红虚线以下对应「正则」页设置的远层压缩区；单条笔记标记「归档」后仅本地保留，配合清理正则后不再发给模型。" },
+    { k: "本组功能", v: "汇总各楼层的笔记（<notes>）、摘要（<summary>）与全文总结（<recap>）；笔记支持预设标签与自定义分类（留空记为「备忘」）。" },
+    { k: "分层与归档", v: "红虚线以下为远层区域；单条笔记设为「归档」后仅本地保留，启用清理正则后不再发给模型。" },
   ],
 };
 
@@ -363,11 +381,12 @@ const ITEM_TOOLTIPS = {
   yd_feat_output_draft: "在正文开头输出 <draft>...</draft> 标签块，以纯自然语言呈现落笔前的关键构思与推理结论，与是否开启具体思考模块互相独立。",
   yd_feat_scene_status: "在正文前单独一行输出 <scene>时间｜地点｜在场人物</scene>，时空或人物变动时于新段前更新。",
   yd_feat_action_options: "在正文末尾输出 <options> 标签，给出 4–6 个方向有别且避开近轮重复的后续参考（不替玩家决定），不剧透暗线。",
-  yd_feat_format_compat: "角色卡或前文带有额外状态栏、数值标签时开启，完整保留外部约定格式并与正文及思考草稿隔离，不在思考中写代码。",
+  yd_feat_format_compat: "角色卡或前文含额外状态栏、数值标签时开启，保留外部格式并与正文及思考草稿隔离。",
   yd_mem_notes: "专管跨轮还需承接的长期事项与未了线索，在正文后附 <notes> 并写清知情边界，不照搬摘要过程。",
   yd_mem_summary: "专管按时间还原本轮实发事件与直接结果，在正文后附 <summary> 记 1–4 句实情并标明在场与不知情范围。",
   yd_task_continue: "紧接聊天历史最新处，按当前全部已启用的叙事、附加设定、执行与格式规则续写本轮故事。",
-  yd_task_full_summary: "暂缓常规汇总、仅保留设定与历史，先用 <draft> 内部核查状态线索（不依赖「输出思考面板」开关）再输出 <recap> 全文总结，生成后自动切回。",
+  yd_task_full_summary: "暂缓常规规则，先用 <draft> 核查线索再输出 <recap> 全文总结，完成后自动切回。",
+  yd_task_discuss: "本轮暂停推进故事时间线及正文与格式输出，结合现有设定与历史记录探讨大纲走向、人物塑造或设定调整，切回续写后接着原进度继续。",
   yd_task_idle: "本轮暂停故事续写以及叙事、附加设定与格式规范，仅保留设定与历史，按玩家当前指令直接执行。",
 };
 
@@ -399,31 +418,31 @@ const PARAM_TOOLTIPS = {
 };
 
 const REGEX_TOOLTIPS = {
-  "[美化] 折叠思考面板草稿": "仅影响界面显示：将 draft 思考草稿区块渲染为默认收起的折叠卡片",
-  "[美化] 渲染场景状态栏卡片": "仅影响界面显示：将 scene 标签渲染为横条式场景状态卡片",
-  "[美化] 渲染剧情笔记卡片": "仅影响界面显示：将 notes 区块渲染为默认展开的折叠卡片",
-  "[美化] 渲染摘要小结卡片": "仅影响界面显示：将 summary 区块渲染为默认展开的折叠卡片",
-  "[美化] 渲染全文总结档案卡": "仅影响界面显示：将 recap 区块渲染为带滚动区域的折叠档案卡片",
-  "[美化] 渲染最新楼层剧情选项卡": "仅影响界面显示：将 options 区块渲染为支持填入或发送的交互按钮卡片",
-  "[隐藏] 隐藏历史楼层剧情选项": "仅影响界面显示：在聊天界面隐藏历史楼层中的 options 区块",
-  "[隐藏] 隐藏思考面板草稿": "仅影响界面显示：在聊天界面隐藏 draft 思考草稿区块",
-  "[隐藏] 隐藏场景状态栏": "仅影响界面显示：在聊天界面隐藏 scene 场景状态栏",
-  "[隐藏] 隐藏剧情笔记": "仅影响界面显示：在聊天界面隐藏 notes 区块，底层记录仍保留并可在「记忆」页管理",
-  "[隐藏] 隐藏摘要小结": "仅影响界面显示：在聊天界面隐藏 summary 区块，不影响后台分层发送",
-  "[隐藏] 隐藏全文总结": "仅影响界面显示：在聊天界面隐藏 recap 区块",
-  "[历史清洗] 过滤思考草稿与剧情选项": "仅影响发送提示词：发送前从历史消息中移除 draft 与 options 区块",
-  "[历史清洗] 清理正文外泄原生思考标签": "仅影响发送提示词：发送前清理历史正文中外泄的原生思考标签（如 think、thought 等）",
-  "[历史清洗] 清理早期场景状态栏": "仅影响发送提示词：发送前移除超出保留范围的早期 scene 状态栏",
-  "[历史清洗] 清理已归档剧情笔记": "仅影响发送提示词：发送前移除标记为已归档的笔记条目，保留未归档条目",
-  "[历史清洗] 近层不发送摘要小结（保留正文）": "仅影响发送提示词：近层仅发送正文与笔记，发送前移除 summary 区块",
-  "[历史清洗] 远层不发送正文（仅保留摘要与总结）": "仅影响发送提示词：远层楼层存在有效 summary 或 recap 时，发送前移除正文，仅保留摘要、总结与未归档笔记",
-  "[历史清洗] 清理历史正文高频套话禁词": "仅影响发送提示词：发送前从历史 AI 正文叙述中剔除命中禁词表的词条，跳过引号对白、代码块与标签块",
-  "双端清理结尾 </ToBeContinue> 完结标记": "同时作用于界面显示与发送提示词：从 AI 楼层中清理结尾的 ToBeContinue 完结标记",
+  "[美化] 折叠思考面板": "界面显示：将 draft 区块渲染为默认收起的折叠面板",
+  "[美化] 渲染场景状态栏": "界面显示：将 scene 标签渲染为横条式状态栏",
+  "[美化] 渲染剧情笔记": "界面显示：将 notes 区块渲染为默认展开卡片",
+  "[美化] 渲染摘要小结": "界面显示：将 summary 区块渲染为默认展开卡片",
+  "[美化] 渲染全文总结": "界面显示：将 recap 区块渲染为可滚动档案卡片",
+  "[美化] 渲染剧情选项": "界面显示：将 options 区块渲染为交互选项按钮",
+  "[隐藏] 隐藏剧情选项": "界面显示：隐藏未美化的 options 区块",
+  "[隐藏] 隐藏思考面板": "界面显示：隐藏未美化的 draft 区块",
+  "[隐藏] 隐藏场景状态栏": "界面显示：隐藏未美化的 scene 标签",
+  "[隐藏] 隐藏剧情笔记": "界面显示：隐藏未美化的 notes 区块，保留存档",
+  "[隐藏] 隐藏摘要小结": "界面显示：隐藏未美化的 summary 区块",
+  "[隐藏] 隐藏全文总结": "界面显示：隐藏未美化的 recap 区块",
+  "[历史清洗] 过滤思考面板与选项": "发前清理：从历史消息移除 draft 与 options 区块",
+  "[历史清洗] 清理原生思考标签": "发前清理：移除历史正文外泄的原生思考标签",
+  "[历史清洗] 清理场景状态栏": "发前清理：移除超出保留范围的旧 scene 标签",
+  "[历史清洗] 清理已归档剧情笔记": "发前清理：移除已归档笔记条目，保留未归档项",
+  "[历史清洗] 近层不发摘要小结": "发前清理：近层仅发正文与笔记，移除 summary 区块",
+  "[历史清洗] 远层不发正文": "发前清理：远层有摘要或总结时移除正文，保留摘要与未归档笔记",
+  "[历史清洗] 清理高频套话禁词": "发前清理：剔除历史正文命中的禁词，跳过对白、代码块与标签",
+  "清理 </ToBeContinue> 标记": "双端清理：移除 AI 楼层结尾的 ToBeContinue 完结标记",
 };
 
 const DEFAULT_PARAM_SETTINGS = {
   reasoning_effort: "high",
-  max_completion_tokens: 16384,
+  max_completion_tokens: 32768,
   max_context: 2000000,
   temperature: 1.0,
   top_p: 1.0,
@@ -567,46 +586,216 @@ const PARAM_PROFILES = [
   },
 ];
 
+// 功能方案显式声明全部 15 个受管分组（默认不开 AI 人设、不改 3 组附加设定），绝不含 6 个排除分组
+const FEATURE_PROFILES = [
+  {
+    id: "default",
+    label: "默认",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_natural"],
+      "节奏": ["yd_pace_auto"],
+      "篇幅": ["yd_length_medium"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": [],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": [],
+      "主思考": ["heavy"],
+    },
+  },
+  {
+    id: "light_novel",
+    label: "日轻",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_light_novel"],
+      "节奏": ["yd_pace_auto"],
+      "篇幅": ["yd_length_medium"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_dialogue"],
+      "描写增强": [],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": [],
+      "主思考": ["light"],
+    },
+  },
+  {
+    id: "romance",
+    label: "暧昧拉扯",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_sensual"],
+      "节奏": ["yd_pace_slow"],
+      "篇幅": ["yd_length_medium"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": ["yd_desc_subtext"],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": ["yd_cot_knowledge"],
+      "主思考": ["heavy"],
+    },
+  },
+  {
+    id: "smut",
+    label: "肉文",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_pulp_smut"],
+      "节奏": ["yd_pace_slow"],
+      "篇幅": ["yd_length_long"],
+      "写作规范": ["yd_writing_spec_relaxed"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": ["yd_desc_sensory"],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": [],
+      "主思考": ["light"],
+    },
+  },
+  {
+    id: "doujin",
+    label: "本子风",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_fervor"],
+      "节奏": ["yd_pace_slow"],
+      "篇幅": ["yd_length_long"],
+      "写作规范": ["yd_writing_spec_relaxed"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": ["yd_desc_sensory"],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": ["yd_nsfw_detail_manga_sfx", "yd_nsfw_detail_exaggerated", "yd_nsfw_detail_nonrealistic"],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": [],
+      "主思考": ["light"],
+    },
+  },
+  {
+    id: "fanfic",
+    label: "同人",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_natural"],
+      "节奏": ["yd_pace_auto"],
+      "篇幅": ["yd_length_medium"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": [],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": ["yd_cot_fanfic_check", "yd_cot_knowledge"],
+      "主思考": ["role_immersion"],
+    },
+  },
+  {
+    id: "web_novel",
+    label: "爽文",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_web_brisk"],
+      "节奏": ["yd_pace_fast"],
+      "篇幅": ["yd_length_medium"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_action"],
+      "描写增强": ["yd_desc_climax"],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": [],
+      "主思考": ["light"],
+    },
+  },
+  {
+    id: "ensemble",
+    label: "群像",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_natural"],
+      "节奏": ["yd_pace_auto"],
+      "篇幅": ["yd_length_long"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": ["yd_desc_subtext"],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": ["yd_cot_knowledge", "yd_cot_multi_char"],
+      "主思考": ["review"],
+    },
+  },
+  {
+    id: "classical",
+    label: "古风",
+    snapshot: {
+      "AI人设": [],
+      "视角": ["yd_pov_3rd_limited"],
+      "文风": ["yd_style_classical"],
+      "节奏": ["yd_pace_auto"],
+      "篇幅": ["yd_length_long"],
+      "写作规范": ["yd_writing_spec_general"],
+      "描写侧重": ["yd_focus_balance"],
+      "描写增强": ["yd_desc_attire", "yd_desc_subtext"],
+      "NSFW倾向": ["yd_nsfw_bias_neutral"],
+      "NSFW增强": [],
+      "剧情倾向": [],
+      "性格倾向": [],
+      "NSFW设定": [],
+      "前置思考": ["yd_cot_knowledge"],
+      "主思考": ["role_immersion"],
+    },
+  },
+];
+
 const REGEX_HIDE_PREFIX = "[隐藏]";
 const REGEX_BEAUTIFY_PREFIX = "[美化]";
 const REGEX_CLEANER_PREFIX = "[历史清洗]";
 const BANNED_REGEX_ID = "b2c3d4e5-2106-4e8a-9b10-111122220006";
-const BANNED_REGEX_NAME = "[历史清洗] 清理历史正文高频套话禁词";
+const BANNED_REGEX_NAME = "[历史清洗] 清理高频套话禁词";
 const NEAR_SUMMARY_REGEX_ID = "b2c3d4e5-2114-4e8a-9b10-111122220014";
-const NEAR_SUMMARY_REGEX_NAME = "[历史清洗] 近层不发送摘要小结（保留正文）";
+const NEAR_SUMMARY_REGEX_NAME = "[历史清洗] 近层不发摘要小结";
 const FAR_PROSE_REGEX_ID = "b2c3d4e5-2129-4e8a-9b10-111122220029";
-const FAR_PROSE_REGEX_NAME = "[历史清洗] 远层不发送正文（仅保留摘要与总结）";
-const DEFAULT_BEAUTIFY_DEPTH = 0;
+const FAR_PROSE_REGEX_NAME = "[历史清洗] 远层不发正文";
+const DEFAULT_BEAUTIFY_DEPTH = 10;
 const DEFAULT_MEMORY_DEPTH = 10;
 const BEAUTIFY_CARD_TARGETS = [
-  { id: "b2c3d4e5-2101-4e8a-9b10-111122220001", presetId: "b2c3d4e5-2101-4e8a-9b10-111122220001", name: "[美化] 折叠思考面板草稿" },
-  { id: "b2c3d4e5-2107-4e8a-9b10-111122220007", presetId: "b2c3d4e5-2107-4e8a-9b10-111122220007", name: "[美化] 渲染场景状态栏卡片" },
-  { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染剧情笔记卡片" },
-  { id: "b2c3d4e5-2108-4e8a-9b10-111122220008", presetId: "b2c3d4e5-2108-4e8a-9b10-111122220008", name: "[美化] 渲染摘要小结卡片" },
-  { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结档案卡" },
-];
-// 5 pairs of Hide <-> Beautify mutually exclusive regexes (#2<->#7, #3<->#8, #4<->#9, #5<->#10, #6<->#11)
-const REGEX_MUTEX_PAIRS = [
-  [
-    { id: "b2c3d4e5-2122-4e8a-9b10-111122220022", presetId: "b2c3d4e5-2122-4e8a-9b10-111122220022", name: "[隐藏] 隐藏思考面板草稿" },
-    { id: "b2c3d4e5-2101-4e8a-9b10-111122220001", presetId: "b2c3d4e5-2101-4e8a-9b10-111122220001", name: "[美化] 折叠思考面板草稿" },
-  ],
-  [
-    { id: "b2c3d4e5-2123-4e8a-9b10-111122220023", presetId: "b2c3d4e5-2123-4e8a-9b10-111122220023", name: "[隐藏] 隐藏场景状态栏" },
-    { id: "b2c3d4e5-2107-4e8a-9b10-111122220007", presetId: "b2c3d4e5-2107-4e8a-9b10-111122220007", name: "[美化] 渲染场景状态栏卡片" },
-  ],
-  [
-    { id: "b2c3d4e5-2124-4e8a-9b10-111122220024", presetId: "b2c3d4e5-2124-4e8a-9b10-111122220024", name: "[隐藏] 隐藏剧情笔记" },
-    { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染剧情笔记卡片" },
-  ],
-  [
-    { id: "b2c3d4e5-2125-4e8a-9b10-111122220025", presetId: "b2c3d4e5-2125-4e8a-9b10-111122220025", name: "[隐藏] 隐藏摘要小结" },
-    { id: "b2c3d4e5-2108-4e8a-9b10-111122220008", presetId: "b2c3d4e5-2108-4e8a-9b10-111122220008", name: "[美化] 渲染摘要小结卡片" },
-  ],
-  [
-    { id: "b2c3d4e5-2126-4e8a-9b10-111122220026", presetId: "b2c3d4e5-2126-4e8a-9b10-111122220026", name: "[隐藏] 隐藏全文总结" },
-    { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结档案卡" },
-  ],
+  { id: "b2c3d4e5-2101-4e8a-9b10-111122220001", presetId: "b2c3d4e5-2101-4e8a-9b10-111122220001", name: "[美化] 折叠思考面板" },
+  { id: "b2c3d4e5-2107-4e8a-9b10-111122220007", presetId: "b2c3d4e5-2107-4e8a-9b10-111122220007", name: "[美化] 渲染场景状态栏" },
+  { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染剧情笔记" },
+  { id: "b2c3d4e5-2108-4e8a-9b10-111122220008", presetId: "b2c3d4e5-2108-4e8a-9b10-111122220008", name: "[美化] 渲染摘要小结" },
+  { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结" },
 ];
 const MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
 const DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
@@ -654,7 +843,6 @@ const PARAM_BOUNDS = {
 
 const VALID_REASONING_EFFORTS = {
   auto: true,
-  min: true,
   low: true,
   medium: true,
   high: true,

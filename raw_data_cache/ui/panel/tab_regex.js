@@ -1,4 +1,4 @@
-// Regex tab controller: live/preset regex rules list, mutex switching, depth sync, and banned words manager.
+// Regex tab controller: live/preset regex rules list, depth sync, and banned words manager.
 function createRegexTab(ctx) {
   const { hd, body } = ctx;
 
@@ -14,31 +14,14 @@ function createRegexTab(ctx) {
     const nextEnabled = !rxItem.enabled;
     let liveMatched = false;
     let presetMatched = false;
-    let mutedCounterpartName = "";
-    const counterTarget = nextEnabled ? findRegexMutexCounterpart(rxItem) : null;
     try {
       await syncRegexChange({
         tavernUpdater: function (list) {
           if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
           if (findRegexTargetIndices(list, rxItem).length > 0) liveMatched = true;
-          if (counterTarget) {
-            findRegexTargetIndices(list, counterTarget).forEach(function (i) {
-              if (list[i] && list[i].enabled) {
-                mutedCounterpartName = String(list[i].script_name || counterTarget.name || "");
-              }
-            });
-          }
           return applyRegexToggleToTavernList(list, rxItem, nextEnabled);
         },
         presetUpdater: function (preset) {
-          if (counterTarget && preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts)) {
-            const scripts = preset.extensions.regex_scripts;
-            findRegexTargetIndices(scripts, counterTarget).forEach(function (i) {
-              if (scripts[i] && !scripts[i].disabled && !mutedCounterpartName) {
-                mutedCounterpartName = String(scripts[i].scriptName || counterTarget.name || "");
-              }
-            });
-          }
           presetMatched = applyRegexToggleToPreset(preset, rxItem, nextEnabled);
         },
       });
@@ -47,10 +30,7 @@ function createRegexTab(ctx) {
       }
       if (isCleaned()) return;
       await renderFromPreset({ preserveScroll: true, reposition: false });
-      showToast(
-        "已" + (nextEnabled ? "启用" : "禁用") + "「" + formatRegexLabel(rxItem.name) + "」"
-        + (mutedCounterpartName ? "（已自动关闭互斥项「" + formatRegexLabel(mutedCounterpartName) + "」）" : "")
-      );
+      showToast("已" + (nextEnabled ? "启用" : "禁用") + "「" + formatRegexLabel(rxItem.name) + "」");
     } catch (err) {
       showToast("正则切换失败：" + (err && err.message ? err.message : String(err)), true);
     }
@@ -108,12 +88,12 @@ function createRegexTab(ctx) {
     const beautifyField = createDepthParamField(
       "美化渲染楼层",
       "beautify-depth",
-      "设 X 层：仅对最近 X 层（0~(X-1) 层）启用思考草稿/状态栏/笔记/摘要/总结美化卡片；设 0 表示全部楼层美化（剧情选项卡的近层显示与早期隐藏规则保持独立）"
+      "最近 N 层使用卡片显示（填 0 表示全部楼层）；剧情选项固定只显示最近 2 层"
     );
     const memoryField = createDepthParamField(
       "记忆分层楼层",
       "memory-depth",
-      "设 X 层：0~(X-1) 层保留正文与未归档 notes、不发 summary；X 层以上对含有效 summary/recap 的楼层剥离正文，只发 summary、recap 与未归档 notes（无摘要楼层及用户消息保留正文；设 0 则关闭近层剥离）"
+      "最近 N 层发送正文和未归档笔记；更早且有摘要/总结的楼层改发摘要与笔记（填 0 不分层）"
     );
     paramsBar.appendChild(beautifyField.item);
     paramsBar.appendChild(memoryField.item);
@@ -298,12 +278,12 @@ function createRegexTab(ctx) {
         await renderFromPreset({ preserveScroll: true, reposition: false });
         if (kind === "beautify") {
           showToast(nextDepth === 0
-            ? "已设为 0 层：全部楼层启用卡片美化渲染"
-            : ("已设置美化渲染楼层为最近 " + nextDepth + " 层（第 0~" + (nextDepth - 1) + " 层）"));
+            ? "已设为全部楼层启用卡片美化"
+            : ("已设美化渲染为最近 " + nextDepth + " 层"));
         } else {
           showToast(nextDepth === 0
-            ? "已设为 0 层：关闭近层摘要清理，远层从 0 层起生效"
-            : ("已设置记忆分层为 " + nextDepth + " 层（近层 0~" + (nextDepth - 1) + " 保留正文与未归档笔记，远层 " + nextDepth + "+ 优先发摘要与总结）"));
+            ? "已关闭近层摘要清理，远层自 0 层生效"
+            : ("已设记忆分层为 " + nextDepth + " 层"));
         }
       } catch (err) {
         const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
@@ -603,7 +583,6 @@ function createRegexTab(ctx) {
           const liveRegexes = regexApi.getTavernRegexes({ type: "preset", name: "in_use" });
           applyBannedRegexToTavernList(liveRegexes, compiledFindRegex);
         }
-        applyBannedRegexToPreset(JSON.parse(JSON.stringify(curPreset)), compiledFindRegex);
 
         await api.updatePresetWith("in_use", function (p) {
           const pWords = readPresetBannedWords(p);

@@ -1,8 +1,8 @@
-// Memory tab controller: chat floor summary/notes/recap timeline, filtering, archive & editor bindings.
+// Memory tab controller: chat floor summary/notes/recap timeline, session guard, archive & editor bindings.
 function createMemoryTab(ctx) {
   const { hd, head, body, pill } = ctx;
 
-  const { ICON_SPECS, createSvgIcon, showToast, buildHelpHead, openConfirmModal, openMemoryModal } = ctx.ui;
+  const { ICON_SPECS, createSvgIcon, hideToast, isMemoryUndoToastActive, showToast, buildHelpHead, openConfirmModal, closeMemoryConfirmModal, closeMemoryModal, openMemoryModal } = ctx.ui;
 
   const { isCleaned, beginSelfUpdate, endSelfUpdate, renderFromPreset } = ctx;
 
@@ -10,6 +10,8 @@ function createMemoryTab(ctx) {
   let memoryFilterKind = "all";
   let memoryOnlyUnarchived = false;
   let memoryQueue = Promise.resolve();
+  let lastUndoRecord = null;
+  let lastObservedChatId = null;
 
   function readLiveSummaryDepth(preset) {
     const regexApi = resolveRegexApi();
@@ -32,7 +34,19 @@ function createMemoryTab(ctx) {
     if (!chatApi) {
       return {
         ok: false,
-        error: "未检测到酒馆消息读写接口（需要酒馆助手 getChatMessages / setChatMessages）",
+        sessionOpen: false,
+        chatId: null,
+        error: "未检测到聊天记录接口，请确认已启用酒馆助手",
+        messages: [],
+      };
+    }
+    const chatState = resolveActiveChatId();
+    if (chatState.known && !chatState.chatId) {
+      return {
+        ok: true,
+        sessionOpen: false,
+        chatId: null,
+        error: "",
         messages: [],
       };
     }
@@ -41,26 +55,67 @@ function createMemoryTab(ctx) {
       if (typeof chatApi.getLastMessageId === "function") {
         const lastId = chatApi.getLastMessageId();
         if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) {
-          return { ok: true, error: "", messages: [] };
+          return {
+            ok: true,
+            sessionOpen: chatState.known,
+            chatId: chatState.chatId,
+            error: "",
+            messages: [],
+          };
         }
         messages = chatApi.getChatMessages("0-" + Math.floor(lastId));
+      } else if (!chatState.known) {
+        return {
+          ok: true,
+          sessionOpen: false,
+          chatId: null,
+          error: "",
+          messages: [],
+        };
       } else {
         messages = chatApi.getChatMessages("0-{{lastMessageId}}");
       }
       if (!Array.isArray(messages)) {
-        return { ok: true, error: "", messages: [] };
+        return {
+          ok: true,
+          sessionOpen: chatState.known,
+          chatId: chatState.chatId,
+          error: "",
+          messages: [],
+        };
       }
-      return { ok: true, error: "", messages: messages };
+      return {
+        ok: true,
+        sessionOpen: chatState.known ? true : messages.length > 0,
+        chatId: chatState.chatId,
+        error: "",
+        messages: messages,
+      };
     } catch (err) {
       return {
         ok: false,
+        sessionOpen: false,
+        chatId: chatState.chatId,
         error: "读取聊天记录失败：" + (err && err.message ? err.message : String(err)),
         messages: [],
       };
     }
   }
 
-  function applyChatMemoryUpdate(messageId, updaterFn, okToast) {
+  function handleChatChanged() {
+    lastUndoRecord = null;
+    if (typeof closeMemoryConfirmModal === "function") closeMemoryConfirmModal();
+    if (typeof closeMemoryModal === "function") closeMemoryModal();
+    if (typeof isMemoryUndoToastActive === "function" && isMemoryUndoToastActive() && typeof hideToast === "function") {
+      hideToast();
+    }
+  }
+
+  function isChatMismatch(expectedChatId, currentChatId) {
+    return expectedChatId !== undefined && expectedChatId !== null && currentChatId !== expectedChatId;
+  }
+
+  function applyChatMemoryUpdate(messageId, updaterFn, okToast, expectedChatId) {
     memoryQueue = memoryQueue.then(async function () {
       if (isCleaned()) return;
       const chatApi = resolveChatMessagesApi();
@@ -73,13 +128,21 @@ function createMemoryTab(ctx) {
         showToast(loaded.error || "读取聊天记录失败", true);
         return;
       }
+      if (!loaded.sessionOpen) {
+        showToast("当前未打开聊天会话，操作已取消", true);
+        return;
+      }
+      if (isChatMismatch(expectedChatId, loaded.chatId)) {
+        showToast("聊天会话已切换，操作已取消", true);
+        return;
+      }
       const targetMsg = loaded.messages.find(function (m, idx) {
         const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? m.message_id : idx;
         return mid === messageId;
       });
       if (!targetMsg) {
         showToast("未找到第 #" + messageId + " 楼消息，可能已被删除", true);
-        await renderFromPreset({ preserveScroll: true, reposition: false });
+        if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
         return;
       }
       const rawText = targetMsg.message !== undefined ? String(targetMsg.message || "") : String(targetMsg.mes || "");
@@ -89,10 +152,73 @@ function createMemoryTab(ctx) {
       try {
         await Promise.resolve(chatApi.setChatMessages([{ message_id: messageId, message: nextText }], { refresh: "affected" }));
         if (isCleaned()) return;
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        if (okToast) showToast(okToast);
+        const undoSnap = { chatId: loaded.chatId, messageId: messageId, prevText: rawText, nextText: nextText };
+        lastUndoRecord = undoSnap;
+        if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        if (okToast) {
+          showToast({
+            msg: okToast,
+            durationMs: 4800,
+            actionLabel: "撤销",
+            isMemoryUndoToast: true,
+            onAction: function () {
+              return undoLastMemoryUpdate(undoSnap);
+            },
+          });
+        }
       } catch (err) {
         if (!isCleaned()) showToast("更新楼层记忆失败：" + (err && err.message ? err.message : String(err)), true);
+      } finally {
+        endSelfUpdate();
+      }
+    });
+    return memoryQueue;
+  }
+
+  function undoLastMemoryUpdate(undoSnap) {
+    if (!undoSnap || undoSnap !== lastUndoRecord) return memoryQueue;
+    memoryQueue = memoryQueue.then(async function () {
+      if (isCleaned() || undoSnap !== lastUndoRecord) return;
+      lastUndoRecord = null;
+      const chatApi = resolveChatMessagesApi();
+      if (!chatApi || !chatApi.setChatMessages) {
+        showToast("未检测到酒馆消息写入接口", true);
+        return;
+      }
+      const loaded = loadAllChatMessagesSafe();
+      if (!loaded.ok) {
+        showToast(loaded.error || "读取聊天记录失败", true);
+        return;
+      }
+      if (!loaded.sessionOpen) {
+        showToast("当前未打开聊天会话，无法撤销", true);
+        return;
+      }
+      if (isChatMismatch(undoSnap.chatId, loaded.chatId)) {
+        showToast("聊天会话已切换，已取消撤销", true);
+        return;
+      }
+      const targetMsg = loaded.messages.find(function (m, idx) {
+        const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? m.message_id : idx;
+        return mid === undoSnap.messageId;
+      });
+      if (!targetMsg) {
+        showToast("目标楼层已不存在，无法撤销", true);
+        return;
+      }
+      const curText = targetMsg.message !== undefined ? String(targetMsg.message || "") : String(targetMsg.mes || "");
+      if (curText !== undoSnap.nextText) {
+        showToast("该楼层内容已再次改动，已取消撤销", true);
+        return;
+      }
+      beginSelfUpdate();
+      try {
+        await Promise.resolve(chatApi.setChatMessages([{ message_id: undoSnap.messageId, message: undoSnap.prevText }], { refresh: "affected" }));
+        if (isCleaned()) return;
+        if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        showToast("已撤销刚才的记忆修改");
+      } catch (err) {
+        if (!isCleaned()) showToast("撤销失败：" + (err && err.message ? err.message : String(err)), true);
       } finally {
         endSelfUpdate();
       }
@@ -190,18 +316,32 @@ function createMemoryTab(ctx) {
       errEl: errEl,
       feed: feed,
       latestMessages: [],
+      latestChatId: null,
+      latestSessionOpen: false,
     };
 
     addMemBtn.addEventListener("click", function () {
-      const msgs = viewObj.latestMessages;
-      if (!msgs.length) {
-        showToast("当前聊天没有可用楼层，无法写入记忆", true);
+      const live = loadAllChatMessagesSafe();
+      viewObj.latestMessages = live.messages || [];
+      viewObj.latestChatId = live.chatId;
+      viewObj.latestSessionOpen = Boolean(live.sessionOpen);
+      if (!live.ok) {
+        showToast(live.error || "读取聊天记录失败", true);
+        return;
+      }
+      if (!live.sessionOpen) {
+        showToast("当前未打开聊天会话，请先打开一个对话后再新增记忆", true);
+        return;
+      }
+      if (!viewObj.latestMessages.length) {
+        showToast("当前会话暂无消息，无法写入记忆", true);
         return;
       }
       openMemoryModal({
         mode: "create",
         kind: (memoryFilterKind === "summary" || memoryFilterKind === "recap") ? memoryFilterKind : "notes",
-        messages: msgs,
+        messages: viewObj.latestMessages,
+        chatId: live.chatId,
       });
     });
 
@@ -234,8 +374,27 @@ function createMemoryTab(ctx) {
     view.unarchLabel.style.display = (memoryFilterKind === "all" || memoryFilterKind === "notes") ? "" : "none";
 
     const loaded = loadAllChatMessagesSafe();
+    if (lastObservedChatId !== null && loaded.chatId !== lastObservedChatId) {
+      handleChatChanged();
+    }
+    lastObservedChatId = loaded.chatId;
     view.latestMessages = loaded.messages || [];
-    view.addMemBtn.disabled = !loaded.ok || view.latestMessages.length === 0;
+    view.latestChatId = loaded.chatId;
+    view.latestSessionOpen = Boolean(loaded.sessionOpen);
+
+    const canAdd = Boolean(loaded.ok && loaded.sessionOpen && view.latestMessages.length > 0);
+    view.addMemBtn.disabled = false;
+    view.addMemBtn.classList.toggle("is-disabled", !canAdd);
+    view.addMemBtn.setAttribute("aria-disabled", String(!canAdd));
+    if (!loaded.ok) {
+      view.addMemBtn.title = loaded.error || "无法读取聊天记录";
+    } else if (!loaded.sessionOpen) {
+      view.addMemBtn.title = "当前未打开聊天会话，请先打开一个对话";
+    } else if (!view.latestMessages.length) {
+      view.addMemBtn.title = "当前会话暂无消息，无法写入记忆";
+    } else {
+      view.addMemBtn.title = "向指定楼层写入新记忆";
+    }
 
     if (!loaded.ok) {
       view.errEl.textContent = loaded.error;
@@ -247,6 +406,19 @@ function createMemoryTab(ctx) {
     }
     view.errEl.style.display = "none";
 
+    if (!loaded.sessionOpen) {
+      view.statsEl.textContent = "未打开聊天会话";
+      if (view.headCountEl) view.headCountEl.textContent = "0 块";
+      view.feed.innerHTML = "";
+      const noChatEl = hd.createElement("div");
+      noChatEl.className = "yd-mem-empty";
+      noChatEl.setAttribute("data-yd-mem-no-chat", "true");
+      noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理记忆。";
+      view.feed.appendChild(noChatEl);
+      body.scrollTop = savedScrollTop;
+      return;
+    }
+
     const timeline = buildMemoryTimeline(view.latestMessages, summaryDepth);
     const visibleCards = [];
     timeline.forEach(function (floor) {
@@ -256,7 +428,10 @@ function createMemoryTab(ctx) {
           const rawItems = Array.isArray(blk.items) ? blk.items : [];
           const shownItems = rawItems
             .map(function (it, idx) { return { item: it, itemIndex: idx }; })
-            .filter(function (entry) { return !memoryOnlyUnarchived || !entry.item.archived; });
+            .filter(function (entry) {
+              if (memoryOnlyUnarchived && entry.item.archived) return false;
+              return true;
+            });
           if (memoryOnlyUnarchived && shownItems.length === 0) return;
           visibleCards.push({ floor: floor, blk: blk, shownItems: shownItems });
         } else {
@@ -274,7 +449,7 @@ function createMemoryTab(ctx) {
       const emptyEl = hd.createElement("div");
       emptyEl.className = "yd-mem-empty";
       emptyEl.textContent = view.latestMessages.length === 0
-        ? "当前尚未开始对话，开启对话后可在此浏览与管理各楼层记忆。"
+        ? "当前会话暂无消息，发送或生成对话后可在此浏览与管理记忆。"
         : "当前筛选条件下暂无 <notes> / <summary> / <recap> 记忆记录；可点击右上角「+ 新增」手动添加。";
       view.feed.appendChild(emptyEl);
       body.scrollTop = savedScrollTop;
@@ -290,7 +465,7 @@ function createMemoryTab(ctx) {
         const divEl = hd.createElement("div");
         divEl.className = "yd-mem-divider";
         divEl.setAttribute("data-yd-mem-divider", "true");
-        divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域（开启分层后，有摘要/总结的楼层优先发送摘要、总结与未归档笔记）";
+        divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域";
         view.feed.appendChild(divEl);
       }
 
@@ -332,6 +507,7 @@ function createMemoryTab(ctx) {
             kind: "notes",
             messageId: floor.messageId,
             messages: view.latestMessages,
+            chatId: view.latestChatId,
           });
         });
         acts.appendChild(addNoteBtn);
@@ -352,6 +528,7 @@ function createMemoryTab(ctx) {
           messageId: floor.messageId,
           blockIndex: blk.blockIndex,
           rawInner: blk.inner,
+          chatId: view.latestChatId,
         });
       });
 
@@ -364,16 +541,18 @@ function createMemoryTab(ctx) {
         fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
       }));
       delBlkBtn.addEventListener("click", function () {
+        const snapChatId = view.latestChatId;
         openConfirmModal({
           title: "确认删除记忆块",
           message: "确认从第 #" + floor.floorNumber + " 楼删除该「" + badge.textContent + "」块？正文叙述将保留，该操作会同步改写聊天消息。",
           confirmLabel: "确认删除",
           cancelLabel: "取消",
           danger: true,
+          isMemoryConfirm: true,
           onConfirm: function () {
             return applyChatMemoryUpdate(floor.messageId, function (raw) {
               return deleteMemoryBlockInText(raw, blk.kind, blk.blockIndex);
-            }, "已从第 #" + floor.floorNumber + " 楼移除「" + badge.textContent + "」");
+            }, "已从第 #" + floor.floorNumber + " 楼移除「" + badge.textContent + "」", snapChatId);
           },
         });
       });
@@ -430,7 +609,7 @@ function createMemoryTab(ctx) {
             archBtn.addEventListener("click", function () {
               applyChatMemoryUpdate(floor.messageId, function (raw) {
                 return toggleNoteItemArchivedInText(raw, blk.blockIndex, itRec.itemIndex);
-              }, it.archived ? "已恢复该笔记发送状态" : "已归档该笔记（后续不再发给模型）");
+              }, it.archived ? "已取消归档该笔记" : "已归档该笔记", view.latestChatId);
             });
 
             const editItemBtn = hd.createElement("button");
@@ -449,6 +628,7 @@ function createMemoryTab(ctx) {
                 blockIndex: blk.blockIndex,
                 itemIndex: itRec.itemIndex,
                 item: it,
+                chatId: view.latestChatId,
               });
             });
 
@@ -461,16 +641,18 @@ function createMemoryTab(ctx) {
               fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
             }));
             delItemBtn.addEventListener("click", function () {
+              const snapChatId = view.latestChatId;
               openConfirmModal({
                 title: "确认删除笔记条目",
                 message: "确认删除第 #" + floor.floorNumber + " 楼笔记「[" + it.category + "] " + it.text.slice(0, 36) + (it.text.length > 36 ? "…" : "") + "」？",
                 confirmLabel: "确认删除",
                 cancelLabel: "取消",
                 danger: true,
+                isMemoryConfirm: true,
                 onConfirm: function () {
                   return applyChatMemoryUpdate(floor.messageId, function (raw) {
                     return deleteNoteItemInText(raw, blk.blockIndex, itRec.itemIndex);
-                  }, "已删除笔记条目");
+                  }, "已删除笔记条目", snapChatId);
                 },
               });
             });
@@ -499,6 +681,11 @@ function createMemoryTab(ctx) {
 
   return {
     renderMemoryTab: renderMemoryTab,
+    refreshMemoryTab: function () {
+      if (isCleaned()) return;
+      renderMemoryTab(resolveCurrentPresetSafe());
+    },
+    handleChatChanged: handleChatChanged,
     applyChatMemoryUpdate: applyChatMemoryUpdate,
     resetView: function () { memoryView = null; },
   };
