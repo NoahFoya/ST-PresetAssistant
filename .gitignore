@@ -6,7 +6,8 @@ scratch/
 *.local.json
 *.private.*
 
-# 测试与本地构建脚本（均不上传公开仓库）
+# 测试、构建成品与本地构建脚本（dev 分支不维护预设本体）
+presets/
 tests/
 scripts/
 tmp/
