@@ -1,0 +1,20 @@
+{
+  "name": "st-preset-assistant",
+  "version": "1.8.0",
+  "presetFile": "preset/latest/ST-PresetAssistant_V1.8.0.json",
+  "description": "ST-PresetAssistant (Starlight-PresetAssistant / 星光预设): SillyTavern Multi-Persona Interactive Fiction Preset & TavernHelper Control Suite",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NoahFoya/ST-PresetAssistant.git"
+  },
+  "keywords": [
+    "sillytavern",
+    "preset",
+    "st-preset-assistant",
+    "tavern-helper",
+    "multi-persona",
+    "prompt-engineering"
+  ],
+  "author": "NoahFoya",
+  "license": "CC-BY-NC-ND-4.0"
+}
