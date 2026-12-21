@@ -1,7 +1,7 @@
 {
   "name": "st-preset-assistant",
-  "version": "1.7.0",
-  "presetFile": "presets/ST-PresetAssistant_V1.7.0.json",
+  "version": "1.8.0",
+  "presetFile": "presets/ST-PresetAssistant_V1.8.0.json",
   "description": "ST-PresetAssistant (Starlight-PresetAssistant / 星光预设): SillyTavern Multi-Persona Interactive Fiction Preset & TavernHelper Control Suite",
   "scripts": {
     "build": "python scripts/sync_ui.py && python scripts/build_preset.py",
@@ -10,9 +10,10 @@
     "test:regex": "node tests/regex_rules.test.cjs",
     "verify": "python tests/verify.py",
     "docs": "python scripts/build_docs.py",
+    "check": "python scripts/sync_ui.py --check && python scripts/build_preset.py --check && python scripts/build_docs.py --check",
     "check-terms": "node scripts/check-terms.mjs",
     "release:check": "python scripts/release_main.py --dry-run",
-    "all": "npm run build && npm run verify && npm run docs"
+    "all": "npm run build && npm run docs && npm run verify"
   },
   "repository": {
     "type": "git",
