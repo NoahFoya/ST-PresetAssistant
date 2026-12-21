@@ -2,7 +2,7 @@
   "identifier": "yd_input_continue",
   "name": "[输入处理] 直接承接 [单选]",
   "role": "system",
-  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家新输入且写出具体内容，将其中已写定的人物言行、剧情事件与局面安排视作已发生，正文直接接在其后写清结果、现场变化与各方应对，不重述已写明的内容；若无具体新内容，紧接上文画面续写。\n}}",
+  "content": "{{setvar::exec_input::\n- 若 <chat_history> 最末为玩家新输入且写出具体内容，将其中已写定的言行与局面安排视作已发生，正文直接接在其后写清结果、现场变化与各方应对，不重述已写明的内容；对于尚在逼近、出手或未写明得手的尝试，允许具备意愿与能力的在场角色在接触当场格挡、避让或打断；若无具体新内容，紧接上文画面续写。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

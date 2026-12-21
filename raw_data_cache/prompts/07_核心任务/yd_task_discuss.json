@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_task_discuss",
+  "name": "[核心任务] 剧情讨论 [单选]",
+  "role": "user",
+  "content": "<core_task>\n本轮暂停推动故事时间线与正文情节发展，不续写小说正文，也不输出 `<draft>`、`<scene>`、`<options>`、`<notes>`、`<summary>` 或 `</ToBeContinue>`。\n请以现存世界与人物设定、`<chat_history>` 最新剧情及当前生效的构思偏好为依据，与玩家一同探讨后续大纲走向、人物塑造、伏笔安排或设定调整；本轮讨论内容不计入故事内实际发生过的事件，待后续切回故事续写后，仍紧接讨论前的原有剧情进度推进。\n</core_task>",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

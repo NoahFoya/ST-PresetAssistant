@@ -2,7 +2,7 @@
   "identifier": "yd_task_continue",
   "name": "[核心任务] 续写故事 [单选]",
   "role": "user",
-  "content": "<core_task>\n紧接 <chat_history> 的最新处，按上述规则自然续写本轮故事。\n</core_task>",
+  "content": "<core_task>\n紧接 <chat_history> 最新处直接续写本轮故事，落实前文全部生效设定、当前情绪张力与场面要求；该写实的过程直白写透，不借说教、模糊隐喻或提前降温回避，推演至本轮自然节点后如实收束。\n</core_task>",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
