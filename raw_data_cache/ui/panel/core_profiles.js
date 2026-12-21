@@ -179,7 +179,10 @@ function getDefaultGlobalProfilesState() {
 }
 
 function normalizeGlobalProfilesState(raw) {
-  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+  if (!src || src.schemaVersion !== PROFILES_SCHEMA_VERSION) {
+    return getDefaultGlobalProfilesState();
+  }
   const pRaw = src.params && typeof src.params === "object" && !Array.isArray(src.params) ? src.params : {};
   const fRaw = src.features && typeof src.features === "object" && !Array.isArray(src.features) ? src.features : {};
 

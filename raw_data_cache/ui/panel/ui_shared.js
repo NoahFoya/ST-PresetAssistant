@@ -89,6 +89,19 @@ function createUiShared(ctx) {
     check: [
       { d: "M20 6 9 17l-5-5" },
     ],
+    save: [
+      { d: "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" },
+      { d: "M17 21v-8H7v8" },
+      { d: "M7 3v5h8" },
+    ],
+    plus: [
+      { tag: "line", x1: 12, y1: 5, x2: 12, y2: 19 },
+      { tag: "line", x1: 5, y1: 12, x2: 19, y2: 12 },
+    ],
+    rotateCcw: [
+      { d: "M3 12a9 9 0 1 0 3-6.7L3 8" },
+      { d: "M3 3v5h5" },
+    ],
   };
 
   function createStrokeIcon(specs) {

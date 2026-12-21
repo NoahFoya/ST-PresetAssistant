@@ -16,7 +16,7 @@ const CARD_STYLE_EL_ID = "yd-card-style";
 const PREFS_STORAGE_KEY = "yd_assistant_prefs";
 const PREFS_SCHEMA_VERSION = 1;
 const GLOBAL_PROFILES_VAR = "yd_assistant_profiles";
-const PROFILES_SCHEMA_VERSION = 1;
+const PROFILES_SCHEMA_VERSION = 2;
 const RELEASE_NOTICE = {
   version: PRESET_VERSION,
   title: "更新说明 · v" + PRESET_VERSION,
@@ -50,8 +50,6 @@ const DEFAULT_CARD_THEME_CONFIG = {
   syncAccent: true,
   customAccentHex: "#c69352",
 };
-const FEATURE_PROFILE_EXCLUDED_GROUPS = ["核心任务", "核心规则", "输入处理", "代写边界", "格式要求", "记忆"];
-const FEATURE_TIER_GROUP = "主思考";
 const RENDER_MODULE_IDS = ["yd_writing_spec_render", "yd_add_settings_render", "yd_exec_rules_render"];
 const DEFAULT_EXPANDED_PRESET_CATEGORY = "core_settings";
 const DEFAULT_CORE_TASK_ID = "yd_task_continue";
@@ -245,7 +243,7 @@ const HELP_TOPICS = {
   ],
   format_spec: [
     { k: "本组功能", v: "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。" },
-    { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页美化或隐藏，本组不随功能方案切换。" },
+    { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页美化或隐藏，切换或保存功能方案时会一并记录。" },
   ],
   memory_group: [
     { k: "本组功能", v: "控制正文后输出的记忆辅助记录：跨轮延续的重要事项便签（<notes>）与本轮客观事件摘要（<summary>）。" },
@@ -257,11 +255,11 @@ const HELP_TOPICS = {
   ],
   profiles: [
     { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
-    { k: "本组功能", v: "保存 11 项常用模型参数，不含上下文长度与流式输出；支持保存方案、另存为、还原、改名与删除。" },
+    { k: "本组功能", v: "管理全部 13 项模型参数（含最大上下文与流式输出）；选中下拉框立即切换，支持保存方案、另存为、改名、还原与删除，下方实时展示当前配置并高亮差异项。" },
   ],
   feature_profiles: [
     { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
-    { k: "本组功能", v: "管理 15 组常用写作选项（不含核心规则、核心任务、输入处理、代写边界、格式要求与记忆）；支持保存方案、另存为、还原、改名与删除。" },
+    { k: "本组功能", v: "管理「功能列表」全部选项（含核心设置、输入处理、代写边界、格式要求、记忆与自定义分组）；选中下拉框立即切换，支持保存方案、另存为、改名、还原与删除，下方实时展示当前配置并高亮差异项。" },
   ],
   budget: [
     { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -456,7 +454,7 @@ const DEFAULT_PARAM_SETTINGS = {
   should_stream: true,
 };
 
-// 参数方案仅管理推理/回复上限/采样/惩罚/思维链开关，绝不修改 max_context、should_stream 或任何提示词条目
+// 参数方案管理全部 13 项模型参数（含 max_context 与 should_stream）
 const PARAM_PROFILES = [
   {
     id: "gemini_flash",
@@ -465,6 +463,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "max",
       max_completion_tokens: 32768,
+      max_context: 2000000,
       temperature: 1.0,
       top_p: 0.95,
       top_k: 0,
@@ -474,6 +473,7 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
   {
@@ -483,6 +483,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "max",
       max_completion_tokens: 32768,
+      max_context: 2000000,
       temperature: 1.0,
       top_p: 1.0,
       top_k: 0,
@@ -492,6 +493,7 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
   {
@@ -501,6 +503,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "max",
       max_completion_tokens: 32768,
+      max_context: 2000000,
       temperature: 1.0,
       top_p: 1.0,
       top_k: 0,
@@ -510,6 +513,7 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
   {
@@ -519,6 +523,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "max",
       max_completion_tokens: 16384,
+      max_context: 2000000,
       temperature: 1.3,
       top_p: 0.95,
       top_k: 0,
@@ -528,6 +533,7 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
   {
@@ -537,6 +543,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "auto",
       max_completion_tokens: 32768,
+      max_context: 2000000,
       temperature: 1.3,
       top_p: 0.95,
       top_k: 0,
@@ -546,6 +553,7 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
   {
@@ -555,6 +563,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "max",
       max_completion_tokens: 32768,
+      max_context: 2000000,
       temperature: 1.0,
       top_p: 1.0,
       top_k: 0,
@@ -564,6 +573,7 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
   {
@@ -573,6 +583,7 @@ const PARAM_PROFILES = [
     settings: {
       reasoning_effort: "max",
       max_completion_tokens: 32768,
+      max_context: 2000000,
       temperature: 0.75,
       top_p: 0.95,
       top_k: 0,
@@ -582,17 +593,20 @@ const PARAM_PROFILES = [
       presence_penalty: 0,
       repetition_penalty: 1.0,
       request_thoughts: true,
+      should_stream: true,
     },
   },
 ];
 
-// 功能方案显式声明全部 15 个受管分组（默认不开 AI 人设、不改 3 组附加设定），绝不含 6 个排除分组
+// 功能方案显式声明全部 21 个分组（含核心设置、输入处理、代写边界、格式要求与记忆），保存真实条目 ID
 const FEATURE_PROFILES = [
   {
     id: "default",
     label: "默认",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_natural"],
       "节奏": ["yd_pace_auto"],
@@ -605,8 +619,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": [],
-      "主思考": ["heavy"],
+      "主思考": ["yd_cot_heavy"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -614,6 +632,8 @@ const FEATURE_PROFILES = [
     label: "日轻",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_light_novel"],
       "节奏": ["yd_pace_auto"],
@@ -626,8 +646,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": [],
-      "主思考": ["light"],
+      "主思考": ["yd_cot_light"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -635,6 +659,8 @@ const FEATURE_PROFILES = [
     label: "暧昧拉扯",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_sensual"],
       "节奏": ["yd_pace_slow"],
@@ -647,8 +673,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": ["yd_cot_knowledge"],
-      "主思考": ["heavy"],
+      "主思考": ["yd_cot_heavy"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -656,6 +686,8 @@ const FEATURE_PROFILES = [
     label: "肉文",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_pulp_smut"],
       "节奏": ["yd_pace_slow"],
@@ -668,8 +700,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": [],
-      "主思考": ["light"],
+      "主思考": ["yd_cot_light"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -677,6 +713,8 @@ const FEATURE_PROFILES = [
     label: "本子风",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_fervor"],
       "节奏": ["yd_pace_slow"],
@@ -689,8 +727,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": [],
-      "主思考": ["light"],
+      "主思考": ["yd_cot_light"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -698,6 +740,8 @@ const FEATURE_PROFILES = [
     label: "同人",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_natural"],
       "节奏": ["yd_pace_auto"],
@@ -710,8 +754,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": ["yd_cot_fanfic_check", "yd_cot_knowledge"],
-      "主思考": ["role_immersion"],
+      "主思考": ["yd_cot_role_immersion"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -719,6 +767,8 @@ const FEATURE_PROFILES = [
     label: "爽文",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_web_brisk"],
       "节奏": ["yd_pace_fast"],
@@ -731,8 +781,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": [],
-      "主思考": ["light"],
+      "主思考": ["yd_cot_light"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -740,6 +794,8 @@ const FEATURE_PROFILES = [
     label: "群像",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_natural"],
       "节奏": ["yd_pace_auto"],
@@ -752,8 +808,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": ["yd_cot_knowledge", "yd_cot_multi_char"],
-      "主思考": ["review"],
+      "主思考": ["yd_cot_review"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -761,6 +821,8 @@ const FEATURE_PROFILES = [
     label: "古风",
     snapshot: {
       "AI人设": [],
+      "核心规则": ["yd_core_rules_roleplay"],
+      "核心任务": ["yd_task_continue"],
       "视角": ["yd_pov_3rd_limited"],
       "文风": ["yd_style_classical"],
       "节奏": ["yd_pace_auto"],
@@ -773,8 +835,12 @@ const FEATURE_PROFILES = [
       "剧情倾向": [],
       "性格倾向": [],
       "NSFW设定": [],
+      "输入处理": ["yd_input_continue"],
+      "代写边界": ["yd_player_control_extend"],
       "前置思考": ["yd_cot_knowledge"],
-      "主思考": ["role_immersion"],
+      "主思考": ["yd_cot_role_immersion"],
+      "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
+      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
 ];
@@ -852,6 +918,7 @@ const VALID_REASONING_EFFORTS = {
 const PROFILE_SETTING_KEYS = [
   "reasoning_effort",
   "max_completion_tokens",
+  "max_context",
   "temperature",
   "top_p",
   "top_k",
@@ -861,6 +928,7 @@ const PROFILE_SETTING_KEYS = [
   "presence_penalty",
   "repetition_penalty",
   "request_thoughts",
+  "should_stream",
 ];
 const MAX_PARAM_PROFILES = 30;
 const MAX_PARAM_PROFILE_NAME_LEN = 24;

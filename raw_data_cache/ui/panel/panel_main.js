@@ -124,11 +124,11 @@ function mountPanel() {
   drawer.appendChild(tabsBar);
   drawer.appendChild(presetSearchSlot);
   drawer.appendChild(contentStage);
-  drawer.appendChild(toast);
   drawer.appendChild(helpPopover);
 
   rootEl.appendChild(pill);
   rootEl.appendChild(drawer);
+  rootEl.appendChild(toast);
 
   let lastPillMetrics = { w: 42, h: 42 };
   function getPillMetrics() {
@@ -233,8 +233,10 @@ function mountPanel() {
           }, getDefaultGlobalProfilesState());
         }
         const hasVar = Object.prototype.hasOwnProperty.call(gVars, GLOBAL_PROFILES_VAR) && gVars[GLOBAL_PROFILES_VAR] !== undefined;
-        const norm = normalizeGlobalProfilesState(hasVar ? gVars[GLOBAL_PROFILES_VAR] : null);
-        if (!hasVar) ensureSeed();
+        const rawVar = hasVar ? gVars[GLOBAL_PROFILES_VAR] : null;
+        const isCurrentSchema = Boolean(rawVar && typeof rawVar === "object" && !Array.isArray(rawVar) && rawVar.schemaVersion === PROFILES_SCHEMA_VERSION);
+        const norm = normalizeGlobalProfilesState(rawVar);
+        if (!isCurrentSchema) ensureSeed();
         return {
           ok: true,
           error: "",
@@ -290,7 +292,7 @@ function mountPanel() {
         const nextProfiles = Array.isArray(res.profiles) ? ops.normalizeList(res.profiles) : slice.list;
         const candidateActive = typeof res.activeId === "string" ? res.activeId : slice.activeId;
         const nextActive = nextProfiles.some(function (p) { return p.id === candidateActive; }) ? candidateActive : "";
-        const nextAll = Object.assign({}, curAll);
+        const nextAll = Object.assign({}, curAll, { schemaVersion: PROFILES_SCHEMA_VERSION });
         nextAll[key] = { list: nextProfiles, activeId: nextActive };
         sliceOutcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
         return nextAll;
@@ -1412,7 +1414,7 @@ function mountPanel() {
     }
   }
 
-  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-list", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-banned-tags"];
+  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-config-list", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-banned-tags"];
   const scrollResetTargets = new Set();
 
   function markElementScrolling(el) {

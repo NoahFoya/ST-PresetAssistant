@@ -148,7 +148,9 @@ function formatParamDisplayValue(key, val) {
   if (key === "max_completion_tokens" || key === "max_context") {
     const n = Number(val) || 0;
     if (n >= 1048576 && n % 1048576 === 0) return (n / 1048576) + "M";
+    if (n >= 1000000 && n % 1000000 === 0) return (n / 1000000) + "M";
     if (n >= 1024 && n % 1024 === 0) return (n / 1024) + "K";
+    if (n >= 1000 && n % 1000 === 0) return (n / 1000) + "K";
     return String(n);
   }
   return String(val);
@@ -170,31 +172,21 @@ const PARAM_DETAIL_LABELS = {
   should_stream: "流式输出",
 };
 
-function buildParamSettingsOverview(settings) {
-  const s = settings && typeof settings === "object" ? settings : DEFAULT_PARAM_SETTINGS;
-  const managed = PROFILE_SETTING_KEYS.map(function (k) {
-    return { key: k, label: PARAM_DETAIL_LABELS[k] || k, value: formatParamDisplayValue(k, s[k]) };
-  });
-  const independent = ["max_context", "should_stream"].map(function (k) {
-    return { key: k, label: PARAM_DETAIL_LABELS[k] || k, value: formatParamDisplayValue(k, s[k]) };
-  });
-  return { managed: managed, independent: independent };
-}
-
 function buildParamProfileDetails(prof, curSettings) {
-  const spec = (prof && prof.settings) || {};
+  const hasProfile = Boolean(prof && prof.settings && typeof prof.settings === "object");
+  const spec = hasProfile ? prof.settings : {};
   const cur = curSettings && typeof curSettings === "object" ? curSettings : DEFAULT_PARAM_SETTINGS;
   return PROFILE_SETTING_KEYS.map(function (k) {
-    const targetVal = spec[k];
     const curVal = cur[k];
-    const isDiff = typeof targetVal === "number"
-      ? Math.abs(Number(curVal) - targetVal) > 1e-4
-      : curVal !== targetVal;
+    const targetVal = hasProfile ? spec[k] : curVal;
+    const isDiff = hasProfile
+      ? (typeof targetVal === "number" ? Math.abs(Number(curVal) - targetVal) > 1e-4 : curVal !== targetVal)
+      : false;
     return {
       key: k,
       label: PARAM_DETAIL_LABELS[k] || k,
-      value: formatParamDisplayValue(k, targetVal),
       currentValue: formatParamDisplayValue(k, curVal),
+      schemeValue: hasProfile ? formatParamDisplayValue(k, targetVal) : "",
       diff: isDiff,
     };
   });
@@ -445,8 +437,7 @@ const CoreEngine = {
   GLOBAL_PROFILES_VAR: GLOBAL_PROFILES_VAR,
   RELEASE_NOTICE: RELEASE_NOTICE,
   FACTORY_BASELINE: FACTORY_BASELINE,
-  FEATURE_PROFILE_EXCLUDED_GROUPS: FEATURE_PROFILE_EXCLUDED_GROUPS,
-  FEATURE_TIER_GROUP: FEATURE_TIER_GROUP,
+  PROFILES_SCHEMA_VERSION: PROFILES_SCHEMA_VERSION,
   MAX_PARAM_PROFILES: MAX_PARAM_PROFILES,
   MAX_PARAM_PROFILE_NAME_LEN: MAX_PARAM_PROFILE_NAME_LEN,
   REGEX_HIDE_PREFIX: REGEX_HIDE_PREFIX,
@@ -558,18 +549,13 @@ const CoreEngine = {
   profileMatchesSettings: profileMatchesSettings,
   applyParamProfile: applyParamProfile,
   formatParamProfileSummary: formatParamProfileSummary,
-  buildParamSettingsOverview: buildParamSettingsOverview,
   buildParamProfileDetails: buildParamProfileDetails,
   resolveParamProfileTooltip: resolveParamProfileTooltip,
-  isFeatureManagedGroup: isFeatureManagedGroup,
-  extractThinkTierKey: extractThinkTierKey,
-  resolveActiveCoreRuleMode: resolveActiveCoreRuleMode,
   normalizeFeatureSnapshot: normalizeFeatureSnapshot,
   captureFeatureSnapshot: captureFeatureSnapshot,
   featureSnapshotMatches: featureSnapshotMatches,
   applyFeatureProfile: applyFeatureProfile,
   formatFeatureProfileSummary: formatFeatureProfileSummary,
-  buildEnabledFeaturesOverview: buildEnabledFeaturesOverview,
   buildFeatureProfileDetails: buildFeatureProfileDetails,
   resolveFeatureProfileTooltip: resolveFeatureProfileTooltip,
   matchesSearchQuery: matchesSearchQuery,
