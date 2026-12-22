@@ -64,15 +64,6 @@ const DEFAULT_CORE_TASK_SPEC = {
 };
 const CORE_TASK_SPECS = {
   yd_task_continue: Object.assign({}, DEFAULT_CORE_TASK_SPEC),
-  yd_task_full_summary: {
-    enableRenders: false,
-    oneShot: true,
-    pillTone: "warn",
-    pillHint: "全文总结已开启",
-    summaryText: "全文总结中（本轮后切回）",
-    warn: true,
-    toastMsg: "已开启「全文总结」（暂缓常规汇总，本轮生成后自动切回）",
-  },
   yd_task_discuss: {
     enableRenders: false,
     oneShot: false,
@@ -80,7 +71,7 @@ const CORE_TASK_SPECS = {
     pillHint: "剧情讨论中",
     summaryText: "剧情讨论（暂缓汇总）",
     warn: true,
-    toastMsg: "已开启「剧情讨论」（暂停剧情推进与格式汇总，可随时切回）",
+    toastMsg: "已开启「剧情讨论」（暂停剧情推进与格式汇总，保留聊天历史与已有总结）",
   },
   yd_task_idle: {
     enableRenders: false,
@@ -89,7 +80,7 @@ const CORE_TASK_SPECS = {
     pillHint: "空载模式中",
     summaryText: "空载模式（暂缓汇总）",
     warn: true,
-    toastMsg: "已开启「空载模式」（暂缓常规汇总，可随时切回）",
+    toastMsg: "已开启「空载模式」（暂缓常规汇总、笔记注入与自动总结，可随时切回）",
   },
 };
 const PRESET_CATEGORIES = [
@@ -111,7 +102,7 @@ const PRESET_CATEGORIES = [
   {
     key: "execution",
     title: "执行规则",
-    groups: ["输入处理", "代写边界", "前置思考", "主思考", "格式要求", "记忆"],
+    groups: ["输入处理", "代写边界", "前置思考", "主思考", "格式要求"],
   },
 ];
 
@@ -163,7 +154,6 @@ const PRESET_HELP_MAP = {
   "前置思考": "think_pre",
   "主思考": "think_main",
   "格式要求": "format_spec",
-  "记忆": "memory_group",
   "核心任务": "core_task",
 };
 
@@ -245,13 +235,9 @@ const HELP_TOPICS = {
     { k: "本组功能", v: "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。" },
     { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页美化或隐藏，切换或保存功能方案时会一并记录。" },
   ],
-  memory_group: [
-    { k: "本组功能", v: "控制正文后输出的记忆辅助记录：跨轮延续的重要事项便签（<notes>）与本轮客观事件摘要（<summary>）。" },
-    { k: "跨页联动", v: "支持多选或全部关闭；生成内容可在「记忆」页修改、归档或自定义标签，并配合「正则」页实现远近分层。" },
-  ],
   core_task: [
-    { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、生成全文总结、暂停剧情商讨大纲与设定，或进入空载模式。" },
-    { k: "切换机制", v: "单选且必选一项；切换其他任务时暂缓常规写作规则并保留原开关，切回「续写故事」后恢复；「全文总结」一轮后自动切回。" },
+    { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、暂停剧情商讨大纲与设定，或进入空载模式。" },
+    { k: "切换机制", v: "单选且必选一项；切换其他任务时暂缓常规写作规则并保留原开关，切回「续写故事」后恢复；剧情讨论保留聊天历史与已有总结，空载模式暂停笔记注入与自动总结。" },
   ],
   profiles: [
     { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
@@ -259,7 +245,7 @@ const HELP_TOPICS = {
   ],
   feature_profiles: [
     { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
-    { k: "本组功能", v: "管理「功能列表」全部选项（含核心设置、输入处理、代写边界、格式要求、记忆与自定义分组）；选中下拉框立即切换，支持保存方案、另存为、改名、还原与删除，下方实时展示当前配置并高亮差异项。" },
+    { k: "本组功能", v: "管理「功能列表」选项（含核心设置、输入处理、代写边界、格式要求与自定义分组）；切换方案不会改动「记忆」页内的开关。" },
   ],
   budget: [
     { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -282,20 +268,18 @@ const HELP_TOPICS = {
     { k: "数据保留", v: "全楼层生效：仅隐藏显示，原始标签内容仍完整保留在聊天记录中。" },
   ],
   regex_cleaner: [
-    { k: "本组功能", v: "发送历史消息前自动清理过期标签、原生思考标签或高频套话禁词。" },
+    { k: "本组功能", v: "发送历史消息前自动清理过期标签、原生思考标签，并控制近远层摘要/正文切换。" },
     { k: "作用边界", v: "只在发送前清理历史消息，不改界面显示与聊天记录。" },
   ],
   regex_other: [
     { k: "本组功能", v: "存放双端完结标记清理规则，以及第三方扩展或用户新建正则。" },
     { k: "维护操作", v: "支持逐条开关、编辑参数或删除。" },
   ],
-  banned: [
-    { k: "本组功能", v: "维护高频套话禁词表，发送前剔除历史 AI 正文中命中的词条。" },
-    { k: "跳过规则", v: "不影响界面显示与存档，自动跳过引号对白、代码块与标签块；英文按整词匹配。" },
-  ],
   memory_panel: [
-    { k: "本组功能", v: "汇总各楼层的笔记（<notes>）、摘要（<summary>）与全文总结（<recap>）；笔记支持预设标签与自定义分类（留空记为「备忘」）。" },
-    { k: "分层与归档", v: "红虚线以下为远层区域；单条笔记设为「归档」后仅本地保留，启用清理正则后不再发给模型。" },
+    { k: "顶部设置", v: "统一开关「启用笔记 / 启用摘要 / 启用总结 / 启用自动总结」，并配置「记忆分层楼层」（留出最近原文并同步 #18/#19）与「自动总结间隔」。" },
+    { k: "笔记", v: "独立保存在当前会话变量中；开启后仅在「续写故事」时附带发送。" },
+    { k: "摘要", v: "随 AI 回复写入聊天楼层（<summary>）；列表仅展示未归卷楼层。" },
+    { k: "总结", v: "以独立总结楼层（<recap>）插在区间之后并隐藏原楼层；生成时参考全部已有总结。" },
   ],
 };
 
@@ -380,12 +364,12 @@ const ITEM_TOOLTIPS = {
   yd_feat_scene_status: "在正文前单独一行输出 <scene>时间｜地点｜在场人物</scene>，时空或人物变动时于新段前更新。",
   yd_feat_action_options: "在正文末尾输出 <options> 标签，给出 4–6 个方向有别且避开近轮重复的后续参考（不替玩家决定），不剧透暗线。",
   yd_feat_format_compat: "角色卡或前文含额外状态栏、数值标签时开启，保留外部格式并与正文及思考草稿隔离。",
-  yd_mem_notes: "专管跨轮还需承接的长期事项与未了线索，在正文后附 <notes> 并写清知情边界，不照搬摘要过程。",
-  yd_mem_summary: "专管按时间还原本轮实发事件与直接结果，在正文后附 <summary> 记 1–4 句实情并标明在场与不知情范围。",
+  yd_mem_volumes: "控制是否允许「自动总结」和新插入总结楼层；关闭后已插入的总结楼层维持原样。",
+  yd_mem_notes: "仅在「续写故事」下经执行规则汇总发出此前记录的创作便笺与更新规则，按需沿用；在「记忆 → 笔记」管理。",
+  yd_mem_summary: "按时间记录本轮实际发生的事件与直接结果，在正文后附 <summary> 并交代在场与不知情范围；在「记忆 → 摘要」管理。",
   yd_task_continue: "紧接聊天历史最新处，按当前全部已启用的叙事、附加设定、执行与格式规则续写本轮故事。",
-  yd_task_full_summary: "暂缓常规规则，先用 <draft> 核查线索再输出 <recap> 全文总结，完成后自动切回。",
-  yd_task_discuss: "本轮暂停推进故事时间线及正文与格式输出，结合现有设定与历史记录探讨大纲走向、人物塑造或设定调整，切回续写后接着原进度继续。",
-  yd_task_idle: "本轮暂停故事续写以及叙事、附加设定与格式规范，仅保留设定与历史，按玩家当前指令直接执行。",
+  yd_task_discuss: "本轮暂停推进故事时间线及正文与格式输出，结合现有设定与历史记录探讨大纲或设定调整，切回续写后接着原进度继续。",
+  yd_task_idle: "本轮暂停故事续写以及叙事、附加设定、格式规范、笔记注入与自动总结，按玩家当前指令直接执行。",
 };
 
 const PARAM_TOOLTIPS = {
@@ -418,23 +402,22 @@ const PARAM_TOOLTIPS = {
 const REGEX_TOOLTIPS = {
   "[美化] 折叠思考面板": "界面显示：将 draft 区块渲染为默认收起的折叠面板",
   "[美化] 渲染场景状态栏": "界面显示：将 scene 标签渲染为横条式状态栏",
-  "[美化] 渲染剧情笔记": "界面显示：将 notes 区块渲染为默认展开卡片",
+  "[美化] 渲染便笺更新": "界面显示：将 update_notes 更新块渲染为默认展开卡片",
   "[美化] 渲染摘要小结": "界面显示：将 summary 区块渲染为默认展开卡片",
   "[美化] 渲染全文总结": "界面显示：将 recap 区块渲染为可滚动档案卡片",
   "[美化] 渲染剧情选项": "界面显示：将 options 区块渲染为交互选项按钮",
   "[隐藏] 隐藏剧情选项": "界面显示：隐藏未美化的 options 区块",
   "[隐藏] 隐藏思考面板": "界面显示：隐藏未美化的 draft 区块",
   "[隐藏] 隐藏场景状态栏": "界面显示：隐藏未美化的 scene 标签",
-  "[隐藏] 隐藏剧情笔记": "界面显示：隐藏未美化的 notes 区块，保留存档",
+  "[隐藏] 隐藏便笺更新": "界面显示：隐藏未美化的 update_notes 更新块，保留存档",
   "[隐藏] 隐藏摘要小结": "界面显示：隐藏未美化的 summary 区块",
   "[隐藏] 隐藏全文总结": "界面显示：隐藏未美化的 recap 区块",
   "[历史清洗] 过滤思考面板与选项": "发前清理：从历史消息移除 draft 与 options 区块",
   "[历史清洗] 清理原生思考标签": "发前清理：移除历史正文外泄的原生思考标签",
   "[历史清洗] 清理场景状态栏": "发前清理：移除超出保留范围的旧 scene 标签",
-  "[历史清洗] 清理已归档剧情笔记": "发前清理：移除已归档笔记条目，保留未归档项",
-  "[历史清洗] 近层不发摘要小结": "发前清理：近层仅发正文与笔记，移除 summary 区块",
-  "[历史清洗] 远层不发正文": "发前清理：远层有摘要或总结时移除正文，保留摘要与未归档笔记",
-  "[历史清洗] 清理高频套话禁词": "发前清理：剔除历史正文命中的禁词，跳过对白、代码块与标签",
+  "[历史清洗] 清理便笺更新": "发前清理：移除历史消息中的 update_notes 更新块",
+  "[历史清洗] 近层不发摘要小结": "发前清理：保留最近原文楼层时不发送 summary 区块",
+  "[历史清洗] 远层不发正文": "发前清理：超出保留正文楼层且有摘要或旧总结时移除正文",
   "清理 </ToBeContinue> 标记": "双端清理：移除 AI 楼层结尾的 ToBeContinue 完结标记",
 };
 
@@ -598,7 +581,7 @@ const PARAM_PROFILES = [
   },
 ];
 
-// 功能方案显式声明全部 21 个分组（含核心设置、输入处理、代写边界、格式要求与记忆），保存真实条目 ID
+// 功能方案显式声明全部 20 个功能列表分组（记忆开关在「记忆」页独立管理，不随方案切换）
 const FEATURE_PROFILES = [
   {
     id: "default",
@@ -624,7 +607,6 @@ const FEATURE_PROFILES = [
       "前置思考": [],
       "主思考": ["yd_cot_heavy"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -651,7 +633,6 @@ const FEATURE_PROFILES = [
       "前置思考": [],
       "主思考": ["yd_cot_light"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -678,7 +659,6 @@ const FEATURE_PROFILES = [
       "前置思考": ["yd_cot_knowledge"],
       "主思考": ["yd_cot_heavy"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -705,7 +685,6 @@ const FEATURE_PROFILES = [
       "前置思考": [],
       "主思考": ["yd_cot_light"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -732,7 +711,6 @@ const FEATURE_PROFILES = [
       "前置思考": [],
       "主思考": ["yd_cot_light"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -759,7 +737,6 @@ const FEATURE_PROFILES = [
       "前置思考": ["yd_cot_fanfic_check", "yd_cot_knowledge"],
       "主思考": ["yd_cot_role_immersion"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -786,7 +763,6 @@ const FEATURE_PROFILES = [
       "前置思考": [],
       "主思考": ["yd_cot_light"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -813,7 +789,6 @@ const FEATURE_PROFILES = [
       "前置思考": ["yd_cot_knowledge", "yd_cot_multi_char"],
       "主思考": ["yd_cot_review"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
   {
@@ -840,7 +815,6 @@ const FEATURE_PROFILES = [
       "前置思考": ["yd_cot_knowledge"],
       "主思考": ["yd_cot_role_immersion"],
       "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-      "记忆": ["yd_mem_notes", "yd_mem_summary"],
     },
   },
 ];
@@ -848,8 +822,6 @@ const FEATURE_PROFILES = [
 const REGEX_HIDE_PREFIX = "[隐藏]";
 const REGEX_BEAUTIFY_PREFIX = "[美化]";
 const REGEX_CLEANER_PREFIX = "[历史清洗]";
-const BANNED_REGEX_ID = "b2c3d4e5-2106-4e8a-9b10-111122220006";
-const BANNED_REGEX_NAME = "[历史清洗] 清理高频套话禁词";
 const NEAR_SUMMARY_REGEX_ID = "b2c3d4e5-2114-4e8a-9b10-111122220014";
 const NEAR_SUMMARY_REGEX_NAME = "[历史清洗] 近层不发摘要小结";
 const FAR_PROSE_REGEX_ID = "b2c3d4e5-2129-4e8a-9b10-111122220029";
@@ -859,10 +831,27 @@ const DEFAULT_MEMORY_DEPTH = 10;
 const BEAUTIFY_CARD_TARGETS = [
   { id: "b2c3d4e5-2101-4e8a-9b10-111122220001", presetId: "b2c3d4e5-2101-4e8a-9b10-111122220001", name: "[美化] 折叠思考面板" },
   { id: "b2c3d4e5-2107-4e8a-9b10-111122220007", presetId: "b2c3d4e5-2107-4e8a-9b10-111122220007", name: "[美化] 渲染场景状态栏" },
-  { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染剧情笔记" },
+  { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染便笺更新" },
   { id: "b2c3d4e5-2108-4e8a-9b10-111122220008", presetId: "b2c3d4e5-2108-4e8a-9b10-111122220008", name: "[美化] 渲染摘要小结" },
   { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结" },
 ];
+const NOTES_MODULE_ID = "yd_mem_notes";
+const NOTES_STORE_VAR = "yd_notes_v1";
+const NOTES_PROMPT_VAR = "yd_notes_prompt";
+const NOTES_STORE_SCHEMA_VERSION = 1;
+const MAX_NOTES_HISTORY = 30;
+const VOLUMES_MODULE_ID = "yd_mem_volumes";
+const SUMMARY_MODULE_ID = "yd_mem_summary";
+const MEMORY_MANAGED_GROUP_KEY = "记忆";
+const DEFAULT_RECENT_RAW_FLOORS = 10;
+const MAX_RECENT_RAW_FLOORS = 200;
+const DEFAULT_AUTO_VOLUME_ENABLED = false;
+const DEFAULT_VOLUME_BATCH_SIZE = 20;
+const MIN_VOLUME_BATCH_SIZE = 1;
+const MAX_VOLUME_BATCH_SIZE = 500;
+const VOLUME_MSG_NAME = "分卷总结";
+const VOLUME_EXTRA_KEY = "yd_volume";
+const VOLUME_COVER_EXTRA_KEY = "yd_volume_id";
 const MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
 const DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
 const REGEX_PLACEMENT_OPTIONS = [
@@ -888,10 +877,6 @@ const REQUIRED_SINGLE_GROUPS = {
   "核心规则": true,
   "核心任务": true,
 };
-const MAX_BANNED_WORDS = 80;
-const MAX_BANNED_WORD_LEN = 40;
-const DEFAULT_BANNED_WORDS = /*__DEFAULT_BANNED_WORDS__*/ [];
-const BANNED_EXEMPTION_GUARD = /*__BANNED_EXEMPTION_GUARD__*/ "";
 const FACTORY_BASELINE = /*__FACTORY_BASELINE__*/ null;
 
 const PARAM_BOUNDS = {

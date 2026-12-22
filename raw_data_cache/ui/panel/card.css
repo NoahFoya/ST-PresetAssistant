@@ -338,3 +338,27 @@
     transition: none;
   }
 }
+
+.yd-note-op-tag {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0.05em 0.42em;
+  border-radius: 4px;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: baseline;
+  background: var(--yd-card-accent-soft);
+  color: var(--yd-card-accent);
+  border: 1px solid var(--yd-card-accent);
+}
+
+.yd-note-op-tag.is-archive {
+  background: transparent;
+  color: var(--yd-card-muted);
+  border-color: var(--yd-card-border);
+}
+
+.yd-note-op-text {
+  word-break: break-word;
+}

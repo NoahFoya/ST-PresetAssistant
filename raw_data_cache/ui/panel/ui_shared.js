@@ -72,6 +72,14 @@ function createUiShared(ctx) {
     chevronDown: [
       { d: "m6 9 6 6 6-6" },
     ],
+    lock: [
+      { tag: "rect", x: 4, y: 11, width: 16, height: 10, rx: 2 },
+      { d: "M8 11V7a4 4 0 0 1 8 0v4" },
+    ],
+    unlock: [
+      { tag: "rect", x: 4, y: 11, width: 16, height: 10, rx: 2 },
+      { d: "M8 11V7a4 4 0 0 1 7.6-1.7" },
+    ],
     layers: [
       { d: "m12 2 9 4.5-9 4.5-9-4.5L12 2Z" },
       { d: "m3 12 9 4.5 9-4.5" },
@@ -835,6 +843,8 @@ function createUiShared(ctx) {
   const openRegexModal = regexModals.openRegexModal;
   const closeMemoryModal = memoryModals.closeMemoryModal;
   const openMemoryModal = memoryModals.openMemoryModal;
+  const openNoteItemModal = memoryModals.openNoteItemModal;
+  const openVolumeModal = memoryModals.openVolumeModal;
 
   function closeAllModals(opts) {
     const silentNotice = Boolean(opts && opts.silentNotice);
@@ -1009,5 +1019,7 @@ function createUiShared(ctx) {
     openRegexDeleteConfirm: openRegexDeleteConfirm,
     openRegexModal: openRegexModal,
     openMemoryModal: openMemoryModal,
+    openNoteItemModal: openNoteItemModal,
+    openVolumeModal: openVolumeModal,
   };
 }

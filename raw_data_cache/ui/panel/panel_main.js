@@ -190,6 +190,14 @@ function mountPanel() {
   let cleaned = false;
   let presetChangedSub = null;
   let recapAutoOffSub = null;
+  let notesGenStartSub = null;
+  let pendingNotesGen = null;
+  let lastSettledNoteMsgKey = "";
+  let lastSyncedNotesEnabled = null;
+  let notesQueue = Promise.resolve();
+  let volumeQueue = Promise.resolve();
+  let autoVolumeRunning = false;
+  let volumeButtonSub = null;
   let ui = null;
   let schemeDrawer = null;
   let presetTab = null;
@@ -441,9 +449,7 @@ function mountPanel() {
         normalizeSubstituteRegex(r && r.substituteRegex),
       ];
     });
-    const thVars = (presetObj.extensions && presetObj.extensions.tavern_helper && presetObj.extensions.tavern_helper.variables) || {};
-    const banned = Array.isArray(thVars.yd_banned_words) ? thVars.yd_banned_words : [];
-    return JSON.stringify({ prompts: prompts, settings: settings, rxMeta: rxMeta, banned: banned });
+    return JSON.stringify({ prompts: prompts, settings: settings, rxMeta: rxMeta });
   }
 
   function syncSaveButtonDirty(curPreset, loadedName, api, markSavedNow) {
@@ -507,6 +513,393 @@ function mountPanel() {
         el.appendChild(seg);
       }
     }
+  }
+
+  function enhanceNotesCards() {
+    if (!hd || typeof hd.querySelectorAll !== "function") return;
+    const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body li");
+    if (!nodes || !nodes.length) return;
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || (el.getAttribute && el.getAttribute("data-yd-note-op-enhanced") === "1")) continue;
+      const raw = String(el.textContent || "").trim();
+      const m = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+      if (!m) continue;
+      const parts = String(m[1] || "").split(/[|｜]/).map(function (s) { return s.trim(); });
+      const action = parts[0] || "";
+      if (action !== "新增" && action !== "修改" && action !== "归档") continue;
+      if (el.setAttribute) el.setAttribute("data-yd-note-op-enhanced", "1");
+      el.innerHTML = "";
+      const tag = hd.createElement("span");
+      tag.className = "yd-note-op-tag" + (action === "归档" ? " is-archive" : "");
+      tag.textContent = parts.join(" · ");
+      const txt = hd.createElement("span");
+      txt.className = "yd-note-op-text";
+      txt.textContent = String(m[2] || "").trim();
+      el.appendChild(tag);
+      el.appendChild(txt);
+    }
+  }
+
+  function isLiveNotesEnabled() {
+    const api = resolvePresetApi();
+    if (!api || !api.getPreset) return false;
+    try {
+      const cur = api.getPreset("in_use");
+      return isNotesModuleEnabled(cur && cur.prompts);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncNotesPromptForActiveChat(presetHint) {
+    notesQueue = notesQueue.then(async function () {
+      if (cleaned) return;
+      const loaded = readChatNotesStoreSafe();
+      if (!loaded.ok || !loaded.sessionOpen) return;
+      const enabled = presetHint
+        ? isNotesModuleEnabled(presetHint.prompts)
+        : isLiveNotesEnabled();
+      lastSyncedNotesEnabled = enabled;
+      try {
+        await syncChatNotesPromptVar(loaded.store, enabled);
+      } catch (e) {}
+    });
+    return notesQueue;
+  }
+
+  function mutateSessionNotes(updaterFn, opts) {
+    const options = opts && typeof opts === "object" ? opts : {};
+    let outcome = { ok: false, error: "" };
+    notesQueue = notesQueue.then(async function () {
+      if (cleaned) return;
+      const loaded = readChatNotesStoreSafe();
+      if (!loaded.ok) {
+        outcome = { ok: false, error: loaded.error || "读取创作便笺失败" };
+        if (ui && ui.showToast) ui.showToast(outcome.error, true);
+        return;
+      }
+      if (!loaded.sessionOpen) {
+        outcome = { ok: false, error: "当前未打开聊天会话，操作已取消" };
+        if (ui && ui.showToast) ui.showToast(outcome.error, true);
+        return;
+      }
+      if (options.expectedChatId !== undefined && options.expectedChatId !== null && loaded.chatId !== options.expectedChatId) {
+        outcome = { ok: false, error: "聊天会话已切换，操作已取消" };
+        if (ui && ui.showToast) ui.showToast(outcome.error, true);
+        return;
+      }
+      const res = updaterFn(loaded.store);
+      if (!res || res.ok === false) {
+        outcome = res || { ok: false, error: "操作未执行" };
+        return;
+      }
+      const nextStore = res.store || res;
+      if (res.unchanged) {
+        outcome = res;
+        return;
+      }
+      try {
+        const enabled = isLiveNotesEnabled();
+        lastSyncedNotesEnabled = enabled;
+        await writeChatNotesStoreAndPrompt(nextStore, enabled);
+        outcome = res;
+        if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+          memoryTab.refreshMemoryTab();
+        }
+        if (options.okToast && ui && ui.showToast) ui.showToast(options.okToast);
+      } catch (err) {
+        outcome = { ok: false, error: "保存创作便笺失败：" + (err && err.message ? err.message : String(err)) };
+        if (ui && ui.showToast) ui.showToast(outcome.error, true);
+      }
+    });
+    return notesQueue.then(function () { return outcome; });
+  }
+
+  function readPresetMemoryDepth(preset) {
+    const regexApi = resolveRegexApi();
+    let liveList = [];
+    if (regexApi && regexApi.getTavernRegexes) {
+      try {
+        const res = regexApi.getTavernRegexes({ type: "preset", name: "in_use" });
+        if (Array.isArray(res)) liveList = res;
+      } catch (e) {}
+    }
+    const presetScripts = (preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts))
+      ? preset.extensions.regex_scripts
+      : [];
+    const merged = mergePresetRegexes(liveList, presetScripts);
+    return resolveSummaryDepthConfig(merged).memoryDepth;
+  }
+
+  function loadAllChatMessagesWithSwipesSafe(chatApi) {
+    if (!chatApi || !chatApi.getChatMessages) return null;
+    try {
+      let rangeStr = "0-{{lastMessageId}}";
+      if (typeof chatApi.getLastMessageId === "function") {
+        const lastId = chatApi.getLastMessageId();
+        if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) return [];
+        rangeStr = "0-" + Math.floor(lastId);
+      }
+      const res = chatApi.getChatMessages(rangeStr, { include_swipes: true });
+      return Array.isArray(res) ? res : [];
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function loadAllChatMessagesPlainSafe(chatApi) {
+    if (!chatApi || !chatApi.getChatMessages) return null;
+    try {
+      let rangeStr = "0-{{lastMessageId}}";
+      if (typeof chatApi.getLastMessageId === "function") {
+        const lastId = chatApi.getLastMessageId();
+        if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) return [];
+        rangeStr = "0-" + Math.floor(lastId);
+      }
+      const res = chatApi.getChatMessages(rangeStr);
+      return Array.isArray(res) ? res : [];
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function commitVolumeOperation(taskFn) {
+    let outcome = { ok: false, error: "" };
+    volumeQueue = volumeQueue.then(async function () {
+      if (cleaned) return;
+      try {
+        outcome = (await taskFn()) || { ok: true };
+      } catch (err) {
+        outcome = { ok: false, error: err && err.message ? err.message : String(err) };
+        if (!cleaned && ui && ui.showToast) ui.showToast(outcome.error, true);
+      }
+    });
+    return volumeQueue.then(function () { return outcome; });
+  }
+
+  async function commitNewVolumeFloor(params) {
+    const p = params && typeof params === "object" ? params : {};
+    return commitVolumeOperation(async function () {
+      const chatApi = resolveChatMessagesApi();
+      if (!chatApi || !chatApi.createChatMessages) {
+        return { ok: false, error: "未检测到酒馆助手 createChatMessages 接口，请确认版本" };
+      }
+      const chatState = resolveActiveChatId();
+      if (chatState.known && !chatState.chatId) {
+        return { ok: false, error: "当前未打开聊天会话，操作已取消" };
+      }
+      if (p.expectedChatId !== undefined && p.expectedChatId !== null && chatState.known && chatState.chatId !== p.expectedChatId) {
+        return { ok: false, error: "聊天会话已切换，操作已取消" };
+      }
+      const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
+      if (!Array.isArray(plainMsgs) || !plainMsgs.length) {
+        return { ok: false, error: "读取聊天记录失败或当前无消息" };
+      }
+      const scan = scanChatVolumes(plainMsgs);
+      const volId = generateVolumeId(scan.volumes);
+      const cleanTitle = String(p.title || "").replace(/[\r\n]+/g, " ").trim() || ("第 " + scan.nextVolumeSeq + " 卷");
+      const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text);
+
+      const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
+        ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
+        : plainMsgs.filter(function (m, idx) {
+          if (!m || isVolumeMessage(m)) return false;
+          const mid = (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+          return mid >= p.startFloor && mid <= p.endFloor;
+        }).map(function (m, idx) {
+          return (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+        });
+
+      const insertBefore = targetIds.length > 0 ? (targetIds[targetIds.length - 1] + 1) : (Math.floor(Number(p.endFloor) || 0) + 1);
+      const shouldHide = p.hideFloors !== false;
+      const hiddenRollback = [];
+      const markUpdates = [];
+
+      if (targetIds.length > 0) {
+        const swipeMsgs = loadAllChatMessagesWithSwipesSafe(chatApi) || [];
+        const swipeById = {};
+        swipeMsgs.forEach(function (sm, idx) {
+          const mid = (sm && typeof sm.message_id === "number" && isFinite(sm.message_id)) ? Math.floor(sm.message_id) : idx;
+          swipeById[mid] = sm;
+        });
+        const plainById = {};
+        plainMsgs.forEach(function (pm, idx) {
+          const mid = (pm && typeof pm.message_id === "number" && isFinite(pm.message_id)) ? Math.floor(pm.message_id) : idx;
+          plainById[mid] = pm;
+        });
+        targetIds.forEach(function (tid) {
+          const srcMsg = swipeById[tid] || plainById[tid];
+          if (!srcMsg || isVolumeMessage(srcMsg)) return;
+          const prevHidden = Boolean(plainById[tid] && (plainById[tid].is_hidden || plainById[tid].is_system));
+          const upd = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
+            info[VOLUME_COVER_EXTRA_KEY] = volId;
+          }, shouldHide ? true : prevHidden);
+          if (upd) {
+            markUpdates.push(upd);
+            const revert = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
+              if (srcMsg.extra && srcMsg.extra[VOLUME_COVER_EXTRA_KEY]) {
+                info[VOLUME_COVER_EXTRA_KEY] = srcMsg.extra[VOLUME_COVER_EXTRA_KEY];
+              } else {
+                delete info[VOLUME_COVER_EXTRA_KEY];
+              }
+            }, prevHidden);
+            if (revert) hiddenRollback.push(revert);
+          }
+        });
+      }
+
+      beginSelfUpdate();
+      try {
+        if (markUpdates.length > 0) {
+          await Promise.resolve(chatApi.setChatMessages(markUpdates, { refresh: "none" }));
+        }
+        const extraObj = {};
+        extraObj[VOLUME_EXTRA_KEY] = { id: volId, title: cleanTitle, isVolume: true };
+        try {
+          await Promise.resolve(chatApi.createChatMessages([{
+            role: "assistant",
+            name: VOLUME_MSG_NAME,
+            message: formattedMsg,
+            is_hidden: false,
+            extra: extraObj,
+          }], { insert_before: insertBefore, refresh: "all" }));
+        } catch (insertErr) {
+          if (hiddenRollback.length > 0) {
+            try { await Promise.resolve(chatApi.setChatMessages(hiddenRollback, { refresh: "none" })); } catch (e) {}
+          }
+          throw insertErr;
+        }
+      } finally {
+        endSelfUpdate();
+      }
+      if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+        memoryTab.refreshMemoryTab();
+      }
+      if (!cleaned && ui && ui.showToast) {
+        ui.showToast(p.okToast || ("已插入「" + cleanTitle + "」总结楼层" + (shouldHide && markUpdates.length > 0 ? ("，并隐藏 " + markUpdates.length + " 条原楼层") : "")));
+      }
+      return { ok: true, id: volId, title: cleanTitle, hiddenCount: shouldHide ? markUpdates.length : 0 };
+    });
+  }
+
+  async function queueAutoVolumeCheck() {
+    if (cleaned || autoVolumeRunning) return;
+    const api = resolvePresetApi();
+    let curPreset = null;
+    try { curPreset = api && api.getPreset ? api.getPreset("in_use") : null; } catch (e) {}
+    if (!isVolumesModuleEnabled(curPreset && curPreset.prompts)) return;
+    const memPrefs = loadMemoryPrefs();
+    if (!memPrefs.autoVolumeEnabled) return;
+    const chatApi = resolveChatMessagesApi();
+    const genApi = resolveGenerateRawApi();
+    if (!chatApi || !chatApi.createChatMessages || !genApi) return;
+    const chatState = resolveActiveChatId();
+    if (chatState.known && !chatState.chatId) return;
+    const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
+    if (!Array.isArray(plainMsgs) || !plainMsgs.length) return;
+    const keepRawFloors = readPresetMemoryDepth(curPreset);
+    const plan = computeAutoVolumeBatch(plainMsgs, keepRawFloors, memPrefs.volumeBatchSize);
+    if (!plan.shouldTrigger) return;
+
+    const targetIds = plan.targetFloors.map(function (f) { return f.messageId; });
+    const targetSet = {};
+    targetIds.forEach(function (id) { targetSet[id] = true; });
+    const pickedMsgs = plainMsgs.filter(function (m, idx) {
+      const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+      return Boolean(targetSet[mid]);
+    });
+    let srcMsgs = [];
+    try {
+      srcMsgs = extractVolumeSourceMessages(pickedMsgs, plan.startFloor, plan.endFloor);
+    } catch (e) {
+      return;
+    }
+    if (!srcMsgs.length) return;
+
+    const snapChatId = chatState.chatId;
+    autoVolumeRunning = true;
+    if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
+    try {
+      const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: plan.historyVolumes });
+      const rawRes = await Promise.resolve(genApi(reqPayload));
+      if (cleaned) return;
+      const curChat = resolveActiveChatId();
+      if (snapChatId !== null && curChat.known && curChat.chatId !== snapChatId) {
+        if (ui && ui.showToast) ui.showToast("聊天已切换，自动总结结果已丢弃");
+        return;
+      }
+      const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
+      if (!outText) {
+        if (ui && ui.showToast) ui.showToast("自动总结返回为空，未隐藏原楼层", true);
+        return;
+      }
+      const latestApi = resolvePresetApi();
+      const latestPreset = latestApi && latestApi.getPreset ? latestApi.getPreset("in_use") : curPreset;
+      if (!isVolumesModuleEnabled(latestPreset && latestPreset.prompts) || !loadMemoryPrefs().autoVolumeEnabled) {
+        return;
+      }
+      const verifyMsgs = loadAllChatMessagesPlainSafe(chatApi) || [];
+      const verifyScan = scanChatVolumes(verifyMsgs);
+      const stillEligible = {};
+      verifyScan.unrolledFloors.forEach(function (f) { stillEligible[f.messageId] = true; });
+      const safeTargetIds = targetIds.filter(function (id) { return Boolean(stillEligible[id]); });
+      if (!safeTargetIds.length) return;
+
+      await commitNewVolumeFloor({
+        title: plan.title,
+        startFloor: safeTargetIds[0],
+        endFloor: safeTargetIds[safeTargetIds.length - 1],
+        targetMessageIds: safeTargetIds,
+        text: extractRecapInnerText(outText),
+        hideFloors: true,
+        expectedChatId: snapChatId,
+        okToast: "已自动总结「" + plan.title + "」，隐藏 " + safeTargetIds.length + " 条原楼层",
+      });
+    } catch (err) {
+      if (!cleaned && ui && ui.showToast) {
+        ui.showToast("自动总结失败：" + (err && err.message ? err.message : String(err)), true);
+      }
+    } finally {
+      autoVolumeRunning = false;
+    }
+  }
+
+  function queueNotesSettlement(hintId) {
+    notesQueue = notesQueue.then(async function () {
+      if (cleaned) return;
+      const enabled = isLiveNotesEnabled();
+      if (!enabled) {
+        pendingNotesGen = null;
+        return;
+      }
+      const chatApi = resolveChatMessagesApi();
+      const target = readLatestAssistantMessage(chatApi, hintId);
+      if (!target || !target.text) return;
+      const parsed = parseUpdateNotesOps(target.text);
+      if (!parsed.hasBlock) return;
+      const loaded = readChatNotesStoreSafe();
+      if (!loaded.ok || !loaded.sessionOpen) return;
+      const settleKey = (loaded.chatId || "") + "::" + target.messageId + "::" + parsed.rawBlock;
+      if (settleKey === lastSettledNoteMsgKey) return;
+      const snap = (pendingNotesGen && pendingNotesGen.chatId === loaded.chatId && Array.isArray(pendingNotesGen.sentSnapshot))
+        ? pendingNotesGen.sentSnapshot
+        : renderNotesModuleBlock(loaded.store.active).sentSnapshot;
+      pendingNotesGen = null;
+      lastSettledNoteMsgKey = settleKey;
+      const res = applyUpdateNotesToStore(loaded.store, snap, parsed.ops, { source: "ai" });
+      if (!res.changed && res.blockedCount === 0) return;
+      try {
+        await writeChatNotesStoreAndPrompt(res.store, enabled);
+        if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+          memoryTab.refreshMemoryTab();
+        }
+        if (res.blockedCount > 0 && ui && ui.showToast) {
+          ui.showToast("已拦截 " + res.blockedCount + " 条对锁定便笺的改动");
+        }
+      } catch (e) {}
+    });
+    return notesQueue;
   }
 
   async function runDraftTagSanitize(targetIdHint) {
@@ -982,7 +1375,7 @@ function mountPanel() {
         : null;
       await syncRegexChange({
         tavernUpdater: function (list) {
-          return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, DEFAULT_BANNED_WORDS, fallbackPresetScripts);
+          return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, fallbackPresetScripts);
         },
         presetUpdater: function (preset) {
           applyFactoryResetToPreset(preset, FACTORY_BASELINE);
@@ -1080,6 +1473,10 @@ function mountPanel() {
     const cardResolved = applyCardThemeTokens(theme.accent);
     const activeTask = resolveActiveCoreTask(prompts);
     applyPillMeta(activeTask.spec);
+    const curNotesEnabled = isNotesModuleEnabled(prompts);
+    if (lastSyncedNotesEnabled !== curNotesEnabled) {
+      syncNotesPromptForActiveChat(preset);
+    }
 
     syncTabButtons();
     ui.closeHelpPopover();
@@ -1254,6 +1651,9 @@ function mountPanel() {
   presetTab = createPresetTab(ctx);
   paramsTab = createParamsTab(ctx);
   regexTab = createRegexTab(ctx);
+  ctx.mutateSessionNotes = mutateSessionNotes;
+  ctx.commitNewVolumeFloor = commitNewVolumeFloor;
+  ctx.commitVolumeOperation = commitVolumeOperation;
   memoryTab = createMemoryTab(ctx);
   ctx.applyChatMemoryUpdate = memoryTab.applyChatMemoryUpdate;
   assistantTab = createAssistantTab(ctx);
@@ -1414,7 +1814,7 @@ function mountPanel() {
     }
   }
 
-  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-config-list", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-banned-tags"];
+  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-config-list", "yd-modal-body", "yd-floor-list", "yd-help-popover"];
   const scrollResetTargets = new Set();
 
   function markElementScrolling(el) {
@@ -1543,6 +1943,12 @@ function mountPanel() {
     if (recapAutoOffSub && typeof recapAutoOffSub.stop === "function") {
       try { recapAutoOffSub.stop(); } catch (e) {}
     }
+    if (notesGenStartSub && typeof notesGenStartSub.stop === "function") {
+      try { notesGenStartSub.stop(); } catch (e) {}
+    }
+    if (volumeButtonSub && typeof volumeButtonSub.stop === "function") {
+      try { volumeButtonSub.stop(); } catch (e) {}
+    }
     chatEventSubs.forEach(function (sub) {
       if (sub && typeof sub.stop === "function") {
         try { sub.stop(); } catch (e) {}
@@ -1605,16 +2011,28 @@ function mountPanel() {
       "MESSAGE_RENDERED",
     ].forEach(function (evName) {
       if (!tev[evName]) return;
-      const sub = hwEvents(tev[evName], function (evArg) {
-        if (!cleaned && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+      const sub = hwEvents(tev[evName], function (evArg, evSourceType) {
+        const isExtMsgReceived = evName === "MESSAGE_RECEIVED" && evSourceType === "extension";
+        if (!cleaned && !isExtMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
           const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
           queueDraftTagSanitize(hintId);
         }
-        if (evName === "CHAT_CHANGED" && !cleaned && memoryTab && typeof memoryTab.handleChatChanged === "function") {
-          memoryTab.handleChatChanged();
+        if (!cleaned && !isExtMsgReceived && evName === "MESSAGE_RECEIVED") {
+          const noteHintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
+          queueNotesSettlement(noteHintId);
+          queueAutoVolumeCheck();
+        }
+        if (evName === "CHAT_CHANGED" && !cleaned) {
+          pendingNotesGen = null;
+          lastSettledNoteMsgKey = "";
+          syncNotesPromptForActiveChat();
+          if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
+            memoryTab.handleChatChanged();
+          }
         }
         if (!cleaned && (evName === "CHAT_CHANGED" || evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_RENDERED" || evName === "MESSAGE_SWIPED")) {
           enhanceSceneCards();
+          enhanceNotesCards();
         }
         if (!cleaned && evName !== "MESSAGE_RENDERED" && (evName === "CHAT_CHANGED" || selfUpdateCount === 0) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
           memoryTab.refreshMemoryTab();
@@ -1622,6 +2040,38 @@ function mountPanel() {
       });
       if (sub) chatEventSubs.push(sub);
     });
+  }
+  if (hwEvents && tev && tev.GENERATION_STARTED) {
+    notesGenStartSub = hwEvents(tev.GENERATION_STARTED, function () {
+      if (cleaned) return;
+      const enabled = isLiveNotesEnabled();
+      const loaded = readChatNotesStoreSafe();
+      if (!loaded.ok || !loaded.sessionOpen) {
+        pendingNotesGen = null;
+        return;
+      }
+      if (enabled) {
+        const rendered = renderNotesModuleBlock(loaded.store.active);
+        pendingNotesGen = { chatId: loaded.chatId, sentSnapshot: rendered.sentSnapshot };
+      } else {
+        pendingNotesGen = null;
+      }
+      syncNotesPromptForActiveChat();
+    });
+  }
+  const scriptBtnApi = resolveScriptButtonsApi();
+  if (scriptBtnApi.appendInexistentScriptButtons) {
+    try {
+      scriptBtnApi.appendInexistentScriptButtons([{ name: "生成总结", visible: true }]);
+    } catch (e) {}
+  }
+  if (scriptBtnApi.eventOn && scriptBtnApi.getButtonEvent) {
+    try {
+      volumeButtonSub = scriptBtnApi.eventOn(scriptBtnApi.getButtonEvent("生成总结"), function () {
+        if (cleaned || !memoryTab || typeof memoryTab.openGenerateVolumeDialog !== "function") return;
+        memoryTab.openGenerateVolumeDialog(null);
+      });
+    } catch (e) {}
   }
   if (hwEvents && tev && tev.GENERATION_ENDED) {
     recapAutoOffSub = hwEvents(tev.GENERATION_ENDED, function () {
@@ -1644,6 +2094,7 @@ function mountPanel() {
   }
 
   enhanceSceneCards();
+  enhanceNotesCards();
   schedulePillTuck();
   renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
     if (!cleaned && state.open) maybeShowReleaseNotice();

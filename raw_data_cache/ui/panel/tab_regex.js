@@ -1,13 +1,12 @@
-// Regex tab controller: live/preset regex rules list, depth sync, and banned words manager.
+// Regex tab controller: live/preset regex rules list and beautify depth sync.
 function createRegexTab(ctx) {
   const { hd, body } = ctx;
 
   const { ICON_SPECS, createSvgIcon, syncChildSequence, showToast, buildHelpHead, openRegexDeleteConfirm, openRegexModal } = ctx.ui;
 
-  const { isCleaned, beginSelfUpdate, endSelfUpdate, syncRegexChange, renderFromPreset } = ctx;
+  const { isCleaned, syncRegexChange, renderFromPreset } = ctx;
 
   let regexView = null;
-  let bannedQueue = Promise.resolve();
 
   async function toggleRegexItem(rxItem) {
     if (isCleaned()) return;
@@ -52,7 +51,7 @@ function createRegexTab(ctx) {
     toolbar.appendChild(totalMuted);
     toolbar.appendChild(newBtn);
 
-    // 独立双楼层表单行（美化渲染楼层 + 记忆分层楼层）
+    // 美化渲染楼层参数行（保留原始正文楼层已移至「记忆 → 对话摘要」内聚管理）
     const paramsBar = hd.createElement("div");
     paramsBar.className = "yd-rx-params-bar";
     paramsBar.setAttribute("data-yd-rx-params-bar", "true");
@@ -90,171 +89,38 @@ function createRegexTab(ctx) {
       "beautify-depth",
       "最近 N 层使用卡片显示（填 0 表示全部楼层）；剧情选项固定只显示最近 2 层"
     );
-    const memoryField = createDepthParamField(
-      "记忆分层楼层",
-      "memory-depth",
-      "最近 N 层发送正文和未归档笔记；更早且有摘要/总结的楼层改发摘要与笔记（填 0 不分层）"
-    );
     paramsBar.appendChild(beautifyField.item);
-    paramsBar.appendChild(memoryField.item);
 
     const loadErrEl = hd.createElement("div");
     loadErrEl.className = "yd-error-banner";
     loadErrEl.setAttribute("data-yd-regex-load-error", "true");
     loadErrEl.style.display = "none";
 
-    // 禁词清洗（固定尾部持久区块，保留输入框焦点与内层列表滚动位置）
-    const bannedSec = hd.createElement("div");
-    bannedSec.className = "yd-sec";
-    bannedSec.setAttribute("data-yd-section", "banned-words");
-
-    const resetBtn = hd.createElement("button");
-    resetBtn.type = "button";
-    resetBtn.className = "yd-mini-link";
-    resetBtn.setAttribute("data-yd-action", "reset-banned-words");
-    resetBtn.textContent = "恢复默认词表";
-    resetBtn.title = "将禁词列表恢复为内置 " + DEFAULT_BANNED_WORDS.length + " 条默认词表";
-    resetBtn.addEventListener("click", function () {
-      mutateBannedWords(function () {
-        return {
-          words: DEFAULT_BANNED_WORDS,
-          toastMsg: "已按词表更新禁词清洗正则（" + DEFAULT_BANNED_WORDS.length + " 条）",
-        };
-      });
-    });
-
-    const bannedHeadRow = buildHelpHead(
-      bannedSec,
-      "禁词清洗",
-      "banned",
-      "0 / " + MAX_BANNED_WORDS + " 条",
-      [resetBtn],
-      {
-        getContext: function () {
-          return {
-            kind: "banned",
-            title: "禁词清洗",
-            wordCount: viewObj.lastWordCount,
-          };
-        },
-      }
-    );
-    const bannedCountEl = bannedHeadRow ? bannedHeadRow.querySelector(".yd-sec-count") : null;
-
-    const bannedBody = hd.createElement("div");
-    bannedBody.className = "yd-banned-body yd-sec-body";
-
-    const warnEl = hd.createElement("div");
-    warnEl.className = "yd-error-banner";
-    warnEl.setAttribute("data-yd-banned-missing", "true");
-    warnEl.style.display = "none";
-    const warnText = hd.createElement("span");
-    const restoreActWrap = hd.createElement("div");
-    restoreActWrap.className = "yd-error-actions";
-    const restoreBtn = hd.createElement("button");
-    restoreBtn.type = "button";
-    restoreBtn.className = "yd-btn-sm";
-    restoreBtn.setAttribute("data-yd-action", "restore-banned-regex");
-    restoreBtn.textContent = "快速恢复禁词正则";
-    restoreBtn.addEventListener("click", function () {
-      quickRestoreBannedRegex();
-    });
-    restoreActWrap.appendChild(restoreBtn);
-    warnEl.appendChild(warnText);
-    warnEl.appendChild(restoreActWrap);
-    bannedBody.appendChild(warnEl);
-
-    const form = hd.createElement("div");
-    form.className = "yd-banned-form";
-    const input = hd.createElement("input");
-    input.type = "text";
-    input.className = "yd-input";
-    input.maxLength = MAX_BANNED_WORD_LEN;
-    input.placeholder = "输入要剔除的词条（最多 " + MAX_BANNED_WORD_LEN + " 字）...";
-    input.setAttribute("data-yd-input", "banned-word");
-    input.setAttribute("aria-label", "新增历史禁词");
-    const addBtn = hd.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "yd-btn-sm";
-    addBtn.setAttribute("data-yd-action", "add-banned-word");
-    addBtn.textContent = "添加";
-
-    function submitNewWord() {
-      const candidate = input.value;
-      let accepted = false;
-      mutateBannedWords(function (liveWords) {
-        const res = addBannedWord(liveWords, candidate);
-        if (!res.added) {
-          const msgMap = {
-            empty: "请输入要剔除的词条",
-            too_long: "单个词条最多 " + MAX_BANNED_WORD_LEN + " 字",
-            duplicate: "该词条已存在",
-            limit: "禁词表最多支持 " + MAX_BANNED_WORDS + " 条",
-          };
-          return { abort: true, toastMsg: msgMap[res.reason] || "无法添加词条" };
-        }
-        accepted = true;
-        return { words: res.words, toastMsg: "已按词表更新禁词清洗正则" };
-      }).then(function () {
-        if (accepted && input && input.isConnected) input.value = "";
-      });
-    }
-
-    addBtn.addEventListener("click", submitNewWord);
-    input.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        submitNewWord();
-      }
-    });
-    form.appendChild(input);
-    form.appendChild(addBtn);
-    bannedBody.appendChild(form);
-
-    const tagsWrap = hd.createElement("div");
-    tagsWrap.className = "yd-banned-tags";
-    const emptyTagsEl = hd.createElement("div");
-    emptyTagsEl.className = "yd-muted";
-    emptyTagsEl.textContent = "当前未配置禁词，发送前不做词条清理。";
-    bannedBody.appendChild(tagsWrap);
-    bannedSec.appendChild(bannedBody);
-
     body.appendChild(toolbar);
     body.appendChild(paramsBar);
     body.appendChild(loadErrEl);
-    body.appendChild(bannedSec);
 
     const viewObj = {
       toolbar: toolbar,
       totalMuted: totalMuted,
       paramsBar: paramsBar,
       beautifyDepthInput: beautifyField.inp,
-      memoryDepthInput: memoryField.inp,
       prevDepthCfg: null,
       loadErrEl: loadErrEl,
       lastLoadError: "",
       groupSecs: {},
-      bannedSec: bannedSec,
-      bannedCountEl: bannedCountEl,
-      warnEl: warnEl,
-      warnText: warnText,
-      tagsWrap: tagsWrap,
-      emptyTagsEl: emptyTagsEl,
-      tagByWord: {},
-      lastWordCount: DEFAULT_BANNED_WORDS.length,
     };
 
-    async function commitDepthChange(kind, rawStr) {
+    async function commitBeautifyDepthChange(rawStr) {
       if (isCleaned()) return;
-      const fallbackDepth = kind === "beautify"
-        ? ((viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.beautifyDepth === "number") ? viewObj.prevDepthCfg.beautifyDepth : DEFAULT_BEAUTIFY_DEPTH)
-        : ((viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.memoryDepth === "number") ? viewObj.prevDepthCfg.memoryDepth : DEFAULT_MEMORY_DEPTH);
+      const fallbackDepth = (viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.beautifyDepth === "number")
+        ? viewObj.prevDepthCfg.beautifyDepth
+        : DEFAULT_BEAUTIFY_DEPTH;
       let nextDepth;
       try {
-        nextDepth = parseDepthInt(rawStr, kind === "beautify" ? "美化渲染楼层" : "记忆分层楼层");
+        nextDepth = parseDepthInt(rawStr, "美化渲染楼层");
       } catch (err) {
-        const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
-        inpEl.value = String(fallbackDepth);
+        viewObj.beautifyDepthInput.value = String(fallbackDepth);
         showToast(err && err.message ? err.message : String(err), true);
         return;
       }
@@ -262,52 +128,30 @@ function createRegexTab(ctx) {
       try {
         await syncRegexChange({
           tavernUpdater: function (list) {
-            return kind === "beautify"
-              ? applyBeautifyDepthToTavernList(list, nextDepth)
-              : applyMemoryDepthToTavernList(list, nextDepth);
+            return applyBeautifyDepthToTavernList(list, nextDepth);
           },
           presetUpdater: function (p) {
-            if (kind === "beautify") {
-              applyBeautifyDepthToPreset(p, nextDepth);
-            } else {
-              applyMemoryDepthToPreset(p, nextDepth);
-            }
+            applyBeautifyDepthToPreset(p, nextDepth);
           },
         });
         if (isCleaned()) return;
         await renderFromPreset({ preserveScroll: true, reposition: false });
-        if (kind === "beautify") {
-          showToast(nextDepth === 0
-            ? "已设为全部楼层启用卡片美化"
-            : ("已设美化渲染为最近 " + nextDepth + " 层"));
-        } else {
-          showToast(nextDepth === 0
-            ? "已关闭近层摘要清理，远层自 0 层生效"
-            : ("已设记忆分层为 " + nextDepth + " 层"));
-        }
+        showToast(nextDepth === 0
+          ? "已设为全部楼层启用卡片美化"
+          : ("已设美化渲染为最近 " + nextDepth + " 层"));
       } catch (err) {
-        const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
-        inpEl.value = String(fallbackDepth);
+        viewObj.beautifyDepthInput.value = String(fallbackDepth);
         showToast("更新楼层参数失败：" + (err && err.message ? err.message : String(err)), true);
       }
     }
 
     beautifyField.inp.addEventListener("change", function () {
-      commitDepthChange("beautify", beautifyField.inp.value);
+      commitBeautifyDepthChange(beautifyField.inp.value);
     });
     beautifyField.inp.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") {
         ev.preventDefault();
         beautifyField.inp.blur();
-      }
-    });
-    memoryField.inp.addEventListener("change", function () {
-      commitDepthChange("memory", memoryField.inp.value);
-    });
-    memoryField.inp.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        memoryField.inp.blur();
       }
     });
 
@@ -457,12 +301,6 @@ function createRegexTab(ctx) {
         view.beautifyDepthInput.value = String(depthCfg.beautifyDepth);
       }
     }
-    if (view.memoryDepthInput) {
-      view.memoryDepthInput.disabled = !(depthCfg.nearPresent || depthCfg.farPresent);
-      if (hd.activeElement !== view.memoryDepthInput && view.memoryDepthInput.value !== String(depthCfg.memoryDepth)) {
-        view.memoryDepthInput.value = String(depthCfg.memoryDepth);
-      }
-    }
     if (regexLoadError) {
       view.loadErrEl.textContent = regexLoadError;
       view.loadErrEl.style.display = "";
@@ -525,159 +363,7 @@ function createRegexTab(ctx) {
       });
     }
     view.groupSecs = nextGroupSecs;
-    syncChildSequence(body, desiredGroupEls, view.loadErrEl, view.bannedSec);
-
-    syncBannedWordsSection(view, preset, liveList, Boolean(regexApi && regexApi.getTavernRegexes && !regexLoadError));
-  }
-
-  async function quickRestoreBannedRegex() {
-    if (isCleaned()) return;
-    const api = resolvePresetApi();
-    if (!api || !api.getPreset) {
-      showToast("未检测到预设接口", true);
-      return;
-    }
-    try {
-      const curPreset = api.getPreset("in_use");
-      const curWords = readPresetBannedWords(curPreset);
-      await syncRegexChange({
-        tavernUpdater: function (list) {
-          return restoreBannedRegexInTavernList(list, curWords);
-        },
-        presetUpdater: function (p) {
-          restoreBannedRegexInPreset(p, curWords);
-        },
-      });
-      if (isCleaned()) return;
-      await renderFromPreset({ preserveScroll: true, reposition: false });
-      showToast("已快速恢复「" + BANNED_REGEX_NAME + "」正则规则");
-    } catch (err) {
-      showToast("恢复禁词正则失败：" + (err && err.message ? err.message : String(err)), true);
-    }
-  }
-
-  function mutateBannedWords(transformFn) {
-    bannedQueue = bannedQueue.then(async function () {
-      if (isCleaned()) return;
-      const api = resolvePresetApi();
-      const regexApi = resolveRegexApi();
-      if (!api || !api.updatePresetWith || !api.getPreset) {
-        showToast("未检测到预设接口", true);
-        return;
-      }
-      let outcome = null;
-      beginSelfUpdate();
-      try {
-        const curPreset = api.getPreset("in_use");
-        const liveWords = readPresetBannedWords(curPreset);
-        const previewRes = transformFn(liveWords);
-        if (previewRes && previewRes.abort) {
-          if (previewRes.toastMsg && !isCleaned()) showToast(previewRes.toastMsg, true);
-          return;
-        }
-        const nextRaw = previewRes && Array.isArray(previewRes.words) ? previewRes.words : (Array.isArray(previewRes) ? previewRes : liveWords);
-        const cleanWords = normalizeBannedWords(nextRaw);
-        const compiledFindRegex = compileBannedRegex(cleanWords);
-
-        if (regexApi && regexApi.getTavernRegexes) {
-          const liveRegexes = regexApi.getTavernRegexes({ type: "preset", name: "in_use" });
-          applyBannedRegexToTavernList(liveRegexes, compiledFindRegex);
-        }
-
-        await api.updatePresetWith("in_use", function (p) {
-          const pWords = readPresetBannedWords(p);
-          const res = transformFn(pWords);
-          if (res && res.abort) {
-            outcome = res;
-            return p;
-          }
-          const nextWords = res && Array.isArray(res.words) ? res.words : (Array.isArray(res) ? res : pWords);
-          const written = writePresetBannedWords(p, nextWords);
-          outcome = { abort: false, words: written, toastMsg: res && res.toastMsg ? res.toastMsg : "" };
-          return p;
-        }, { render: "debounced" });
-        if (outcome && outcome.abort) {
-          if (outcome.toastMsg && !isCleaned()) showToast(outcome.toastMsg, true);
-          return;
-        }
-        if (regexApi && regexApi.updateTavernRegexesWith) {
-          const syncedRegex = compileBannedRegex(outcome ? outcome.words : cleanWords);
-          await regexApi.updateTavernRegexesWith(function (list) {
-            return applyBannedRegexToTavernList(list, syncedRegex);
-          }, { type: "preset", name: "in_use" });
-        }
-        if (isCleaned()) return;
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        if (outcome && outcome.toastMsg) showToast(outcome.toastMsg);
-      } catch (err) {
-        if (!isCleaned()) {
-          showToast("禁词表更新失败：" + (err && err.message ? err.message : String(err)), true);
-        }
-      } finally {
-        endSelfUpdate();
-      }
-    });
-    return bannedQueue;
-  }
-
-  function syncBannedWordsSection(view, preset, liveList, hasLiveApi) {
-    const words = readPresetBannedWords(preset);
-    view.lastWordCount = words.length;
-    if (view.bannedCountEl) {
-      view.bannedCountEl.textContent = words.length + " / " + MAX_BANNED_WORDS + " 条";
-    }
-
-    const presetScripts = (preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts))
-      ? preset.extensions.regex_scripts
-      : [];
-    const inPreset = hasBannedRegexEntry(presetScripts);
-    const inLive = !hasLiveApi || hasBannedRegexEntry(liveList);
-    if (!inPreset || !inLive) {
-      view.warnText.textContent = (!inPreset && !inLive)
-        ? ("未找到「" + BANNED_REGEX_NAME + "」正则规则，当前无法将词表写入正则；可点击下方按钮按当前词表一键恢复。")
-        : ("「" + BANNED_REGEX_NAME + "」在预设或酒馆实时列表中存在缺失，当前词表无法完整写入；可点击下方按钮同步恢复。");
-      view.warnEl.style.display = "";
-    } else {
-      view.warnEl.style.display = "none";
-    }
-
-    if (words.length === 0) {
-      view.tagByWord = {};
-      syncChildSequence(view.tagsWrap, [view.emptyTagsEl], null, null);
-      return;
-    }
-
-    const nextTagByWord = {};
-    const desiredTags = [];
-    words.forEach(function (w) {
-      let tagEl = view.tagByWord[w];
-      if (!tagEl) {
-        tagEl = hd.createElement("span");
-        tagEl.className = "yd-banned-tag";
-        tagEl.setAttribute("data-yd-banned-word", w);
-        const txt = hd.createElement("span");
-        txt.className = "yd-banned-tag-text";
-        txt.textContent = w;
-        txt.title = w;
-        const del = hd.createElement("button");
-        del.type = "button";
-        del.className = "yd-tag-del";
-        del.textContent = "×";
-        del.title = "删除 " + w;
-        del.setAttribute("aria-label", "删除 " + w);
-        del.addEventListener("click", function () {
-          mutateBannedWords(function (liveWords) {
-            return { words: removeBannedWord(liveWords, w), toastMsg: "已移除「" + w + "」，并按词表更新禁词清洗正则" };
-          });
-        });
-        tagEl.appendChild(txt);
-        tagEl.appendChild(del);
-      }
-      nextTagByWord[w] = tagEl;
-      desiredTags.push(tagEl);
-    });
-    view.tagByWord = nextTagByWord;
-    syncChildSequence(view.tagsWrap, desiredTags, null, null);
+    syncChildSequence(body, desiredGroupEls, view.loadErrEl, null);
   }
 
   return {

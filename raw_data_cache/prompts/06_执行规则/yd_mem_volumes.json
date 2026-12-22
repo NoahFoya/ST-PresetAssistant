@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_mem_volumes",
+  "name": "[记忆] 分卷 [多选]",
+  "role": "system",
+  "content": "{{// 分卷总结开关标记：关闭时阻止自动总结与新插入总结楼层，已插入的总结楼层维持原样 }}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": true,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

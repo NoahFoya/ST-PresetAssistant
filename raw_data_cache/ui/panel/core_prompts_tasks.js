@@ -92,7 +92,9 @@ function buildPresetSections(prompts) {
 
 function buildVisiblePresetSections(prompts) {
   const safePrompts = Array.isArray(prompts) ? prompts : [];
-  return buildPresetSections(safePrompts).map(function (sec) {
+  return buildPresetSections(safePrompts).filter(function (sec) {
+    return sec.key !== MEMORY_MANAGED_GROUP_KEY;
+  }).map(function (sec) {
     return {
       key: sec.key,
       title: sec.title,
@@ -448,39 +450,26 @@ function buildHelpPopoverModel(topicKey, context) {
         active: Boolean(rx.enabled),
       });
     });
-  } else if (ctx.kind === "banned") {
-    title = title || "禁词清洗";
-    const wordCount = typeof ctx.wordCount === "number" ? ctx.wordCount : DEFAULT_BANNED_WORDS.length;
-    entries.push({
-      name: "禁词清洗词表（" + wordCount + " / " + MAX_BANNED_WORDS + " 条）",
-      desc: "支持增删词条或恢复默认 " + DEFAULT_BANNED_WORDS.length + " 条，修改后自动同步到禁词清理正则。",
-      active: wordCount > 0,
-    });
-    entries.push({
-      name: "发前替换范围与自动跳过",
-      desc: "发送前从历史 AI 正文叙述中剔除命中禁词表的词条，跳过引号对白、代码块与标签块。",
-      active: true,
-    });
   } else if (ctx.kind === "memory") {
-    title = title || "楼层记忆总览";
+    title = title || "记忆管理";
     entries.push({
-      name: "剧情笔记 <notes>",
-      desc: "记录影响后续走向的主线、关系、伏笔、线索、约定、状态等跨轮要点，支持按需自定义分类，并在「记忆」页逐条编辑、删除或归档。",
+      name: "笔记（会话存储）",
+      desc: "独立保存当前会话的创作便笺（待承接事项与创作方向）；开启「启用笔记」后仅在「续写故事」时附带发送，支持锁定、归档恢复与最近 30 条回退。",
       active: false,
     });
     entries.push({
-      name: "摘要小结 <summary>",
-      desc: "每轮结尾按信息量记录 1–4 句客观事件与时空变化，在远层压缩区开启分层清洗时用于替代旧正文。",
+      name: "摘要（写入楼层 <summary>）",
+      desc: "随 AI 回复写入消息末尾，记录当轮客观事件；列表仅显示未归卷楼层，配合「记忆分层楼层」控制原文与摘要切换。",
       active: false,
     });
     entries.push({
-      name: "全文总结 <recap>",
-      desc: "手动触发生成的长篇回顾档案，汇总主线进展、人物状态、未解伏笔与当前眼前局面。",
+      name: "总结（插入独立楼层 <recap>）",
+      desc: "将一段剧情整理为独立总结楼层插在区间之后，并自动隐藏对应原楼层；生成时会参考全部已有总结。关闭「启用总结」仅阻止新生成与自动总结，不影响已有总结。",
       active: false,
     });
     entries.push({
-      name: "筛选与操作",
-      desc: "点击条目的归档开关或右上角新增，可直接把变动保存进对应聊天楼层。",
+      name: "自动总结间隔（本地设置）",
+      desc: "开启「启用自动总结」后，当「未总结可见楼层数 − 记忆分层楼层 >= 自动总结间隔」时，在回复结束后自动归卷最前一批。",
       active: false,
     });
   }
@@ -517,6 +506,7 @@ function captureFeatureSnapshot(prompts) {
   const sections = buildPresetSections(safePrompts);
   const out = {};
   sections.forEach(function (sec) {
+    if (sec.key === MEMORY_MANAGED_GROUP_KEY) return;
     const picked = [];
     const seen = {};
     sec.items.forEach(function (item) {
@@ -553,6 +543,7 @@ function featureSnapshotMatches(snapshot, prompts) {
   const keys = Object.keys(allKeys);
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
+    if (k === MEMORY_MANAGED_GROUP_KEY) continue;
     const targetVals = Array.isArray(snapshot[k]) ? snapshot[k] : [];
     const curVals = Array.isArray(current[k]) ? current[k] : [];
     if (!sameStringSet(targetVals, curVals)) return false;
@@ -578,6 +569,7 @@ function applyFeatureProfile(prompts, profileOrId, profileList) {
   });
 
   function applyGroup(groupKey) {
+    if (groupKey === MEMORY_MANAGED_GROUP_KEY) return;
     const sec = secByKey[groupKey];
     if (!sec || !sec.items.length || !Object.prototype.hasOwnProperty.call(snapshot, groupKey)) return;
     const want = snapshot[groupKey];
@@ -655,7 +647,7 @@ function buildFeatureProfileDetails(prof, prompts) {
   const orderedGroups = [];
   const seen = {};
   function pushGroup(gKey) {
-    if (!gKey || seen[gKey]) return;
+    if (!gKey || gKey === MEMORY_MANAGED_GROUP_KEY || seen[gKey]) return;
     seen[gKey] = true;
     orderedGroups.push(gKey);
   }

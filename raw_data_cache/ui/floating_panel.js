@@ -71,15 +71,6 @@
   };
   const CORE_TASK_SPECS = {
     yd_task_continue: Object.assign({}, DEFAULT_CORE_TASK_SPEC),
-    yd_task_full_summary: {
-      enableRenders: false,
-      oneShot: true,
-      pillTone: "warn",
-      pillHint: "全文总结已开启",
-      summaryText: "全文总结中（本轮后切回）",
-      warn: true,
-      toastMsg: "已开启「全文总结」（暂缓常规汇总，本轮生成后自动切回）",
-    },
     yd_task_discuss: {
       enableRenders: false,
       oneShot: false,
@@ -87,7 +78,7 @@
       pillHint: "剧情讨论中",
       summaryText: "剧情讨论（暂缓汇总）",
       warn: true,
-      toastMsg: "已开启「剧情讨论」（暂停剧情推进与格式汇总，可随时切回）",
+      toastMsg: "已开启「剧情讨论」（暂停剧情推进与格式汇总，保留聊天历史与已有总结）",
     },
     yd_task_idle: {
       enableRenders: false,
@@ -96,7 +87,7 @@
       pillHint: "空载模式中",
       summaryText: "空载模式（暂缓汇总）",
       warn: true,
-      toastMsg: "已开启「空载模式」（暂缓常规汇总，可随时切回）",
+      toastMsg: "已开启「空载模式」（暂缓常规汇总、笔记注入与自动总结，可随时切回）",
     },
   };
   const PRESET_CATEGORIES = [
@@ -118,7 +109,7 @@
     {
       key: "execution",
       title: "执行规则",
-      groups: ["输入处理", "代写边界", "前置思考", "主思考", "格式要求", "记忆"],
+      groups: ["输入处理", "代写边界", "前置思考", "主思考", "格式要求"],
     },
   ];
 
@@ -170,7 +161,6 @@
     "前置思考": "think_pre",
     "主思考": "think_main",
     "格式要求": "format_spec",
-    "记忆": "memory_group",
     "核心任务": "core_task",
   };
 
@@ -252,13 +242,9 @@
       { k: "本组功能", v: "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。" },
       { k: "联动与方案", v: "支持多选或全部关闭；生成标签可在「正则」页美化或隐藏，切换或保存功能方案时会一并记录。" },
     ],
-    memory_group: [
-      { k: "本组功能", v: "控制正文后输出的记忆辅助记录：跨轮延续的重要事项便签（<notes>）与本轮客观事件摘要（<summary>）。" },
-      { k: "跨页联动", v: "支持多选或全部关闭；生成内容可在「记忆」页修改、归档或自定义标签，并配合「正则」页实现远近分层。" },
-    ],
     core_task: [
-      { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、生成全文总结、暂停剧情商讨大纲与设定，或进入空载模式。" },
-      { k: "切换机制", v: "单选且必选一项；切换其他任务时暂缓常规写作规则并保留原开关，切回「续写故事」后恢复；「全文总结」一轮后自动切回。" },
+      { k: "本组功能", v: "决定发送后本轮执行的核心指令：正常续写故事、暂停剧情商讨大纲与设定，或进入空载模式。" },
+      { k: "切换机制", v: "单选且必选一项；切换其他任务时暂缓常规写作规则并保留原开关，切回「续写故事」后恢复；剧情讨论保留聊天历史与已有总结，空载模式暂停笔记注入与自动总结。" },
     ],
     profiles: [
       { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
@@ -266,7 +252,7 @@
     ],
     feature_profiles: [
       { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
-      { k: "本组功能", v: "管理「功能列表」全部选项（含核心设置、输入处理、代写边界、格式要求、记忆与自定义分组）；选中下拉框立即切换，支持保存方案、另存为、改名、还原与删除，下方实时展示当前配置并高亮差异项。" },
+      { k: "本组功能", v: "管理「功能列表」选项（含核心设置、输入处理、代写边界、格式要求与自定义分组）；切换方案不会改动「记忆」页内的开关。" },
     ],
     budget: [
       { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -289,20 +275,18 @@
       { k: "数据保留", v: "全楼层生效：仅隐藏显示，原始标签内容仍完整保留在聊天记录中。" },
     ],
     regex_cleaner: [
-      { k: "本组功能", v: "发送历史消息前自动清理过期标签、原生思考标签或高频套话禁词。" },
+      { k: "本组功能", v: "发送历史消息前自动清理过期标签、原生思考标签，并控制近远层摘要/正文切换。" },
       { k: "作用边界", v: "只在发送前清理历史消息，不改界面显示与聊天记录。" },
     ],
     regex_other: [
       { k: "本组功能", v: "存放双端完结标记清理规则，以及第三方扩展或用户新建正则。" },
       { k: "维护操作", v: "支持逐条开关、编辑参数或删除。" },
     ],
-    banned: [
-      { k: "本组功能", v: "维护高频套话禁词表，发送前剔除历史 AI 正文中命中的词条。" },
-      { k: "跳过规则", v: "不影响界面显示与存档，自动跳过引号对白、代码块与标签块；英文按整词匹配。" },
-    ],
     memory_panel: [
-      { k: "本组功能", v: "汇总各楼层的笔记（<notes>）、摘要（<summary>）与全文总结（<recap>）；笔记支持预设标签与自定义分类（留空记为「备忘」）。" },
-      { k: "分层与归档", v: "红虚线以下为远层区域；单条笔记设为「归档」后仅本地保留，启用清理正则后不再发给模型。" },
+      { k: "顶部设置", v: "统一开关「启用笔记 / 启用摘要 / 启用总结 / 启用自动总结」，并配置「记忆分层楼层」（留出最近原文并同步 #18/#19）与「自动总结间隔」。" },
+      { k: "笔记", v: "独立保存在当前会话变量中；开启后仅在「续写故事」时附带发送。" },
+      { k: "摘要", v: "随 AI 回复写入聊天楼层（<summary>）；列表仅展示未归卷楼层。" },
+      { k: "总结", v: "以独立总结楼层（<recap>）插在区间之后并隐藏原楼层；生成时参考全部已有总结。" },
     ],
   };
 
@@ -387,12 +371,12 @@
     yd_feat_scene_status: "在正文前单独一行输出 <scene>时间｜地点｜在场人物</scene>，时空或人物变动时于新段前更新。",
     yd_feat_action_options: "在正文末尾输出 <options> 标签，给出 4–6 个方向有别且避开近轮重复的后续参考（不替玩家决定），不剧透暗线。",
     yd_feat_format_compat: "角色卡或前文含额外状态栏、数值标签时开启，保留外部格式并与正文及思考草稿隔离。",
-    yd_mem_notes: "专管跨轮还需承接的长期事项与未了线索，在正文后附 <notes> 并写清知情边界，不照搬摘要过程。",
-    yd_mem_summary: "专管按时间还原本轮实发事件与直接结果，在正文后附 <summary> 记 1–4 句实情并标明在场与不知情范围。",
+    yd_mem_volumes: "控制是否允许「自动总结」和新插入总结楼层；关闭后已插入的总结楼层维持原样。",
+    yd_mem_notes: "仅在「续写故事」下经执行规则汇总发出此前记录的创作便笺与更新规则，按需沿用；在「记忆 → 笔记」管理。",
+    yd_mem_summary: "按时间记录本轮实际发生的事件与直接结果，在正文后附 <summary> 并交代在场与不知情范围；在「记忆 → 摘要」管理。",
     yd_task_continue: "紧接聊天历史最新处，按当前全部已启用的叙事、附加设定、执行与格式规则续写本轮故事。",
-    yd_task_full_summary: "暂缓常规规则，先用 <draft> 核查线索再输出 <recap> 全文总结，完成后自动切回。",
-    yd_task_discuss: "本轮暂停推进故事时间线及正文与格式输出，结合现有设定与历史记录探讨大纲走向、人物塑造或设定调整，切回续写后接着原进度继续。",
-    yd_task_idle: "本轮暂停故事续写以及叙事、附加设定与格式规范，仅保留设定与历史，按玩家当前指令直接执行。",
+    yd_task_discuss: "本轮暂停推进故事时间线及正文与格式输出，结合现有设定与历史记录探讨大纲或设定调整，切回续写后接着原进度继续。",
+    yd_task_idle: "本轮暂停故事续写以及叙事、附加设定、格式规范、笔记注入与自动总结，按玩家当前指令直接执行。",
   };
 
   const PARAM_TOOLTIPS = {
@@ -425,23 +409,22 @@
   const REGEX_TOOLTIPS = {
     "[美化] 折叠思考面板": "界面显示：将 draft 区块渲染为默认收起的折叠面板",
     "[美化] 渲染场景状态栏": "界面显示：将 scene 标签渲染为横条式状态栏",
-    "[美化] 渲染剧情笔记": "界面显示：将 notes 区块渲染为默认展开卡片",
+    "[美化] 渲染便笺更新": "界面显示：将 update_notes 更新块渲染为默认展开卡片",
     "[美化] 渲染摘要小结": "界面显示：将 summary 区块渲染为默认展开卡片",
     "[美化] 渲染全文总结": "界面显示：将 recap 区块渲染为可滚动档案卡片",
     "[美化] 渲染剧情选项": "界面显示：将 options 区块渲染为交互选项按钮",
     "[隐藏] 隐藏剧情选项": "界面显示：隐藏未美化的 options 区块",
     "[隐藏] 隐藏思考面板": "界面显示：隐藏未美化的 draft 区块",
     "[隐藏] 隐藏场景状态栏": "界面显示：隐藏未美化的 scene 标签",
-    "[隐藏] 隐藏剧情笔记": "界面显示：隐藏未美化的 notes 区块，保留存档",
+    "[隐藏] 隐藏便笺更新": "界面显示：隐藏未美化的 update_notes 更新块，保留存档",
     "[隐藏] 隐藏摘要小结": "界面显示：隐藏未美化的 summary 区块",
     "[隐藏] 隐藏全文总结": "界面显示：隐藏未美化的 recap 区块",
     "[历史清洗] 过滤思考面板与选项": "发前清理：从历史消息移除 draft 与 options 区块",
     "[历史清洗] 清理原生思考标签": "发前清理：移除历史正文外泄的原生思考标签",
     "[历史清洗] 清理场景状态栏": "发前清理：移除超出保留范围的旧 scene 标签",
-    "[历史清洗] 清理已归档剧情笔记": "发前清理：移除已归档笔记条目，保留未归档项",
-    "[历史清洗] 近层不发摘要小结": "发前清理：近层仅发正文与笔记，移除 summary 区块",
-    "[历史清洗] 远层不发正文": "发前清理：远层有摘要或总结时移除正文，保留摘要与未归档笔记",
-    "[历史清洗] 清理高频套话禁词": "发前清理：剔除历史正文命中的禁词，跳过对白、代码块与标签",
+    "[历史清洗] 清理便笺更新": "发前清理：移除历史消息中的 update_notes 更新块",
+    "[历史清洗] 近层不发摘要小结": "发前清理：保留最近原文楼层时不发送 summary 区块",
+    "[历史清洗] 远层不发正文": "发前清理：超出保留正文楼层且有摘要或旧总结时移除正文",
     "清理 </ToBeContinue> 标记": "双端清理：移除 AI 楼层结尾的 ToBeContinue 完结标记",
   };
 
@@ -605,7 +588,7 @@
     },
   ];
 
-  // 功能方案显式声明全部 21 个分组（含核心设置、输入处理、代写边界、格式要求与记忆），保存真实条目 ID
+  // 功能方案显式声明全部 20 个功能列表分组（记忆开关在「记忆」页独立管理，不随方案切换）
   const FEATURE_PROFILES = [
     {
       id: "default",
@@ -631,7 +614,6 @@
         "前置思考": [],
         "主思考": ["yd_cot_heavy"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -658,7 +640,6 @@
         "前置思考": [],
         "主思考": ["yd_cot_light"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -685,7 +666,6 @@
         "前置思考": ["yd_cot_knowledge"],
         "主思考": ["yd_cot_heavy"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -712,7 +692,6 @@
         "前置思考": [],
         "主思考": ["yd_cot_light"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -739,7 +718,6 @@
         "前置思考": [],
         "主思考": ["yd_cot_light"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -766,7 +744,6 @@
         "前置思考": ["yd_cot_fanfic_check", "yd_cot_knowledge"],
         "主思考": ["yd_cot_role_immersion"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -793,7 +770,6 @@
         "前置思考": [],
         "主思考": ["yd_cot_light"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -820,7 +796,6 @@
         "前置思考": ["yd_cot_knowledge", "yd_cot_multi_char"],
         "主思考": ["yd_cot_review"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
     {
@@ -847,7 +822,6 @@
         "前置思考": ["yd_cot_knowledge"],
         "主思考": ["yd_cot_role_immersion"],
         "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"],
-        "记忆": ["yd_mem_notes", "yd_mem_summary"],
       },
     },
   ];
@@ -855,8 +829,6 @@
   const REGEX_HIDE_PREFIX = "[隐藏]";
   const REGEX_BEAUTIFY_PREFIX = "[美化]";
   const REGEX_CLEANER_PREFIX = "[历史清洗]";
-  const BANNED_REGEX_ID = "b2c3d4e5-2106-4e8a-9b10-111122220006";
-  const BANNED_REGEX_NAME = "[历史清洗] 清理高频套话禁词";
   const NEAR_SUMMARY_REGEX_ID = "b2c3d4e5-2114-4e8a-9b10-111122220014";
   const NEAR_SUMMARY_REGEX_NAME = "[历史清洗] 近层不发摘要小结";
   const FAR_PROSE_REGEX_ID = "b2c3d4e5-2129-4e8a-9b10-111122220029";
@@ -866,10 +838,27 @@
   const BEAUTIFY_CARD_TARGETS = [
     { id: "b2c3d4e5-2101-4e8a-9b10-111122220001", presetId: "b2c3d4e5-2101-4e8a-9b10-111122220001", name: "[美化] 折叠思考面板" },
     { id: "b2c3d4e5-2107-4e8a-9b10-111122220007", presetId: "b2c3d4e5-2107-4e8a-9b10-111122220007", name: "[美化] 渲染场景状态栏" },
-    { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染剧情笔记" },
+    { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染便笺更新" },
     { id: "b2c3d4e5-2108-4e8a-9b10-111122220008", presetId: "b2c3d4e5-2108-4e8a-9b10-111122220008", name: "[美化] 渲染摘要小结" },
     { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结" },
   ];
+  const NOTES_MODULE_ID = "yd_mem_notes";
+  const NOTES_STORE_VAR = "yd_notes_v1";
+  const NOTES_PROMPT_VAR = "yd_notes_prompt";
+  const NOTES_STORE_SCHEMA_VERSION = 1;
+  const MAX_NOTES_HISTORY = 30;
+  const VOLUMES_MODULE_ID = "yd_mem_volumes";
+  const SUMMARY_MODULE_ID = "yd_mem_summary";
+  const MEMORY_MANAGED_GROUP_KEY = "记忆";
+  const DEFAULT_RECENT_RAW_FLOORS = 10;
+  const MAX_RECENT_RAW_FLOORS = 200;
+  const DEFAULT_AUTO_VOLUME_ENABLED = false;
+  const DEFAULT_VOLUME_BATCH_SIZE = 20;
+  const MIN_VOLUME_BATCH_SIZE = 1;
+  const MAX_VOLUME_BATCH_SIZE = 500;
+  const VOLUME_MSG_NAME = "分卷总结";
+  const VOLUME_EXTRA_KEY = "yd_volume";
+  const VOLUME_COVER_EXTRA_KEY = "yd_volume_id";
   const MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
   const DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
   const REGEX_PLACEMENT_OPTIONS = [
@@ -895,11 +884,7 @@
     "核心规则": true,
     "核心任务": true,
   };
-  const MAX_BANNED_WORDS = 80;
-  const MAX_BANNED_WORD_LEN = 40;
-  const DEFAULT_BANNED_WORDS = ["本能般地", "本能般", "本能地", "不由自主地", "不由自主", "下意识地", "下意识", "微不可察地", "微不可察", "几不可察地", "莫名地", "从某种角度上来说", "从某种意义上来说", "从某种程度上来说", "某种意义上来说", "某种程度上来说", "从某种角度上看", "从某种角度来说", "从某种意义上", "从某种程度上", "在某种意义上", "在某种程度上", "某种角度来说", "某种意义上", "某种程度上", "条件反射般地", "条件反射性地", "条件反射地", "条件反射般", "生理性地", "生理性", "显而易见地", "不可否认地", "毫无疑问地", "一丝不易察觉的", "一抹不易察觉的", "一丝难以察觉的", "一抹难以察觉的", "不自觉地", "机械般", "机械地"];
-  const BANNED_EXEMPTION_GUARD = "(?<!“[^”\\r\\n]*|「[^」\\r\\n]*|『[^』\\r\\n]*|<[a-zA-Z\\/!?][^<>\\r\\n]*|(?:^|\\n)[^`\\r\\n]*(?:(?:(?<!`)``(?!`)[^`\\r\\n]*(?:(?<!`)`(?!`)[^`\\r\\n]*)*?(?<!`)``(?!`)|(?<!`)`(?!`)[^`\\r\\n]*(?<!`)`(?!`))[^`\\r\\n]*)*(?:(?<!`)``(?!`)[^`\\r\\n]*(?:(?<!`)`(?!`)[^`\\r\\n]*)*|(?<!`)`(?!`)[^`\\r\\n]*)|^[^`~]*(?:(?:```(?<=(?:^|\\n)[ \\t]*```)[^\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|~~~(?<=(?:^|\\n)[ \\t]*~~~)[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|`(?!``(?<=(?:^|\\n)[ \\t]*```))|~(?!~~(?<=(?:^|\\n)[ \\t]*~~~)))[^`~]*)*(?:(?<=(?:^|\\n)[ \\t]*)```[^\\r\\n]*(?:\\r?\\n[^`]*(?:`(?!``(?<=(?:^|\\n)[ \\t]*```))[^`]*)*)?|(?<=(?:^|\\n)[ \\t]*)~~~[^\\r\\n]*(?:\\r?\\n[^~]*(?:~(?!~~(?<=(?:^|\\n)[ \\t]*~~~))[^~]*)*)?)|(?<=^|\\n|<\\/[a-zA-Z]+>)[ \\t]*<draft(?=[\\s>])[^<>]*>[^<]*(?:(?:<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<[^<]*)*<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^<>]*>|(?!(?<!`)<\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|<)|<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[\\s\\S]*?(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b)<)[^<]*)*|(?<!`[^`\\r\\n]*)<(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^<>]*>[^<]*(?:(?:<draft(?=[\\s>])[^<>]*>[^<]*(?:(?!<\\/draft\\b)<[^<]*)*<\\/draft\\b[^<>]*>|(?!(?<!`)<\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b|<\\/draft\\b|<draft(?=[\\s>])[\\s\\S]*?<\\/draft\\b)<)[^<]*)*)";
-  const FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_erotica",0],["yd_style_sensual",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_short",0],["yd_length_medium",1],["yd_length_long",0],["yd_writing_spec_general",1],["yd_writing_spec_relaxed",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_full_summary",0],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染剧情笔记","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要小结","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染全文总结","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏剧情笔记","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要小结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏全文总结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 </ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理已归档剧情笔记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要小结","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2106-4e8a-9b10-111122220006","scriptName":"[历史清洗] 清理高频套话禁词","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0}]};
+  const FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_erotica",0],["yd_style_sensual",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_short",0],["yd_length_medium",1],["yd_length_long",0],["yd_writing_spec_general",1],["yd_writing_spec_relaxed",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染便笺更新","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要小结","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染全文总结","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏便笺更新","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要小结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏全文总结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 </ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理便笺更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要小结","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0}]};
 
   const PARAM_BOUNDS = {
     max_completion_tokens: { min: 256, max: 131072, step: 1, integer: true },
@@ -1254,7 +1239,9 @@
 
   function buildVisiblePresetSections(prompts) {
     const safePrompts = Array.isArray(prompts) ? prompts : [];
-    return buildPresetSections(safePrompts).map(function (sec) {
+    return buildPresetSections(safePrompts).filter(function (sec) {
+      return sec.key !== MEMORY_MANAGED_GROUP_KEY;
+    }).map(function (sec) {
       return {
         key: sec.key,
         title: sec.title,
@@ -1610,39 +1597,26 @@
           active: Boolean(rx.enabled),
         });
       });
-    } else if (ctx.kind === "banned") {
-      title = title || "禁词清洗";
-      const wordCount = typeof ctx.wordCount === "number" ? ctx.wordCount : DEFAULT_BANNED_WORDS.length;
-      entries.push({
-        name: "禁词清洗词表（" + wordCount + " / " + MAX_BANNED_WORDS + " 条）",
-        desc: "支持增删词条或恢复默认 " + DEFAULT_BANNED_WORDS.length + " 条，修改后自动同步到禁词清理正则。",
-        active: wordCount > 0,
-      });
-      entries.push({
-        name: "发前替换范围与自动跳过",
-        desc: "发送前从历史 AI 正文叙述中剔除命中禁词表的词条，跳过引号对白、代码块与标签块。",
-        active: true,
-      });
     } else if (ctx.kind === "memory") {
-      title = title || "楼层记忆总览";
+      title = title || "记忆管理";
       entries.push({
-        name: "剧情笔记 <notes>",
-        desc: "记录影响后续走向的主线、关系、伏笔、线索、约定、状态等跨轮要点，支持按需自定义分类，并在「记忆」页逐条编辑、删除或归档。",
+        name: "笔记（会话存储）",
+        desc: "独立保存当前会话的创作便笺（待承接事项与创作方向）；开启「启用笔记」后仅在「续写故事」时附带发送，支持锁定、归档恢复与最近 30 条回退。",
         active: false,
       });
       entries.push({
-        name: "摘要小结 <summary>",
-        desc: "每轮结尾按信息量记录 1–4 句客观事件与时空变化，在远层压缩区开启分层清洗时用于替代旧正文。",
+        name: "摘要（写入楼层 <summary>）",
+        desc: "随 AI 回复写入消息末尾，记录当轮客观事件；列表仅显示未归卷楼层，配合「记忆分层楼层」控制原文与摘要切换。",
         active: false,
       });
       entries.push({
-        name: "全文总结 <recap>",
-        desc: "手动触发生成的长篇回顾档案，汇总主线进展、人物状态、未解伏笔与当前眼前局面。",
+        name: "总结（插入独立楼层 <recap>）",
+        desc: "将一段剧情整理为独立总结楼层插在区间之后，并自动隐藏对应原楼层；生成时会参考全部已有总结。关闭「启用总结」仅阻止新生成与自动总结，不影响已有总结。",
         active: false,
       });
       entries.push({
-        name: "筛选与操作",
-        desc: "点击条目的归档开关或右上角新增，可直接把变动保存进对应聊天楼层。",
+        name: "自动总结间隔（本地设置）",
+        desc: "开启「启用自动总结」后，当「未总结可见楼层数 − 记忆分层楼层 >= 自动总结间隔」时，在回复结束后自动归卷最前一批。",
         active: false,
       });
     }
@@ -1679,6 +1653,7 @@
     const sections = buildPresetSections(safePrompts);
     const out = {};
     sections.forEach(function (sec) {
+      if (sec.key === MEMORY_MANAGED_GROUP_KEY) return;
       const picked = [];
       const seen = {};
       sec.items.forEach(function (item) {
@@ -1715,6 +1690,7 @@
     const keys = Object.keys(allKeys);
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
+      if (k === MEMORY_MANAGED_GROUP_KEY) continue;
       const targetVals = Array.isArray(snapshot[k]) ? snapshot[k] : [];
       const curVals = Array.isArray(current[k]) ? current[k] : [];
       if (!sameStringSet(targetVals, curVals)) return false;
@@ -1740,6 +1716,7 @@
     });
 
     function applyGroup(groupKey) {
+      if (groupKey === MEMORY_MANAGED_GROUP_KEY) return;
       const sec = secByKey[groupKey];
       if (!sec || !sec.items.length || !Object.prototype.hasOwnProperty.call(snapshot, groupKey)) return;
       const want = snapshot[groupKey];
@@ -1817,7 +1794,7 @@
     const orderedGroups = [];
     const seen = {};
     function pushGroup(gKey) {
-      if (!gKey || seen[gKey]) return;
+      if (!gKey || gKey === MEMORY_MANAGED_GROUP_KEY || seen[gKey]) return;
       seen[gKey] = true;
       orderedGroups.push(gKey);
     }
@@ -1865,7 +1842,7 @@
     return tokens.every(function (tok) { return merged.indexOf(tok) !== -1; });
   }
 
-  // Pure regex normalization, CRUD, validation, banned words compiler, depth sync, and draft inner-tag sanitization.
+  // Pure regex normalization, CRUD, validation, depth sync, and draft inner-tag sanitization.
   function formatRegexDepthText(minDepth, maxDepth) {
     const hasMin = typeof minDepth === "number" && isFinite(minDepth);
     const hasMax = typeof maxDepth === "number" && isFinite(maxDepth);
@@ -2092,7 +2069,7 @@
         beautifyItems.push(rx);
       } else if (name.indexOf(REGEX_HIDE_PREFIX) === 0) {
         hideItems.push(rx);
-      } else if (name.indexOf(REGEX_CLEANER_PREFIX) === 0 || id === BANNED_REGEX_ID) {
+      } else if (name.indexOf(REGEX_CLEANER_PREFIX) === 0) {
         cleanerItems.push(rx);
       } else {
         otherItems.push(rx);
@@ -2397,103 +2374,6 @@
     return true;
   }
 
-  function escapeRegexLiteral(text) {
-    return String(text || "").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  }
-
-  function normalizeBannedWords(words) {
-    if (!Array.isArray(words)) return [];
-    const seen = {};
-    const out = [];
-    for (let i = 0; i < words.length; i++) {
-      const w = String(words[i] || "").trim().slice(0, MAX_BANNED_WORD_LEN);
-      if (!w || seen[w]) continue;
-      seen[w] = true;
-      out.push(w);
-      if (out.length >= MAX_BANNED_WORDS) break;
-    }
-    return out;
-  }
-
-  function compileBannedRegex(words) {
-    const clean = normalizeBannedWords(words);
-    if (clean.length === 0) {
-      return "/^(?!)/";
-    }
-    const sorted = clean.slice().sort(function (a, b) {
-      return (b.length - a.length) || (a < b ? -1 : (a > b ? 1 : 0));
-    });
-    const alts = sorted.map(function (w) {
-      const esc = escapeRegexLiteral(w);
-      if (/^[A-Za-z0-9_ ]+$/.test(w) && w.trim()) {
-        return "(?<![A-Za-z0-9_])" + esc + "(?![A-Za-z0-9_])";
-      }
-      const suffixGuard = (w.endsWith("的") || w.endsWith("地")) ? "" : "(?![的里中])";
-      if (/^(?:从|在)?某种/.test(w)) {
-        return "(?:(?<=(?:^|[，,。！？；：\\n])[ \\t]*)" + esc + suffixGuard + "[，,、]?[ \\t]*|" + esc + suffixGuard + ")";
-      }
-      return esc + suffixGuard;
-    });
-    return "/(?:" + alts.join("|") + ")" + BANNED_EXEMPTION_GUARD + "/gi";
-  }
-
-  function readPresetBannedWords(preset) {
-    const ext = preset && preset.extensions;
-    const thVars = ext && ext.tavern_helper && ext.tavern_helper.variables;
-    if (thVars && Array.isArray(thVars.yd_banned_words)) {
-      return normalizeBannedWords(thVars.yd_banned_words);
-    }
-    return DEFAULT_BANNED_WORDS.slice();
-  }
-
-  function hasBannedRegexEntry(list) {
-    if (!Array.isArray(list)) return false;
-    return list.some(function (item) {
-      if (!item) return false;
-      const itemId = String(item.id || "").trim();
-      const itemName = String((isTavernRegexShape(item) ? item.script_name : item.scriptName) || "").trim();
-      return itemId === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME;
-    });
-  }
-
-  function buildDefaultBannedRegexData(words) {
-    const clean = normalizeBannedWords(words);
-    return {
-      id: BANNED_REGEX_ID,
-      presetId: BANNED_REGEX_ID,
-      name: BANNED_REGEX_NAME,
-      enabled: true,
-      findRegex: compileBannedRegex(clean),
-      replaceString: "",
-      trimStrings: [],
-      placement: [2],
-      markdownOnly: false,
-      promptOnly: true,
-      runOnEdit: true,
-      substituteRegex: 0,
-      minDepth: null,
-      maxDepth: null,
-    };
-  }
-
-  function restoreBannedRegexInTavernList(list, words) {
-    const data = buildDefaultBannedRegexData(words);
-    return upsertRegexInTavernList(list, data, {
-      id: BANNED_REGEX_ID,
-      presetId: BANNED_REGEX_ID,
-      name: BANNED_REGEX_NAME,
-    });
-  }
-
-  function restoreBannedRegexInPreset(preset, words) {
-    const data = buildDefaultBannedRegexData(words);
-    return upsertRegexInPreset(preset, data, {
-      id: BANNED_REGEX_ID,
-      presetId: BANNED_REGEX_ID,
-      name: BANNED_REGEX_NAME,
-    });
-  }
-
   function buildFactoryMetaSpecs(baseline) {
     const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
     const rawList = (b && Array.isArray(b.regexScripts)) ? b.regexScripts : [];
@@ -2522,39 +2402,18 @@
     return specs;
   }
 
-  function restoreFactoryRegexRecords(curList, baseline, bannedWords, fallbackList, toRecordFn) {
+  function restoreFactoryRegexRecords(curList, baseline, fallbackList, toRecordFn) {
     const safeCur = Array.isArray(curList) ? curList : [];
     const safeFallback = Array.isArray(fallbackList) ? fallbackList : [];
-    const bannedList = Array.isArray(bannedWords) ? bannedWords : DEFAULT_BANNED_WORDS;
     const specs = buildFactoryMetaSpecs(baseline);
     const consumed = {};
     const restored = [];
-    let handledBanned = false;
 
     specs.forEach(function (meta) {
       const target = { id: meta.id, presetId: meta.id, name: meta.name };
       const hitIndices = findRegexTargetIndices(safeCur, target);
       hitIndices.forEach(function (idx) { consumed[idx] = true; });
       const curRaw = hitIndices.length ? safeCur[hitIndices[0]] : null;
-
-      if (meta.id === BANNED_REGEX_ID || meta.name === BANNED_REGEX_NAME) {
-        handledBanned = true;
-        const bannedData = Object.assign(buildDefaultBannedRegexData(bannedList), {
-          id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
-          presetId: meta.id,
-          name: meta.name || BANNED_REGEX_NAME,
-          enabled: meta.enabled,
-          placement: meta.placement.slice(),
-          markdownOnly: meta.markdownOnly,
-          promptOnly: meta.promptOnly,
-          runOnEdit: meta.runOnEdit,
-          substituteRegex: meta.substituteRegex,
-          minDepth: meta.minDepth,
-          maxDepth: meta.maxDepth,
-        });
-        restored.push(toRecordFn(bannedData, curRaw));
-        return;
-      }
 
       const fbIndices = (!curRaw && safeFallback.length) ? findRegexTargetIndices(safeFallback, target) : [];
       const srcRaw = curRaw || (fbIndices.length ? safeFallback[fbIndices[0]] : null);
@@ -2578,105 +2437,25 @@
       restored.push(toRecordFn(mergedData, curRaw));
     });
 
-    if (!handledBanned) {
-      const bannedHits = findRegexTargetIndices(safeCur, { id: BANNED_REGEX_ID, presetId: BANNED_REGEX_ID, name: BANNED_REGEX_NAME });
-      bannedHits.forEach(function (idx) { consumed[idx] = true; });
-      const bannedCur = bannedHits.length ? safeCur[bannedHits[0]] : null;
-      restored.push(toRecordFn(buildDefaultBannedRegexData(bannedList), bannedCur));
-    }
-
     safeCur.forEach(function (item, idx) {
       if (!consumed[idx]) restored.push(item);
     });
     return restored;
   }
 
-  function restoreFactoryRegexesInTavernList(list, baseline, bannedWords, fallbackList) {
-    return restoreFactoryRegexRecords(list, baseline, bannedWords, fallbackList, toTavernRegexRecord);
+  function restoreFactoryRegexesInTavernList(list, baseline, fallbackList) {
+    return restoreFactoryRegexRecords(list, baseline, fallbackList, toTavernRegexRecord);
   }
 
-  function restoreFactoryRegexesInPreset(preset, baseline, bannedWords) {
+  function restoreFactoryRegexesInPreset(preset, baseline) {
     if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
     if (!preset.extensions) preset.extensions = {};
     const cur = Array.isArray(preset.extensions.regex_scripts) ? preset.extensions.regex_scripts : [];
-    preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, bannedWords, null, function (data, curRaw) {
+    preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, null, function (data, curRaw) {
       const keepRaw = curRaw && curRaw.id === (data.presetId || data.id) ? curRaw : null;
       return toPresetRegexRecord(data, keepRaw);
     });
     return true;
-  }
-
-  function applyBannedRegexToTavernList(list, nextFindRegex) {
-    if (!Array.isArray(list)) {
-      throw new Error("酒馆正则列表格式异常，无法更新禁词清洗规则");
-    }
-    let found = false;
-    const mapped = list.map(function (item) {
-      if (!item) return item;
-      const itemId = String(item.id || "");
-      const itemName = String(item.script_name || "");
-      if (itemId === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME) {
-        found = true;
-        return Object.assign({}, item, {
-          find_regex: nextFindRegex,
-          replace_string: "",
-        });
-      }
-      return item;
-    });
-    if (!found) {
-      throw new Error("未找到「" + BANNED_REGEX_NAME + "」正则规则，词表变更未写入正则");
-    }
-    return mapped;
-  }
-
-  function applyBannedRegexToPreset(preset, nextFindRegex) {
-    if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) {
-      throw new Error("预设缺少 extensions.regex_scripts 结构");
-    }
-    let found = false;
-    preset.extensions.regex_scripts.forEach(function (item) {
-      if (!item) return;
-      const itemName = String(item.scriptName || "");
-      if (String(item.id || "") === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME) {
-        item.findRegex = nextFindRegex;
-        item.replaceString = "";
-        found = true;
-      }
-    });
-    if (!found) {
-      throw new Error("预设中未找到「" + BANNED_REGEX_NAME + "」正则规则，词表变更未写入正则");
-    }
-    return true;
-  }
-
-  function writePresetBannedWords(preset, words) {
-    if (!preset || typeof preset !== "object") {
-      throw new Error("预设对象无效");
-    }
-    const clean = normalizeBannedWords(words);
-    applyBannedRegexToPreset(preset, compileBannedRegex(clean));
-    if (!preset.extensions.tavern_helper) preset.extensions.tavern_helper = { scripts: [], variables: {} };
-    if (!preset.extensions.tavern_helper.variables) preset.extensions.tavern_helper.variables = {};
-    preset.extensions.tavern_helper.variables.yd_banned_words = clean;
-    return clean;
-  }
-
-  function addBannedWord(words, rawInput) {
-    const current = normalizeBannedWords(words);
-    const val = String(rawInput || "").trim();
-    if (!val) return { words: current, added: false, reason: "empty" };
-    if (val.length > MAX_BANNED_WORD_LEN) return { words: current, added: false, reason: "too_long" };
-    if (current.indexOf(val) !== -1) return { words: current, added: false, reason: "duplicate" };
-    if (current.length >= MAX_BANNED_WORDS) return { words: current, added: false, reason: "limit" };
-    return { words: current.concat([val]), added: true, reason: "ok" };
-  }
-
-  function removeBannedWord(words, targetWord) {
-    const cleanTarget = String(targetWord || "").trim();
-    return normalizeBannedWords(words).filter(function (w) {
-      return w !== cleanTarget;
-    });
   }
 
   function parseDepthInt(rawDepth, label) {
@@ -3028,7 +2807,535 @@
     return out + messageText.slice(cursor);
   }
 
-  // Pure memory block protection, notes/summary/recap parsing, floor picker helpers, timeline, and edits.
+  // Pure memory block protection, session-level creative notes engine, summary/recap parsing, floor picker helpers, timeline, and edits.
+  function cloneNotesActive(active) {
+    const src = active && typeof active === "object" ? active : {};
+    function cloneList(arr) {
+      return (Array.isArray(arr) ? arr : [])
+        .filter(function (it) { return it && typeof it === "object" && String(it.text || "").trim(); })
+        .map(function (it) {
+          return {
+            id: String(it.id || "").trim(),
+            text: String(it.text || "").trim(),
+            locked: Boolean(it.locked),
+          };
+        });
+    }
+    return {
+      pending: cloneList(src.pending),
+      direction: cloneList(src.direction),
+    };
+  }
+
+  function createEmptyNotesStore() {
+    return {
+      schemaVersion: NOTES_STORE_SCHEMA_VERSION,
+      active: { pending: [], direction: [] },
+      archived: [],
+      history: [],
+      nextSeq: 1,
+      nextItemSeq: 1,
+    };
+  }
+
+  function normalizeNoteDedupKey(rawText) {
+    return String(rawText || "").replace(/\s+/g, " ").trim();
+  }
+
+  function normalizeNoteSingleLineText(rawText) {
+    return String(rawText || "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function nextNoteId(store, listKey) {
+    const prefix = listKey === "direction" ? "d_" : "p_";
+    const seq = (typeof store.nextItemSeq === "number" && isFinite(store.nextItemSeq) && store.nextItemSeq >= 1)
+      ? Math.floor(store.nextItemSeq)
+      : 1;
+    store.nextItemSeq = seq + 1;
+    return prefix + seq;
+  }
+
+  function normalizeNotesStore(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const activeSrc = src.active && typeof src.active === "object" && !Array.isArray(src.active) ? src.active : {};
+    let maxItemSeq = (typeof src.nextItemSeq === "number" && isFinite(src.nextItemSeq) && src.nextItemSeq >= 1)
+      ? Math.floor(src.nextItemSeq)
+      : 1;
+    const seenIds = {};
+
+    function trackId(rawId, prefix) {
+      const clean = String(rawId || "").trim();
+      if (clean) {
+        const m = clean.match(/_(\d+)$/);
+        if (m) {
+          const n = Number(m[1]);
+          if (isFinite(n) && n >= maxItemSeq) maxItemSeq = n + 1;
+        }
+        if (!seenIds[clean]) {
+          seenIds[clean] = true;
+          return clean;
+        }
+      }
+      const gen = prefix + maxItemSeq;
+      maxItemSeq += 1;
+      seenIds[gen] = true;
+      return gen;
+    }
+
+    function normActiveList(arr, listKey) {
+      const prefix = listKey === "direction" ? "d_" : "p_";
+      const seenTexts = {};
+      const out = [];
+      (Array.isArray(arr) ? arr : []).forEach(function (it) {
+        if (!it || typeof it !== "object") return;
+        const text = normalizeNoteSingleLineText(it.text);
+        if (!text) return;
+        const dk = normalizeNoteDedupKey(text);
+        if (seenTexts[dk]) return;
+        seenTexts[dk] = true;
+        out.push({
+          id: trackId(it.id, prefix),
+          text: text,
+          locked: Boolean(it.locked),
+        });
+      });
+      return out;
+    }
+
+    const pending = normActiveList(activeSrc.pending, "pending");
+    const direction = normActiveList(activeSrc.direction, "direction");
+    const archived = (Array.isArray(src.archived) ? src.archived : [])
+      .filter(function (it) { return it && typeof it === "object" && normalizeNoteSingleLineText(it.text); })
+      .map(function (it) {
+        const listKey = it.list === "direction" ? "direction" : "pending";
+        const prefix = listKey === "direction" ? "d_" : "p_";
+        const cleanId = String(it.id || "").trim();
+        if (cleanId) {
+          const m = cleanId.match(/_(\d+)$/);
+          if (m) {
+            const n = Number(m[1]);
+            if (isFinite(n) && n >= maxItemSeq) maxItemSeq = n + 1;
+          }
+        }
+        return {
+          id: cleanId || (prefix + (maxItemSeq++)),
+          list: listKey,
+          text: normalizeNoteSingleLineText(it.text),
+          reason: normalizeNoteSingleLineText(it.reason),
+          archivedAt: typeof it.archivedAt === "number" && isFinite(it.archivedAt) ? it.archivedAt : 0,
+        };
+      });
+
+    let maxSeq = (typeof src.nextSeq === "number" && isFinite(src.nextSeq) && src.nextSeq >= 1)
+      ? Math.floor(src.nextSeq)
+      : 1;
+    const rawHistory = Array.isArray(src.history) ? src.history : [];
+    const normHistory = rawHistory
+      .filter(function (h) { return h && typeof h === "object" && h.beforeActive && typeof h.beforeActive === "object"; })
+      .map(function (h) {
+        const seq = (typeof h.seq === "number" && isFinite(h.seq) && h.seq >= 1) ? Math.floor(h.seq) : (maxSeq++);
+        if (seq >= maxSeq) maxSeq = seq + 1;
+        const source = (h.source === "manual" || h.source === "restore") ? h.source : "ai";
+        return {
+          seq: seq,
+          at: typeof h.at === "number" && isFinite(h.at) ? h.at : 0,
+          source: source,
+          beforeActive: cloneNotesActive(h.beforeActive),
+          ops: Array.isArray(h.ops) ? h.ops.map(function (op) { return Object.assign({}, op); }) : [],
+        };
+      });
+    const trimmedHistory = normHistory.length > MAX_NOTES_HISTORY
+      ? normHistory.slice(normHistory.length - MAX_NOTES_HISTORY)
+      : normHistory;
+
+    return {
+      schemaVersion: NOTES_STORE_SCHEMA_VERSION,
+      active: { pending: pending, direction: direction },
+      archived: archived,
+      history: trimmedHistory,
+      nextSeq: maxSeq,
+      nextItemSeq: maxItemSeq,
+    };
+  }
+
+  function isNotesModuleEnabled(prompts) {
+    const list = Array.isArray(prompts) ? prompts : [];
+    let toggleOn = false;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p && getPromptId(p) === NOTES_MODULE_ID) {
+        toggleOn = Boolean(p.enabled);
+        break;
+      }
+    }
+    if (!toggleOn) return false;
+    const activeTask = resolveActiveCoreTask(list);
+    return Boolean(!activeTask || !activeTask.spec || activeTask.spec.enableRenders);
+  }
+
+  function renderNotesModuleBlock(active) {
+    const clean = cloneNotesActive(active);
+    const sentSnapshot = [];
+    let cursor = 0;
+    const sections = [];
+
+    if (clean.pending.length > 0) {
+      const pLines = ["### 待承接事项"];
+      clean.pending.forEach(function (it) {
+        pLines.push("[" + cursor + "] " + it.text);
+        sentSnapshot.push({ index: cursor, list: "pending", id: it.id, text: it.text });
+        cursor += 1;
+      });
+      sections.push(pLines.join("\n"));
+    }
+    if (clean.direction.length > 0) {
+      const dLines = ["### 创作方向"];
+      clean.direction.forEach(function (it) {
+        dLines.push("[" + cursor + "] " + it.text);
+        sentSnapshot.push({ index: cursor, list: "direction", id: it.id, text: it.text });
+        cursor += 1;
+      });
+      sections.push(dLines.join("\n"));
+    }
+
+    const hasItems = sentSnapshot.length > 0;
+    if (!hasItems) {
+      const emptyText = [
+        "## 创作便笺",
+        "当前暂无历史笔记。请在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，记录本轮新出现的待承接事项或创作方向：",
+        "- `待承接事项`：已出现、尚未收束的伏笔、线索、约定与暗线。",
+        "- `创作方向`：供后续参考的走向、节奏重点与提醒。",
+        "<update_notes>",
+        "- [新增|待承接事项] 新出现的未收束事项",
+        "- [新增|创作方向] 新的参考方向或提醒",
+        "</update_notes>",
+      ].join("\n");
+      return { text: emptyText, sentSnapshot: sentSnapshot };
+    }
+
+    const fullText = [
+      "## 创作便笺",
+      "以下是此前记录的历史笔记，写作时按需参考沿用。若与最新要求或已发生事实有出入，以后者为准。",
+      "",
+      "<notes>",
+      sections.join("\n\n"),
+      "</notes>",
+      "",
+      "### 笔记更新规则",
+      "- `待承接事项`：已出现、尚未收束的伏笔、线索、约定与暗线；若含尚未公开的实情，可在句末括注供写作核对，角色仍按各自见闻知情。",
+      "- `创作方向`：供后续参考的走向、节奏重点与提醒。",
+      "- 请在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，对照本轮推进与最新要求，新增未收束的新事项或新方向，修改已有进展的旧条目，归档已兑现、失效或被取代的条目：",
+      "  - 每行一条；下标照抄上方 `<notes>` 中的整数。",
+      "  - `修改` 写出更新后的完整单行内容；`归档` 写明该条已兑现、失效或被取代的具体依据。",
+      "<update_notes>",
+      "- [新增|待承接事项] 新出现的未收束事项",
+      "- [新增|创作方向] 新的参考方向或提醒",
+      "- [修改|0] 修改后的完整单行内容",
+      "- [归档|1] 该条已兑现、失效或被取代的具体依据",
+      "</update_notes>",
+    ].join("\n");
+    return { text: fullText, sentSnapshot: sentSnapshot };
+  }
+
+  function parseUpdateNotesOps(rawMessage) {
+    const src = String(rawMessage || "");
+    if (!/<update_notes(?=[\s>])/i.test(src)) {
+      return { hasBlock: false, rawBlock: "", ops: [], skipped: 0 };
+    }
+    const masked = maskProtectedRegions(src);
+    const re = /<update_notes(?![^>]*\bclass=["']?yd-)(?=[\s>])[^>]*>([\s\S]*?)<\/update_notes\b[^>]*>/gi;
+    const rawBodies = [];
+    const ops = [];
+    let skipped = 0;
+    let m;
+    while ((m = re.exec(masked)) !== null) {
+      const closeBracket = m[0].indexOf(">");
+      const lastOpen = m[0].lastIndexOf("<");
+      if (closeBracket === -1 || lastOpen <= closeBracket) continue;
+      const inner = src.slice(m.index + closeBracket + 1, m.index + lastOpen);
+      rawBodies.push(inner.trim());
+      inner.split(/\r?\n/).forEach(function (rawLine) {
+        const line = String(rawLine || "").trim();
+        if (!line) return;
+        const hm = line.match(/^(?:[-*•·]\s*)?\[([^\]]+)\]\s*(.*)$/);
+        if (!hm) { skipped += 1; return; }
+        const parts = String(hm[1] || "").split(/[|｜]/).map(function (s) { return s.trim(); });
+        const action = parts[0] || "";
+        const bodyText = normalizeNoteSingleLineText(hm[2]);
+        if (action === "新增" && parts.length === 2) {
+          const listName = parts[1];
+          const listKey = listName === "待承接事项" ? "pending" : (listName === "创作方向" ? "direction" : "");
+          if (!listKey || !bodyText) { skipped += 1; return; }
+          ops.push({ op: "add", list: listKey, text: bodyText });
+          return;
+        }
+        if (action === "修改" && parts.length === 2 && /^\d+$/.test(parts[1])) {
+          if (!bodyText) { skipped += 1; return; }
+          ops.push({ op: "modify", index: Number(parts[1]), text: bodyText });
+          return;
+        }
+        if (action === "归档" && parts.length === 2 && /^\d+$/.test(parts[1])) {
+          if (!bodyText) { skipped += 1; return; }
+          ops.push({ op: "archive", index: Number(parts[1]), reason: bodyText });
+          return;
+        }
+        skipped += 1;
+      });
+    }
+    if (!rawBodies.length) {
+      return { hasBlock: false, rawBlock: "", ops: [], skipped: 0 };
+    }
+    return { hasBlock: true, rawBlock: rawBodies.join("\n"), ops: ops, skipped: skipped };
+  }
+
+  function pushNotesHistoryEntry(store, beforeActive, ops, source, nowMs) {
+    if (!Array.isArray(ops) || !ops.length) return;
+    const seq = store.nextSeq;
+    store.nextSeq = seq + 1;
+    store.history.push({
+      seq: seq,
+      at: typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now(),
+      source: (source === "manual" || source === "restore") ? source : "ai",
+      beforeActive: cloneNotesActive(beforeActive),
+      ops: ops,
+    });
+    if (store.history.length > MAX_NOTES_HISTORY) {
+      store.history = store.history.slice(store.history.length - MAX_NOTES_HISTORY);
+    }
+  }
+
+  function findActiveNoteRefById(active, targetId, hintList) {
+    const lists = hintList ? [hintList] : ["pending", "direction"];
+    for (let li = 0; li < lists.length; li++) {
+      const lk = lists[li];
+      const arr = active[lk];
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i].id === targetId) return { list: lk, idx: i, item: arr[i] };
+      }
+    }
+    return null;
+  }
+
+  function applyUpdateNotesToStore(rawStore, sentSnapshot, ops, opts) {
+    const store = normalizeNotesStore(rawStore);
+    const options = opts && typeof opts === "object" ? opts : {};
+    const nowMs = typeof options.now === "number" && isFinite(options.now) ? options.now : Date.now();
+    const source = options.source || "ai";
+    const snapByIndex = {};
+    (Array.isArray(sentSnapshot) ? sentSnapshot : []).forEach(function (entry) {
+      if (entry && typeof entry.index === "number" && isFinite(entry.index)) {
+        snapByIndex[Math.floor(entry.index)] = entry;
+      }
+    });
+    const beforeActive = cloneNotesActive(store.active);
+    const safeOps = Array.isArray(ops) ? ops : [];
+    const appliedOps = [];
+    let blockedCount = 0;
+
+    // 1) Modifications resolved strictly against sentSnapshot -> item id
+    safeOps.forEach(function (op) {
+      if (!op || op.op !== "modify") return;
+      const snap = snapByIndex[op.index];
+      if (!snap) return;
+      const ref = findActiveNoteRefById(store.active, snap.id, snap.list);
+      if (!ref) return;
+      const nextText = normalizeNoteSingleLineText(op.text);
+      if (!nextText || nextText === ref.item.text) return;
+      if (ref.item.locked) {
+        blockedCount += 1;
+        appliedOps.push({ op: "blocked", list: ref.list, attemptedOp: "modify", text: ref.item.text, after: nextText });
+        return;
+      }
+      const prevText = ref.item.text;
+      ref.item.text = nextText;
+      appliedOps.push({ op: "modify", list: ref.list, id: ref.item.id, before: prevText, after: nextText });
+    });
+
+    // 2) Archives collected against sentSnapshot (non-empty reason), removed once by id
+    const toArchiveById = {};
+    safeOps.forEach(function (op) {
+      if (!op || op.op !== "archive") return;
+      const reason = normalizeNoteSingleLineText(op.reason);
+      if (!reason) return;
+      const snap = snapByIndex[op.index];
+      if (!snap || toArchiveById[snap.id]) return;
+      const ref = findActiveNoteRefById(store.active, snap.id, snap.list);
+      if (!ref) return;
+      if (ref.item.locked) {
+        blockedCount += 1;
+        appliedOps.push({ op: "blocked", list: ref.list, attemptedOp: "archive", text: ref.item.text, reason: reason });
+        toArchiveById[snap.id] = { blocked: true };
+        return;
+      }
+      toArchiveById[snap.id] = { blocked: false, list: ref.list, id: ref.item.id, text: ref.item.text, reason: reason };
+    });
+
+    ["pending", "direction"].forEach(function (lk) {
+      store.active[lk] = store.active[lk].filter(function (it) {
+        const rec = toArchiveById[it.id];
+        if (!rec || rec.blocked) return true;
+        store.archived.unshift({
+          id: it.id,
+          list: lk,
+          text: it.text,
+          reason: rec.reason,
+          archivedAt: nowMs,
+        });
+        appliedOps.push({ op: "archive", list: lk, id: it.id, before: it.text, reason: rec.reason });
+        return false;
+      });
+    });
+
+    // 3) Additions with exact normalized deduplication inside target list
+    safeOps.forEach(function (op) {
+      if (!op || op.op !== "add") return;
+      const lk = op.list === "direction" ? "direction" : (op.list === "pending" ? "pending" : "");
+      if (!lk) return;
+      const nextText = normalizeNoteSingleLineText(op.text);
+      if (!nextText) return;
+      const dk = normalizeNoteDedupKey(nextText);
+      const dup = store.active[lk].some(function (it) {
+        return normalizeNoteDedupKey(it.text) === dk;
+      });
+      if (dup) return;
+      const newId = nextNoteId(store, lk);
+      store.active[lk].push({ id: newId, text: nextText, locked: false });
+      appliedOps.push({ op: "add", list: lk, id: newId, after: nextText });
+    });
+
+    const changed = appliedOps.some(function (a) { return a.op !== "blocked"; });
+    if (appliedOps.length > 0) {
+      pushNotesHistoryEntry(store, beforeActive, appliedOps, source, nowMs);
+    }
+    return { store: store, changed: changed, ops: appliedOps, blockedCount: blockedCount };
+  }
+
+  function addManualNote(rawStore, listKey, rawText, locked, nowMs) {
+    const store = normalizeNotesStore(rawStore);
+    const lk = listKey === "direction" ? "direction" : "pending";
+    const text = normalizeNoteSingleLineText(rawText);
+    if (!text) return { store: store, ok: false, error: "请输入条目内容" };
+    const dk = normalizeNoteDedupKey(text);
+    if (store.active[lk].some(function (it) { return normalizeNoteDedupKey(it.text) === dk; })) {
+      return { store: store, ok: false, error: "该栏目已存在相同条目" };
+    }
+    const beforeActive = cloneNotesActive(store.active);
+    const newId = nextNoteId(store, lk);
+    store.active[lk].push({ id: newId, text: text, locked: Boolean(locked) });
+    pushNotesHistoryEntry(store, beforeActive, [{ op: "add", list: lk, id: newId, after: text }], "manual", nowMs);
+    return { store: store, ok: true, id: newId };
+  }
+
+  function updateManualNote(rawStore, noteId, nextListKey, rawText, nextLocked, nowMs) {
+    const store = normalizeNotesStore(rawStore);
+    const ref = findActiveNoteRefById(store.active, String(noteId || ""));
+    if (!ref) return { store: store, ok: false, error: "未找到该条目" };
+    const text = normalizeNoteSingleLineText(rawText);
+    if (!text) return { store: store, ok: false, error: "条目内容不能为空" };
+    const targetList = (nextListKey === "direction" || nextListKey === "pending") ? nextListKey : ref.list;
+    const dk = normalizeNoteDedupKey(text);
+    const dup = store.active[targetList].some(function (it) {
+      return it.id !== ref.item.id && normalizeNoteDedupKey(it.text) === dk;
+    });
+    if (dup) return { store: store, ok: false, error: "目标栏目已存在相同条目" };
+    const lockedVal = typeof nextLocked === "boolean" ? nextLocked : ref.item.locked;
+    if (targetList === ref.list && text === ref.item.text && lockedVal === ref.item.locked) {
+      return { store: store, ok: true, unchanged: true };
+    }
+    const textOrListChanged = targetList !== ref.list || text !== ref.item.text;
+    const beforeActive = cloneNotesActive(store.active);
+    const prevText = ref.item.text;
+    const prevList = ref.list;
+    if (targetList !== ref.list) {
+      store.active[ref.list].splice(ref.idx, 1);
+      store.active[targetList].push({ id: ref.item.id, text: text, locked: lockedVal });
+    } else {
+      ref.item.text = text;
+      ref.item.locked = lockedVal;
+    }
+    if (textOrListChanged) {
+      pushNotesHistoryEntry(
+        store,
+        beforeActive,
+        [{ op: "modify", list: targetList, fromList: prevList, id: ref.item.id, before: prevText, after: text }],
+        "manual",
+        nowMs
+      );
+    }
+    return { store: store, ok: true };
+  }
+
+  function toggleManualNoteLocked(rawStore, noteId) {
+    const store = normalizeNotesStore(rawStore);
+    const ref = findActiveNoteRefById(store.active, String(noteId || ""));
+    if (!ref) return { store: store, ok: false };
+    ref.item.locked = !ref.item.locked;
+    return { store: store, ok: true, locked: ref.item.locked };
+  }
+
+  function archiveManualNote(rawStore, noteId, rawReason, nowMs) {
+    const store = normalizeNotesStore(rawStore);
+    const ref = findActiveNoteRefById(store.active, String(noteId || ""));
+    if (!ref) return { store: store, ok: false, error: "未找到该条目" };
+    const reason = normalizeNoteSingleLineText(rawReason) || "手动归档";
+    const beforeActive = cloneNotesActive(store.active);
+    store.active[ref.list].splice(ref.idx, 1);
+    store.archived.unshift({
+      id: ref.item.id,
+      list: ref.list,
+      text: ref.item.text,
+      reason: reason,
+      archivedAt: typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now(),
+    });
+    pushNotesHistoryEntry(store, beforeActive, [{ op: "archive", list: ref.list, id: ref.item.id, before: ref.item.text, reason: reason }], "manual", nowMs);
+    return { store: store, ok: true };
+  }
+
+  function restoreArchivedNote(rawStore, noteId, nowMs) {
+    const store = normalizeNotesStore(rawStore);
+    const idx = store.archived.findIndex(function (it) { return it.id === String(noteId || ""); });
+    if (idx === -1) return { store: store, ok: false, error: "未找到该归档条目" };
+    const arch = store.archived[idx];
+    const lk = arch.list === "direction" ? "direction" : "pending";
+    const dk = normalizeNoteDedupKey(arch.text);
+    const beforeActive = cloneNotesActive(store.active);
+    store.archived.splice(idx, 1);
+    if (!store.active[lk].some(function (it) { return normalizeNoteDedupKey(it.text) === dk; })) {
+      const newId = findActiveNoteRefById(store.active, arch.id) ? nextNoteId(store, lk) : arch.id;
+      store.active[lk].push({ id: newId, text: arch.text, locked: false });
+      pushNotesHistoryEntry(store, beforeActive, [{ op: "add", list: lk, id: newId, after: arch.text }], "restore", nowMs);
+    }
+    return { store: store, ok: true };
+  }
+
+  function deleteArchivedNote(rawStore, noteId) {
+    const store = normalizeNotesStore(rawStore);
+    store.archived = store.archived.filter(function (it) { return it.id !== String(noteId || ""); });
+    return store;
+  }
+
+  function clearArchivedNotes(rawStore) {
+    const store = normalizeNotesStore(rawStore);
+    store.archived = [];
+    return store;
+  }
+
+  function restoreNotesToBeforeHistory(rawStore, targetSeq, nowMs) {
+    const store = normalizeNotesStore(rawStore);
+    const hit = store.history.find(function (h) { return h.seq === targetSeq; });
+    if (!hit) return { store: store, ok: false, error: "未找到对应的变更记录" };
+    const beforeActive = cloneNotesActive(store.active);
+    store.active = cloneNotesActive(hit.beforeActive);
+    pushNotesHistoryEntry(
+      store,
+      beforeActive,
+      [{ op: "restore", list: "all", targetSeq: targetSeq, after: "恢复至变更 #" + targetSeq + " 之前的状态" }],
+      "restore",
+      nowMs
+    );
+    return { store: store, ok: true };
+  }
+
   function maskProtectedRegions(rawText) {
     const src = String(rawText || "");
     const chars = src.split("");
@@ -3434,6 +3741,399 @@
     }
     const tailTrim = src.replace(/\s+$/, "");
     return tailTrim ? (tailTrim + "\n\n" + formatted) : formatted;
+  }
+
+  // Floor-based volume summary engine (standalone <recap> messages with extra markers).
+
+  function isVolumesModuleToggleOn(prompts) {
+    const list = Array.isArray(prompts) ? prompts : [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p && getPromptId(p) === VOLUMES_MODULE_ID) {
+        return Boolean(p.enabled);
+      }
+    }
+    return true;
+  }
+
+  function isVolumesModuleEnabled(prompts) {
+    if (!isVolumesModuleToggleOn(prompts)) return false;
+    const activeTask = resolveActiveCoreTask(Array.isArray(prompts) ? prompts : []);
+    return !activeTask || activeTask.id !== "yd_task_idle";
+  }
+
+  function isSummaryModuleToggleOn(prompts) {
+    const list = Array.isArray(prompts) ? prompts : [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p && getPromptId(p) === SUMMARY_MODULE_ID) {
+        return Boolean(p.enabled);
+      }
+    }
+    return false;
+  }
+
+  function parseNonNegFloorInt(rawVal, label) {
+    const n = Number(rawVal);
+    if (!isFinite(n) || n < 0 || Math.floor(n) !== n) {
+      throw new Error((label || "楼层号") + "必须是非负整数");
+    }
+    return n;
+  }
+
+  function normalizeVolumeBatchSize(rawVal) {
+    if (rawVal === null || rawVal === undefined || String(rawVal).trim() === "") {
+      return DEFAULT_VOLUME_BATCH_SIZE;
+    }
+    const n = Number(rawVal);
+    if (!isFinite(n)) return DEFAULT_VOLUME_BATCH_SIZE;
+    return Math.max(MIN_VOLUME_BATCH_SIZE, Math.min(MAX_VOLUME_BATCH_SIZE, Math.floor(n)));
+  }
+
+  function getMsgFloorId(msg, fallbackIdx) {
+    return (msg && typeof msg.message_id === "number" && isFinite(msg.message_id))
+      ? Math.floor(msg.message_id)
+      : fallbackIdx;
+  }
+
+  function getMsgRawText(msg) {
+    if (!msg || typeof msg !== "object") return "";
+    if (msg.message !== undefined) return String(msg.message || "");
+    if (msg.mes !== undefined) return String(msg.mes || "");
+    return "";
+  }
+
+  function isMessageHiddenFlag(msg) {
+    return Boolean(msg && (msg.is_hidden || msg.is_system));
+  }
+
+  function isVolumeMessage(msg) {
+    return Boolean(msg && msg.extra && typeof msg.extra === "object" && msg.extra[VOLUME_EXTRA_KEY] && msg.extra[VOLUME_EXTRA_KEY].isVolume === true);
+  }
+
+  function getMessageVolumeCoverId(msg) {
+    if (!msg || typeof msg !== "object" || !msg.extra || typeof msg.extra !== "object") return "";
+    return String(msg.extra[VOLUME_COVER_EXTRA_KEY] || "").trim();
+  }
+
+  function extractRecapInnerText(rawText) {
+    const src = String(rawText || "").trim();
+    if (!src) return "";
+    const recapBlocks = parseMessageMemoryBlocks(src).filter(function (b) { return b.kind === "recap"; });
+    if (recapBlocks.length > 0) {
+      return recapBlocks.map(function (b) { return String(b.inner || "").trim(); }).filter(Boolean).join("\n\n");
+    }
+    return src.replace(/^<recap>\s*/i, "").replace(/\s*<\/recap>$/i, "").trim();
+  }
+
+  function stripVolumeTitleHeader(innerText, title) {
+    const cleanTitle = String(title || "").replace(/[\r\n]+/g, " ").trim();
+    let body = String(innerText || "").trim();
+    if (cleanTitle) {
+      const prefix = "【" + cleanTitle + "】";
+      if (body.indexOf(prefix) === 0) {
+        body = body.slice(prefix.length).replace(/^\s+/, "");
+      }
+    }
+    return body.trim();
+  }
+
+  function formatVolumeRecapMessage(title, bodyText) {
+    const cleanTitle = String(title || "").replace(/[\r\n]+/g, " ").trim();
+    const unwrapped = extractRecapInnerText(bodyText);
+    const cleanBody = stripVolumeTitleHeader(unwrapped, cleanTitle);
+    const lines = [];
+    lines.push("<recap>");
+    if (cleanTitle) lines.push("【" + cleanTitle + "】");
+    if (cleanBody) lines.push(cleanBody);
+    lines.push("</recap>");
+    return lines.join("\n");
+  }
+
+  function generateVolumeId(existingVolumes) {
+    const used = {};
+    let maxSeq = 0;
+    (Array.isArray(existingVolumes) ? existingVolumes : []).forEach(function (v) {
+      const id = String((v && v.id) || "").trim();
+      if (!id) return;
+      used[id] = true;
+      const m = id.match(/^vol_(\d+)$/);
+      if (m) {
+        const n = Number(m[1]);
+        if (isFinite(n) && n > maxSeq) maxSeq = n;
+      }
+    });
+    let seq = maxSeq + 1;
+    while (used["vol_" + seq]) seq += 1;
+    return "vol_" + seq;
+  }
+
+  function scanChatVolumes(messages) {
+    const list = Array.isArray(messages) ? messages : [];
+    const volumes = [];
+    const coveredMap = {};
+    const unrolledFloors = [];
+    const allRecapTexts = [];
+
+    for (let i = 0; i < list.length; i++) {
+      const msg = list[i];
+      if (!msg || typeof msg !== "object") continue;
+      const messageId = getMsgFloorId(msg, i);
+      const hidden = isMessageHiddenFlag(msg);
+      const rawMessage = getMsgRawText(msg);
+
+      if (isVolumeMessage(msg)) {
+        const meta = msg.extra[VOLUME_EXTRA_KEY];
+        const volId = String(meta.id || ("vol_msg_" + messageId)).trim();
+        const title = String(meta.title || ("第 " + (volumes.length + 1) + " 卷")).replace(/[\r\n]+/g, " ").trim();
+        const inner = extractRecapInnerText(rawMessage);
+        const bodyText = stripVolumeTitleHeader(inner, title);
+        volumes.push({
+          id: volId,
+          title: title,
+          messageId: messageId,
+          isHidden: hidden,
+          rawMessage: rawMessage,
+          text: bodyText,
+          coveredMessageIds: [],
+          coveredCount: 0,
+          hiddenCoveredCount: 0,
+        });
+        if (!hidden && bodyText) {
+          allRecapTexts.push({ id: volId, title: title, text: bodyText, messageId: messageId });
+        }
+        continue;
+      }
+
+      const coverId = getMessageVolumeCoverId(msg);
+      if (coverId) {
+        if (!coveredMap[coverId]) coveredMap[coverId] = [];
+        coveredMap[coverId].push({ messageId: messageId, isHidden: hidden });
+      }
+
+      if (!hidden) {
+        const recapBlocks = parseMessageMemoryBlocks(rawMessage).filter(function (b) { return b.kind === "recap"; });
+        if (recapBlocks.length > 0) {
+          const joined = recapBlocks.map(function (b) { return String(b.inner || "").trim(); }).filter(Boolean).join("\n\n");
+          if (joined) {
+            allRecapTexts.push({ id: "", title: "", text: joined, messageId: messageId });
+          }
+        }
+        if (!coverId) {
+          unrolledFloors.push({
+            messageId: messageId,
+            isUser: Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user",
+            name: String(msg.name || "").trim(),
+            rawMessage: rawMessage,
+          });
+        }
+      }
+    }
+
+    volumes.forEach(function (v) {
+      const cov = coveredMap[v.id] || [];
+      v.coveredMessageIds = cov.map(function (c) { return c.messageId; });
+      v.coveredCount = cov.length;
+      v.hiddenCoveredCount = cov.filter(function (c) { return c.isHidden; }).length;
+    });
+
+    return {
+      volumes: volumes,
+      unrolledFloors: unrolledFloors,
+      allRecapTexts: allRecapTexts,
+      nextVolumeSeq: volumes.length + 1,
+    };
+  }
+
+  function computeAutoVolumeBatch(messages, keepRawFloors, batchSize) {
+    const scan = scanChatVolumes(messages);
+    const keepRaw = Math.max(0, Math.floor(Number(keepRawFloors) || 0));
+    const batch = normalizeVolumeBatchSize(batchSize);
+    const unrolledCount = scan.unrolledFloors.length;
+    const eligibleCount = Math.max(0, unrolledCount - keepRaw);
+    if (eligibleCount < batch) {
+      return {
+        shouldTrigger: false,
+        unrolledCount: unrolledCount,
+        keepRawFloors: keepRaw,
+        eligibleCount: eligibleCount,
+        batchSize: batch,
+        targetFloors: [],
+        startFloor: -1,
+        endFloor: -1,
+        title: "第 " + scan.nextVolumeSeq + " 卷",
+        historyVolumes: [],
+      };
+    }
+    const targetFloors = scan.unrolledFloors.slice(0, batch);
+    const startFloor = targetFloors[0].messageId;
+    const endFloor = targetFloors[targetFloors.length - 1].messageId;
+    const historyVolumes = scan.allRecapTexts.filter(function (r) { return r.messageId < startFloor; });
+    return {
+      shouldTrigger: true,
+      unrolledCount: unrolledCount,
+      keepRawFloors: keepRaw,
+      eligibleCount: eligibleCount,
+      batchSize: batch,
+      targetFloors: targetFloors,
+      startFloor: startFloor,
+      endFloor: endFloor,
+      title: "第 " + scan.nextVolumeSeq + " 卷",
+      historyVolumes: historyVolumes,
+    };
+  }
+
+  function suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize) {
+    const scan = scanChatVolumes(messages);
+    const keepRaw = Math.max(0, Math.floor(Number(keepRawFloors) || 0));
+    const batch = normalizeVolumeBatchSize(batchSize);
+    const eligibleCount = Math.max(0, scan.unrolledFloors.length - keepRaw);
+    const title = "第 " + scan.nextVolumeSeq + " 卷";
+    if (eligibleCount <= 0) {
+      return {
+        available: false,
+        startFloor: 0,
+        endFloor: -1,
+        title: title,
+        unrolledCount: scan.unrolledFloors.length,
+        eligibleCount: 0,
+        reason: "当前未总结且超出分层缓冲的楼层不足，仍可手动填写起止楼层。",
+      };
+    }
+    const takeCount = Math.min(eligibleCount, batch);
+    const slice = scan.unrolledFloors.slice(0, takeCount);
+    return {
+      available: true,
+      startFloor: slice[0].messageId,
+      endFloor: slice[slice.length - 1].messageId,
+      title: title,
+      unrolledCount: scan.unrolledFloors.length,
+      eligibleCount: eligibleCount,
+      reason: "",
+    };
+  }
+
+  function buildSwipeExtraUpdatePayload(msg, patchExtraFn, isHiddenOpt) {
+    const messageId = getMsgFloorId(msg, -1);
+    if (messageId < 0) return null;
+    const swipes = Array.isArray(msg.swipes) && msg.swipes.length > 0 ? msg.swipes : [getMsgRawText(msg)];
+    const swipeId = (typeof msg.swipe_id === "number" && isFinite(msg.swipe_id))
+      ? Math.max(0, Math.min(swipes.length - 1, Math.floor(msg.swipe_id)))
+      : 0;
+    const srcInfos = Array.isArray(msg.swipes_info)
+      ? msg.swipes_info
+      : (Array.isArray(msg.swipe_info) ? msg.swipe_info : []);
+    const nextInfos = [];
+    for (let i = 0; i < swipes.length; i++) {
+      const baseInfo = (srcInfos[i] && typeof srcInfos[i] === "object" && !Array.isArray(srcInfos[i]))
+        ? Object.assign({}, srcInfos[i])
+        : (i === swipeId && msg.extra && typeof msg.extra === "object" && !Array.isArray(msg.extra) ? Object.assign({}, msg.extra) : {});
+      nextInfos.push(baseInfo);
+    }
+    const targetInfo = nextInfos[swipeId] ? Object.assign({}, nextInfos[swipeId]) : {};
+    patchExtraFn(targetInfo);
+    nextInfos[swipeId] = targetInfo;
+    const payload = {
+      message_id: messageId,
+      swipes_info: nextInfos,
+    };
+    if (typeof isHiddenOpt === "boolean") {
+      payload.is_hidden = isHiddenOpt;
+    }
+    return payload;
+  }
+
+  function extractVolumeSourceMessages(messages, startFloor, endFloor) {
+    const list = Array.isArray(messages) ? messages : [];
+    const start = parseNonNegFloorInt(startFloor, "起始楼层");
+    const end = parseNonNegFloorInt(endFloor, "截止楼层");
+    if (end < start) {
+      throw new Error("截止楼层不能小于起始楼层");
+    }
+    const stripTags = "draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking|scene|notes|update_notes|summary|recap|options";
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const msg = list[i];
+      if (!msg || typeof msg !== "object") continue;
+      if (isVolumeMessage(msg)) continue;
+      const messageId = getMsgFloorId(msg, i);
+      if (messageId < start || messageId > end) continue;
+      const rawContent = getMsgRawText(msg);
+      const cleaned = stripMaskedTagBlocks(rawContent, stripTags)
+        .replace(/<\/?ToBeContinue(?:\s*\/)?>/gi, " ")
+        .replace(/\r\n/g, "\n")
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+      if (!cleaned) continue;
+      const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+      const senderName = String(msg.name || (isUser ? "用户" : "故事叙述")).trim() || (isUser ? "用户" : "故事叙述");
+      out.push({
+        messageId: messageId,
+        isUser: isUser,
+        roleLabel: senderName,
+        text: cleaned,
+      });
+    }
+    return out;
+  }
+
+  function buildVolumeSummaryPrompt(sourceMessages, options) {
+    const list = Array.isArray(sourceMessages) ? sourceMessages.filter(function (m) {
+      return m && typeof m === "object" && String(m.text || "").trim().length > 0;
+    }) : [];
+    if (!list.length) {
+      throw new Error("所选范围内没有可用于总结的对话正文");
+    }
+    const opts = options && typeof options === "object" ? options : {};
+    const historyList = [];
+    if (Array.isArray(opts.historyVolumes)) {
+      opts.historyVolumes.forEach(function (hv) {
+        if (!hv || typeof hv !== "object") return;
+        const t = String(hv.text || "").trim();
+        if (!t) return;
+        historyList.push({
+          title: String(hv.title || "").replace(/[\r\n]+/g, " ").trim(),
+          text: t,
+        });
+      });
+    } else if (String(opts.prevVolumeText || "").trim()) {
+      historyList.push({
+        title: String(opts.prevVolumeTitle || "").replace(/[\r\n]+/g, " ").trim(),
+        text: String(opts.prevVolumeText || "").trim(),
+      });
+    }
+
+    const instruction = [
+      "请依据下方提供的本卷剧情原文，整理一份连贯自然的前情概要。",
+      "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
+      "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
+      "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
+      "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释，直接输出概要正文。",
+    ].join("\n");
+
+    const userParts = [];
+    if (historyList.length > 0) {
+      const histBody = historyList.map(function (hv, idx) {
+        const head = hv.title ? ("【" + hv.title + "】") : ("【历史前情 " + (idx + 1) + "】");
+        return head + "\n" + hv.text;
+      }).join("\n\n");
+      userParts.push("【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + histBody);
+    }
+    const transcript = list.map(function (m) {
+      return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
+    }).join("\n\n");
+    userParts.push("【本卷待整理原文】\n" + transcript);
+
+    const userContent = userParts.join("\n\n");
+    return {
+      ordered_prompts: [
+        { role: "system", content: instruction },
+        { role: "user", content: userContent },
+      ],
+      user_input: userContent,
+      should_stream: false,
+    };
   }
 
   // Generic scheme profile collection CRUD shared by model param profiles and feature preset profiles.
@@ -4196,7 +4896,7 @@
     const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
     applyFactoryPromptsReset(preset.prompts || [], b);
     applyFactorySettingsReset(preset, b);
-    restoreFactoryRegexesInPreset(preset, b, DEFAULT_BANNED_WORDS);
+    restoreFactoryRegexesInPreset(preset, b);
     if (!preset.extensions) preset.extensions = {};
     if (!preset.extensions.tavern_helper || typeof preset.extensions.tavern_helper !== "object") {
       preset.extensions.tavern_helper = {};
@@ -4204,7 +4904,7 @@
     if (!preset.extensions.tavern_helper.variables || typeof preset.extensions.tavern_helper.variables !== "object") {
       preset.extensions.tavern_helper.variables = {};
     }
-    preset.extensions.tavern_helper.variables.yd_banned_words = DEFAULT_BANNED_WORDS.slice();
+    delete preset.extensions.tavern_helper.variables.yd_banned_words;
     if (typeof PRESET_VERSION === "string" && PRESET_VERSION && !/^__/.test(PRESET_VERSION)) {
       preset.extensions.tavern_helper.variables.st_preset_version = PRESET_VERSION;
     }
@@ -4361,10 +5061,6 @@
     formatRegexPlacementSummary: formatRegexPlacementSummary,
     formatRegexSummary: formatRegexSummary,
     resolveRegexTooltip: resolveRegexTooltip,
-    hasBannedRegexEntry: hasBannedRegexEntry,
-    buildDefaultBannedRegexData: buildDefaultBannedRegexData,
-    restoreBannedRegexInTavernList: restoreBannedRegexInTavernList,
-    restoreBannedRegexInPreset: restoreBannedRegexInPreset,
     restoreFactoryRegexesInTavernList: restoreFactoryRegexesInTavernList,
     restoreFactoryRegexesInPreset: restoreFactoryRegexesInPreset,
     applyFactoryResetToPreset: applyFactoryResetToPreset,
@@ -4390,8 +5086,6 @@
     REGEX_BEAUTIFY_PREFIX: REGEX_BEAUTIFY_PREFIX,
     REGEX_CLEANER_PREFIX: REGEX_CLEANER_PREFIX,
     REQUIRED_SINGLE_GROUPS: REQUIRED_SINGLE_GROUPS,
-    BANNED_REGEX_ID: BANNED_REGEX_ID,
-    BANNED_REGEX_NAME: BANNED_REGEX_NAME,
     NEAR_SUMMARY_REGEX_ID: NEAR_SUMMARY_REGEX_ID,
     NEAR_SUMMARY_REGEX_NAME: NEAR_SUMMARY_REGEX_NAME,
     FAR_PROSE_REGEX_ID: FAR_PROSE_REGEX_ID,
@@ -4399,11 +5093,25 @@
     DEFAULT_BEAUTIFY_DEPTH: DEFAULT_BEAUTIFY_DEPTH,
     DEFAULT_MEMORY_DEPTH: DEFAULT_MEMORY_DEPTH,
     BEAUTIFY_CARD_TARGETS: BEAUTIFY_CARD_TARGETS,
+    NOTES_MODULE_ID: NOTES_MODULE_ID,
+    VOLUMES_MODULE_ID: VOLUMES_MODULE_ID,
+    SUMMARY_MODULE_ID: SUMMARY_MODULE_ID,
+    MEMORY_MANAGED_GROUP_KEY: MEMORY_MANAGED_GROUP_KEY,
+    NOTES_STORE_VAR: NOTES_STORE_VAR,
+    NOTES_PROMPT_VAR: NOTES_PROMPT_VAR,
+    NOTES_STORE_SCHEMA_VERSION: NOTES_STORE_SCHEMA_VERSION,
+    MAX_NOTES_HISTORY: MAX_NOTES_HISTORY,
+    DEFAULT_RECENT_RAW_FLOORS: DEFAULT_RECENT_RAW_FLOORS,
+    MAX_RECENT_RAW_FLOORS: MAX_RECENT_RAW_FLOORS,
+    DEFAULT_AUTO_VOLUME_ENABLED: DEFAULT_AUTO_VOLUME_ENABLED,
+    DEFAULT_VOLUME_BATCH_SIZE: DEFAULT_VOLUME_BATCH_SIZE,
+    MIN_VOLUME_BATCH_SIZE: MIN_VOLUME_BATCH_SIZE,
+    MAX_VOLUME_BATCH_SIZE: MAX_VOLUME_BATCH_SIZE,
+    VOLUME_MSG_NAME: VOLUME_MSG_NAME,
+    VOLUME_EXTRA_KEY: VOLUME_EXTRA_KEY,
+    VOLUME_COVER_EXTRA_KEY: VOLUME_COVER_EXTRA_KEY,
     MEMORY_NOTE_CATEGORIES: MEMORY_NOTE_CATEGORIES,
     DEFAULT_MEMORY_NOTE_CATEGORY: DEFAULT_MEMORY_NOTE_CATEGORY,
-    MAX_BANNED_WORDS: MAX_BANNED_WORDS,
-    MAX_BANNED_WORD_LEN: MAX_BANNED_WORD_LEN,
-    DEFAULT_BANNED_WORDS: DEFAULT_BANNED_WORDS,
     ROOT_EL_ID: ROOT_EL_ID,
     CARD_STYLE_EL_ID: CARD_STYLE_EL_ID,
     CARD_TOKEN_NAMES: CARD_TOKEN_NAMES,
@@ -4442,19 +5150,44 @@
     deleteRegexFromPreset: deleteRegexFromPreset,
     createDefaultCollapsedSections: createDefaultCollapsedSections,
     toggleCollapsedSection: toggleCollapsedSection,
-    normalizeBannedWords: normalizeBannedWords,
-    compileBannedRegex: compileBannedRegex,
-    readPresetBannedWords: readPresetBannedWords,
-    writePresetBannedWords: writePresetBannedWords,
-    applyBannedRegexToTavernList: applyBannedRegexToTavernList,
-    applyBannedRegexToPreset: applyBannedRegexToPreset,
-    addBannedWord: addBannedWord,
-    removeBannedWord: removeBannedWord,
     resolveSummaryDepthConfig: resolveSummaryDepthConfig,
+    parseDepthInt: parseDepthInt,
     applyBeautifyDepthToTavernList: applyBeautifyDepthToTavernList,
     applyBeautifyDepthToPreset: applyBeautifyDepthToPreset,
     applyMemoryDepthToTavernList: applyMemoryDepthToTavernList,
     applyMemoryDepthToPreset: applyMemoryDepthToPreset,
+    cloneNotesActive: cloneNotesActive,
+    createEmptyNotesStore: createEmptyNotesStore,
+    normalizeNoteDedupKey: normalizeNoteDedupKey,
+    normalizeNoteSingleLineText: normalizeNoteSingleLineText,
+    normalizeNotesStore: normalizeNotesStore,
+    isNotesModuleEnabled: isNotesModuleEnabled,
+    renderNotesModuleBlock: renderNotesModuleBlock,
+    parseUpdateNotesOps: parseUpdateNotesOps,
+    applyUpdateNotesToStore: applyUpdateNotesToStore,
+    addManualNote: addManualNote,
+    updateManualNote: updateManualNote,
+    toggleManualNoteLocked: toggleManualNoteLocked,
+    archiveManualNote: archiveManualNote,
+    restoreArchivedNote: restoreArchivedNote,
+    deleteArchivedNote: deleteArchivedNote,
+    clearArchivedNotes: clearArchivedNotes,
+    restoreNotesToBeforeHistory: restoreNotesToBeforeHistory,
+    isVolumesModuleToggleOn: isVolumesModuleToggleOn,
+    isVolumesModuleEnabled: isVolumesModuleEnabled,
+    isSummaryModuleToggleOn: isSummaryModuleToggleOn,
+    normalizeVolumeBatchSize: normalizeVolumeBatchSize,
+    isVolumeMessage: isVolumeMessage,
+    getMessageVolumeCoverId: getMessageVolumeCoverId,
+    extractRecapInnerText: extractRecapInnerText,
+    formatVolumeRecapMessage: formatVolumeRecapMessage,
+    generateVolumeId: generateVolumeId,
+    scanChatVolumes: scanChatVolumes,
+    computeAutoVolumeBatch: computeAutoVolumeBatch,
+    suggestNextVolumeRangeFromMessages: suggestNextVolumeRangeFromMessages,
+    buildSwipeExtraUpdatePayload: buildSwipeExtraUpdatePayload,
+    extractVolumeSourceMessages: extractVolumeSourceMessages,
+    buildVolumeSummaryPrompt: buildVolumeSummaryPrompt,
     maskProtectedRegions: maskProtectedRegions,
     parseNoteItemLine: parseNoteItemLine,
     serializeNoteItemLine: serializeNoteItemLine,
@@ -4518,8 +5251,8 @@
   };
 
   // Host window/document resolution, TavernHelper API adapters, localStorage persistence, and style injection.
-  const PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #d46b94;\n  --yd-accent-fg: #ffffff;\n  --yd-accent-soft: rgba(212, 107, 148, 0.16);\n  --yd-accent-border: rgba(212, 107, 148, 0.46);\n  --yd-glow: rgba(212, 107, 148, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-fg: #16131a;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-canvas-bg: var(--yd-bg);\n  --yd-canvas-blur: blur(18px) saturate(140%);\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: var(--yd-bg);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: var(--yd-bg);\n  --yd-modal-blur: blur(18px) saturate(145%);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-sphere-breathe {\n  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }\n  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.26), 0 6px 18px rgba(0,0,0,0.25), 0 0 15px var(--yd-accent-border); }\n}\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px var(--yd-accent); }\n  70% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 5px transparent; }\n  100% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px transparent; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  animation: yd-sphere-breathe 5.2s ease-in-out infinite;\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.is-task-warn { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill.is-tucked { opacity: 0.56; animation: none; }\n#yd-floating-root .yd-pill.is-tucked:hover { opacity: 0.88; }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left { transform: translateX(var(--yd-tuck-x, -58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right { transform: translateX(var(--yd-tuck-x, 58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left:hover { transform: translateX(calc(var(--yd-tuck-x, -58%) * 0.72)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right:hover { transform: translateX(calc(var(--yd-tuck-x, 58%) * 0.72)); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06); animation: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-canvas-blur); -webkit-backdrop-filter: var(--yd-canvas-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); animation: none; transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 14%, transparent), color-mix(in srgb, var(--yd-accent) 5%, transparent));\n  border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 500; padding: 0 2px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--yd-muted); opacity: 0.78; letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { opacity: 1; color: var(--yd-accent); }\n#yd-floating-root .yd-ver-badge.is-update { opacity: 1; font-weight: 600; padding: 1px 6px; background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 11%, transparent); background: var(--yd-surface); color: var(--yd-muted);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  white-space: nowrap; flex-shrink: 0;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn.is-unsaved { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-icon-btn.is-unsaved:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--yd-border); background: transparent; flex-shrink: 0; }\n#yd-floating-root .yd-tab { position: relative; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: transparent; color: var(--yd-muted); border-radius: 0; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-tab.is-active { color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-tab.is-active::after { content: \"\"; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--yd-accent); }\n#yd-floating-root .yd-preset-search-slot { position: relative; z-index: 2; flex-shrink: 0; padding: 6px 12px 7px; border-bottom: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 2%, transparent); }\n#yd-floating-root .yd-preset-search-slot .yd-search-bar { margin-bottom: 0; }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-layer {\n  position: absolute; inset: 0; z-index: 25; opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.24); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }\n#yd-floating-root .yd-scheme-sheet {\n  position: absolute; top: 50%; left: 50%; width: min(326px, calc(100% - 20px)); max-height: calc(100% - 20px);\n  display: flex; flex-direction: column; min-width: 0; overflow: hidden;\n  border-radius: var(--yd-radius-lg); background: var(--yd-glass-bg);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  color: var(--yd-fg); border: 1px solid var(--yd-glass-border); box-shadow: var(--yd-glass-shadow);\n  transform: translate(-50%, -50%) scale(0.96); transition: transform 180ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-layer.is-open .yd-scheme-sheet { transform: translate(-50%, -50%) scale(1); }\n#yd-floating-root .yd-scheme-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--yd-border); background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 10%, transparent), color-mix(in srgb, var(--yd-accent) 3%, transparent)); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-scheme-title { font-size: 12.5px; font-weight: 700; color: var(--yd-accent); white-space: nowrap; }\n#yd-floating-root .yd-scheme-controls { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-select { width: 100%; height: 30px; font-size: 12px; font-weight: 600; transition: border-color 150ms var(--yd-ease), background 150ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-select.is-dirty { border-color: var(--yd-warn); background: var(--yd-warn-soft); }\n#yd-floating-root .yd-scheme-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-scheme-icon-btn { height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); cursor: pointer; transition: background 150ms var(--yd-ease), border-color 150ms var(--yd-ease), color 150ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-icon-btn svg { width: 14px; height: 14px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-icon-btn:hover:not(:disabled) { border-color: var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:not(:disabled) { border-color: var(--yd-warn); background: var(--yd-warn-soft); color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:hover:not(:disabled) { background: var(--yd-warn); border-color: var(--yd-warn); color: var(--yd-warn-fg, #16131a); }\n#yd-floating-root .yd-scheme-icon-btn.is-danger:hover:not(:disabled) { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); }\n#yd-floating-root .yd-scheme-icon-btn:disabled { opacity: 0.34; cursor: not-allowed; }\n#yd-floating-root .yd-scheme-err { margin: 8px 12px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-empty { padding: 8px 12px 0; font-size: 11px; color: var(--yd-muted); text-align: center; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-config-box { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }\n#yd-floating-root .yd-scheme-config-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px 5px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-diff-count { font-size: 10px; font-weight: 600; color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-config-list { flex: 1 1 auto; min-height: 0; max-height: 250px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-scheme-kv-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: var(--yd-radius-sm); font-size: 11px; line-height: 1.38; border: 1px solid transparent; }\n#yd-floating-root .yd-scheme-kv-row.is-diff { background: var(--yd-warn-soft); border-color: color-mix(in srgb, var(--yd-warn) 38%, transparent); }\n#yd-floating-root .yd-scheme-kv-label { color: var(--yd-muted); flex-shrink: 0; white-space: nowrap; }\n#yd-floating-root .yd-scheme-kv-row.is-diff .yd-scheme-kv-label { color: var(--yd-warn); font-weight: 600; }\n#yd-floating-root .yd-scheme-kv-val-wrap { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; gap: 1px; }\n#yd-floating-root .yd-scheme-kv-val { color: var(--yd-fg); text-align: right; word-break: break-word; min-width: 0; }\n#yd-floating-root .yd-scheme-kv-row.is-diff .yd-scheme-kv-val { color: var(--yd-fg); font-weight: 600; }\n#yd-floating-root .yd-scheme-kv-orig { font-size: 10px; color: var(--yd-warn); opacity: 0.92; text-align: right; word-break: break-word; }\n#yd-floating-root .yd-notice-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--yd-fg); opacity: 0.94; }\n#yd-floating-root .yd-notice-import-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); }\n#yd-floating-root .yd-notice-import-text { font-size: 11.5px; line-height: 1.45; color: var(--yd-muted); min-width: 0; flex: 1; }\n#yd-floating-root .yd-notice-changelog-link { font-size: 11.5px; font-weight: 600; color: var(--yd-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }\n#yd-floating-root .yd-notice-changelog-link svg { width: 13px; height: 13px; flex-shrink: 0; display: block; pointer-events: none; }\n#yd-floating-root .yd-notice-changelog-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-pref-item-icon.is-right-chevron svg { transform: rotate(-90deg); }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-search-bar { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-width: 0; }\n#yd-floating-root .yd-search-input { flex: 1; min-width: 0; height: 28px; padding: 0 28px 0 9px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; outline: none; transition: border-color 160ms var(--yd-ease), background 160ms var(--yd-ease); }\n#yd-floating-root .yd-search-input::-webkit-search-decoration,\n#yd-floating-root .yd-search-input::-webkit-search-cancel-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-decoration { -webkit-appearance: none; appearance: none; display: none; }\n#yd-floating-root .yd-search-input::placeholder { color: var(--yd-muted); opacity: 0.78; }\n#yd-floating-root .yd-search-input:focus { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-fg) 6%, transparent); }\n#yd-floating-root .yd-search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 999px; background: transparent; color: var(--yd-muted); font-size: 14px; line-height: 1; cursor: pointer; font-family: inherit; }\n#yd-floating-root .yd-search-clear:hover { color: var(--yd-fg); background: color-mix(in srgb, var(--yd-fg) 10%, transparent); }\n#yd-floating-root .yd-search-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px; text-align: center; border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-muted); }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 9px 16px 12px; overflow-x: clip; overflow-y: auto; overflow-anchor: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-banned-tags::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-banned-tags.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-config-list.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-banned-tags::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; min-width: 0; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); overflow: hidden; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 11px; margin: 0; border: none; border-radius: 0; background: transparent; cursor: pointer; user-select: none; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); }\n#yd-floating-root .yd-cat-group:not(.is-collapsed) > .yd-cat-head { border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-fg) 2.5%, transparent); }\n#yd-floating-root .yd-cat-group > .yd-sec { padding: 9px 11px; }\n#yd-floating-root .yd-cat-group > .yd-sec + .yd-sec { border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-error-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-params-bar, #yd-floating-root .yd-banned-body { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-rx-param-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-label { font-weight: 600; color: var(--yd-fg); opacity: 0.9; white-space: nowrap; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-arch-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--yd-fg); opacity: 0.86; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-mem-arch-toggle input, #yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-note-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: 6px; background: color-mix(in srgb, var(--yd-bg) 38%, transparent); border: 1px solid color-mix(in srgb, var(--yd-border) 70%, transparent); }\n#yd-floating-root .yd-mem-note-row.is-archived { opacity: 0.62; }\n#yd-floating-root .yd-mem-note-row.is-archived .yd-mem-note-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-mem-note-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-note-text, #yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-note-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-empty { padding: 14px 10px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: 8px; }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10003; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: var(--yd-modal-blur); -webkit-backdrop-filter: var(--yd-modal-blur); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-banned-form { display: flex; gap: 5px; align-items: center; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-btn-sm.is-disabled { opacity: 0.52; cursor: not-allowed; }\n#yd-floating-root .yd-btn-sm.is-disabled:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-banned-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-start; align-content: flex-start; max-height: 94px; overflow-y: auto; overflow-anchor: auto; padding: 6px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 35%, transparent); }\n#yd-floating-root .yd-banned-tag { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: 6px; padding: 2px 4px 2px 7px; font-size: 11.5px; max-width: 100%; }\n#yd-floating-root .yd-banned-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }\n#yd-floating-root .yd-tag-del { border: none; background: transparent; color: var(--yd-muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 1px 4px; border-radius: 4px; font-family: inherit; transition: color 140ms ease, background 140ms ease; }\n#yd-floating-root .yd-tag-del:hover { color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: fixed; left: 50%; bottom: 20px; z-index: 10004; width: max-content; max-width: calc(100vw - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 8px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-tag-del:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-select:focus-visible,\n#yd-floating-root .yd-scheme-icon-btn:focus-visible,\n#yd-floating-root .yd-search-input:focus-visible,\n#yd-floating-root .yd-search-clear:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { bottom: 14px; max-width: calc(100vw - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-note-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 7px 2px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-search-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-select { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-icon-btn { height: 32px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n  #yd-floating-root .yd-tag-del { padding: 2px 6px; font-size: 15px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill, #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-tab:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-sheet { transform: translate(-50%, -50%); }\n  #yd-floating-root .yd-toast { transform: translate(-50%, 0) !important; }\n}";
-  const CARD_CSS_TEXT = ".yd-card,\n.custom-yd-card {\n  margin: 0.65em 0 0.85em 0;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  color: var(--yd-card-fg, #eee9f2);\n  overflow: hidden;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 0.92em;\n  line-height: 1.7;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n}\n.yd-card *,\n\n.custom-yd-card * {\n  box-sizing: border-box;\n}\n.yd-card ::selection,\n\n.custom-yd-card ::selection {\n  background: var(--yd-card-accent, #d46b94);\n  color: var(--yd-card-accent-fg, #ffffff);\n}\n\n@keyframes yd-card-reveal {\n  from { opacity: 0; transform: translateY(-3px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n\n.yd-think-box,\n\n\n.custom-yd-think-box { margin: 0.65em 0 0.95em 0; }\n.yd-notes-box,\n\n.custom-yd-notes-box { margin: 0.75em 0 0.7em 0; }\n.yd-summary-box,\n\n.custom-yd-summary-box { margin: 0.8em 0 0.7em 0; }\n.yd-recap-box,\n\n.custom-yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }\n\n.yd-think-bar,\n\n\n.custom-yd-think-bar,\n\n\n.yd-notes-bar,\n\n\n.custom-yd-notes-bar,\n\n\n.yd-summary-bar,\n\n\n.custom-yd-summary-bar,\n\n\n.yd-recap-bar,\n\n\n.custom-yd-recap-bar {\n  list-style: none;\n  cursor: pointer;\n  padding: 9px 13px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: linear-gradient(180deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n  user-select: none;\n  transition: background 0.2s ease;\n}\n.yd-think-bar::-webkit-details-marker,\n\n.custom-yd-think-bar::-webkit-details-marker,\n\n.yd-notes-bar::-webkit-details-marker,\n\n.custom-yd-notes-bar::-webkit-details-marker,\n\n.yd-summary-bar::-webkit-details-marker,\n\n.custom-yd-summary-bar::-webkit-details-marker,\n\n.yd-recap-bar::-webkit-details-marker,\n\n.custom-yd-recap-bar::-webkit-details-marker,\n\n.yd-think-bar::marker,\n\n.custom-yd-think-bar::marker,\n\n.yd-notes-bar::marker,\n\n.custom-yd-notes-bar::marker,\n\n.yd-summary-bar::marker,\n\n.custom-yd-summary-bar::marker,\n\n.yd-recap-bar::marker,\n\n.custom-yd-recap-bar::marker {\n  display: none;\n  content: \"\";\n}\n.yd-think-bar:hover,\n\n.custom-yd-think-bar:hover,\n\n.yd-notes-bar:hover,\n\n.custom-yd-notes-bar:hover,\n\n.yd-summary-bar:hover,\n\n.custom-yd-summary-bar:hover,\n\n.yd-recap-bar:hover,\n\n.custom-yd-recap-bar:hover {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-card-accent, #d46b94) 22%, transparent), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n}\n\n.yd-think-dot,\n\n\n.custom-yd-think-dot,\n\n\n.yd-notes-dot,\n\n\n.custom-yd-notes-dot,\n\n\n.yd-summary-dot,\n\n\n.custom-yd-summary-dot,\n\n\n.yd-recap-dot,\n\n\n.custom-yd-recap-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  flex-shrink: 0;\n  background: var(--yd-card-accent, #d46b94);\n}\n\n.yd-think-title,\n\n\n.custom-yd-think-title,\n\n\n.yd-notes-title,\n\n\n.custom-yd-notes-title,\n\n\n.yd-summary-title,\n\n\n.custom-yd-summary-title,\n\n\n.yd-recap-title,\n\n\n.custom-yd-recap-title {\n  font-weight: 600;\n  color: var(--yd-card-accent, #d46b94);\n  letter-spacing: 0.03em;\n  font-size: 0.93em;\n}\n.yd-recap-title,\n\n.custom-yd-recap-title {\n  font-size: 0.94em;\n}\n\n.yd-think-arrow,\n\n\n.custom-yd-think-arrow,\n\n\n.yd-notes-arrow,\n\n\n.custom-yd-notes-arrow,\n\n\n.yd-summary-arrow,\n\n\n.custom-yd-summary-arrow,\n\n\n.yd-recap-arrow,\n\n\n.custom-yd-recap-arrow {\n  margin-left: auto;\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  color: var(--yd-card-muted, #a89fb2);\n  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;\n}\n.yd-think-box[open] .yd-think-arrow,\n\n.custom-yd-think-box[open] .custom-yd-think-arrow,\n\n.yd-notes-box[open] .yd-notes-arrow,\n\n.custom-yd-notes-box[open] .custom-yd-notes-arrow,\n\n.yd-summary-box[open] .yd-summary-arrow,\n\n.custom-yd-summary-box[open] .custom-yd-summary-arrow,\n\n.yd-recap-box[open] .yd-recap-arrow,\n\n.custom-yd-recap-box[open] .custom-yd-recap-arrow {\n  transform: rotate(180deg);\n  color: var(--yd-card-accent, #d46b94);\n}\n.yd-think-box[open] .yd-think-body,\n\n.custom-yd-think-box[open] .custom-yd-think-body,\n\n.yd-notes-box[open] .yd-notes-body,\n\n.custom-yd-notes-box[open] .custom-yd-notes-body,\n\n.yd-summary-box[open] .yd-summary-body,\n\n.custom-yd-summary-box[open] .custom-yd-summary-body,\n\n.yd-recap-box[open] .yd-recap-body,\n\n.custom-yd-recap-box[open] .custom-yd-recap-body {\n  animation: yd-card-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.yd-think-body,\n\n\n.custom-yd-think-body,\n\n\n.yd-notes-body,\n\n\n.custom-yd-notes-body,\n\n\n.yd-summary-body,\n\n\n.custom-yd-summary-body,\n\n\n.yd-recap-body,\n\n\n.custom-yd-recap-body {\n  padding: 11px 14px 13px 14px;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  white-space: normal;\n  word-break: break-word;\n  line-height: 1.72;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body,\n\n.custom-yd-think-body {\n  padding: 12px 14px 13px 14px;\n  max-height: 360px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-recap-body,\n\n.custom-yd-recap-body {\n  padding: 12px 14px 14px 14px;\n  max-height: 520px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-think-body::-webkit-scrollbar,\n\n.custom-yd-think-body::-webkit-scrollbar,\n\n.yd-recap-body::-webkit-scrollbar,\n\n.custom-yd-recap-body::-webkit-scrollbar {\n  width: 3px;\n}\n.yd-think-body::-webkit-scrollbar-track,\n\n.custom-yd-think-body::-webkit-scrollbar-track,\n\n.yd-recap-body::-webkit-scrollbar-track,\n\n.custom-yd-recap-body::-webkit-scrollbar-track {\n  background: transparent;\n  margin: 5px 0;\n}\n.yd-think-body::-webkit-scrollbar-thumb,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb,\n\n.yd-recap-body::-webkit-scrollbar-thumb,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 999px;\n}\n.yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.custom-yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.yd-recap-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.custom-yd-recap-body.is-scrolling::-webkit-scrollbar-thumb {\n  background: color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n}\n.yd-think-body::-webkit-scrollbar-thumb:hover,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb:hover,\n\n.yd-recap-body::-webkit-scrollbar-thumb:hover,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb:hover,\n\n.yd-think-body::-webkit-scrollbar-thumb:active,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb:active,\n\n.yd-recap-body::-webkit-scrollbar-thumb:active,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb:active {\n  background: var(--yd-card-accent, #d46b94);\n}\n.yd-think-body::-webkit-scrollbar-button,\n\n.custom-yd-think-body::-webkit-scrollbar-button,\n\n.yd-recap-body::-webkit-scrollbar-button,\n\n.custom-yd-recap-body::-webkit-scrollbar-button {\n  display: none;\n  height: 0;\n  width: 0;\n}\n\n.yd-think-body p,\n\n\n.custom-yd-think-body p,\n\n\n.yd-notes-body p,\n\n\n.custom-yd-notes-body p,\n\n\n.yd-summary-body p,\n\n\n.custom-yd-summary-body p,\n\n\n.yd-recap-body p,\n\n\n.custom-yd-recap-body p {\n  margin: 0.34em 0;\n}\n.yd-think-body p:empty,\n\n.custom-yd-think-body p:empty,\n\n.yd-think-body br + br,\n\n.custom-yd-think-body br + br,\n\n.yd-think-body > br:first-child,\n\n.custom-yd-think-body > br:first-child,\n\n.yd-think-body > br:last-child,\n\n.custom-yd-think-body > br:last-child,\n\n.yd-notes-body p:empty,\n\n.custom-yd-notes-body p:empty,\n\n.yd-notes-body br + br,\n\n.custom-yd-notes-body br + br,\n\n.yd-notes-body > br:first-child,\n\n.custom-yd-notes-body > br:first-child,\n\n.yd-notes-body > br:last-child,\n\n.custom-yd-notes-body > br:last-child,\n\n.yd-summary-body p:empty,\n\n.custom-yd-summary-body p:empty,\n\n.yd-summary-body br + br,\n\n.custom-yd-summary-body br + br,\n\n.yd-summary-body > br:first-child,\n\n.custom-yd-summary-body > br:first-child,\n\n.yd-summary-body > br:last-child,\n\n.custom-yd-summary-body > br:last-child,\n\n.yd-recap-body p:empty,\n\n.custom-yd-recap-body p:empty,\n\n.yd-recap-body br + br,\n\n.custom-yd-recap-body br + br,\n\n.yd-recap-body > br:first-child,\n\n.custom-yd-recap-body > br:first-child,\n\n.yd-recap-body > br:last-child,\n\n.custom-yd-recap-body > br:last-child {\n  display: none;\n}\n.yd-think-body ul,\n\n.custom-yd-think-body ul,\n\n.yd-think-body ol,\n\n.custom-yd-think-body ol,\n\n.yd-notes-body ul,\n\n.custom-yd-notes-body ul,\n\n.yd-notes-body ol,\n\n.custom-yd-notes-body ol,\n\n.yd-summary-body ul,\n\n.custom-yd-summary-body ul,\n\n.yd-summary-body ol,\n\n.custom-yd-summary-body ol,\n\n.yd-recap-body ul,\n\n.custom-yd-recap-body ul,\n\n.yd-recap-body ol,\n\n.custom-yd-recap-body ol {\n  margin: 0.3em 0;\n  padding-left: 1.35em;\n}\n.yd-think-body li,\n\n.custom-yd-think-body li,\n\n.yd-notes-body li,\n\n.custom-yd-notes-body li,\n\n.yd-summary-body li,\n\n.custom-yd-summary-body li,\n\n.yd-recap-body li,\n\n.custom-yd-recap-body li {\n  margin: 0.17em 0;\n}\n.yd-think-body li p,\n\n.custom-yd-think-body li p,\n\n.yd-notes-body li p,\n\n.custom-yd-notes-body li p,\n\n.yd-summary-body li p,\n\n.custom-yd-summary-body li p,\n\n.yd-recap-body li p,\n\n.custom-yd-recap-body li p {\n  margin: 0;\n}\n.yd-think-body h1,\n\n.custom-yd-think-body h1,\n\n.yd-think-body h2,\n\n.custom-yd-think-body h2,\n\n.yd-think-body h3,\n\n.custom-yd-think-body h3,\n\n.yd-think-body h4,\n\n.custom-yd-think-body h4,\n\n.yd-recap-body h1,\n\n.custom-yd-recap-body h1,\n\n.yd-recap-body h2,\n\n.custom-yd-recap-body h2,\n\n.yd-recap-body h3,\n\n.custom-yd-recap-body h3,\n\n.yd-recap-body h4,\n\n.custom-yd-recap-body h4 {\n  margin: 0.45em 0 0.22em 0;\n  font-size: 0.98em;\n  font-weight: 600;\n  line-height: 1.45;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body blockquote,\n\n.custom-yd-think-body blockquote {\n  margin: 0.35em 0;\n  padding-left: 0.75em;\n  border-left: 2px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n  color: var(--yd-card-muted, #a89fb2);\n}\n.yd-think-body hr,\n\n.custom-yd-think-body hr {\n  margin: 0.5em 0;\n  border: none;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n}\n.yd-think-body > :first-child,\n\n.custom-yd-think-body > :first-child,\n\n.yd-notes-body > :first-child,\n\n.custom-yd-notes-body > :first-child,\n\n.yd-summary-body > :first-child,\n\n.custom-yd-summary-body > :first-child,\n\n.yd-recap-body > :first-child,\n\n.custom-yd-recap-body > :first-child {\n  margin-top: 0;\n}\n.yd-think-body > :last-child,\n\n.custom-yd-think-body > :last-child,\n\n.yd-notes-body > :last-child,\n\n.custom-yd-notes-body > :last-child,\n\n.yd-summary-body > :last-child,\n\n.custom-yd-summary-body > :last-child,\n\n.yd-recap-body > :last-child,\n\n.custom-yd-recap-body > :last-child {\n  margin-bottom: 0;\n}\n\n.yd-scene-card,\n\n\n.custom-yd-scene-card {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  margin: 0.45em 0 0.85em 0;\n  padding: 7px 12px;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: linear-gradient(90deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), transparent 70%), var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  font-size: 0.86em;\n  line-height: 1.5;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-badge,\n\n.custom-yd-scene-badge {\n  flex-shrink: 0;\n  font-size: 0.78em;\n  font-weight: 600;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14));\n  color: var(--yd-card-accent, #d46b94);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 34%, transparent);\n  letter-spacing: 0.03em;\n}\n.yd-scene-text,\n\n.custom-yd-scene-text {\n  min-width: 0;\n  word-break: break-word;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-text.is-segmented,\n\n.custom-yd-scene-text.is-segmented {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 7px;\n}\n.yd-scene-seg,\n\n.custom-yd-scene-seg {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-sep,\n\n.custom-yd-scene-sep {\n  display: inline-block;\n  width: 1px;\n  height: 0.85em;\n  background: var(--yd-card-border, rgba(238, 233, 242, 0.24));\n  flex-shrink: 0;\n}\n\n@media (max-width: 600px) {\n  .yd-think-bar,\n\n  .custom-yd-think-bar,\n\n  .yd-notes-bar,\n\n  .custom-yd-notes-bar,\n\n  .yd-summary-bar,\n\n  .custom-yd-summary-bar,\n\n  .yd-recap-bar,\n\n  .custom-yd-recap-bar {\n    padding: 8px 11px;\n    gap: 7px;\n  }\n  .yd-think-body,\n\n  .custom-yd-think-body,\n\n  .yd-notes-body,\n\n  .custom-yd-notes-body,\n\n  .yd-summary-body,\n\n  .custom-yd-summary-body,\n\n  .yd-recap-body,\n\n  .custom-yd-recap-body {\n    padding: 10px 12px 11px 12px;\n  }\n  .yd-think-body,\n\n  .custom-yd-think-body { max-height: 280px; }\n  .yd-recap-body,\n\n  .custom-yd-recap-body { max-height: 360px; }\n  .yd-scene-card,\n\n  .custom-yd-scene-card {\n    padding: 6px 10px;\n    gap: 7px;\n    font-size: 0.84em;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .yd-think-box[open] .yd-think-body,\n\n  .custom-yd-think-box[open] .custom-yd-think-body,\n\n  .yd-notes-box[open] .yd-notes-body,\n\n  .custom-yd-notes-box[open] .custom-yd-notes-body,\n\n  .yd-summary-box[open] .yd-summary-body,\n\n  .custom-yd-summary-box[open] .custom-yd-summary-body,\n\n  .yd-recap-box[open] .yd-recap-body,\n\n  .custom-yd-recap-box[open] .custom-yd-recap-body {\n    animation: none;\n  }\n  .yd-think-arrow,\n\n  .custom-yd-think-arrow,\n\n  .yd-notes-arrow,\n\n  .custom-yd-notes-arrow,\n\n  .yd-summary-arrow,\n\n  .custom-yd-summary-arrow,\n\n  .yd-recap-arrow,\n\n  .custom-yd-recap-arrow,\n\n  .yd-think-bar,\n\n  .custom-yd-think-bar,\n\n  .yd-notes-bar,\n\n  .custom-yd-notes-bar,\n\n  .yd-summary-bar,\n\n  .custom-yd-summary-bar,\n\n  .yd-recap-bar,\n\n  .custom-yd-recap-bar {\n    transition: none;\n  }\n}";
+  const PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #d46b94;\n  --yd-accent-fg: #ffffff;\n  --yd-accent-soft: rgba(212, 107, 148, 0.16);\n  --yd-accent-border: rgba(212, 107, 148, 0.46);\n  --yd-glow: rgba(212, 107, 148, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-fg: #16131a;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-canvas-bg: var(--yd-bg);\n  --yd-canvas-blur: blur(18px) saturate(140%);\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: var(--yd-bg);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: var(--yd-bg);\n  --yd-modal-blur: blur(18px) saturate(145%);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-sphere-breathe {\n  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }\n  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.26), 0 6px 18px rgba(0,0,0,0.25), 0 0 15px var(--yd-accent-border); }\n}\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px var(--yd-accent); }\n  70% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 5px transparent; }\n  100% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px transparent; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  animation: yd-sphere-breathe 5.2s ease-in-out infinite;\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.is-task-warn { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill.is-tucked { opacity: 0.56; animation: none; }\n#yd-floating-root .yd-pill.is-tucked:hover { opacity: 0.88; }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left { transform: translateX(var(--yd-tuck-x, -58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right { transform: translateX(var(--yd-tuck-x, 58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left:hover { transform: translateX(calc(var(--yd-tuck-x, -58%) * 0.72)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right:hover { transform: translateX(calc(var(--yd-tuck-x, 58%) * 0.72)); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06); animation: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-canvas-blur); -webkit-backdrop-filter: var(--yd-canvas-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); animation: none; transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 14%, transparent), color-mix(in srgb, var(--yd-accent) 5%, transparent));\n  border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 500; padding: 0 2px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--yd-muted); opacity: 0.78; letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { opacity: 1; color: var(--yd-accent); }\n#yd-floating-root .yd-ver-badge.is-update { opacity: 1; font-weight: 600; padding: 1px 6px; background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 11%, transparent); background: var(--yd-surface); color: var(--yd-muted);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  white-space: nowrap; flex-shrink: 0;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn.is-unsaved { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-icon-btn.is-unsaved:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--yd-border); background: transparent; flex-shrink: 0; }\n#yd-floating-root .yd-tab { position: relative; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: transparent; color: var(--yd-muted); border-radius: 0; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-tab.is-active { color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-tab.is-active::after { content: \"\"; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--yd-accent); }\n#yd-floating-root .yd-preset-search-slot { position: relative; z-index: 2; flex-shrink: 0; padding: 6px 12px 7px; border-bottom: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 2%, transparent); }\n#yd-floating-root .yd-preset-search-slot .yd-search-bar { margin-bottom: 0; }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-layer {\n  position: absolute; inset: 0; z-index: 25; opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.24); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }\n#yd-floating-root .yd-scheme-sheet {\n  position: absolute; top: 50%; left: 50%; width: min(326px, calc(100% - 20px)); max-height: calc(100% - 20px);\n  display: flex; flex-direction: column; min-width: 0; overflow: hidden;\n  border-radius: var(--yd-radius-lg); background: var(--yd-glass-bg);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  color: var(--yd-fg); border: 1px solid var(--yd-glass-border); box-shadow: var(--yd-glass-shadow);\n  transform: translate(-50%, -50%) scale(0.96); transition: transform 180ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-layer.is-open .yd-scheme-sheet { transform: translate(-50%, -50%) scale(1); }\n#yd-floating-root .yd-scheme-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--yd-border); background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 10%, transparent), color-mix(in srgb, var(--yd-accent) 3%, transparent)); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-scheme-title { font-size: 12.5px; font-weight: 700; color: var(--yd-accent); white-space: nowrap; }\n#yd-floating-root .yd-scheme-controls { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-select { width: 100%; height: 30px; font-size: 12px; font-weight: 600; transition: border-color 150ms var(--yd-ease), background 150ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-select.is-dirty { border-color: var(--yd-warn); background: var(--yd-warn-soft); }\n#yd-floating-root .yd-scheme-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-scheme-icon-btn { height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); cursor: pointer; transition: background 150ms var(--yd-ease), border-color 150ms var(--yd-ease), color 150ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-icon-btn svg { width: 14px; height: 14px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-icon-btn:hover:not(:disabled) { border-color: var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:not(:disabled) { border-color: var(--yd-warn); background: var(--yd-warn-soft); color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:hover:not(:disabled) { background: var(--yd-warn); border-color: var(--yd-warn); color: var(--yd-warn-fg, #16131a); }\n#yd-floating-root .yd-scheme-icon-btn.is-danger:hover:not(:disabled) { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); }\n#yd-floating-root .yd-scheme-icon-btn:disabled { opacity: 0.34; cursor: not-allowed; }\n#yd-floating-root .yd-scheme-err { margin: 8px 12px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-empty { padding: 8px 12px 0; font-size: 11px; color: var(--yd-muted); text-align: center; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-config-box { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }\n#yd-floating-root .yd-scheme-config-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px 5px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-diff-count { font-size: 10px; font-weight: 600; color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-config-list { flex: 1 1 auto; min-height: 0; max-height: 250px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-scheme-kv-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: var(--yd-radius-sm); font-size: 11px; line-height: 1.38; border: 1px solid transparent; }\n#yd-floating-root .yd-scheme-kv-row.is-diff { background: var(--yd-warn-soft); border-color: color-mix(in srgb, var(--yd-warn) 38%, transparent); }\n#yd-floating-root .yd-scheme-kv-label { color: var(--yd-muted); flex-shrink: 0; white-space: nowrap; }\n#yd-floating-root .yd-scheme-kv-row.is-diff .yd-scheme-kv-label { color: var(--yd-warn); font-weight: 600; }\n#yd-floating-root .yd-scheme-kv-val-wrap { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; gap: 1px; }\n#yd-floating-root .yd-scheme-kv-val { color: var(--yd-fg); text-align: right; word-break: break-word; min-width: 0; }\n#yd-floating-root .yd-scheme-kv-row.is-diff .yd-scheme-kv-val { color: var(--yd-fg); font-weight: 600; }\n#yd-floating-root .yd-scheme-kv-orig { font-size: 10px; color: var(--yd-warn); opacity: 0.92; text-align: right; word-break: break-word; }\n#yd-floating-root .yd-notice-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--yd-fg); opacity: 0.94; }\n#yd-floating-root .yd-notice-import-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); }\n#yd-floating-root .yd-notice-import-text { font-size: 11.5px; line-height: 1.45; color: var(--yd-muted); min-width: 0; flex: 1; }\n#yd-floating-root .yd-notice-changelog-link { font-size: 11.5px; font-weight: 600; color: var(--yd-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }\n#yd-floating-root .yd-notice-changelog-link svg { width: 13px; height: 13px; flex-shrink: 0; display: block; pointer-events: none; }\n#yd-floating-root .yd-notice-changelog-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-pref-item-icon.is-right-chevron svg { transform: rotate(-90deg); }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-search-bar { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-width: 0; }\n#yd-floating-root .yd-search-input { flex: 1; min-width: 0; height: 28px; padding: 0 28px 0 9px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; outline: none; transition: border-color 160ms var(--yd-ease), background 160ms var(--yd-ease); }\n#yd-floating-root .yd-search-input::-webkit-search-decoration,\n#yd-floating-root .yd-search-input::-webkit-search-cancel-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-decoration { -webkit-appearance: none; appearance: none; display: none; }\n#yd-floating-root .yd-search-input::placeholder { color: var(--yd-muted); opacity: 0.78; }\n#yd-floating-root .yd-search-input:focus { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-fg) 6%, transparent); }\n#yd-floating-root .yd-search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 999px; background: transparent; color: var(--yd-muted); font-size: 14px; line-height: 1; cursor: pointer; font-family: inherit; }\n#yd-floating-root .yd-search-clear:hover { color: var(--yd-fg); background: color-mix(in srgb, var(--yd-fg) 10%, transparent); }\n#yd-floating-root .yd-search-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px; text-align: center; border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-muted); }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 9px 16px 12px; overflow-x: clip; overflow-y: auto; overflow-anchor: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-config-list.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; min-width: 0; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); overflow: hidden; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 11px; margin: 0; border: none; border-radius: 0; background: transparent; cursor: pointer; user-select: none; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); }\n#yd-floating-root .yd-cat-group:not(.is-collapsed) > .yd-cat-head { border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-fg) 2.5%, transparent); }\n#yd-floating-root .yd-cat-group > .yd-sec { padding: 9px 11px; }\n#yd-floating-root .yd-cat-group > .yd-sec + .yd-sec { border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-error-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-params-bar { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-rx-param-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-label { font-weight: 600; color: var(--yd-fg); opacity: 0.9; white-space: nowrap; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-arch-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--yd-fg); opacity: 0.86; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-mem-arch-toggle input, #yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-note-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: 6px; background: color-mix(in srgb, var(--yd-bg) 38%, transparent); border: 1px solid color-mix(in srgb, var(--yd-border) 70%, transparent); }\n#yd-floating-root .yd-mem-note-row.is-archived { opacity: 0.62; }\n#yd-floating-root .yd-mem-note-row.is-archived .yd-mem-note-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-mem-note-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-note-text, #yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-note-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-empty { padding: 14px 10px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: 8px; }\n#yd-floating-root .yd-mem-mode-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 35%, transparent); }\n#yd-floating-root .yd-mem-mode-btn { flex: 1; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }\n#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-group-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--yd-muted); padding: 2px 2px 0 2px; }\n#yd-floating-root .yd-mem-idx-pill { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-muted); border: 1px solid var(--yd-border); }\n#yd-floating-root .yd-mem-op-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--yd-fg); opacity: 0.92; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--yd-bg) 30%, transparent); }\n#yd-floating-root .yd-mem-op-tag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-op-tag.is-archive { background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-op-tag.is-blocked { background: var(--yd-danger-soft); color: var(--yd-danger); border-color: var(--yd-danger-border); }\n#yd-floating-root .yd-mem-op-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }\n#yd-floating-root .yd-mem-banner-muted { padding: 7px 9px; border-radius: 7px; border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-settings-box { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 9px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 24%, transparent); }\n#yd-floating-root .yd-mem-switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }\n#yd-floating-root .yd-mem-param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }\n#yd-floating-root .yd-mem-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-mem-switch-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }\n#yd-floating-root .yd-mem-switch-title { font-weight: 600; color: var(--yd-fg); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n#yd-floating-root .yd-mem-switch-sub { font-size: 10.5px; color: var(--yd-muted); line-height: 1.3; }\n#yd-floating-root .yd-mem-desc { font-size: 11px; line-height: 1.45; color: var(--yd-muted); padding: 1px 2px 0; }\n#yd-floating-root .yd-mem-vol-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 2px; }\n#yd-floating-root .yd-mem-range-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n#yd-floating-root .yd-mem-warn-banner { padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-fg); font-size: 11px; line-height: 1.45; }\n#yd-floating-root .yd-icon-action.is-locked { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10003; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: var(--yd-modal-blur); -webkit-backdrop-filter: var(--yd-modal-blur); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-btn-sm.is-disabled { opacity: 0.52; cursor: not-allowed; }\n#yd-floating-root .yd-btn-sm.is-disabled:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: fixed; left: 50%; bottom: 20px; z-index: 10004; width: max-content; max-width: calc(100vw - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 8px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-tag-del:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-select:focus-visible,\n#yd-floating-root .yd-scheme-icon-btn:focus-visible,\n#yd-floating-root .yd-search-input:focus-visible,\n#yd-floating-root .yd-search-clear:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { bottom: 14px; max-width: calc(100vw - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-note-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 7px 2px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-search-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-select { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-icon-btn { height: 32px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n  #yd-floating-root .yd-tag-del { padding: 2px 6px; font-size: 15px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill, #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-tab:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-sheet { transform: translate(-50%, -50%); }\n  #yd-floating-root .yd-toast { transform: translate(-50%, 0) !important; }\n}";
+  const CARD_CSS_TEXT = ".yd-card,\n.custom-yd-card {\n  margin: 0.65em 0 0.85em 0;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  color: var(--yd-card-fg, #eee9f2);\n  overflow: hidden;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 0.92em;\n  line-height: 1.7;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n}\n.yd-card *,\n\n.custom-yd-card * {\n  box-sizing: border-box;\n}\n.yd-card ::selection,\n\n.custom-yd-card ::selection {\n  background: var(--yd-card-accent, #d46b94);\n  color: var(--yd-card-accent-fg, #ffffff);\n}\n\n@keyframes yd-card-reveal {\n  from { opacity: 0; transform: translateY(-3px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n\n.yd-think-box,\n\n\n.custom-yd-think-box { margin: 0.65em 0 0.95em 0; }\n.yd-notes-box,\n\n.custom-yd-notes-box { margin: 0.75em 0 0.7em 0; }\n.yd-summary-box,\n\n.custom-yd-summary-box { margin: 0.8em 0 0.7em 0; }\n.yd-recap-box,\n\n.custom-yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }\n\n.yd-think-bar,\n\n\n.custom-yd-think-bar,\n\n\n.yd-notes-bar,\n\n\n.custom-yd-notes-bar,\n\n\n.yd-summary-bar,\n\n\n.custom-yd-summary-bar,\n\n\n.yd-recap-bar,\n\n\n.custom-yd-recap-bar {\n  list-style: none;\n  cursor: pointer;\n  padding: 9px 13px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: linear-gradient(180deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n  user-select: none;\n  transition: background 0.2s ease;\n}\n.yd-think-bar::-webkit-details-marker,\n\n.custom-yd-think-bar::-webkit-details-marker,\n\n.yd-notes-bar::-webkit-details-marker,\n\n.custom-yd-notes-bar::-webkit-details-marker,\n\n.yd-summary-bar::-webkit-details-marker,\n\n.custom-yd-summary-bar::-webkit-details-marker,\n\n.yd-recap-bar::-webkit-details-marker,\n\n.custom-yd-recap-bar::-webkit-details-marker,\n\n.yd-think-bar::marker,\n\n.custom-yd-think-bar::marker,\n\n.yd-notes-bar::marker,\n\n.custom-yd-notes-bar::marker,\n\n.yd-summary-bar::marker,\n\n.custom-yd-summary-bar::marker,\n\n.yd-recap-bar::marker,\n\n.custom-yd-recap-bar::marker {\n  display: none;\n  content: \"\";\n}\n.yd-think-bar:hover,\n\n.custom-yd-think-bar:hover,\n\n.yd-notes-bar:hover,\n\n.custom-yd-notes-bar:hover,\n\n.yd-summary-bar:hover,\n\n.custom-yd-summary-bar:hover,\n\n.yd-recap-bar:hover,\n\n.custom-yd-recap-bar:hover {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-card-accent, #d46b94) 22%, transparent), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n}\n\n.yd-think-dot,\n\n\n.custom-yd-think-dot,\n\n\n.yd-notes-dot,\n\n\n.custom-yd-notes-dot,\n\n\n.yd-summary-dot,\n\n\n.custom-yd-summary-dot,\n\n\n.yd-recap-dot,\n\n\n.custom-yd-recap-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  flex-shrink: 0;\n  background: var(--yd-card-accent, #d46b94);\n}\n\n.yd-think-title,\n\n\n.custom-yd-think-title,\n\n\n.yd-notes-title,\n\n\n.custom-yd-notes-title,\n\n\n.yd-summary-title,\n\n\n.custom-yd-summary-title,\n\n\n.yd-recap-title,\n\n\n.custom-yd-recap-title {\n  font-weight: 600;\n  color: var(--yd-card-accent, #d46b94);\n  letter-spacing: 0.03em;\n  font-size: 0.93em;\n}\n.yd-recap-title,\n\n.custom-yd-recap-title {\n  font-size: 0.94em;\n}\n\n.yd-think-arrow,\n\n\n.custom-yd-think-arrow,\n\n\n.yd-notes-arrow,\n\n\n.custom-yd-notes-arrow,\n\n\n.yd-summary-arrow,\n\n\n.custom-yd-summary-arrow,\n\n\n.yd-recap-arrow,\n\n\n.custom-yd-recap-arrow {\n  margin-left: auto;\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  color: var(--yd-card-muted, #a89fb2);\n  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;\n}\n.yd-think-box[open] .yd-think-arrow,\n\n.custom-yd-think-box[open] .custom-yd-think-arrow,\n\n.yd-notes-box[open] .yd-notes-arrow,\n\n.custom-yd-notes-box[open] .custom-yd-notes-arrow,\n\n.yd-summary-box[open] .yd-summary-arrow,\n\n.custom-yd-summary-box[open] .custom-yd-summary-arrow,\n\n.yd-recap-box[open] .yd-recap-arrow,\n\n.custom-yd-recap-box[open] .custom-yd-recap-arrow {\n  transform: rotate(180deg);\n  color: var(--yd-card-accent, #d46b94);\n}\n.yd-think-box[open] .yd-think-body,\n\n.custom-yd-think-box[open] .custom-yd-think-body,\n\n.yd-notes-box[open] .yd-notes-body,\n\n.custom-yd-notes-box[open] .custom-yd-notes-body,\n\n.yd-summary-box[open] .yd-summary-body,\n\n.custom-yd-summary-box[open] .custom-yd-summary-body,\n\n.yd-recap-box[open] .yd-recap-body,\n\n.custom-yd-recap-box[open] .custom-yd-recap-body {\n  animation: yd-card-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.yd-think-body,\n\n\n.custom-yd-think-body,\n\n\n.yd-notes-body,\n\n\n.custom-yd-notes-body,\n\n\n.yd-summary-body,\n\n\n.custom-yd-summary-body,\n\n\n.yd-recap-body,\n\n\n.custom-yd-recap-body {\n  padding: 11px 14px 13px 14px;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  white-space: normal;\n  word-break: break-word;\n  line-height: 1.72;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body,\n\n.custom-yd-think-body {\n  padding: 12px 14px 13px 14px;\n  max-height: 360px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-recap-body,\n\n.custom-yd-recap-body {\n  padding: 12px 14px 14px 14px;\n  max-height: 520px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-think-body::-webkit-scrollbar,\n\n.custom-yd-think-body::-webkit-scrollbar,\n\n.yd-recap-body::-webkit-scrollbar,\n\n.custom-yd-recap-body::-webkit-scrollbar {\n  width: 3px;\n}\n.yd-think-body::-webkit-scrollbar-track,\n\n.custom-yd-think-body::-webkit-scrollbar-track,\n\n.yd-recap-body::-webkit-scrollbar-track,\n\n.custom-yd-recap-body::-webkit-scrollbar-track {\n  background: transparent;\n  margin: 5px 0;\n}\n.yd-think-body::-webkit-scrollbar-thumb,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb,\n\n.yd-recap-body::-webkit-scrollbar-thumb,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 999px;\n}\n.yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.custom-yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.yd-recap-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.custom-yd-recap-body.is-scrolling::-webkit-scrollbar-thumb {\n  background: color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n}\n.yd-think-body::-webkit-scrollbar-thumb:hover,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb:hover,\n\n.yd-recap-body::-webkit-scrollbar-thumb:hover,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb:hover,\n\n.yd-think-body::-webkit-scrollbar-thumb:active,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb:active,\n\n.yd-recap-body::-webkit-scrollbar-thumb:active,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb:active {\n  background: var(--yd-card-accent, #d46b94);\n}\n.yd-think-body::-webkit-scrollbar-button,\n\n.custom-yd-think-body::-webkit-scrollbar-button,\n\n.yd-recap-body::-webkit-scrollbar-button,\n\n.custom-yd-recap-body::-webkit-scrollbar-button {\n  display: none;\n  height: 0;\n  width: 0;\n}\n\n.yd-think-body p,\n\n\n.custom-yd-think-body p,\n\n\n.yd-notes-body p,\n\n\n.custom-yd-notes-body p,\n\n\n.yd-summary-body p,\n\n\n.custom-yd-summary-body p,\n\n\n.yd-recap-body p,\n\n\n.custom-yd-recap-body p {\n  margin: 0.34em 0;\n}\n.yd-think-body p:empty,\n\n.custom-yd-think-body p:empty,\n\n.yd-think-body br + br,\n\n.custom-yd-think-body br + br,\n\n.yd-think-body > br:first-child,\n\n.custom-yd-think-body > br:first-child,\n\n.yd-think-body > br:last-child,\n\n.custom-yd-think-body > br:last-child,\n\n.yd-notes-body p:empty,\n\n.custom-yd-notes-body p:empty,\n\n.yd-notes-body br + br,\n\n.custom-yd-notes-body br + br,\n\n.yd-notes-body > br:first-child,\n\n.custom-yd-notes-body > br:first-child,\n\n.yd-notes-body > br:last-child,\n\n.custom-yd-notes-body > br:last-child,\n\n.yd-summary-body p:empty,\n\n.custom-yd-summary-body p:empty,\n\n.yd-summary-body br + br,\n\n.custom-yd-summary-body br + br,\n\n.yd-summary-body > br:first-child,\n\n.custom-yd-summary-body > br:first-child,\n\n.yd-summary-body > br:last-child,\n\n.custom-yd-summary-body > br:last-child,\n\n.yd-recap-body p:empty,\n\n.custom-yd-recap-body p:empty,\n\n.yd-recap-body br + br,\n\n.custom-yd-recap-body br + br,\n\n.yd-recap-body > br:first-child,\n\n.custom-yd-recap-body > br:first-child,\n\n.yd-recap-body > br:last-child,\n\n.custom-yd-recap-body > br:last-child {\n  display: none;\n}\n.yd-think-body ul,\n\n.custom-yd-think-body ul,\n\n.yd-think-body ol,\n\n.custom-yd-think-body ol,\n\n.yd-notes-body ul,\n\n.custom-yd-notes-body ul,\n\n.yd-notes-body ol,\n\n.custom-yd-notes-body ol,\n\n.yd-summary-body ul,\n\n.custom-yd-summary-body ul,\n\n.yd-summary-body ol,\n\n.custom-yd-summary-body ol,\n\n.yd-recap-body ul,\n\n.custom-yd-recap-body ul,\n\n.yd-recap-body ol,\n\n.custom-yd-recap-body ol {\n  margin: 0.3em 0;\n  padding-left: 1.35em;\n}\n.yd-think-body li,\n\n.custom-yd-think-body li,\n\n.yd-notes-body li,\n\n.custom-yd-notes-body li,\n\n.yd-summary-body li,\n\n.custom-yd-summary-body li,\n\n.yd-recap-body li,\n\n.custom-yd-recap-body li {\n  margin: 0.17em 0;\n}\n.yd-think-body li p,\n\n.custom-yd-think-body li p,\n\n.yd-notes-body li p,\n\n.custom-yd-notes-body li p,\n\n.yd-summary-body li p,\n\n.custom-yd-summary-body li p,\n\n.yd-recap-body li p,\n\n.custom-yd-recap-body li p {\n  margin: 0;\n}\n.yd-think-body h1,\n\n.custom-yd-think-body h1,\n\n.yd-think-body h2,\n\n.custom-yd-think-body h2,\n\n.yd-think-body h3,\n\n.custom-yd-think-body h3,\n\n.yd-think-body h4,\n\n.custom-yd-think-body h4,\n\n.yd-recap-body h1,\n\n.custom-yd-recap-body h1,\n\n.yd-recap-body h2,\n\n.custom-yd-recap-body h2,\n\n.yd-recap-body h3,\n\n.custom-yd-recap-body h3,\n\n.yd-recap-body h4,\n\n.custom-yd-recap-body h4 {\n  margin: 0.45em 0 0.22em 0;\n  font-size: 0.98em;\n  font-weight: 600;\n  line-height: 1.45;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body blockquote,\n\n.custom-yd-think-body blockquote {\n  margin: 0.35em 0;\n  padding-left: 0.75em;\n  border-left: 2px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n  color: var(--yd-card-muted, #a89fb2);\n}\n.yd-think-body hr,\n\n.custom-yd-think-body hr {\n  margin: 0.5em 0;\n  border: none;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n}\n.yd-think-body > :first-child,\n\n.custom-yd-think-body > :first-child,\n\n.yd-notes-body > :first-child,\n\n.custom-yd-notes-body > :first-child,\n\n.yd-summary-body > :first-child,\n\n.custom-yd-summary-body > :first-child,\n\n.yd-recap-body > :first-child,\n\n.custom-yd-recap-body > :first-child {\n  margin-top: 0;\n}\n.yd-think-body > :last-child,\n\n.custom-yd-think-body > :last-child,\n\n.yd-notes-body > :last-child,\n\n.custom-yd-notes-body > :last-child,\n\n.yd-summary-body > :last-child,\n\n.custom-yd-summary-body > :last-child,\n\n.yd-recap-body > :last-child,\n\n.custom-yd-recap-body > :last-child {\n  margin-bottom: 0;\n}\n\n.yd-scene-card,\n\n\n.custom-yd-scene-card {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  margin: 0.45em 0 0.85em 0;\n  padding: 7px 12px;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: linear-gradient(90deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), transparent 70%), var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  font-size: 0.86em;\n  line-height: 1.5;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-badge,\n\n.custom-yd-scene-badge {\n  flex-shrink: 0;\n  font-size: 0.78em;\n  font-weight: 600;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14));\n  color: var(--yd-card-accent, #d46b94);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 34%, transparent);\n  letter-spacing: 0.03em;\n}\n.yd-scene-text,\n\n.custom-yd-scene-text {\n  min-width: 0;\n  word-break: break-word;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-text.is-segmented,\n\n.custom-yd-scene-text.is-segmented {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 7px;\n}\n.yd-scene-seg,\n\n.custom-yd-scene-seg {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-sep,\n\n.custom-yd-scene-sep {\n  display: inline-block;\n  width: 1px;\n  height: 0.85em;\n  background: var(--yd-card-border, rgba(238, 233, 242, 0.24));\n  flex-shrink: 0;\n}\n\n@media (max-width: 600px) {\n  .yd-think-bar,\n\n  .custom-yd-think-bar,\n\n  .yd-notes-bar,\n\n  .custom-yd-notes-bar,\n\n  .yd-summary-bar,\n\n  .custom-yd-summary-bar,\n\n  .yd-recap-bar,\n\n  .custom-yd-recap-bar {\n    padding: 8px 11px;\n    gap: 7px;\n  }\n  .yd-think-body,\n\n  .custom-yd-think-body,\n\n  .yd-notes-body,\n\n  .custom-yd-notes-body,\n\n  .yd-summary-body,\n\n  .custom-yd-summary-body,\n\n  .yd-recap-body,\n\n  .custom-yd-recap-body {\n    padding: 10px 12px 11px 12px;\n  }\n  .yd-think-body,\n\n  .custom-yd-think-body { max-height: 280px; }\n  .yd-recap-body,\n\n  .custom-yd-recap-body { max-height: 360px; }\n  .yd-scene-card,\n\n  .custom-yd-scene-card {\n    padding: 6px 10px;\n    gap: 7px;\n    font-size: 0.84em;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .yd-think-box[open] .yd-think-body,\n\n  .custom-yd-think-box[open] .custom-yd-think-body,\n\n  .yd-notes-box[open] .yd-notes-body,\n\n  .custom-yd-notes-box[open] .custom-yd-notes-body,\n\n  .yd-summary-box[open] .yd-summary-body,\n\n  .custom-yd-summary-box[open] .custom-yd-summary-body,\n\n  .yd-recap-box[open] .yd-recap-body,\n\n  .custom-yd-recap-box[open] .custom-yd-recap-body {\n    animation: none;\n  }\n  .yd-think-arrow,\n\n  .custom-yd-think-arrow,\n\n  .yd-notes-arrow,\n\n  .custom-yd-notes-arrow,\n\n  .yd-summary-arrow,\n\n  .custom-yd-summary-arrow,\n\n  .yd-recap-arrow,\n\n  .custom-yd-recap-arrow,\n\n  .yd-think-bar,\n\n  .custom-yd-think-bar,\n\n  .yd-notes-bar,\n\n  .custom-yd-notes-bar,\n\n  .yd-summary-bar,\n\n  .custom-yd-summary-bar,\n\n  .yd-recap-bar,\n\n  .custom-yd-recap-bar {\n    transition: none;\n  }\n}\n\n.yd-note-op-tag,\n\n\n.custom-yd-note-op-tag {\n  display: inline-block;\n  margin-right: 0.4em;\n  padding: 0.05em 0.42em;\n  border-radius: 4px;\n  font-size: 0.8em;\n  font-weight: 700;\n  line-height: 1.4;\n  vertical-align: baseline;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid var(--yd-card-accent);\n}\n\n.yd-note-op-tag.is-archive,\n\n\n.custom-yd-note-op-tag.is-archive {\n  background: transparent;\n  color: var(--yd-card-muted);\n  border-color: var(--yd-card-border);\n}\n\n.yd-note-op-text,\n\n\n.custom-yd-note-op-text {\n  word-break: break-word;\n}";
 
   function getHostWin() {
     try {
@@ -4575,6 +5308,120 @@
     };
   }
 
+  function resolveChatVarsApi() {
+    const hw = getHostWin();
+    const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+    const getVariables = window.getVariables || (th && th.getVariables) || (hw && hw.getVariables) || null;
+    const updateVariablesWith = window.updateVariablesWith || (th && th.updateVariablesWith) || (hw && hw.updateVariablesWith) || null;
+    const replaceVariables = window.replaceVariables || (th && th.replaceVariables) || (hw && hw.replaceVariables) || null;
+    if (!getVariables || (!updateVariablesWith && !replaceVariables)) return null;
+    return {
+      getVariables: getVariables,
+      updateVariablesWith: updateVariablesWith,
+      replaceVariables: replaceVariables,
+    };
+  }
+
+  async function patchChatVariables(chatVarsApi, patchFn) {
+    if (typeof chatVarsApi.updateVariablesWith === "function") {
+      await Promise.resolve(chatVarsApi.updateVariablesWith(function (vars) {
+        const next = (vars && typeof vars === "object" && !Array.isArray(vars)) ? vars : {};
+        patchFn(next);
+        return next;
+      }, { type: "chat" }));
+      return;
+    }
+    const cur = chatVarsApi.getVariables({ type: "chat" });
+    const copy = (cur && typeof cur === "object" && !Array.isArray(cur)) ? Object.assign({}, cur) : {};
+    patchFn(copy);
+    await Promise.resolve(chatVarsApi.replaceVariables(copy, { type: "chat" }));
+  }
+
+  function readChatNotesStoreSafe() {
+    const chatVarsApi = resolveChatVarsApi();
+    if (!chatVarsApi) {
+      return {
+        ok: false,
+        sessionOpen: false,
+        chatId: null,
+        error: "未检测到会话变量接口，请确认已启用酒馆助手",
+        store: createEmptyNotesStore(),
+      };
+    }
+    const chatState = resolveActiveChatId();
+    if (chatState.known && !chatState.chatId) {
+      return {
+        ok: true,
+        sessionOpen: false,
+        chatId: null,
+        error: "",
+        store: createEmptyNotesStore(),
+      };
+    }
+    try {
+      const vars = chatVarsApi.getVariables({ type: "chat" });
+      const raw = (vars && typeof vars === "object" && !Array.isArray(vars)) ? vars[NOTES_STORE_VAR] : null;
+      return {
+        ok: true,
+        sessionOpen: true,
+        chatId: chatState.chatId,
+        error: "",
+        store: normalizeNotesStore(raw),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        sessionOpen: chatState.known,
+        chatId: chatState.chatId,
+        error: "读取创作便笺失败：" + (err && err.message ? err.message : String(err)),
+        store: createEmptyNotesStore(),
+      };
+    }
+  }
+
+  async function writeChatNotesStoreAndPrompt(nextStore, notesEnabled) {
+    const chatVarsApi = resolveChatVarsApi();
+    if (!chatVarsApi) throw new Error("未检测到会话变量接口，请确认已启用酒馆助手");
+    const cleanStore = normalizeNotesStore(nextStore);
+    const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+    await patchChatVariables(chatVarsApi, function (vars) {
+      vars[NOTES_STORE_VAR] = cleanStore;
+      vars[NOTES_PROMPT_VAR] = promptText;
+    });
+    return { store: cleanStore, promptText: promptText };
+  }
+
+  async function syncChatNotesPromptVar(store, notesEnabled) {
+    const chatVarsApi = resolveChatVarsApi();
+    if (!chatVarsApi) return "";
+    const cleanStore = normalizeNotesStore(store);
+    const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+    await patchChatVariables(chatVarsApi, function (vars) {
+      vars[NOTES_PROMPT_VAR] = promptText;
+    });
+    return promptText;
+  }
+
+  function resolveGenerateRawApi() {
+    const hw = getHostWin();
+    const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+    const generateRaw = window.generateRaw || (th && th.generateRaw) || (hw && hw.generateRaw) || null;
+    return typeof generateRaw === "function" ? generateRaw : null;
+  }
+
+  function resolveScriptButtonsApi() {
+    const hw = getHostWin();
+    const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+    const getButtonEvent = window.getButtonEvent || (th && th.getButtonEvent) || (hw && hw.getButtonEvent) || null;
+    const appendInexistentScriptButtons = window.appendInexistentScriptButtons || (th && th.appendInexistentScriptButtons) || (hw && hw.appendInexistentScriptButtons) || null;
+    const eventOn = window.eventOn || (th && th.eventOn) || (hw && hw.eventOn) || null;
+    return {
+      getButtonEvent: typeof getButtonEvent === "function" ? getButtonEvent : null,
+      appendInexistentScriptButtons: typeof appendInexistentScriptButtons === "function" ? appendInexistentScriptButtons : null,
+      eventOn: typeof eventOn === "function" ? eventOn : null,
+    };
+  }
+
   function resolveActiveChatId() {
     const hw = getHostWin();
     const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
@@ -4606,11 +5453,15 @@
     const getLastMessageId = window.getLastMessageId || (th && th.getLastMessageId) || (hw && hw.getLastMessageId) || null;
     const getChatMessages = window.getChatMessages || (th && th.getChatMessages) || (hw && hw.getChatMessages) || null;
     const setChatMessages = window.setChatMessages || (th && th.setChatMessages) || (hw && hw.setChatMessages) || null;
+    const createChatMessages = window.createChatMessages || (th && th.createChatMessages) || (hw && hw.createChatMessages) || null;
+    const deleteChatMessages = window.deleteChatMessages || (th && th.deleteChatMessages) || (hw && hw.deleteChatMessages) || null;
     if (!getChatMessages || !setChatMessages) return null;
     return {
       getLastMessageId: getLastMessageId,
       getChatMessages: getChatMessages,
       setChatMessages: setChatMessages,
+      createChatMessages: typeof createChatMessages === "function" ? createChatMessages : null,
+      deleteChatMessages: typeof deleteChatMessages === "function" ? deleteChatMessages : null,
     };
   }
 
@@ -4686,6 +5537,14 @@
     };
   }
 
+  function normalizeMemoryPrefsSlice(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    return {
+      autoVolumeEnabled: typeof src.autoVolumeEnabled === "boolean" ? src.autoVolumeEnabled : DEFAULT_AUTO_VOLUME_ENABLED,
+      volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
+    };
+  }
+
   function normalizePrefsObject(raw) {
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const panelAccent = normalizeHex(src.panelAccent) || DEFAULT_PANEL_ACCENT;
@@ -4702,6 +5561,7 @@
       autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
       pillEdgeTuck: typeof src.pillEdgeTuck === "boolean" ? src.pillEdgeTuck : false,
       lastSeenVersion: typeof src.lastSeenVersion === "string" ? src.lastSeenVersion.trim() : "",
+      memory: normalizeMemoryPrefsSlice(src.memory),
     };
   }
 
@@ -4734,6 +5594,7 @@
       autoUpdate: true,
       pillEdgeTuck: false,
       lastSeenVersion: (typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) ? PRESET_VERSION : "",
+      memory: normalizeMemoryPrefsSlice({}),
     };
     saveAssistantPrefs(nextPrefs);
     return nextPrefs;
@@ -4801,6 +5662,18 @@
     const prefs = loadAssistantPrefs();
     prefs.lastSeenVersion = String(ver || "").trim();
     saveAssistantPrefs(prefs);
+  }
+
+  function loadMemoryPrefs() {
+    return normalizeMemoryPrefsSlice(loadAssistantPrefs().memory);
+  }
+
+  function saveMemoryPrefs(patch) {
+    const prefs = loadAssistantPrefs();
+    const nextMem = Object.assign({}, normalizeMemoryPrefsSlice(prefs.memory), patch && typeof patch === "object" ? patch : {});
+    prefs.memory = normalizeMemoryPrefsSlice(nextMem);
+    saveAssistantPrefs(prefs);
+    return prefs.memory;
   }
 
   function ensureStyles(hd) {
@@ -4894,6 +5767,14 @@
       ],
       chevronDown: [
         { d: "m6 9 6 6 6-6" },
+      ],
+      lock: [
+        { tag: "rect", x: 4, y: 11, width: 16, height: 10, rx: 2 },
+        { d: "M8 11V7a4 4 0 0 1 8 0v4" },
+      ],
+      unlock: [
+        { tag: "rect", x: 4, y: 11, width: 16, height: 10, rx: 2 },
+        { d: "M8 11V7a4 4 0 0 1 7.6-1.7" },
       ],
       layers: [
         { d: "m12 2 9 4.5-9 4.5-9-4.5L12 2Z" },
@@ -5658,6 +6539,8 @@
     const openRegexModal = regexModals.openRegexModal;
     const closeMemoryModal = memoryModals.closeMemoryModal;
     const openMemoryModal = memoryModals.openMemoryModal;
+    const openNoteItemModal = memoryModals.openNoteItemModal;
+    const openVolumeModal = memoryModals.openVolumeModal;
 
     function closeAllModals(opts) {
       const silentNotice = Boolean(opts && opts.silentNotice);
@@ -5832,6 +6715,8 @@
       openRegexDeleteConfirm: openRegexDeleteConfirm,
       openRegexModal: openRegexModal,
       openMemoryModal: openMemoryModal,
+      openNoteItemModal: openNoteItemModal,
+      openVolumeModal: openVolumeModal,
     };
   }
 
@@ -6733,10 +7618,462 @@
       return controller;
     }
 
+    function openNoteItemModal(opts) {
+      closeHelpPopover();
+      closeMemoryModal();
+      const mode = (opts && opts.mode) || "create";
+      const isCreate = mode === "create";
+      const initItem = (opts && opts.item) || {};
+      let currentList = (opts && opts.listKey === "direction") ? "direction" : "pending";
+      let currentLocked = Boolean(initItem.locked);
+      const expectedChatId = opts && ("chatId" in opts) ? opts.chatId : undefined;
+
+      const shell = createModalShell({
+        title: isCreate ? "新增便笺条目" : "编辑便笺条目",
+        role: "dialog",
+        modalKey: "note-item-editor",
+        onClose: function () {
+          if (activeMemoryModal === controller) activeMemoryModal = null;
+        },
+      });
+      const modalBody = shell.body;
+
+      const errBanner = hd.createElement("div");
+      errBanner.className = "yd-error-banner";
+      errBanner.setAttribute("data-yd-note-error", "true");
+      errBanner.style.display = "none";
+      modalBody.appendChild(errBanner);
+
+      function setErr(msg) {
+        errBanner.textContent = msg || "";
+        errBanner.style.display = msg ? "block" : "none";
+        if (msg) showToast(msg, true);
+      }
+
+      const card = hd.createElement("div");
+      card.className = "yd-param-card";
+
+      const listChips = hd.createElement("div");
+      listChips.className = "yd-chips";
+      const listBtns = {};
+      [
+        { key: "pending", label: "待承接事项" },
+        { key: "direction", label: "创作方向" },
+      ].forEach(function (ld) {
+        const btn = hd.createElement("button");
+        btn.type = "button";
+        btn.className = "yd-chip" + (currentList === ld.key ? " is-active" : "");
+        btn.setAttribute("data-yd-note-list-opt", ld.key);
+        btn.textContent = ld.label;
+        btn.addEventListener("click", function () {
+          currentList = ld.key;
+          Object.keys(listBtns).forEach(function (k) {
+            listBtns[k].classList.toggle("is-active", k === currentList);
+          });
+        });
+        listBtns[ld.key] = btn;
+        listChips.appendChild(btn);
+      });
+      card.appendChild(createEditorField("所属栏目", listChips));
+
+      const textArea = hd.createElement("textarea");
+      textArea.className = "yd-textarea";
+      textArea.rows = 4;
+      textArea.value = isCreate ? "" : String(initItem.text || "");
+      textArea.placeholder = "请输入单行条目内容（避免方括号与竖线）…";
+      textArea.setAttribute("data-yd-note-field", "content");
+      card.appendChild(createEditorField("条目内容", textArea));
+
+      const lockLabel = hd.createElement("label");
+      lockLabel.className = "yd-check-item";
+      const lockChk = hd.createElement("input");
+      lockChk.type = "checkbox";
+      lockChk.checked = currentLocked;
+      lockChk.setAttribute("data-yd-note-field", "locked");
+      lockChk.addEventListener("change", function () {
+        currentLocked = Boolean(lockChk.checked);
+      });
+      lockLabel.appendChild(lockChk);
+      lockLabel.appendChild(hd.createTextNode("锁定（仅后台生效，防止模型自动修改或归档）"));
+      card.appendChild(lockLabel);
+      modalBody.appendChild(card);
+
+      const rightBtns = hd.createElement("div");
+      rightBtns.className = "yd-modal-foot-right";
+      const cancelBtn = hd.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "yd-chip";
+      cancelBtn.textContent = "取消";
+      cancelBtn.addEventListener("click", shell.close);
+
+      const saveBtn = hd.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "yd-btn-primary";
+      saveBtn.setAttribute("data-yd-action", "note-save");
+      saveBtn.textContent = isCreate ? "添加条目" : "保存修改";
+      let saving = false;
+
+      saveBtn.addEventListener("click", async function () {
+        if (saving) return;
+        const bodyVal = normalizeNoteSingleLineText(textArea.value);
+        if (!bodyVal) {
+          setErr("请填写条目内容");
+          return;
+        }
+        saving = true;
+        saveBtn.disabled = true;
+        try {
+          const res = await ctx.mutateSessionNotes(function (store) {
+            return isCreate
+              ? addManualNote(store, currentList, bodyVal, currentLocked)
+              : updateManualNote(store, initItem.id, currentList, bodyVal, currentLocked);
+          }, { expectedChatId: expectedChatId, okToast: isCreate ? "已添加便笺条目" : "已保存便笺修改" });
+          if (res && res.ok === false) {
+            setErr(res.error || "保存失败");
+            return;
+          }
+          shell.close();
+        } catch (err) {
+          setErr(err && err.message ? err.message : String(err));
+        } finally {
+          saving = false;
+          saveBtn.disabled = false;
+        }
+      });
+
+      rightBtns.appendChild(cancelBtn);
+      rightBtns.appendChild(saveBtn);
+      shell.foot.appendChild(rightBtns);
+
+      const controller = {
+        close: shell.close,
+        handleEsc: function () { return false; },
+      };
+      activeMemoryModal = controller;
+      shell.focusEl(textArea);
+      return controller;
+    }
+
+    function openVolumeModal(opts) {
+      closeMemoryModal();
+      const o = opts && typeof opts === "object" ? opts : {};
+      const isCreate = (o.mode || "create") === "create";
+      const initVol = o.volume && typeof o.volume === "object" ? o.volume : null;
+      const messages = Array.isArray(o.messages) ? o.messages : [];
+      const expectedChatId = ("chatId" in o) ? o.chatId : undefined;
+      const keepRawFloors = (typeof o.keepRawFloors === "number" && isFinite(o.keepRawFloors)) ? Math.max(0, Math.floor(o.keepRawFloors)) : DEFAULT_MEMORY_DEPTH;
+      const batchSize = normalizeVolumeBatchSize(o.batchSize);
+      const scan = scanChatVolumes(messages);
+      const lastId = messages.reduce(function (acc, m, idx) {
+        const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+        return mid > acc ? mid : acc;
+      }, -1);
+      const suggested = isCreate
+        ? suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize)
+        : {
+            available: true,
+            startFloor: (initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0)
+              ? Math.min.apply(null, initVol.coveredMessageIds)
+              : 0,
+            endFloor: (initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0)
+              ? Math.max.apply(null, initVol.coveredMessageIds)
+              : Math.max(0, initVol ? initVol.messageId - 1 : lastId),
+            title: initVol ? initVol.title : ("第 " + scan.nextVolumeSeq + " 卷"),
+            unrolledCount: scan.unrolledFloors.length,
+            reason: "",
+          };
+
+      const shell = createModalShell({
+        title: isCreate ? "生成总结" : "编辑总结",
+        role: "dialog",
+        modalKey: "volume-editor",
+        onClose: function () {
+          if (activeMemoryModal === controller) activeMemoryModal = null;
+        },
+      });
+      const modalBody = shell.body;
+
+      const errBanner = hd.createElement("div");
+      errBanner.className = "yd-error-banner";
+      errBanner.setAttribute("data-yd-vol-error", "true");
+      errBanner.style.display = "none";
+      modalBody.appendChild(errBanner);
+
+      function setErr(msg) {
+        errBanner.textContent = msg || "";
+        errBanner.style.display = msg ? "block" : "none";
+        if (msg) showToast(msg, true);
+      }
+
+      const card = hd.createElement("div");
+      card.className = "yd-param-card";
+
+      const titleInput = hd.createElement("input");
+      titleInput.type = "text";
+      titleInput.className = "yd-input";
+      titleInput.value = initVol ? String(initVol.title || "") : String(suggested.title || "第 1 卷");
+      titleInput.placeholder = "例如：第 1 卷";
+      titleInput.setAttribute("data-yd-vol-field", "title");
+      card.appendChild(createEditorField("名称", titleInput));
+
+      const rangeGrid = hd.createElement("div");
+      rangeGrid.className = "yd-mem-range-grid";
+      const startInput = hd.createElement("input");
+      startInput.type = "number";
+      startInput.min = "0";
+      startInput.step = "1";
+      startInput.className = "yd-input";
+      startInput.value = String(suggested.startFloor >= 0 ? suggested.startFloor : 0);
+      startInput.setAttribute("data-yd-vol-field", "startFloor");
+      const endInput = hd.createElement("input");
+      endInput.type = "number";
+      endInput.min = "0";
+      endInput.step = "1";
+      endInput.className = "yd-input";
+      const fallbackEnd = suggested.endFloor >= 0 ? suggested.endFloor : Math.max(0, lastId);
+      endInput.value = String(Math.max(Number(startInput.value) || 0, fallbackEnd));
+      endInput.setAttribute("data-yd-vol-field", "endFloor");
+      rangeGrid.appendChild(createEditorField("起始楼层", startInput));
+      rangeGrid.appendChild(createEditorField("截止楼层", endInput));
+      if (isCreate || !initVol || !Array.isArray(initVol.coveredMessageIds) || initVol.coveredMessageIds.length === 0) {
+        card.appendChild(rangeGrid);
+      }
+
+      const hintEl = hd.createElement("div");
+      hintEl.className = "yd-field-hint";
+      if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
+        hintEl.textContent = "本卷已关联 " + initVol.coveredMessageIds.length + " 条原楼层；修改正文不会改动原楼层位置。";
+      } else if (lastId >= 0) {
+        hintEl.textContent = "当前未总结可见 " + scan.unrolledFloors.length + " 楼（分层缓冲 " + keepRawFloors + " 楼）。保存后将作为独立总结楼层插入截止楼层之后。" + (suggested.reason ? (" " + suggested.reason) : "");
+      } else {
+        hintEl.textContent = "当前暂无可总结的楼层。";
+      }
+      card.appendChild(hintEl);
+
+      const prevRefLabel = hd.createElement("label");
+      prevRefLabel.className = "yd-check-item";
+      const prevRefChk = hd.createElement("input");
+      prevRefChk.type = "checkbox";
+      prevRefChk.checked = true;
+      prevRefChk.setAttribute("data-yd-vol-field", "includePrev");
+      prevRefLabel.appendChild(prevRefChk);
+      prevRefLabel.appendChild(hd.createTextNode("参考已有总结（只读衔接，不重写历史总结）"));
+      card.appendChild(prevRefLabel);
+
+      const genRow = hd.createElement("div");
+      genRow.className = "yd-mem-vol-actions";
+      const genBtn = hd.createElement("button");
+      genBtn.type = "button";
+      genBtn.className = "yd-btn-sm";
+      genBtn.setAttribute("data-yd-action", "volume-generate");
+      genBtn.textContent = isCreate ? "使用酒馆连接生成" : "重新生成总结";
+      const genStatus = hd.createElement("span");
+      genStatus.className = "yd-field-hint";
+      genStatus.setAttribute("data-yd-vol-status", "true");
+      genRow.appendChild(genBtn);
+      genRow.appendChild(genStatus);
+      card.appendChild(genRow);
+
+      const textArea = hd.createElement("textarea");
+      textArea.className = "yd-textarea";
+      textArea.rows = 8;
+      textArea.value = initVol ? String(initVol.text || "") : "";
+      textArea.placeholder = "点击上方「使用酒馆连接生成」自动草拟，也可直接编辑或粘贴内容…";
+      textArea.setAttribute("data-yd-vol-field", "content");
+      card.appendChild(createEditorField("总结内容", textArea));
+
+      const hideLabel = hd.createElement("label");
+      hideLabel.className = "yd-check-item";
+      const hideChk = hd.createElement("input");
+      hideChk.type = "checkbox";
+      hideChk.checked = true;
+      hideChk.setAttribute("data-yd-vol-field", "hideFloors");
+      hideLabel.appendChild(hideChk);
+      hideLabel.appendChild(hd.createTextNode("保存后隐藏原楼层（保留存档，可在卡片随时恢复）"));
+      if (isCreate) card.appendChild(hideLabel);
+      modalBody.appendChild(card);
+
+      function parseCurrentRange() {
+        const s = Number(String(startInput.value || "").trim());
+        const e = Number(String(endInput.value || "").trim());
+        if (!isFinite(s) || !isFinite(e) || Math.floor(s) !== s || Math.floor(e) !== e || s < 0 || e < 0) {
+          return { ok: false, error: "起止楼层必须是非负整数" };
+        }
+        if (e < s) {
+          return { ok: false, error: "截止楼层不能小于起始楼层" };
+        }
+        return { ok: true, startFloor: s, endFloor: e };
+      }
+
+      function refreshHistoryRefVisibility() {
+        const refLimit = !isCreate && initVol
+          ? initVol.messageId
+          : (parseCurrentRange().ok ? parseCurrentRange().startFloor : Number.MAX_SAFE_INTEGER);
+        const hasHistory = scan.allRecapTexts.some(function (r) {
+          if (initVol && r.messageId === initVol.messageId) return false;
+          return r.messageId < refLimit;
+        });
+        prevRefLabel.style.display = hasHistory ? "" : "none";
+      }
+
+      startInput.addEventListener("input", refreshHistoryRefVisibility);
+      endInput.addEventListener("input", refreshHistoryRefVisibility);
+      refreshHistoryRefVisibility();
+
+      let generating = false;
+      let saving = false;
+
+      genBtn.addEventListener("click", async function () {
+        if (generating || saving) return;
+        const genApi = resolveGenerateRawApi();
+        if (!genApi) {
+          setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
+          return;
+        }
+        let srcMsgs = [];
+        let refLimit = Number.MAX_SAFE_INTEGER;
+        if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
+          const idSet = {};
+          initVol.coveredMessageIds.forEach(function (cid) { idSet[cid] = true; });
+          const picked = messages.filter(function (m, idx) {
+            const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+            return Boolean(idSet[mid]);
+          });
+          const minId = Math.min.apply(null, initVol.coveredMessageIds);
+          const maxId = Math.max.apply(null, initVol.coveredMessageIds);
+          srcMsgs = extractVolumeSourceMessages(picked, minId, maxId);
+          refLimit = initVol.messageId;
+        } else {
+          const range = parseCurrentRange();
+          if (!range.ok) {
+            setErr(range.error);
+            return;
+          }
+          srcMsgs = extractVolumeSourceMessages(messages, range.startFloor, range.endFloor);
+          refLimit = range.startFloor;
+        }
+        if (!srcMsgs.length) {
+          setErr("所选范围内没有可用于总结的对话正文");
+          return;
+        }
+        const historyVolumes = prevRefChk.checked
+          ? scan.allRecapTexts.filter(function (r) {
+            if (initVol && r.messageId === initVol.messageId) return false;
+            return r.messageId < refLimit;
+          })
+          : [];
+        const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: historyVolumes });
+
+        setErr("");
+        generating = true;
+        genBtn.disabled = true;
+        genStatus.textContent = "正在调用酒馆连接生成（参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
+        try {
+          const rawRes = await Promise.resolve(genApi(reqPayload));
+          const curChat = resolveActiveChatId();
+          if (expectedChatId !== undefined && expectedChatId !== null && curChat.known && curChat.chatId !== expectedChatId) {
+            setErr("生成期间聊天已切换，结果已丢弃");
+            genStatus.textContent = "";
+            return;
+          }
+          const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
+          if (!outText) {
+            setErr("返回内容为空，请重试");
+            genStatus.textContent = "";
+            return;
+          }
+          textArea.value = extractRecapInnerText(outText);
+          genStatus.textContent = "已生成（" + textArea.value.length + " 字），确认后点击「保存总结」";
+          showToast("已生成总结草稿，确认后保存");
+        } catch (err) {
+          setErr("生成失败：" + (err && err.message ? err.message : String(err)));
+          genStatus.textContent = "";
+        } finally {
+          generating = false;
+          genBtn.disabled = false;
+        }
+      });
+
+      const rightBtns = hd.createElement("div");
+      rightBtns.className = "yd-modal-foot-right";
+      const cancelBtn = hd.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "yd-chip";
+      cancelBtn.textContent = "取消";
+      cancelBtn.addEventListener("click", shell.close);
+
+      const saveBtn = hd.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "yd-btn-primary";
+      saveBtn.setAttribute("data-yd-action", "volume-save");
+      saveBtn.textContent = isCreate ? "插入总结楼层" : "保存修改";
+
+      saveBtn.addEventListener("click", async function () {
+        if (saving || generating) return;
+        const bodyVal = String(textArea.value || "").trim();
+        if (!bodyVal) {
+          setErr("请先生成或填写总结内容");
+          return;
+        }
+        let startFloor = 0;
+        let endFloor = 0;
+        if (isCreate) {
+          const range = parseCurrentRange();
+          if (!range.ok) {
+            setErr(range.error);
+            return;
+          }
+          startFloor = range.startFloor;
+          endFloor = range.endFloor;
+        }
+        const nextTitle = String(titleInput.value || "").replace(/[\r\n]+/g, " ").trim() || (initVol ? initVol.title : ("第 " + scan.nextVolumeSeq + " 卷"));
+        saving = true;
+        saveBtn.disabled = true;
+        try {
+          if (typeof o.onSave === "function") {
+            const res = await Promise.resolve(o.onSave({
+              mode: isCreate ? "create" : "edit",
+              existingVolume: initVol,
+              title: nextTitle,
+              startFloor: startFloor,
+              endFloor: endFloor,
+              text: bodyVal,
+              hideFloors: isCreate ? Boolean(hideChk.checked) : false,
+              expectedChatId: expectedChatId,
+            }));
+            if (res && res.ok === false) {
+              setErr(res.error || "保存总结失败");
+              return;
+            }
+          }
+          shell.close();
+        } catch (err) {
+          setErr(err && err.message ? err.message : String(err));
+        } finally {
+          saving = false;
+          saveBtn.disabled = false;
+        }
+      });
+
+      rightBtns.appendChild(cancelBtn);
+      rightBtns.appendChild(saveBtn);
+      shell.foot.appendChild(rightBtns);
+
+      const controller = {
+        close: shell.close,
+        handleEsc: function () { return false; },
+      };
+      activeMemoryModal = controller;
+      shell.focusEl(titleInput);
+      return controller;
+    }
+
     return {
       getActiveModal: function () { return activeMemoryModal; },
       closeMemoryModal: closeMemoryModal,
       openMemoryModal: openMemoryModal,
+      openNoteItemModal: openNoteItemModal,
+      openVolumeModal: openVolumeModal,
     };
   }
 
@@ -8110,16 +9447,15 @@
     };
   }
 
-  // Regex tab controller: live/preset regex rules list, depth sync, and banned words manager.
+  // Regex tab controller: live/preset regex rules list and beautify depth sync.
   function createRegexTab(ctx) {
     const { hd, body } = ctx;
 
     const { ICON_SPECS, createSvgIcon, syncChildSequence, showToast, buildHelpHead, openRegexDeleteConfirm, openRegexModal } = ctx.ui;
 
-    const { isCleaned, beginSelfUpdate, endSelfUpdate, syncRegexChange, renderFromPreset } = ctx;
+    const { isCleaned, syncRegexChange, renderFromPreset } = ctx;
 
     let regexView = null;
-    let bannedQueue = Promise.resolve();
 
     async function toggleRegexItem(rxItem) {
       if (isCleaned()) return;
@@ -8164,7 +9500,7 @@
       toolbar.appendChild(totalMuted);
       toolbar.appendChild(newBtn);
 
-      // 独立双楼层表单行（美化渲染楼层 + 记忆分层楼层）
+      // 美化渲染楼层参数行（保留原始正文楼层已移至「记忆 → 对话摘要」内聚管理）
       const paramsBar = hd.createElement("div");
       paramsBar.className = "yd-rx-params-bar";
       paramsBar.setAttribute("data-yd-rx-params-bar", "true");
@@ -8202,171 +9538,38 @@
         "beautify-depth",
         "最近 N 层使用卡片显示（填 0 表示全部楼层）；剧情选项固定只显示最近 2 层"
       );
-      const memoryField = createDepthParamField(
-        "记忆分层楼层",
-        "memory-depth",
-        "最近 N 层发送正文和未归档笔记；更早且有摘要/总结的楼层改发摘要与笔记（填 0 不分层）"
-      );
       paramsBar.appendChild(beautifyField.item);
-      paramsBar.appendChild(memoryField.item);
 
       const loadErrEl = hd.createElement("div");
       loadErrEl.className = "yd-error-banner";
       loadErrEl.setAttribute("data-yd-regex-load-error", "true");
       loadErrEl.style.display = "none";
 
-      // 禁词清洗（固定尾部持久区块，保留输入框焦点与内层列表滚动位置）
-      const bannedSec = hd.createElement("div");
-      bannedSec.className = "yd-sec";
-      bannedSec.setAttribute("data-yd-section", "banned-words");
-
-      const resetBtn = hd.createElement("button");
-      resetBtn.type = "button";
-      resetBtn.className = "yd-mini-link";
-      resetBtn.setAttribute("data-yd-action", "reset-banned-words");
-      resetBtn.textContent = "恢复默认词表";
-      resetBtn.title = "将禁词列表恢复为内置 " + DEFAULT_BANNED_WORDS.length + " 条默认词表";
-      resetBtn.addEventListener("click", function () {
-        mutateBannedWords(function () {
-          return {
-            words: DEFAULT_BANNED_WORDS,
-            toastMsg: "已按词表更新禁词清洗正则（" + DEFAULT_BANNED_WORDS.length + " 条）",
-          };
-        });
-      });
-
-      const bannedHeadRow = buildHelpHead(
-        bannedSec,
-        "禁词清洗",
-        "banned",
-        "0 / " + MAX_BANNED_WORDS + " 条",
-        [resetBtn],
-        {
-          getContext: function () {
-            return {
-              kind: "banned",
-              title: "禁词清洗",
-              wordCount: viewObj.lastWordCount,
-            };
-          },
-        }
-      );
-      const bannedCountEl = bannedHeadRow ? bannedHeadRow.querySelector(".yd-sec-count") : null;
-
-      const bannedBody = hd.createElement("div");
-      bannedBody.className = "yd-banned-body yd-sec-body";
-
-      const warnEl = hd.createElement("div");
-      warnEl.className = "yd-error-banner";
-      warnEl.setAttribute("data-yd-banned-missing", "true");
-      warnEl.style.display = "none";
-      const warnText = hd.createElement("span");
-      const restoreActWrap = hd.createElement("div");
-      restoreActWrap.className = "yd-error-actions";
-      const restoreBtn = hd.createElement("button");
-      restoreBtn.type = "button";
-      restoreBtn.className = "yd-btn-sm";
-      restoreBtn.setAttribute("data-yd-action", "restore-banned-regex");
-      restoreBtn.textContent = "快速恢复禁词正则";
-      restoreBtn.addEventListener("click", function () {
-        quickRestoreBannedRegex();
-      });
-      restoreActWrap.appendChild(restoreBtn);
-      warnEl.appendChild(warnText);
-      warnEl.appendChild(restoreActWrap);
-      bannedBody.appendChild(warnEl);
-
-      const form = hd.createElement("div");
-      form.className = "yd-banned-form";
-      const input = hd.createElement("input");
-      input.type = "text";
-      input.className = "yd-input";
-      input.maxLength = MAX_BANNED_WORD_LEN;
-      input.placeholder = "输入要剔除的词条（最多 " + MAX_BANNED_WORD_LEN + " 字）...";
-      input.setAttribute("data-yd-input", "banned-word");
-      input.setAttribute("aria-label", "新增历史禁词");
-      const addBtn = hd.createElement("button");
-      addBtn.type = "button";
-      addBtn.className = "yd-btn-sm";
-      addBtn.setAttribute("data-yd-action", "add-banned-word");
-      addBtn.textContent = "添加";
-
-      function submitNewWord() {
-        const candidate = input.value;
-        let accepted = false;
-        mutateBannedWords(function (liveWords) {
-          const res = addBannedWord(liveWords, candidate);
-          if (!res.added) {
-            const msgMap = {
-              empty: "请输入要剔除的词条",
-              too_long: "单个词条最多 " + MAX_BANNED_WORD_LEN + " 字",
-              duplicate: "该词条已存在",
-              limit: "禁词表最多支持 " + MAX_BANNED_WORDS + " 条",
-            };
-            return { abort: true, toastMsg: msgMap[res.reason] || "无法添加词条" };
-          }
-          accepted = true;
-          return { words: res.words, toastMsg: "已按词表更新禁词清洗正则" };
-        }).then(function () {
-          if (accepted && input && input.isConnected) input.value = "";
-        });
-      }
-
-      addBtn.addEventListener("click", submitNewWord);
-      input.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          submitNewWord();
-        }
-      });
-      form.appendChild(input);
-      form.appendChild(addBtn);
-      bannedBody.appendChild(form);
-
-      const tagsWrap = hd.createElement("div");
-      tagsWrap.className = "yd-banned-tags";
-      const emptyTagsEl = hd.createElement("div");
-      emptyTagsEl.className = "yd-muted";
-      emptyTagsEl.textContent = "当前未配置禁词，发送前不做词条清理。";
-      bannedBody.appendChild(tagsWrap);
-      bannedSec.appendChild(bannedBody);
-
       body.appendChild(toolbar);
       body.appendChild(paramsBar);
       body.appendChild(loadErrEl);
-      body.appendChild(bannedSec);
 
       const viewObj = {
         toolbar: toolbar,
         totalMuted: totalMuted,
         paramsBar: paramsBar,
         beautifyDepthInput: beautifyField.inp,
-        memoryDepthInput: memoryField.inp,
         prevDepthCfg: null,
         loadErrEl: loadErrEl,
         lastLoadError: "",
         groupSecs: {},
-        bannedSec: bannedSec,
-        bannedCountEl: bannedCountEl,
-        warnEl: warnEl,
-        warnText: warnText,
-        tagsWrap: tagsWrap,
-        emptyTagsEl: emptyTagsEl,
-        tagByWord: {},
-        lastWordCount: DEFAULT_BANNED_WORDS.length,
       };
 
-      async function commitDepthChange(kind, rawStr) {
+      async function commitBeautifyDepthChange(rawStr) {
         if (isCleaned()) return;
-        const fallbackDepth = kind === "beautify"
-          ? ((viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.beautifyDepth === "number") ? viewObj.prevDepthCfg.beautifyDepth : DEFAULT_BEAUTIFY_DEPTH)
-          : ((viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.memoryDepth === "number") ? viewObj.prevDepthCfg.memoryDepth : DEFAULT_MEMORY_DEPTH);
+        const fallbackDepth = (viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.beautifyDepth === "number")
+          ? viewObj.prevDepthCfg.beautifyDepth
+          : DEFAULT_BEAUTIFY_DEPTH;
         let nextDepth;
         try {
-          nextDepth = parseDepthInt(rawStr, kind === "beautify" ? "美化渲染楼层" : "记忆分层楼层");
+          nextDepth = parseDepthInt(rawStr, "美化渲染楼层");
         } catch (err) {
-          const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
-          inpEl.value = String(fallbackDepth);
+          viewObj.beautifyDepthInput.value = String(fallbackDepth);
           showToast(err && err.message ? err.message : String(err), true);
           return;
         }
@@ -8374,52 +9577,30 @@
         try {
           await syncRegexChange({
             tavernUpdater: function (list) {
-              return kind === "beautify"
-                ? applyBeautifyDepthToTavernList(list, nextDepth)
-                : applyMemoryDepthToTavernList(list, nextDepth);
+              return applyBeautifyDepthToTavernList(list, nextDepth);
             },
             presetUpdater: function (p) {
-              if (kind === "beautify") {
-                applyBeautifyDepthToPreset(p, nextDepth);
-              } else {
-                applyMemoryDepthToPreset(p, nextDepth);
-              }
+              applyBeautifyDepthToPreset(p, nextDepth);
             },
           });
           if (isCleaned()) return;
           await renderFromPreset({ preserveScroll: true, reposition: false });
-          if (kind === "beautify") {
-            showToast(nextDepth === 0
-              ? "已设为全部楼层启用卡片美化"
-              : ("已设美化渲染为最近 " + nextDepth + " 层"));
-          } else {
-            showToast(nextDepth === 0
-              ? "已关闭近层摘要清理，远层自 0 层生效"
-              : ("已设记忆分层为 " + nextDepth + " 层"));
-          }
+          showToast(nextDepth === 0
+            ? "已设为全部楼层启用卡片美化"
+            : ("已设美化渲染为最近 " + nextDepth + " 层"));
         } catch (err) {
-          const inpEl = kind === "beautify" ? viewObj.beautifyDepthInput : viewObj.memoryDepthInput;
-          inpEl.value = String(fallbackDepth);
+          viewObj.beautifyDepthInput.value = String(fallbackDepth);
           showToast("更新楼层参数失败：" + (err && err.message ? err.message : String(err)), true);
         }
       }
 
       beautifyField.inp.addEventListener("change", function () {
-        commitDepthChange("beautify", beautifyField.inp.value);
+        commitBeautifyDepthChange(beautifyField.inp.value);
       });
       beautifyField.inp.addEventListener("keydown", function (ev) {
         if (ev.key === "Enter") {
           ev.preventDefault();
           beautifyField.inp.blur();
-        }
-      });
-      memoryField.inp.addEventListener("change", function () {
-        commitDepthChange("memory", memoryField.inp.value);
-      });
-      memoryField.inp.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          memoryField.inp.blur();
         }
       });
 
@@ -8569,12 +9750,6 @@
           view.beautifyDepthInput.value = String(depthCfg.beautifyDepth);
         }
       }
-      if (view.memoryDepthInput) {
-        view.memoryDepthInput.disabled = !(depthCfg.nearPresent || depthCfg.farPresent);
-        if (hd.activeElement !== view.memoryDepthInput && view.memoryDepthInput.value !== String(depthCfg.memoryDepth)) {
-          view.memoryDepthInput.value = String(depthCfg.memoryDepth);
-        }
-      }
       if (regexLoadError) {
         view.loadErrEl.textContent = regexLoadError;
         view.loadErrEl.style.display = "";
@@ -8637,159 +9812,7 @@
         });
       }
       view.groupSecs = nextGroupSecs;
-      syncChildSequence(body, desiredGroupEls, view.loadErrEl, view.bannedSec);
-
-      syncBannedWordsSection(view, preset, liveList, Boolean(regexApi && regexApi.getTavernRegexes && !regexLoadError));
-    }
-
-    async function quickRestoreBannedRegex() {
-      if (isCleaned()) return;
-      const api = resolvePresetApi();
-      if (!api || !api.getPreset) {
-        showToast("未检测到预设接口", true);
-        return;
-      }
-      try {
-        const curPreset = api.getPreset("in_use");
-        const curWords = readPresetBannedWords(curPreset);
-        await syncRegexChange({
-          tavernUpdater: function (list) {
-            return restoreBannedRegexInTavernList(list, curWords);
-          },
-          presetUpdater: function (p) {
-            restoreBannedRegexInPreset(p, curWords);
-          },
-        });
-        if (isCleaned()) return;
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast("已快速恢复「" + BANNED_REGEX_NAME + "」正则规则");
-      } catch (err) {
-        showToast("恢复禁词正则失败：" + (err && err.message ? err.message : String(err)), true);
-      }
-    }
-
-    function mutateBannedWords(transformFn) {
-      bannedQueue = bannedQueue.then(async function () {
-        if (isCleaned()) return;
-        const api = resolvePresetApi();
-        const regexApi = resolveRegexApi();
-        if (!api || !api.updatePresetWith || !api.getPreset) {
-          showToast("未检测到预设接口", true);
-          return;
-        }
-        let outcome = null;
-        beginSelfUpdate();
-        try {
-          const curPreset = api.getPreset("in_use");
-          const liveWords = readPresetBannedWords(curPreset);
-          const previewRes = transformFn(liveWords);
-          if (previewRes && previewRes.abort) {
-            if (previewRes.toastMsg && !isCleaned()) showToast(previewRes.toastMsg, true);
-            return;
-          }
-          const nextRaw = previewRes && Array.isArray(previewRes.words) ? previewRes.words : (Array.isArray(previewRes) ? previewRes : liveWords);
-          const cleanWords = normalizeBannedWords(nextRaw);
-          const compiledFindRegex = compileBannedRegex(cleanWords);
-
-          if (regexApi && regexApi.getTavernRegexes) {
-            const liveRegexes = regexApi.getTavernRegexes({ type: "preset", name: "in_use" });
-            applyBannedRegexToTavernList(liveRegexes, compiledFindRegex);
-          }
-
-          await api.updatePresetWith("in_use", function (p) {
-            const pWords = readPresetBannedWords(p);
-            const res = transformFn(pWords);
-            if (res && res.abort) {
-              outcome = res;
-              return p;
-            }
-            const nextWords = res && Array.isArray(res.words) ? res.words : (Array.isArray(res) ? res : pWords);
-            const written = writePresetBannedWords(p, nextWords);
-            outcome = { abort: false, words: written, toastMsg: res && res.toastMsg ? res.toastMsg : "" };
-            return p;
-          }, { render: "debounced" });
-          if (outcome && outcome.abort) {
-            if (outcome.toastMsg && !isCleaned()) showToast(outcome.toastMsg, true);
-            return;
-          }
-          if (regexApi && regexApi.updateTavernRegexesWith) {
-            const syncedRegex = compileBannedRegex(outcome ? outcome.words : cleanWords);
-            await regexApi.updateTavernRegexesWith(function (list) {
-              return applyBannedRegexToTavernList(list, syncedRegex);
-            }, { type: "preset", name: "in_use" });
-          }
-          if (isCleaned()) return;
-          await renderFromPreset({ preserveScroll: true, reposition: false });
-          if (outcome && outcome.toastMsg) showToast(outcome.toastMsg);
-        } catch (err) {
-          if (!isCleaned()) {
-            showToast("禁词表更新失败：" + (err && err.message ? err.message : String(err)), true);
-          }
-        } finally {
-          endSelfUpdate();
-        }
-      });
-      return bannedQueue;
-    }
-
-    function syncBannedWordsSection(view, preset, liveList, hasLiveApi) {
-      const words = readPresetBannedWords(preset);
-      view.lastWordCount = words.length;
-      if (view.bannedCountEl) {
-        view.bannedCountEl.textContent = words.length + " / " + MAX_BANNED_WORDS + " 条";
-      }
-
-      const presetScripts = (preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts))
-        ? preset.extensions.regex_scripts
-        : [];
-      const inPreset = hasBannedRegexEntry(presetScripts);
-      const inLive = !hasLiveApi || hasBannedRegexEntry(liveList);
-      if (!inPreset || !inLive) {
-        view.warnText.textContent = (!inPreset && !inLive)
-          ? ("未找到「" + BANNED_REGEX_NAME + "」正则规则，当前无法将词表写入正则；可点击下方按钮按当前词表一键恢复。")
-          : ("「" + BANNED_REGEX_NAME + "」在预设或酒馆实时列表中存在缺失，当前词表无法完整写入；可点击下方按钮同步恢复。");
-        view.warnEl.style.display = "";
-      } else {
-        view.warnEl.style.display = "none";
-      }
-
-      if (words.length === 0) {
-        view.tagByWord = {};
-        syncChildSequence(view.tagsWrap, [view.emptyTagsEl], null, null);
-        return;
-      }
-
-      const nextTagByWord = {};
-      const desiredTags = [];
-      words.forEach(function (w) {
-        let tagEl = view.tagByWord[w];
-        if (!tagEl) {
-          tagEl = hd.createElement("span");
-          tagEl.className = "yd-banned-tag";
-          tagEl.setAttribute("data-yd-banned-word", w);
-          const txt = hd.createElement("span");
-          txt.className = "yd-banned-tag-text";
-          txt.textContent = w;
-          txt.title = w;
-          const del = hd.createElement("button");
-          del.type = "button";
-          del.className = "yd-tag-del";
-          del.textContent = "×";
-          del.title = "删除 " + w;
-          del.setAttribute("aria-label", "删除 " + w);
-          del.addEventListener("click", function () {
-            mutateBannedWords(function (liveWords) {
-              return { words: removeBannedWord(liveWords, w), toastMsg: "已移除「" + w + "」，并按词表更新禁词清洗正则" };
-            });
-          });
-          tagEl.appendChild(txt);
-          tagEl.appendChild(del);
-        }
-        nextTagByWord[w] = tagEl;
-        desiredTags.push(tagEl);
-      });
-      view.tagByWord = nextTagByWord;
-      syncChildSequence(view.tagsWrap, desiredTags, null, null);
+      syncChildSequence(body, desiredGroupEls, view.loadErrEl, null);
     }
 
     return {
@@ -8798,22 +9821,45 @@
     };
   }
 
-  // Memory tab controller: chat floor summary/notes/recap timeline, session guard, archive & editor bindings.
+  // Memory tab controller: unified 记忆管理 settings header with 笔记 / 摘要 / 总结 category views.
   function createMemoryTab(ctx) {
-    const { hd, head, body, pill } = ctx;
+    const { hd, body } = ctx;
 
-    const { ICON_SPECS, createSvgIcon, hideToast, isMemoryUndoToastActive, showToast, buildHelpHead, openConfirmModal, closeMemoryConfirmModal, closeMemoryModal, openMemoryModal } = ctx.ui;
+    const {
+      ICON_SPECS,
+      createSvgIcon,
+      hideToast,
+      isMemoryUndoToastActive,
+      showToast,
+      buildHelpHead,
+      openConfirmModal,
+      closeMemoryConfirmModal,
+      closeMemoryModal,
+      openMemoryModal,
+      openNoteItemModal,
+      openVolumeModal,
+    } = ctx.ui;
 
-    const { isCleaned, beginSelfUpdate, endSelfUpdate, renderFromPreset } = ctx;
+    const {
+      isCleaned,
+      beginSelfUpdate,
+      endSelfUpdate,
+      mutatePreset,
+      syncRegexChange,
+      renderFromPreset,
+      mutateSessionNotes,
+      commitNewVolumeFloor,
+      commitVolumeOperation,
+    } = ctx;
 
     let memoryView = null;
-    let memoryFilterKind = "all";
-    let memoryOnlyUnarchived = false;
+    let memoryMode = "notes";      // "notes" | "summary" | "volumes"
+    let notesSubView = "active";   // "active" | "history" | "archived" | "preview"
     let memoryQueue = Promise.resolve();
     let lastUndoRecord = null;
     let lastObservedChatId = null;
 
-    function readLiveSummaryDepth(preset) {
+    function readLiveMemoryDepth(preset) {
       const regexApi = resolveRegexApi();
       let liveList = [];
       if (regexApi && regexApi.getTavernRegexes) {
@@ -8829,7 +9875,79 @@
       return resolveSummaryDepthConfig(merged);
     }
 
-    function loadAllChatMessagesSafe() {
+    function isPresetPromptEnabled(prompts, moduleId, fallbackWhenMissing) {
+      const list = Array.isArray(prompts) ? prompts : [];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (p && getPromptId(p) === moduleId) {
+          return Boolean(p.enabled);
+        }
+      }
+      return Boolean(fallbackWhenMissing);
+    }
+
+    async function togglePresetMemoryModule(moduleId, labelText) {
+      if (isCleaned() || typeof mutatePreset !== "function") return;
+      let nextEnabled = false;
+      let found = false;
+      try {
+        await mutatePreset(function (p) {
+          const list = (p && Array.isArray(p.prompts)) ? p.prompts : [];
+          for (let i = 0; i < list.length; i++) {
+            if (list[i] && getPromptId(list[i]) === moduleId) {
+              nextEnabled = !Boolean(list[i].enabled);
+              list[i].enabled = nextEnabled;
+              found = true;
+              break;
+            }
+          }
+        });
+        if (!found) {
+          showToast("当前预设中未找到「" + labelText + "」开关模块", true);
+          return;
+        }
+        if (!isCleaned()) {
+          showToast((nextEnabled ? "已开启" : "已关闭") + "「" + labelText + "」");
+        }
+      } catch (err) {
+        if (!isCleaned()) {
+          showToast("切换「" + labelText + "」失败：" + (err && err.message ? err.message : String(err)), true);
+        }
+      }
+    }
+
+    function setSwitchVisual(btn, checked, ariaLabel) {
+      if (!btn) return;
+      const flag = Boolean(checked);
+      btn.classList.toggle("is-checked", flag);
+      btn.setAttribute("aria-checked", String(flag));
+      if (ariaLabel) btn.setAttribute("aria-label", ariaLabel);
+    }
+
+    function createCompactSwitchRow(titleText, attrKey, onToggle) {
+      const row = hd.createElement("div");
+      row.className = "yd-mem-switch-row";
+      row.setAttribute("data-yd-mem-setting-row", attrKey);
+      const titleEl = hd.createElement("span");
+      titleEl.className = "yd-mem-switch-title";
+      titleEl.textContent = titleText;
+
+      const sw = hd.createElement("button");
+      sw.type = "button";
+      sw.className = "yd-switch";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("data-yd-mem-toggle", attrKey);
+      const thumb = hd.createElement("span");
+      thumb.className = "yd-switch-thumb";
+      sw.appendChild(thumb);
+      sw.addEventListener("click", onToggle);
+
+      row.appendChild(titleEl);
+      row.appendChild(sw);
+      return { row: row, sw: sw };
+    }
+
+    function loadAllChatMessagesSafe(includeSwipes) {
       const chatApi = resolveChatMessagesApi();
       if (!chatApi) {
         return {
@@ -8852,6 +9970,7 @@
       }
       try {
         let messages = [];
+        const opts = includeSwipes ? { include_swipes: true } : undefined;
         if (typeof chatApi.getLastMessageId === "function") {
           const lastId = chatApi.getLastMessageId();
           if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) {
@@ -8863,7 +9982,9 @@
               messages: [],
             };
           }
-          messages = chatApi.getChatMessages("0-" + Math.floor(lastId));
+          messages = opts
+            ? chatApi.getChatMessages("0-" + Math.floor(lastId), opts)
+            : chatApi.getChatMessages("0-" + Math.floor(lastId));
         } else if (!chatState.known) {
           return {
             ok: true,
@@ -8873,7 +9994,9 @@
             messages: [],
           };
         } else {
-          messages = chatApi.getChatMessages("0-{{lastMessageId}}");
+          messages = opts
+            ? chatApi.getChatMessages("0-{{lastMessageId}}", opts)
+            : chatApi.getChatMessages("0-{{lastMessageId}}");
         }
         if (!Array.isArray(messages)) {
           return {
@@ -8915,6 +10038,213 @@
       return expectedChatId !== undefined && expectedChatId !== null && currentChatId !== expectedChatId;
     }
 
+    function resolveCurrentPresetSafe() {
+      const api = resolvePresetApi();
+      if (!api || !api.getPreset) return null;
+      try {
+        return api.getPreset("in_use");
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function editVolumeFloor(volume, nextTitle, nextBody, expectedChatId) {
+      return commitVolumeOperation(async function () {
+        const chatApi = resolveChatMessagesApi();
+        if (!chatApi || !chatApi.setChatMessages) {
+          return { ok: false, error: "未检测到酒馆消息写入接口" };
+        }
+        const loadedPlain = loadAllChatMessagesSafe(false);
+        if (!loadedPlain.ok || !loadedPlain.sessionOpen) {
+          return { ok: false, error: loadedPlain.error || "当前未打开聊天会话，操作已取消" };
+        }
+        if (isChatMismatch(expectedChatId, loadedPlain.chatId)) {
+          return { ok: false, error: "聊天会话已切换，操作已取消" };
+        }
+        const loadedSwipes = loadAllChatMessagesSafe(true);
+        const swipeMsg = loadedSwipes.ok
+          ? loadedSwipes.messages.find(function (m, idx) { return getMsgFloorId(m, idx) === volume.messageId; })
+          : null;
+        const plainMsg = loadedPlain.messages.find(function (m, idx) { return getMsgFloorId(m, idx) === volume.messageId; });
+        const targetMsg = plainMsg || swipeMsg;
+        if (!targetMsg) {
+          return { ok: false, error: "未找到该总结楼层，可能已被删除" };
+        }
+        const cleanTitle = String(nextTitle || "").replace(/[\r\n]+/g, " ").trim() || volume.title;
+        const formatted = formatVolumeRecapMessage(cleanTitle, nextBody);
+        const extraMeta = Object.assign({}, (targetMsg.extra && typeof targetMsg.extra === "object") ? targetMsg.extra : {});
+        extraMeta[VOLUME_EXTRA_KEY] = { id: volume.id, title: cleanTitle, isVolume: true };
+        const updateMsg = {
+          message_id: volume.messageId,
+          message: formatted,
+          extra: extraMeta,
+        };
+        beginSelfUpdate();
+        try {
+          await Promise.resolve(chatApi.setChatMessages([updateMsg], { refresh: "affected" }));
+        } finally {
+          endSelfUpdate();
+        }
+        if (!isCleaned() && memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        if (!isCleaned()) showToast("已更新「" + cleanTitle + "」总结");
+        return { ok: true };
+      });
+    }
+
+    async function toggleSingleVolumeHidden(volume, hiddenFlag, expectedChatId) {
+      return commitVolumeOperation(async function () {
+        const chatApi = resolveChatMessagesApi();
+        if (!chatApi || !chatApi.setChatMessages) {
+          return { ok: false, error: "未检测到酒馆消息写入接口" };
+        }
+        const loaded = loadAllChatMessagesSafe(false);
+        if (!loaded.ok || !loaded.sessionOpen) {
+          return { ok: false, error: loaded.error || "当前未打开聊天会话" };
+        }
+        if (isChatMismatch(expectedChatId, loaded.chatId)) {
+          return { ok: false, error: "聊天会话已切换，操作已取消" };
+        }
+        beginSelfUpdate();
+        try {
+          await Promise.resolve(chatApi.setChatMessages([{ message_id: volume.messageId, is_hidden: Boolean(hiddenFlag) }], { refresh: "affected" }));
+        } finally {
+          endSelfUpdate();
+        }
+        if (!isCleaned() && memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        if (!isCleaned()) showToast(hiddenFlag ? ("已停用「" + volume.title + "」（保留楼层，不发给 AI）") : ("已启用「" + volume.title + "」"));
+        return { ok: true };
+      });
+    }
+
+    async function toggleCoveredFloorsHidden(volume, hiddenFlag, expectedChatId) {
+      return commitVolumeOperation(async function () {
+        const chatApi = resolveChatMessagesApi();
+        if (!chatApi || !chatApi.setChatMessages) {
+          return { ok: false, error: "未检测到酒馆消息写入接口" };
+        }
+        if (!volume || !Array.isArray(volume.coveredMessageIds) || !volume.coveredMessageIds.length) {
+          return { ok: false, error: "该总结未关联原楼层" };
+        }
+        const loaded = loadAllChatMessagesSafe(false);
+        if (!loaded.ok || !loaded.sessionOpen) {
+          return { ok: false, error: loaded.error || "当前未打开聊天会话" };
+        }
+        if (isChatMismatch(expectedChatId, loaded.chatId)) {
+          return { ok: false, error: "聊天会话已切换，操作已取消" };
+        }
+        const payload = volume.coveredMessageIds.map(function (mid) {
+          return { message_id: mid, is_hidden: Boolean(hiddenFlag) };
+        });
+        beginSelfUpdate();
+        try {
+          await Promise.resolve(chatApi.setChatMessages(payload, { refresh: "affected" }));
+        } finally {
+          endSelfUpdate();
+        }
+        if (!isCleaned() && memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        if (!isCleaned()) {
+          showToast((hiddenFlag ? "已隐藏 " : "已恢复显示 ") + payload.length + " 条原楼层（保留存档）");
+        }
+        return { ok: true };
+      });
+    }
+
+    async function deleteVolumeFloor(volume, expectedChatId) {
+      return commitVolumeOperation(async function () {
+        const chatApi = resolveChatMessagesApi();
+        if (!chatApi || !chatApi.deleteChatMessages) {
+          return { ok: false, error: "未检测到酒馆助手 deleteChatMessages 接口，请确认版本" };
+        }
+        const loadedPlain = loadAllChatMessagesSafe(false);
+        if (!loadedPlain.ok || !loadedPlain.sessionOpen) {
+          return { ok: false, error: loadedPlain.error || "当前未打开聊天会话" };
+        }
+        if (isChatMismatch(expectedChatId, loadedPlain.chatId)) {
+          return { ok: false, error: "聊天会话已切换，操作已取消" };
+        }
+        const loadedSwipes = loadAllChatMessagesSafe(true);
+        const swipeById = {};
+        if (loadedSwipes.ok) {
+          loadedSwipes.messages.forEach(function (sm, idx) {
+            swipeById[getMsgFloorId(sm, idx)] = sm;
+          });
+        }
+        const plainById = {};
+        loadedPlain.messages.forEach(function (pm, idx) {
+          plainById[getMsgFloorId(pm, idx)] = pm;
+        });
+        const restoreUpdates = [];
+        (volume.coveredMessageIds || []).forEach(function (cid) {
+          const src = swipeById[cid] || plainById[cid];
+          if (!src || isVolumeMessage(src)) return;
+          const upd = buildSwipeExtraUpdatePayload(src, function (info) {
+            delete info[VOLUME_COVER_EXTRA_KEY];
+          }, false);
+          if (upd) restoreUpdates.push(upd);
+        });
+
+        beginSelfUpdate();
+        try {
+          if (restoreUpdates.length > 0) {
+            await Promise.resolve(chatApi.setChatMessages(restoreUpdates, { refresh: "none" }));
+          }
+          await Promise.resolve(chatApi.deleteChatMessages([volume.messageId], { refresh: "all" }));
+        } finally {
+          endSelfUpdate();
+        }
+        if (!isCleaned() && memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        if (!isCleaned()) {
+          showToast("已删除「" + volume.title + "」" + (restoreUpdates.length > 0 ? ("，并恢复 " + restoreUpdates.length + " 条原楼层") : ""));
+        }
+        return { ok: true };
+      });
+    }
+
+    function openGenerateVolumeDialog(existingVolume) {
+      if (isCleaned()) return;
+      const preset = resolveCurrentPresetSafe();
+      if (!existingVolume && !isVolumesModuleToggleOn(preset && preset.prompts)) {
+        showToast("请先开启「启用总结」后再生成总结", true);
+        return;
+      }
+      const loadedMsgs = loadAllChatMessagesSafe(false);
+      if (!loadedMsgs.ok) {
+        showToast(loadedMsgs.error || "读取聊天记录失败", true);
+        return;
+      }
+      if (!loadedMsgs.sessionOpen) {
+        showToast("当前未打开聊天会话，请先打开一个对话后再生成总结", true);
+        return;
+      }
+      if (!loadedMsgs.messages.length) {
+        showToast("当前会话暂无消息，无法生成总结", true);
+        return;
+      }
+      const depthCfg = readLiveMemoryDepth(preset);
+      const memPrefs = loadMemoryPrefs();
+      openVolumeModal({
+        mode: existingVolume ? "edit" : "create",
+        volume: existingVolume || null,
+        messages: loadedMsgs.messages,
+        keepRawFloors: depthCfg.memoryDepth,
+        batchSize: memPrefs.volumeBatchSize,
+        chatId: loadedMsgs.chatId,
+        onSave: async function (payload) {
+          if (payload.mode === "edit" && payload.existingVolume) {
+            return editVolumeFloor(payload.existingVolume, payload.title, payload.text, payload.expectedChatId);
+          }
+          return commitNewVolumeFloor({
+            title: payload.title,
+            startFloor: payload.startFloor,
+            endFloor: payload.endFloor,
+            text: payload.text,
+            hideFloors: payload.hideFloors,
+            expectedChatId: payload.expectedChatId,
+          });
+        },
+      });
+    }
+
     function applyChatMemoryUpdate(messageId, updaterFn, okToast, expectedChatId) {
       memoryQueue = memoryQueue.then(async function () {
         if (isCleaned()) return;
@@ -8923,7 +10253,7 @@
           showToast("未检测到酒馆消息写入接口", true);
           return;
         }
-        const loaded = loadAllChatMessagesSafe();
+        const loaded = loadAllChatMessagesSafe(false);
         if (!loaded.ok) {
           showToast(loaded.error || "读取聊天记录失败", true);
           return;
@@ -8937,15 +10267,14 @@
           return;
         }
         const targetMsg = loaded.messages.find(function (m, idx) {
-          const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? m.message_id : idx;
-          return mid === messageId;
+          return getMsgFloorId(m, idx) === messageId;
         });
         if (!targetMsg) {
           showToast("未找到第 #" + messageId + " 楼消息，可能已被删除", true);
           if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
           return;
         }
-        const rawText = targetMsg.message !== undefined ? String(targetMsg.message || "") : String(targetMsg.mes || "");
+        const rawText = getMsgRawText(targetMsg);
         const nextText = updaterFn(rawText);
         if (nextText === rawText) return;
         beginSelfUpdate();
@@ -8985,7 +10314,7 @@
           showToast("未检测到酒馆消息写入接口", true);
           return;
         }
-        const loaded = loadAllChatMessagesSafe();
+        const loaded = loadAllChatMessagesSafe(false);
         if (!loaded.ok) {
           showToast(loaded.error || "读取聊天记录失败", true);
           return;
@@ -8999,14 +10328,13 @@
           return;
         }
         const targetMsg = loaded.messages.find(function (m, idx) {
-          const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? m.message_id : idx;
-          return mid === undoSnap.messageId;
+          return getMsgFloorId(m, idx) === undoSnap.messageId;
         });
         if (!targetMsg) {
           showToast("目标楼层已不存在，无法撤销", true);
           return;
         }
-        const curText = targetMsg.message !== undefined ? String(targetMsg.message || "") : String(targetMsg.mes || "");
+        const curText = getMsgRawText(targetMsg);
         if (curText !== undoSnap.nextText) {
           showToast("该楼层内容已再次改动，已取消撤销", true);
           return;
@@ -9026,69 +10354,219 @@
       return memoryQueue;
     }
 
+    function formatHistoryTime(ts) {
+      if (!ts || !isFinite(ts)) return "";
+      try {
+        const d = new Date(ts);
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const ss = String(d.getSeconds()).padStart(2, "0");
+        return hh + ":" + mm + ":" + ss;
+      } catch (e) {
+        return "";
+      }
+    }
+
     function createMemoryView() {
       const wrap = hd.createElement("div");
       wrap.className = "yd-sec";
       wrap.setAttribute("data-yd-section", "memory-manager");
 
-      const head = buildHelpHead(wrap, "楼层记忆总览", "memory_panel", "", null, {
+      const head = buildHelpHead(wrap, "记忆管理", "memory_panel", "", null, {
         getContext: function () {
-          return { kind: "memory", title: "楼层记忆总览" };
+          return { kind: "memory", title: "记忆管理" };
         },
       });
       const headCountEl = head ? head.querySelector(".yd-sec-count") : null;
 
-      const toolbar = hd.createElement("div");
-      toolbar.className = "yd-mem-toolbar";
+      const settingsBox = hd.createElement("div");
+      settingsBox.className = "yd-mem-settings-box";
+      settingsBox.setAttribute("data-yd-mem-settings-box", "true");
 
-      const filterWrap = hd.createElement("div");
-      filterWrap.className = "yd-mem-filters";
-      const filterDefs = [
-        { key: "all", label: "全部" },
+      const switchGrid = hd.createElement("div");
+      switchGrid.className = "yd-mem-switch-grid";
+      const notesToggleRow = createCompactSwitchRow("启用笔记", "notes", function () {
+        togglePresetMemoryModule(NOTES_MODULE_ID, "启用笔记");
+      });
+      const summaryToggleRow = createCompactSwitchRow("启用摘要", "summary", function () {
+        togglePresetMemoryModule(SUMMARY_MODULE_ID, "启用摘要");
+      });
+      const volumesToggleRow = createCompactSwitchRow("启用总结", "volumes", function () {
+        togglePresetMemoryModule(VOLUMES_MODULE_ID, "启用总结");
+      });
+      const autoVolToggleRow = createCompactSwitchRow("启用自动总结", "auto-volume", function () {
+        const cur = loadMemoryPrefs();
+        const nextFlag = !cur.autoVolumeEnabled;
+        saveMemoryPrefs({ autoVolumeEnabled: nextFlag });
+        renderMemoryTab(resolveCurrentPresetSafe());
+        showToast(nextFlag ? "已开启「启用自动总结」" : "已关闭「启用自动总结」");
+      });
+      switchGrid.appendChild(notesToggleRow.row);
+      switchGrid.appendChild(summaryToggleRow.row);
+      switchGrid.appendChild(volumesToggleRow.row);
+      switchGrid.appendChild(autoVolToggleRow.row);
+      settingsBox.appendChild(switchGrid);
+
+      const paramGrid = hd.createElement("div");
+      paramGrid.className = "yd-mem-param-grid";
+
+      const layerItem = hd.createElement("label");
+      layerItem.className = "yd-rx-param-item";
+      layerItem.setAttribute("data-yd-mem-param-row", "memory-depth");
+      layerItem.title = "最近 N 楼发送完整原文（不发 <summary>），自动总结也会留出这 N 楼";
+      const layerLbl = hd.createElement("span");
+      layerLbl.className = "yd-rx-param-label";
+      layerLbl.textContent = "记忆分层楼层";
+      const layerCtrl = hd.createElement("span");
+      layerCtrl.className = "yd-rx-param-ctrl";
+      const rawFloorsInput = hd.createElement("input");
+      rawFloorsInput.type = "number";
+      rawFloorsInput.min = "0";
+      rawFloorsInput.max = "999";
+      rawFloorsInput.step = "1";
+      rawFloorsInput.className = "yd-rx-param-input";
+      rawFloorsInput.setAttribute("data-yd-mem-param", "memory-depth");
+      rawFloorsInput.setAttribute("aria-label", "记忆分层楼层（层数）");
+      const layerUnit = hd.createElement("span");
+      layerUnit.className = "yd-rx-param-unit";
+      layerUnit.textContent = "层";
+      layerCtrl.appendChild(rawFloorsInput);
+      layerCtrl.appendChild(layerUnit);
+      layerItem.appendChild(layerLbl);
+      layerItem.appendChild(layerCtrl);
+
+      const batchItem = hd.createElement("label");
+      batchItem.className = "yd-rx-param-item";
+      batchItem.setAttribute("data-yd-mem-param-row", "volume-batch-size");
+      batchItem.title = "未总结可见楼层减去「记忆分层楼层」达到此值时，自动总结最前一批";
+      const batchLbl = hd.createElement("span");
+      batchLbl.className = "yd-rx-param-label";
+      batchLbl.textContent = "自动总结间隔";
+      const batchCtrl = hd.createElement("span");
+      batchCtrl.className = "yd-rx-param-ctrl";
+      const batchInput = hd.createElement("input");
+      batchInput.type = "number";
+      batchInput.min = String(MIN_VOLUME_BATCH_SIZE);
+      batchInput.max = String(MAX_VOLUME_BATCH_SIZE);
+      batchInput.step = "1";
+      batchInput.className = "yd-rx-param-input";
+      batchInput.setAttribute("data-yd-mem-param", "volume-batch-size");
+      batchInput.setAttribute("aria-label", "自动总结间隔（楼数）");
+      const batchUnit = hd.createElement("span");
+      batchUnit.className = "yd-rx-param-unit";
+      batchUnit.textContent = "楼";
+      batchCtrl.appendChild(batchInput);
+      batchCtrl.appendChild(batchUnit);
+      batchItem.appendChild(batchLbl);
+      batchItem.appendChild(batchCtrl);
+
+      paramGrid.appendChild(layerItem);
+      paramGrid.appendChild(batchItem);
+      settingsBox.appendChild(paramGrid);
+
+      const modeTabs = hd.createElement("div");
+      modeTabs.className = "yd-mem-mode-tabs";
+      const modeBtns = {};
+      [
         { key: "notes", label: "笔记" },
         { key: "summary", label: "摘要" },
-        { key: "recap", label: "总结" },
-      ];
-      const filterBtns = {};
-      filterDefs.forEach(function (fd) {
-        const fbtn = hd.createElement("button");
-        fbtn.type = "button";
-        fbtn.className = "yd-mem-filter-btn" + (memoryFilterKind === fd.key ? " is-active" : "");
-        fbtn.setAttribute("data-yd-mem-filter", fd.key);
-        fbtn.textContent = fd.label;
-        fbtn.addEventListener("click", function () {
-          memoryFilterKind = fd.key;
+        { key: "volumes", label: "总结" },
+      ].forEach(function (md) {
+        const mBtn = hd.createElement("button");
+        mBtn.type = "button";
+        mBtn.className = "yd-mem-mode-btn" + (memoryMode === md.key ? " is-active" : "");
+        mBtn.setAttribute("data-yd-mem-mode", md.key);
+        mBtn.textContent = md.label;
+        mBtn.addEventListener("click", function () {
+          memoryMode = md.key;
           renderMemoryTab(resolveCurrentPresetSafe());
         });
-        filterBtns[fd.key] = fbtn;
-        filterWrap.appendChild(fbtn);
+        modeBtns[md.key] = mBtn;
+        modeTabs.appendChild(mBtn);
       });
 
+      const catDescEl = hd.createElement("div");
+      catDescEl.className = "yd-mem-desc";
+      catDescEl.setAttribute("data-yd-mem-desc", "true");
+
+      // 笔记区块
+      const notesToolbar = hd.createElement("div");
+      notesToolbar.className = "yd-mem-toolbar";
+      const notesSubWrap = hd.createElement("div");
+      notesSubWrap.className = "yd-mem-filters";
+      const notesSubBtns = {};
+      [
+        { key: "active", label: "当前" },
+        { key: "history", label: "记录" },
+        { key: "archived", label: "已归档" },
+        { key: "preview", label: "预览" },
+      ].forEach(function (sv) {
+        const btn = hd.createElement("button");
+        btn.type = "button";
+        btn.className = "yd-mem-filter-btn" + (notesSubView === sv.key ? " is-active" : "");
+        btn.setAttribute("data-yd-notes-view", sv.key);
+        btn.textContent = sv.label;
+        btn.addEventListener("click", function () {
+          notesSubView = sv.key;
+          renderMemoryTab(resolveCurrentPresetSafe());
+        });
+        notesSubBtns[sv.key] = btn;
+        notesSubWrap.appendChild(btn);
+      });
+
+      const addNoteBtn = hd.createElement("button");
+      addNoteBtn.type = "button";
+      addNoteBtn.className = "yd-btn-sm";
+      addNoteBtn.setAttribute("data-yd-action", "new-note");
+      addNoteBtn.textContent = "+ 新增";
+      notesToolbar.appendChild(notesSubWrap);
+      notesToolbar.appendChild(addNoteBtn);
+
+      const notesSubbar = hd.createElement("div");
+      notesSubbar.className = "yd-mem-subbar";
+      const notesStatsEl = hd.createElement("span");
+      const notesExtraBtn = hd.createElement("button");
+      notesExtraBtn.type = "button";
+      notesExtraBtn.className = "yd-mini-link";
+      notesExtraBtn.style.display = "none";
+      notesSubbar.appendChild(notesStatsEl);
+      notesSubbar.appendChild(notesExtraBtn);
+
+      const notesDisabledBanner = hd.createElement("div");
+      notesDisabledBanner.className = "yd-mem-banner-muted";
+      notesDisabledBanner.setAttribute("data-yd-notes-disabled-banner", "true");
+      notesDisabledBanner.style.display = "none";
+
+      // 摘要区块
+      const summaryToolbar = hd.createElement("div");
+      summaryToolbar.className = "yd-mem-toolbar";
+      const summaryStatsEl = hd.createElement("span");
+      summaryStatsEl.className = "yd-muted";
       const addMemBtn = hd.createElement("button");
       addMemBtn.type = "button";
       addMemBtn.className = "yd-btn-sm";
       addMemBtn.setAttribute("data-yd-action", "new-memory");
-      addMemBtn.textContent = "+ 新增";
-      toolbar.appendChild(filterWrap);
-      toolbar.appendChild(addMemBtn);
+      addMemBtn.textContent = "+ 新增摘要";
+      summaryToolbar.appendChild(summaryStatsEl);
+      summaryToolbar.appendChild(addMemBtn);
 
-      const subbar = hd.createElement("div");
-      subbar.className = "yd-mem-subbar";
-      const statsEl = hd.createElement("span");
-      const unarchLabel = hd.createElement("label");
-      unarchLabel.className = "yd-mem-arch-toggle";
-      const unarchChk = hd.createElement("input");
-      unarchChk.type = "checkbox";
-      unarchChk.checked = memoryOnlyUnarchived;
-      unarchChk.setAttribute("data-yd-mem-only-unarchived", "true");
-      unarchChk.addEventListener("change", function () {
-        memoryOnlyUnarchived = Boolean(unarchChk.checked);
-        renderMemoryTab(resolveCurrentPresetSafe());
-      });
-      unarchLabel.appendChild(unarchChk);
-      unarchLabel.appendChild(hd.createTextNode("仅看未归档"));
-      subbar.appendChild(statsEl);
-      subbar.appendChild(unarchLabel);
+      // 总结区块
+      const volumesDisabledBanner = hd.createElement("div");
+      volumesDisabledBanner.className = "yd-mem-banner-muted";
+      volumesDisabledBanner.setAttribute("data-yd-volumes-disabled-banner", "true");
+      volumesDisabledBanner.style.display = "none";
+
+      const volumesToolbar = hd.createElement("div");
+      volumesToolbar.className = "yd-mem-toolbar";
+      const volumesStatsEl = hd.createElement("span");
+      volumesStatsEl.className = "yd-muted";
+      const addVolBtn = hd.createElement("button");
+      addVolBtn.type = "button";
+      addVolBtn.className = "yd-btn-sm";
+      addVolBtn.setAttribute("data-yd-action", "new-volume");
+      addVolBtn.textContent = "+ 生成总结";
+      volumesToolbar.appendChild(volumesStatsEl);
+      volumesToolbar.appendChild(addVolBtn);
 
       const errEl = hd.createElement("div");
       errEl.className = "yd-error-banner";
@@ -9099,8 +10577,15 @@
       feed.className = "yd-mem-feed";
       feed.setAttribute("data-yd-mem-feed", "true");
 
-      wrap.appendChild(toolbar);
-      wrap.appendChild(subbar);
+      wrap.appendChild(settingsBox);
+      wrap.appendChild(modeTabs);
+      wrap.appendChild(catDescEl);
+      wrap.appendChild(notesToolbar);
+      wrap.appendChild(notesSubbar);
+      wrap.appendChild(notesDisabledBanner);
+      wrap.appendChild(summaryToolbar);
+      wrap.appendChild(volumesDisabledBanner);
+      wrap.appendChild(volumesToolbar);
       wrap.appendChild(errEl);
       wrap.appendChild(feed);
       body.appendChild(wrap);
@@ -9108,20 +10593,147 @@
       const viewObj = {
         wrap: wrap,
         headCountEl: headCountEl,
-        filterBtns: filterBtns,
+        notesToggleBtn: notesToggleRow.sw,
+        summaryToggleBtn: summaryToggleRow.sw,
+        volumesToggleBtn: volumesToggleRow.sw,
+        autoVolToggleBtn: autoVolToggleRow.sw,
+        rawFloorsInput: rawFloorsInput,
+        batchInput: batchInput,
+        prevMemoryDepth: DEFAULT_MEMORY_DEPTH,
+        prevBatchSize: DEFAULT_VOLUME_BATCH_SIZE,
+        modeBtns: modeBtns,
+        catDescEl: catDescEl,
+        notesToolbar: notesToolbar,
+        notesSubBtns: notesSubBtns,
+        addNoteBtn: addNoteBtn,
+        notesSubbar: notesSubbar,
+        notesStatsEl: notesStatsEl,
+        notesExtraBtn: notesExtraBtn,
+        notesDisabledBanner: notesDisabledBanner,
+        summaryToolbar: summaryToolbar,
+        summaryStatsEl: summaryStatsEl,
         addMemBtn: addMemBtn,
-        statsEl: statsEl,
-        unarchLabel: unarchLabel,
-        unarchChk: unarchChk,
+        volumesDisabledBanner: volumesDisabledBanner,
+        volumesToolbar: volumesToolbar,
+        volumesStatsEl: volumesStatsEl,
+        addVolBtn: addVolBtn,
         errEl: errEl,
         feed: feed,
         latestMessages: [],
         latestChatId: null,
         latestSessionOpen: false,
+        latestNotesStore: createEmptyNotesStore(),
       };
 
+      async function commitMemoryDepthChange(rawStr) {
+        if (isCleaned()) return;
+        const fallbackDepth = typeof viewObj.prevMemoryDepth === "number" ? viewObj.prevMemoryDepth : DEFAULT_MEMORY_DEPTH;
+        let nextDepth;
+        try {
+          nextDepth = parseDepthInt(rawStr, "记忆分层楼层");
+        } catch (err) {
+          rawFloorsInput.value = String(fallbackDepth);
+          showToast(err && err.message ? err.message : String(err), true);
+          return;
+        }
+        if (nextDepth === fallbackDepth) return;
+        try {
+          await syncRegexChange({
+            tavernUpdater: function (list) {
+              return applyMemoryDepthToTavernList(list, nextDepth);
+            },
+            presetUpdater: function (p) {
+              applyMemoryDepthToPreset(p, nextDepth);
+            },
+          });
+          if (isCleaned()) return;
+          await renderFromPreset({ preserveScroll: true, reposition: false });
+          showToast(nextDepth === 0
+            ? "已关闭记忆分层楼层"
+            : ("已设记忆分层楼层为最近 " + nextDepth + " 层"));
+        } catch (err) {
+          rawFloorsInput.value = String(fallbackDepth);
+          showToast("更新记忆分层楼层失败：" + (err && err.message ? err.message : String(err)), true);
+        }
+      }
+
+      function commitBatchSizeChange(rawStr) {
+        if (isCleaned()) return;
+        const fallback = viewObj.prevBatchSize || DEFAULT_VOLUME_BATCH_SIZE;
+        const n = Number(String(rawStr || "").trim());
+        if (!isFinite(n) || Math.floor(n) !== n || n < MIN_VOLUME_BATCH_SIZE || n > MAX_VOLUME_BATCH_SIZE) {
+          batchInput.value = String(fallback);
+          showToast("自动总结间隔需为 " + MIN_VOLUME_BATCH_SIZE + "–" + MAX_VOLUME_BATCH_SIZE + " 的整数", true);
+          return;
+        }
+        if (n === fallback) return;
+        saveMemoryPrefs({ volumeBatchSize: n });
+        viewObj.prevBatchSize = n;
+        showToast("已设自动总结间隔为 " + n + " 楼");
+        renderMemoryTab(resolveCurrentPresetSafe());
+      }
+
+      rawFloorsInput.addEventListener("change", function () {
+        commitMemoryDepthChange(rawFloorsInput.value);
+      });
+      rawFloorsInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          rawFloorsInput.blur();
+        }
+      });
+
+      batchInput.addEventListener("change", function () {
+        commitBatchSizeChange(batchInput.value);
+      });
+      batchInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          batchInput.blur();
+        }
+      });
+
+      addNoteBtn.addEventListener("click", function () {
+        const live = readChatNotesStoreSafe();
+        viewObj.latestChatId = live.chatId;
+        viewObj.latestSessionOpen = Boolean(live.sessionOpen);
+        if (!live.ok) {
+          showToast(live.error || "读取创作便笺失败", true);
+          return;
+        }
+        if (!live.sessionOpen) {
+          showToast("当前未打开聊天会话，请先打开一个对话后再新增笔记", true);
+          return;
+        }
+        openNoteItemModal({ mode: "create", listKey: "pending", chatId: live.chatId });
+      });
+
+      notesExtraBtn.addEventListener("click", function () {
+        if (notesSubView === "archived") {
+          const snapChatId = viewObj.latestChatId;
+          openConfirmModal({
+            title: "清空已归档笔记",
+            message: "确认永久清空当前会话的所有已归档笔记？此操作不可撤销。",
+            confirmLabel: "确认清空",
+            cancelLabel: "取消",
+            danger: true,
+            isMemoryConfirm: true,
+            onConfirm: function () {
+              return mutateSessionNotes(function (store) {
+                return { store: clearArchivedNotes(store), ok: true };
+              }, { expectedChatId: snapChatId, okToast: "已清空已归档笔记" });
+            },
+          });
+        } else if (notesSubView === "preview") {
+          const text = renderNotesModuleBlock(viewObj.latestNotesStore.active).text;
+          copyTextToClipboard(text).then(function (ok) {
+            showToast(ok ? "已复制实际发送内容" : "复制失败", !ok);
+          });
+        }
+      });
+
       addMemBtn.addEventListener("click", function () {
-        const live = loadAllChatMessagesSafe();
+        const live = loadAllChatMessagesSafe(false);
         viewObj.latestMessages = live.messages || [];
         viewObj.latestChatId = live.chatId;
         viewObj.latestSessionOpen = Boolean(live.sessionOpen);
@@ -9130,50 +10742,386 @@
           return;
         }
         if (!live.sessionOpen) {
-          showToast("当前未打开聊天会话，请先打开一个对话后再新增记忆", true);
+          showToast("当前未打开聊天会话，请先打开一个对话后再新增摘要", true);
           return;
         }
         if (!viewObj.latestMessages.length) {
-          showToast("当前会话暂无消息，无法写入记忆", true);
+          showToast("当前会话暂无消息，无法写入摘要", true);
           return;
         }
         openMemoryModal({
           mode: "create",
-          kind: (memoryFilterKind === "summary" || memoryFilterKind === "recap") ? memoryFilterKind : "notes",
+          kind: "summary",
           messages: viewObj.latestMessages,
           chatId: live.chatId,
         });
       });
 
+      addVolBtn.addEventListener("click", function () {
+        openGenerateVolumeDialog(null);
+      });
+
       return viewObj;
     }
 
-    function resolveCurrentPresetSafe() {
-      const api = resolvePresetApi();
-      if (!api || !api.getPreset) return null;
-      try {
-        return api.getPreset("in_use");
-      } catch (e) {
-        return null;
+    function syncTopSettings(view, preset) {
+      const prompts = preset && preset.prompts;
+      setSwitchVisual(view.notesToggleBtn, isPresetPromptEnabled(prompts, NOTES_MODULE_ID, false), "启用笔记");
+      setSwitchVisual(view.summaryToggleBtn, isPresetPromptEnabled(prompts, SUMMARY_MODULE_ID, false), "启用摘要");
+      setSwitchVisual(view.volumesToggleBtn, isPresetPromptEnabled(prompts, VOLUMES_MODULE_ID, true), "启用总结");
+      const memPrefs = loadMemoryPrefs();
+      setSwitchVisual(view.autoVolToggleBtn, memPrefs.autoVolumeEnabled, "启用自动总结");
+
+      const depthCfg = readLiveMemoryDepth(preset);
+      view.prevMemoryDepth = depthCfg.memoryDepth;
+      view.rawFloorsInput.disabled = !(depthCfg.nearPresent || depthCfg.farPresent);
+      if (hd.activeElement !== view.rawFloorsInput && view.rawFloorsInput.value !== String(depthCfg.memoryDepth)) {
+        view.rawFloorsInput.value = String(depthCfg.memoryDepth);
       }
+
+      view.prevBatchSize = memPrefs.volumeBatchSize;
+      if (hd.activeElement !== view.batchInput && view.batchInput.value !== String(memPrefs.volumeBatchSize)) {
+        view.batchInput.value = String(memPrefs.volumeBatchSize);
+      }
+      return depthCfg.memoryDepth;
     }
 
-    function renderMemoryTab(preset) {
-      if (!memoryView) {
-        memoryView = createMemoryView();
-      }
-      const view = memoryView;
-      const savedScrollTop = body.scrollTop;
-      const depthCfg = readLiveSummaryDepth(preset);
-      const summaryDepth = depthCfg.summaryDepth;
+    function syncSectionVisibility(view, activeKey) {
+      view.notesToolbar.style.display = activeKey === "notes" ? "" : "none";
+      view.notesSubbar.style.display = activeKey === "notes" ? "" : "none";
+      if (activeKey !== "notes") view.notesDisabledBanner.style.display = "none";
+      view.summaryToolbar.style.display = activeKey === "summary" ? "" : "none";
+      view.volumesToolbar.style.display = activeKey === "volumes" ? "" : "none";
+      if (activeKey !== "volumes") view.volumesDisabledBanner.style.display = "none";
+    }
 
-      Object.keys(view.filterBtns).forEach(function (k) {
-        view.filterBtns[k].classList.toggle("is-active", memoryFilterKind === k);
+    function renderNotesSection(view, preset) {
+      const prompts = preset && preset.prompts;
+      const toggleOn = isPresetPromptEnabled(prompts, NOTES_MODULE_ID, false);
+      const activeTask = resolveActiveCoreTask(prompts);
+      const taskAllows = Boolean(!activeTask || !activeTask.spec || activeTask.spec.enableRenders);
+      const enabled = toggleOn && taskAllows;
+      syncSectionVisibility(view, "notes");
+      view.catDescEl.textContent = "独立保存在当前会话变量中，开启后仅在「续写故事」时附带发送。";
+      view.notesDisabledBanner.textContent = !toggleOn
+        ? "当前已关闭「启用笔记」，发送时不会附带创作便笺，也不接收 <update_notes> 更新。"
+        : "当前处于非「续写故事」模式，发送时不会附带创作便笺，也不接收 <update_notes> 更新。";
+      view.notesDisabledBanner.style.display = enabled ? "none" : "";
+
+      Object.keys(view.notesSubBtns).forEach(function (k) {
+        view.notesSubBtns[k].classList.toggle("is-active", notesSubView === k);
       });
-      view.unarchChk.checked = memoryOnlyUnarchived;
-      view.unarchLabel.style.display = (memoryFilterKind === "all" || memoryFilterKind === "notes") ? "" : "none";
 
-      const loaded = loadAllChatMessagesSafe();
+      const loaded = readChatNotesStoreSafe();
+      if (lastObservedChatId !== null && loaded.chatId !== lastObservedChatId) {
+        handleChatChanged();
+      }
+      lastObservedChatId = loaded.chatId;
+      view.latestChatId = loaded.chatId;
+      view.latestSessionOpen = Boolean(loaded.sessionOpen);
+      view.latestNotesStore = loaded.store;
+
+      const canAdd = Boolean(loaded.ok && loaded.sessionOpen);
+      view.addNoteBtn.disabled = false;
+      view.addNoteBtn.classList.toggle("is-disabled", !canAdd);
+      view.addNoteBtn.setAttribute("aria-disabled", String(!canAdd));
+      view.notesExtraBtn.style.display = "none";
+
+      if (!loaded.ok) {
+        view.errEl.textContent = loaded.error;
+        view.errEl.style.display = "";
+        view.notesStatsEl.textContent = "无法读取笔记";
+        if (view.headCountEl) view.headCountEl.textContent = "";
+        view.feed.innerHTML = "";
+        return;
+      }
+      view.errEl.style.display = "none";
+
+      if (!loaded.sessionOpen) {
+        view.notesStatsEl.textContent = "未打开聊天会话";
+        if (view.headCountEl) view.headCountEl.textContent = "0 条";
+        view.feed.innerHTML = "";
+        const noChatEl = hd.createElement("div");
+        noChatEl.className = "yd-mem-empty";
+        noChatEl.setAttribute("data-yd-mem-no-chat", "true");
+        noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理笔记。";
+        view.feed.appendChild(noChatEl);
+        return;
+      }
+
+      const store = loaded.store;
+      const totalActive = store.active.pending.length + store.active.direction.length;
+      view.feed.innerHTML = "";
+
+      if (notesSubView === "active") {
+        view.notesStatsEl.textContent = "待承接 " + store.active.pending.length + " · 方向 " + store.active.direction.length;
+        if (view.headCountEl) view.headCountEl.textContent = totalActive + " 条";
+        if (totalActive === 0) {
+          const emptyEl = hd.createElement("div");
+          emptyEl.className = "yd-mem-empty";
+          emptyEl.textContent = "当前暂无笔记条目；点击右上角「+ 新增」，或在对话中由模型按规则输出 <update_notes> 自动记录。";
+          view.feed.appendChild(emptyEl);
+          return;
+        }
+        let idxCursor = 0;
+        [
+          { key: "pending", title: "待承接事项", items: store.active.pending },
+          { key: "direction", title: "创作方向", items: store.active.direction },
+        ].forEach(function (sec) {
+          if (!sec.items.length) return;
+          const secHead = hd.createElement("div");
+          secHead.className = "yd-mem-group-head";
+          secHead.textContent = sec.title;
+          const cntSpan = hd.createElement("span");
+          cntSpan.textContent = sec.items.length + " 条";
+          secHead.appendChild(cntSpan);
+          view.feed.appendChild(secHead);
+
+          sec.items.forEach(function (it) {
+            const displayIdx = idxCursor++;
+            const row = hd.createElement("div");
+            row.className = "yd-mem-note-row";
+            row.setAttribute("data-yd-note-id", it.id);
+            row.setAttribute("data-yd-note-list", sec.key);
+
+            const noteBody = hd.createElement("div");
+            noteBody.className = "yd-mem-note-body";
+            const tagsRow = hd.createElement("div");
+            tagsRow.className = "yd-mem-note-tags";
+            const idxPill = hd.createElement("span");
+            idxPill.className = "yd-mem-idx-pill";
+            idxPill.textContent = "[" + displayIdx + "]";
+            tagsRow.appendChild(idxPill);
+            if (it.locked) {
+              const lkPill = hd.createElement("span");
+              lkPill.className = "yd-mem-cat-pill";
+              lkPill.textContent = "已锁定";
+              tagsRow.appendChild(lkPill);
+            }
+            const txtEl = hd.createElement("div");
+            txtEl.className = "yd-mem-note-text";
+            txtEl.textContent = it.text;
+            noteBody.appendChild(tagsRow);
+            noteBody.appendChild(txtEl);
+
+            const acts = hd.createElement("div");
+            acts.className = "yd-mem-note-actions";
+
+            const lockBtn = hd.createElement("button");
+            lockBtn.type = "button";
+            lockBtn.className = "yd-icon-action" + (it.locked ? " is-locked" : "");
+            lockBtn.title = it.locked ? "取消锁定（模型不可见）" : "锁定（模型不可见，防止自动修改或归档）";
+            lockBtn.setAttribute("data-yd-note-lock", it.id);
+            lockBtn.appendChild(createSvgIcon("0 0 24 24", it.locked ? ICON_SPECS.lock : ICON_SPECS.unlock, {
+              fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+            }));
+            lockBtn.addEventListener("click", function () {
+              mutateSessionNotes(function (curStore) {
+                return toggleManualNoteLocked(curStore, it.id);
+              }, { expectedChatId: view.latestChatId, okToast: it.locked ? "已取消锁定" : "已锁定该条目" });
+            });
+
+            const editBtn = hd.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "yd-icon-action";
+            editBtn.title = "编辑该条目";
+            editBtn.setAttribute("data-yd-note-edit", it.id);
+            editBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
+              fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+            }));
+            editBtn.addEventListener("click", function () {
+              openNoteItemModal({ mode: "edit", listKey: sec.key, item: it, chatId: view.latestChatId });
+            });
+
+            const archBtn = hd.createElement("button");
+            archBtn.type = "button";
+            archBtn.className = "yd-mini-link";
+            archBtn.textContent = "归档";
+            archBtn.title = "移入已归档（后续不再发给模型）";
+            archBtn.setAttribute("data-yd-note-archive", it.id);
+            archBtn.addEventListener("click", function () {
+              mutateSessionNotes(function (curStore) {
+                return archiveManualNote(curStore, it.id, "手动归档");
+              }, { expectedChatId: view.latestChatId, okToast: "已归档，后续不再发给模型" });
+            });
+
+            acts.appendChild(lockBtn);
+            acts.appendChild(editBtn);
+            acts.appendChild(archBtn);
+            row.appendChild(noteBody);
+            row.appendChild(acts);
+            view.feed.appendChild(row);
+          });
+        });
+        return;
+      }
+
+      if (notesSubView === "history") {
+        const list = store.history.slice().reverse();
+        view.notesStatsEl.textContent = "最近 " + list.length + " / " + MAX_NOTES_HISTORY + " 条变更";
+        if (view.headCountEl) view.headCountEl.textContent = list.length + " 条记录";
+        if (!list.length) {
+          const emptyEl = hd.createElement("div");
+          emptyEl.className = "yd-mem-empty";
+          emptyEl.textContent = "暂无变更记录；每次 AI 更新、手动改动或恢复都会在此留存明细。";
+          view.feed.appendChild(emptyEl);
+          return;
+        }
+        list.forEach(function (h) {
+          const card = hd.createElement("div");
+          card.className = "yd-mem-card";
+          card.setAttribute("data-yd-notes-history-seq", String(h.seq));
+
+          const cardHead = hd.createElement("div");
+          cardHead.className = "yd-mem-card-head";
+          const metaLeft = hd.createElement("div");
+          metaLeft.className = "yd-mem-card-meta";
+          const badge = hd.createElement("span");
+          badge.className = "yd-mem-badge" + (h.source === "manual" ? " is-summary" : (h.source === "restore" ? " is-recap" : ""));
+          badge.textContent = h.source === "manual" ? "手动" : (h.source === "restore" ? "恢复" : "AI 更新");
+          const metaSpan = hd.createElement("span");
+          metaSpan.className = "yd-mem-floor";
+          const ts = formatHistoryTime(h.at);
+          metaSpan.textContent = "#" + h.seq + (ts ? " · " + ts : "");
+          metaLeft.appendChild(badge);
+          metaLeft.appendChild(metaSpan);
+
+          const revertBtn = hd.createElement("button");
+          revertBtn.type = "button";
+          revertBtn.className = "yd-mini-link";
+          revertBtn.textContent = "恢复到此前状态";
+          revertBtn.setAttribute("data-yd-notes-revert", String(h.seq));
+          revertBtn.addEventListener("click", function () {
+            mutateSessionNotes(function (curStore) {
+              return restoreNotesToBeforeHistory(curStore, h.seq);
+            }, { expectedChatId: view.latestChatId, okToast: "已恢复到变更 #" + h.seq + " 之前的状态" });
+          });
+          cardHead.appendChild(metaLeft);
+          cardHead.appendChild(revertBtn);
+          card.appendChild(cardHead);
+
+          const opsWrap = hd.createElement("div");
+          opsWrap.className = "yd-mem-note-list";
+          (h.ops || []).forEach(function (op) {
+            const opRow = hd.createElement("div");
+            opRow.className = "yd-mem-op-row";
+            const opTag = hd.createElement("span");
+            opTag.className = "yd-mem-op-tag" + (op.op === "archive" ? " is-archive" : (op.op === "blocked" ? " is-blocked" : ""));
+            const labelMap = { add: "新增", modify: "修改", archive: "归档", blocked: "已拦截", restore: "恢复" };
+            const listLabel = op.list === "direction" ? "创作方向" : (op.list === "pending" ? "待承接事项" : "");
+            opTag.textContent = (labelMap[op.op] || op.op) + (listLabel ? "·" + listLabel : "");
+            const opBody = hd.createElement("div");
+            opBody.className = "yd-mem-op-body";
+            if (op.op === "modify") {
+              opBody.textContent = op.before + " → " + op.after;
+            } else if (op.op === "archive") {
+              opBody.textContent = op.before + (op.reason ? "（依据：" + op.reason + "）" : "");
+            } else if (op.op === "blocked") {
+              opBody.textContent = "锁定保护：" + (op.text || "") + (op.attemptedOp === "archive" ? "（未执行归档）" : "（未执行修改）");
+            } else {
+              opBody.textContent = op.after || op.text || "";
+            }
+            opRow.appendChild(opTag);
+            opRow.appendChild(opBody);
+            opsWrap.appendChild(opRow);
+          });
+          card.appendChild(opsWrap);
+          view.feed.appendChild(card);
+        });
+        return;
+      }
+
+      if (notesSubView === "archived") {
+        const list = store.archived;
+        view.notesStatsEl.textContent = "共 " + list.length + " 条已归档（不发给模型）";
+        if (view.headCountEl) view.headCountEl.textContent = list.length + " 条归档";
+        if (list.length > 0) {
+          view.notesExtraBtn.textContent = "清空归档";
+          view.notesExtraBtn.style.display = "";
+        }
+        if (!list.length) {
+          const emptyEl = hd.createElement("div");
+          emptyEl.className = "yd-mem-empty";
+          emptyEl.textContent = "暂无已归档条目。归档后的内容不会再发给模型，但可在此恢复。";
+          view.feed.appendChild(emptyEl);
+          return;
+        }
+        list.forEach(function (it) {
+          const row = hd.createElement("div");
+          row.className = "yd-mem-note-row is-archived";
+          row.setAttribute("data-yd-archived-id", it.id);
+
+          const noteBody = hd.createElement("div");
+          noteBody.className = "yd-mem-note-body";
+          const tagsRow = hd.createElement("div");
+          tagsRow.className = "yd-mem-note-tags";
+          const listPill = hd.createElement("span");
+          listPill.className = "yd-mem-arch-pill";
+          listPill.textContent = it.list === "direction" ? "创作方向" : "待承接事项";
+          tagsRow.appendChild(listPill);
+          const txtEl = hd.createElement("div");
+          txtEl.className = "yd-mem-note-text";
+          txtEl.textContent = it.text;
+          noteBody.appendChild(tagsRow);
+          noteBody.appendChild(txtEl);
+          if (it.reason) {
+            const rEl = hd.createElement("div");
+            rEl.className = "yd-mem-floor";
+            rEl.textContent = "依据：" + it.reason;
+            noteBody.appendChild(rEl);
+          }
+
+          const acts = hd.createElement("div");
+          acts.className = "yd-mem-note-actions";
+          const restoreBtn = hd.createElement("button");
+          restoreBtn.type = "button";
+          restoreBtn.className = "yd-mini-link";
+          restoreBtn.textContent = "恢复";
+          restoreBtn.setAttribute("data-yd-archived-restore", it.id);
+          restoreBtn.addEventListener("click", function () {
+            mutateSessionNotes(function (curStore) {
+              return restoreArchivedNote(curStore, it.id);
+            }, { expectedChatId: view.latestChatId, okToast: "已恢复到当前笔记" });
+          });
+          const delBtn = hd.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "yd-icon-action is-danger";
+          delBtn.title = "永久删除";
+          delBtn.setAttribute("data-yd-archived-del", it.id);
+          delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
+            fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+          }));
+          delBtn.addEventListener("click", function () {
+            mutateSessionNotes(function (curStore) {
+              return { store: deleteArchivedNote(curStore, it.id), ok: true };
+            }, { expectedChatId: view.latestChatId, okToast: "已删除归档条目" });
+          });
+          acts.appendChild(restoreBtn);
+          acts.appendChild(delBtn);
+          row.appendChild(noteBody);
+          row.appendChild(acts);
+          view.feed.appendChild(row);
+        });
+        return;
+      }
+
+      const previewText = renderNotesModuleBlock(store.active).text;
+      view.notesStatsEl.textContent = "实际发送预览 · " + previewText.length + " 字符";
+      if (view.headCountEl) view.headCountEl.textContent = previewText.length + " 字";
+      view.notesExtraBtn.textContent = "复制";
+      view.notesExtraBtn.style.display = "";
+      const pre = hd.createElement("pre");
+      pre.className = "yd-mem-preview-pre";
+      pre.setAttribute("data-yd-notes-preview", "true");
+      pre.textContent = previewText;
+      view.feed.appendChild(pre);
+    }
+
+    function renderSummarySection(view, summaryDepth) {
+      syncSectionVisibility(view, "summary");
+      view.catDescEl.textContent = "随 AI 回复写入楼层末尾；仅显示未归卷楼层，超出分层楼层后改发摘要。";
+
+      const loaded = loadAllChatMessagesSafe(false);
       if (lastObservedChatId !== null && loaded.chatId !== lastObservedChatId) {
         handleChatChanged();
       }
@@ -9186,20 +11134,11 @@
       view.addMemBtn.disabled = false;
       view.addMemBtn.classList.toggle("is-disabled", !canAdd);
       view.addMemBtn.setAttribute("aria-disabled", String(!canAdd));
-      if (!loaded.ok) {
-        view.addMemBtn.title = loaded.error || "无法读取聊天记录";
-      } else if (!loaded.sessionOpen) {
-        view.addMemBtn.title = "当前未打开聊天会话，请先打开一个对话";
-      } else if (!view.latestMessages.length) {
-        view.addMemBtn.title = "当前会话暂无消息，无法写入记忆";
-      } else {
-        view.addMemBtn.title = "向指定楼层写入新记忆";
-      }
 
       if (!loaded.ok) {
         view.errEl.textContent = loaded.error;
         view.errEl.style.display = "";
-        view.statsEl.textContent = "无法读取聊天楼层";
+        view.summaryStatsEl.textContent = "无法读取聊天楼层";
         if (view.headCountEl) view.headCountEl.textContent = "";
         view.feed.innerHTML = "";
         return;
@@ -9207,52 +11146,43 @@
       view.errEl.style.display = "none";
 
       if (!loaded.sessionOpen) {
-        view.statsEl.textContent = "未打开聊天会话";
-        if (view.headCountEl) view.headCountEl.textContent = "0 块";
+        view.summaryStatsEl.textContent = "未打开聊天会话";
+        if (view.headCountEl) view.headCountEl.textContent = "0 条";
         view.feed.innerHTML = "";
         const noChatEl = hd.createElement("div");
         noChatEl.className = "yd-mem-empty";
         noChatEl.setAttribute("data-yd-mem-no-chat", "true");
-        noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理记忆。";
+        noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理摘要。";
         view.feed.appendChild(noChatEl);
-        body.scrollTop = savedScrollTop;
         return;
       }
 
-      const timeline = buildMemoryTimeline(view.latestMessages, summaryDepth);
+      // 与 SillyTavern 原生 depth 一致：仅未隐藏消息参与 depth 计数；展示时进一步排除已归卷楼层与独立总结楼层。
+      const usableMessages = view.latestMessages.filter(function (m) {
+        return m && typeof m === "object" && !isMessageHiddenFlag(m);
+      });
+      const timeline = buildMemoryTimeline(usableMessages, summaryDepth);
       const visibleCards = [];
       timeline.forEach(function (floor) {
+        const origMsg = usableMessages.find(function (m, idx) { return getMsgFloorId(m, idx) === floor.messageId; });
+        if (origMsg && (isVolumeMessage(origMsg) || getMessageVolumeCoverId(origMsg))) return;
         floor.blocks.forEach(function (blk) {
-          if (memoryFilterKind !== "all" && blk.kind !== memoryFilterKind) return;
-          if (blk.kind === "notes") {
-            const rawItems = Array.isArray(blk.items) ? blk.items : [];
-            const shownItems = rawItems
-              .map(function (it, idx) { return { item: it, itemIndex: idx }; })
-              .filter(function (entry) {
-                if (memoryOnlyUnarchived && entry.item.archived) return false;
-                return true;
-              });
-            if (memoryOnlyUnarchived && shownItems.length === 0) return;
-            visibleCards.push({ floor: floor, blk: blk, shownItems: shownItems });
-          } else {
-            visibleCards.push({ floor: floor, blk: blk, shownItems: null });
-          }
+          if (blk.kind !== "summary") return;
+          visibleCards.push({ floor: floor, blk: blk });
         });
       });
 
-      const statsText = "共 " + visibleCards.length + " 块 · 分层线 " + (summaryDepth > 0 ? (summaryDepth + " 层") : "关闭");
-      view.statsEl.textContent = statsText;
-      if (view.headCountEl) view.headCountEl.textContent = visibleCards.length + " 块";
+      view.summaryStatsEl.textContent = "未归卷 " + visibleCards.length + " 条摘要 · 分层 " + (summaryDepth > 0 ? (summaryDepth + " 层") : "关闭");
+      if (view.headCountEl) view.headCountEl.textContent = visibleCards.length + " 条";
 
       view.feed.innerHTML = "";
       if (!visibleCards.length) {
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-mem-empty";
         emptyEl.textContent = view.latestMessages.length === 0
-          ? "当前会话暂无消息，发送或生成对话后可在此浏览与管理记忆。"
-          : "当前筛选条件下暂无 <notes> / <summary> / <recap> 记忆记录；可点击右上角「+ 新增」手动添加。";
+          ? "当前会话暂无消息，发送或生成对话后可在此查看和编辑 <summary>。"
+          : "当前没有未归卷的 <summary> 摘要；开启「启用摘要」后会在回复末尾生成，也可点击「+ 新增摘要」手动添加。";
         view.feed.appendChild(emptyEl);
-        body.scrollTop = savedScrollTop;
         return;
       }
 
@@ -9265,7 +11195,7 @@
           const divEl = hd.createElement("div");
           divEl.className = "yd-mem-divider";
           divEl.setAttribute("data-yd-mem-divider", "true");
-          divEl.textContent = "以下进入 " + summaryDepth + " 层外远层区域";
+          divEl.textContent = "以下超出最近 " + summaryDepth + " 层原文范围";
           view.feed.appendChild(divEl);
         }
 
@@ -9278,45 +11208,22 @@
         cardHead.className = "yd-mem-card-head";
         const metaLeft = hd.createElement("div");
         metaLeft.className = "yd-mem-card-meta";
-
         const badge = hd.createElement("span");
-        badge.className = "yd-mem-badge" + (blk.kind === "summary" ? " is-summary" : (blk.kind === "recap" ? " is-recap" : ""));
-        badge.textContent = blk.kind === "notes" ? "笔记" : (blk.kind === "summary" ? "摘要" : "总结");
-
+        badge.className = "yd-mem-badge is-summary";
+        badge.textContent = "摘要";
         const floorSpan = hd.createElement("span");
         floorSpan.className = "yd-mem-floor";
         const depthTag = floor.depth === 0 ? "最新" : ("D" + floor.depth);
-        floorSpan.textContent = "#" + floor.floorNumber + " · " + depthTag + (floor.isFarLayer ? " · 远层" : "");
-
+        floorSpan.textContent = "#" + floor.floorNumber + " · " + depthTag + (floor.isFarLayer ? " · 发送摘要" : " · 发送原文");
         metaLeft.appendChild(badge);
         metaLeft.appendChild(floorSpan);
 
         const acts = hd.createElement("div");
         acts.className = "yd-rx-row-actions";
-
-        if (blk.kind === "notes") {
-          const addNoteBtn = hd.createElement("button");
-          addNoteBtn.type = "button";
-          addNoteBtn.className = "yd-mini-link";
-          addNoteBtn.textContent = "+ 条目";
-          addNoteBtn.title = "在该楼层 <notes> 中追加一条笔记";
-          addNoteBtn.setAttribute("data-yd-mem-add-item", String(floor.floorNumber));
-          addNoteBtn.addEventListener("click", function () {
-            openMemoryModal({
-              mode: "create",
-              kind: "notes",
-              messageId: floor.messageId,
-              messages: view.latestMessages,
-              chatId: view.latestChatId,
-            });
-          });
-          acts.appendChild(addNoteBtn);
-        }
-
         const editBlkBtn = hd.createElement("button");
         editBlkBtn.type = "button";
         editBlkBtn.className = "yd-icon-action";
-        editBlkBtn.title = blk.kind === "notes" ? "编辑整块笔记原文" : ("编辑" + badge.textContent);
+        editBlkBtn.title = "编辑摘要";
         editBlkBtn.setAttribute("data-yd-mem-edit-block", blk.kind + ":" + floor.floorNumber + ":" + blk.blockIndex);
         editBlkBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
           fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
@@ -9335,7 +11242,7 @@
         const delBlkBtn = hd.createElement("button");
         delBlkBtn.type = "button";
         delBlkBtn.className = "yd-icon-action is-danger";
-        delBlkBtn.title = "删除整块" + badge.textContent;
+        delBlkBtn.title = "删除整块摘要";
         delBlkBtn.setAttribute("data-yd-mem-del-block", blk.kind + ":" + floor.floorNumber + ":" + blk.blockIndex);
         delBlkBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
           fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
@@ -9343,8 +11250,8 @@
         delBlkBtn.addEventListener("click", function () {
           const snapChatId = view.latestChatId;
           openConfirmModal({
-            title: "确认删除记忆块",
-            message: "确认从第 #" + floor.floorNumber + " 楼删除该「" + badge.textContent + "」块？正文叙述将保留，该操作会同步改写聊天消息。",
+            title: "确认删除摘要",
+            message: "确认从第 #" + floor.floorNumber + " 楼删除该摘要块？正文叙述将保留，该操作会同步改写聊天消息。",
             confirmLabel: "确认删除",
             cancelLabel: "取消",
             danger: true,
@@ -9352,7 +11259,7 @@
             onConfirm: function () {
               return applyChatMemoryUpdate(floor.messageId, function (raw) {
                 return deleteMemoryBlockInText(raw, blk.kind, blk.blockIndex);
-              }, "已从第 #" + floor.floorNumber + " 楼移除「" + badge.textContent + "」", snapChatId);
+              }, "已从第 #" + floor.floorNumber + " 楼移除摘要", snapChatId);
             },
           });
         });
@@ -9363,119 +11270,199 @@
         cardHead.appendChild(acts);
         card.appendChild(cardHead);
 
-        if (blk.kind === "notes") {
-          const notesList = hd.createElement("div");
-          notesList.className = "yd-mem-note-list";
-          if (!entry.shownItems.length) {
-            const emptyNotes = hd.createElement("div");
-            emptyNotes.className = "yd-muted";
-            emptyNotes.textContent = "（空白 <notes> 块）";
-            notesList.appendChild(emptyNotes);
-          } else {
-            entry.shownItems.forEach(function (itRec) {
-              const it = itRec.item;
-              const row = hd.createElement("div");
-              row.className = "yd-mem-note-row" + (it.archived ? " is-archived" : "");
-              row.setAttribute("data-yd-mem-note-idx", String(itRec.itemIndex));
-
-              const noteBody = hd.createElement("div");
-              noteBody.className = "yd-mem-note-body";
-              const tagsRow = hd.createElement("div");
-              tagsRow.className = "yd-mem-note-tags";
-              const catPill = hd.createElement("span");
-              catPill.className = "yd-mem-cat-pill";
-              catPill.textContent = it.category;
-              tagsRow.appendChild(catPill);
-              if (it.archived) {
-                const archPill = hd.createElement("span");
-                archPill.className = "yd-mem-arch-pill";
-                archPill.textContent = "已归档";
-                tagsRow.appendChild(archPill);
-              }
-              const txtEl = hd.createElement("div");
-              txtEl.className = "yd-mem-note-text";
-              txtEl.textContent = it.text;
-              noteBody.appendChild(tagsRow);
-              noteBody.appendChild(txtEl);
-
-              const itemActs = hd.createElement("div");
-              itemActs.className = "yd-mem-note-actions";
-
-              const archBtn = hd.createElement("button");
-              archBtn.type = "button";
-              archBtn.className = "yd-mini-link" + (it.archived ? " is-active" : "");
-              archBtn.textContent = it.archived ? "取消归档" : "归档";
-              archBtn.setAttribute("data-yd-mem-archive", String(floor.floorNumber) + ":" + itRec.itemIndex);
-              archBtn.addEventListener("click", function () {
-                applyChatMemoryUpdate(floor.messageId, function (raw) {
-                  return toggleNoteItemArchivedInText(raw, blk.blockIndex, itRec.itemIndex);
-                }, it.archived ? "已取消归档该笔记" : "已归档该笔记", view.latestChatId);
-              });
-
-              const editItemBtn = hd.createElement("button");
-              editItemBtn.type = "button";
-              editItemBtn.className = "yd-icon-action";
-              editItemBtn.title = "编辑该条笔记";
-              editItemBtn.setAttribute("data-yd-mem-edit-item", String(floor.floorNumber) + ":" + itRec.itemIndex);
-              editItemBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
-                fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
-              }));
-              editItemBtn.addEventListener("click", function () {
-                openMemoryModal({
-                  mode: "edit-item",
-                  kind: "notes",
-                  messageId: floor.messageId,
-                  blockIndex: blk.blockIndex,
-                  itemIndex: itRec.itemIndex,
-                  item: it,
-                  chatId: view.latestChatId,
-                });
-              });
-
-              const delItemBtn = hd.createElement("button");
-              delItemBtn.type = "button";
-              delItemBtn.className = "yd-icon-action is-danger";
-              delItemBtn.title = "删除该条笔记";
-              delItemBtn.setAttribute("data-yd-mem-del-item", String(floor.floorNumber) + ":" + itRec.itemIndex);
-              delItemBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
-                fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
-              }));
-              delItemBtn.addEventListener("click", function () {
-                const snapChatId = view.latestChatId;
-                openConfirmModal({
-                  title: "确认删除笔记条目",
-                  message: "确认删除第 #" + floor.floorNumber + " 楼笔记「[" + it.category + "] " + it.text.slice(0, 36) + (it.text.length > 36 ? "…" : "") + "」？",
-                  confirmLabel: "确认删除",
-                  cancelLabel: "取消",
-                  danger: true,
-                  isMemoryConfirm: true,
-                  onConfirm: function () {
-                    return applyChatMemoryUpdate(floor.messageId, function (raw) {
-                      return deleteNoteItemInText(raw, blk.blockIndex, itRec.itemIndex);
-                    }, "已删除笔记条目", snapChatId);
-                  },
-                });
-              });
-
-              itemActs.appendChild(archBtn);
-              itemActs.appendChild(editItemBtn);
-              itemActs.appendChild(delItemBtn);
-              row.appendChild(noteBody);
-              row.appendChild(itemActs);
-              notesList.appendChild(row);
-            });
-          }
-          card.appendChild(notesList);
-        } else {
-          const textDiv = hd.createElement("div");
-          textDiv.className = "yd-mem-text";
-          textDiv.textContent = blk.inner || "（空内容）";
-          card.appendChild(textDiv);
-        }
-
+        const textDiv = hd.createElement("div");
+        textDiv.className = "yd-mem-text";
+        textDiv.textContent = blk.inner || "（空内容）";
+        card.appendChild(textDiv);
         view.feed.appendChild(card);
       });
+    }
 
+    function renderVolumesSection(view, preset, keepRawFloors) {
+      syncSectionVisibility(view, "volumes");
+      const prompts = preset && preset.prompts;
+      const toggleOn = isVolumesModuleToggleOn(prompts);
+      const activeTask = resolveActiveCoreTask(prompts);
+      const isIdle = Boolean(activeTask && activeTask.id === "yd_task_idle");
+      view.catDescEl.textContent = "每卷以独立总结楼层（<recap>）插入区间之后并隐藏原楼层；生成时参考全部已有总结。";
+      view.volumesDisabledBanner.textContent = !toggleOn
+        ? "当前已关闭「启用总结」，已暂停自动总结与新插入操作；已有总结楼层维持原样。"
+        : "当前处于「空载模式」，已暂停自动总结；已有总结楼层维持原样。";
+      view.volumesDisabledBanner.style.display = (!toggleOn || isIdle) ? "" : "none";
+
+      const loaded = loadAllChatMessagesSafe(false);
+      if (lastObservedChatId !== null && loaded.chatId !== lastObservedChatId) {
+        handleChatChanged();
+      }
+      lastObservedChatId = loaded.chatId;
+      view.latestMessages = loaded.messages || [];
+      view.latestChatId = loaded.chatId;
+      view.latestSessionOpen = Boolean(loaded.sessionOpen);
+
+      const canAdd = Boolean(loaded.ok && loaded.sessionOpen && toggleOn);
+      view.addVolBtn.disabled = false;
+      view.addVolBtn.classList.toggle("is-disabled", !canAdd);
+      view.addVolBtn.setAttribute("aria-disabled", String(!canAdd));
+
+      if (!loaded.ok) {
+        view.errEl.textContent = loaded.error;
+        view.errEl.style.display = "";
+        view.volumesStatsEl.textContent = "无法读取聊天楼层";
+        if (view.headCountEl) view.headCountEl.textContent = "";
+        view.feed.innerHTML = "";
+        return;
+      }
+      view.errEl.style.display = "none";
+
+      if (!loaded.sessionOpen) {
+        view.volumesStatsEl.textContent = "未打开聊天会话";
+        if (view.headCountEl) view.headCountEl.textContent = "0 卷";
+        view.feed.innerHTML = "";
+        const noChatEl = hd.createElement("div");
+        noChatEl.className = "yd-mem-empty";
+        noChatEl.setAttribute("data-yd-mem-no-chat", "true");
+        noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理总结。";
+        view.feed.appendChild(noChatEl);
+        return;
+      }
+
+      const scan = scanChatVolumes(view.latestMessages);
+      const vols = scan.volumes;
+      const eligible = Math.max(0, scan.unrolledFloors.length - Math.max(0, keepRawFloors || 0));
+      const memPrefs = loadMemoryPrefs();
+      view.volumesStatsEl.textContent = "已归 " + vols.length + " 卷 · 待归卷 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼";
+      if (view.headCountEl) view.headCountEl.textContent = vols.length + " 卷";
+
+      view.feed.innerHTML = "";
+      if (!vols.length) {
+        const emptyEl = hd.createElement("div");
+        emptyEl.className = "yd-mem-empty";
+        emptyEl.textContent = "当前暂无独立总结楼层。点击上方「+ 生成总结」或输入栏快捷按钮即可生成并插入。";
+        view.feed.appendChild(emptyEl);
+        return;
+      }
+
+      vols.forEach(function (vol) {
+        const card = hd.createElement("div");
+        card.className = "yd-mem-card" + (vol.isHidden ? " is-far" : "");
+        card.setAttribute("data-yd-volume-id", vol.id);
+        card.setAttribute("data-yd-volume-floor", String(vol.messageId));
+
+        const cardHead = hd.createElement("div");
+        cardHead.className = "yd-mem-card-head";
+        const metaLeft = hd.createElement("div");
+        metaLeft.className = "yd-mem-card-meta";
+        const badge = hd.createElement("span");
+        badge.className = "yd-mem-badge is-recap";
+        badge.textContent = vol.title;
+        const floorSpan = hd.createElement("span");
+        floorSpan.className = "yd-mem-floor";
+        floorSpan.textContent = "#" + vol.messageId;
+        const statusPill = hd.createElement("span");
+        statusPill.className = vol.isHidden ? "yd-mem-arch-pill" : "yd-mem-cat-pill";
+        statusPill.textContent = vol.isHidden ? "已停用" : "发送中";
+        metaLeft.appendChild(badge);
+        metaLeft.appendChild(floorSpan);
+        metaLeft.appendChild(statusPill);
+        if (vol.coveredCount > 0) {
+          const hidePill = hd.createElement("span");
+          hidePill.className = "yd-mem-arch-pill";
+          hidePill.textContent = vol.hiddenCoveredCount === vol.coveredCount
+            ? ("原楼层已隐藏(" + vol.coveredCount + ")")
+            : (vol.hiddenCoveredCount > 0 ? ("部分隐藏(" + vol.hiddenCoveredCount + "/" + vol.coveredCount + ")") : ("原楼层可见(" + vol.coveredCount + ")"));
+          metaLeft.appendChild(hidePill);
+        }
+
+        const delBtn = hd.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "yd-icon-action is-danger";
+        delBtn.title = "删除该总结楼层";
+        delBtn.setAttribute("data-yd-vol-del", vol.id);
+        delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
+          fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+        }));
+        delBtn.addEventListener("click", function () {
+          const snapChatId = view.latestChatId;
+          openConfirmModal({
+            title: "删除总结楼层",
+            message: "确认删除「" + vol.title + "」（#" + vol.messageId + "）？" + (vol.hiddenCoveredCount > 0 ? ("删除后将一并恢复该卷隐藏的 " + vol.hiddenCoveredCount + " 条原楼层。") : "关联的原聊天存档不受影响。"),
+            confirmLabel: "确认删除",
+            cancelLabel: "取消",
+            danger: true,
+            isMemoryConfirm: true,
+            onConfirm: function () {
+              return deleteVolumeFloor(vol, snapChatId);
+            },
+          });
+        });
+
+        cardHead.appendChild(metaLeft);
+        cardHead.appendChild(delBtn);
+        card.appendChild(cardHead);
+
+        const textDiv = hd.createElement("div");
+        textDiv.className = "yd-mem-text";
+        textDiv.textContent = vol.text || "（空内容）";
+        card.appendChild(textDiv);
+
+        const actRow = hd.createElement("div");
+        actRow.className = "yd-mem-vol-actions";
+
+        const enBtn = hd.createElement("button");
+        enBtn.type = "button";
+        enBtn.className = "yd-mini-link" + (vol.isHidden ? "" : " is-active");
+        enBtn.setAttribute("data-yd-vol-toggle", vol.id);
+        enBtn.textContent = vol.isHidden ? "启用本卷" : "停用本卷";
+        enBtn.addEventListener("click", function () {
+          toggleSingleVolumeHidden(vol, !vol.isHidden, view.latestChatId);
+        });
+        actRow.appendChild(enBtn);
+
+        if (vol.coveredCount > 0) {
+          const allHidden = vol.hiddenCoveredCount === vol.coveredCount;
+          const hideBtn = hd.createElement("button");
+          hideBtn.type = "button";
+          hideBtn.className = "yd-mini-link";
+          hideBtn.setAttribute("data-yd-vol-hide-toggle", vol.id);
+          hideBtn.textContent = allHidden ? "恢复原楼层" : "隐藏原楼层";
+          hideBtn.addEventListener("click", function () {
+            toggleCoveredFloorsHidden(vol, !allHidden, view.latestChatId);
+          });
+          actRow.appendChild(hideBtn);
+        }
+
+        const editBtn = hd.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "yd-mini-link";
+        editBtn.setAttribute("data-yd-vol-edit", vol.id);
+        editBtn.textContent = "编辑";
+        editBtn.addEventListener("click", function () {
+          openGenerateVolumeDialog(vol);
+        });
+        actRow.appendChild(editBtn);
+
+        card.appendChild(actRow);
+        view.feed.appendChild(card);
+      });
+    }
+
+    function renderMemoryTab(preset) {
+      if (!memoryView) {
+        memoryView = createMemoryView();
+      }
+      const view = memoryView;
+      const savedScrollTop = body.scrollTop;
+      const keepRawFloors = syncTopSettings(view, preset);
+      Object.keys(view.modeBtns).forEach(function (k) {
+        view.modeBtns[k].classList.toggle("is-active", memoryMode === k);
+      });
+      if (memoryMode === "summary") {
+        renderSummarySection(view, keepRawFloors);
+      } else if (memoryMode === "volumes") {
+        renderVolumesSection(view, preset, keepRawFloors);
+      } else {
+        renderNotesSection(view, preset);
+      }
       body.scrollTop = savedScrollTop;
     }
 
@@ -9485,6 +11472,7 @@
         if (isCleaned()) return;
         renderMemoryTab(resolveCurrentPresetSafe());
       },
+      openGenerateVolumeDialog: openGenerateVolumeDialog,
       handleChatChanged: handleChatChanged,
       applyChatMemoryUpdate: applyChatMemoryUpdate,
       resetView: function () { memoryView = null; },
@@ -10300,6 +12288,14 @@
     let cleaned = false;
     let presetChangedSub = null;
     let recapAutoOffSub = null;
+    let notesGenStartSub = null;
+    let pendingNotesGen = null;
+    let lastSettledNoteMsgKey = "";
+    let lastSyncedNotesEnabled = null;
+    let notesQueue = Promise.resolve();
+    let volumeQueue = Promise.resolve();
+    let autoVolumeRunning = false;
+    let volumeButtonSub = null;
     let ui = null;
     let schemeDrawer = null;
     let presetTab = null;
@@ -10551,9 +12547,7 @@
           normalizeSubstituteRegex(r && r.substituteRegex),
         ];
       });
-      const thVars = (presetObj.extensions && presetObj.extensions.tavern_helper && presetObj.extensions.tavern_helper.variables) || {};
-      const banned = Array.isArray(thVars.yd_banned_words) ? thVars.yd_banned_words : [];
-      return JSON.stringify({ prompts: prompts, settings: settings, rxMeta: rxMeta, banned: banned });
+      return JSON.stringify({ prompts: prompts, settings: settings, rxMeta: rxMeta });
     }
 
     function syncSaveButtonDirty(curPreset, loadedName, api, markSavedNow) {
@@ -10617,6 +12611,393 @@
           el.appendChild(seg);
         }
       }
+    }
+
+    function enhanceNotesCards() {
+      if (!hd || typeof hd.querySelectorAll !== "function") return;
+      const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body li");
+      if (!nodes || !nodes.length) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!el || (el.getAttribute && el.getAttribute("data-yd-note-op-enhanced") === "1")) continue;
+        const raw = String(el.textContent || "").trim();
+        const m = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+        if (!m) continue;
+        const parts = String(m[1] || "").split(/[|｜]/).map(function (s) { return s.trim(); });
+        const action = parts[0] || "";
+        if (action !== "新增" && action !== "修改" && action !== "归档") continue;
+        if (el.setAttribute) el.setAttribute("data-yd-note-op-enhanced", "1");
+        el.innerHTML = "";
+        const tag = hd.createElement("span");
+        tag.className = "yd-note-op-tag" + (action === "归档" ? " is-archive" : "");
+        tag.textContent = parts.join(" · ");
+        const txt = hd.createElement("span");
+        txt.className = "yd-note-op-text";
+        txt.textContent = String(m[2] || "").trim();
+        el.appendChild(tag);
+        el.appendChild(txt);
+      }
+    }
+
+    function isLiveNotesEnabled() {
+      const api = resolvePresetApi();
+      if (!api || !api.getPreset) return false;
+      try {
+        const cur = api.getPreset("in_use");
+        return isNotesModuleEnabled(cur && cur.prompts);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function syncNotesPromptForActiveChat(presetHint) {
+      notesQueue = notesQueue.then(async function () {
+        if (cleaned) return;
+        const loaded = readChatNotesStoreSafe();
+        if (!loaded.ok || !loaded.sessionOpen) return;
+        const enabled = presetHint
+          ? isNotesModuleEnabled(presetHint.prompts)
+          : isLiveNotesEnabled();
+        lastSyncedNotesEnabled = enabled;
+        try {
+          await syncChatNotesPromptVar(loaded.store, enabled);
+        } catch (e) {}
+      });
+      return notesQueue;
+    }
+
+    function mutateSessionNotes(updaterFn, opts) {
+      const options = opts && typeof opts === "object" ? opts : {};
+      let outcome = { ok: false, error: "" };
+      notesQueue = notesQueue.then(async function () {
+        if (cleaned) return;
+        const loaded = readChatNotesStoreSafe();
+        if (!loaded.ok) {
+          outcome = { ok: false, error: loaded.error || "读取创作便笺失败" };
+          if (ui && ui.showToast) ui.showToast(outcome.error, true);
+          return;
+        }
+        if (!loaded.sessionOpen) {
+          outcome = { ok: false, error: "当前未打开聊天会话，操作已取消" };
+          if (ui && ui.showToast) ui.showToast(outcome.error, true);
+          return;
+        }
+        if (options.expectedChatId !== undefined && options.expectedChatId !== null && loaded.chatId !== options.expectedChatId) {
+          outcome = { ok: false, error: "聊天会话已切换，操作已取消" };
+          if (ui && ui.showToast) ui.showToast(outcome.error, true);
+          return;
+        }
+        const res = updaterFn(loaded.store);
+        if (!res || res.ok === false) {
+          outcome = res || { ok: false, error: "操作未执行" };
+          return;
+        }
+        const nextStore = res.store || res;
+        if (res.unchanged) {
+          outcome = res;
+          return;
+        }
+        try {
+          const enabled = isLiveNotesEnabled();
+          lastSyncedNotesEnabled = enabled;
+          await writeChatNotesStoreAndPrompt(nextStore, enabled);
+          outcome = res;
+          if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+            memoryTab.refreshMemoryTab();
+          }
+          if (options.okToast && ui && ui.showToast) ui.showToast(options.okToast);
+        } catch (err) {
+          outcome = { ok: false, error: "保存创作便笺失败：" + (err && err.message ? err.message : String(err)) };
+          if (ui && ui.showToast) ui.showToast(outcome.error, true);
+        }
+      });
+      return notesQueue.then(function () { return outcome; });
+    }
+
+    function readPresetMemoryDepth(preset) {
+      const regexApi = resolveRegexApi();
+      let liveList = [];
+      if (regexApi && regexApi.getTavernRegexes) {
+        try {
+          const res = regexApi.getTavernRegexes({ type: "preset", name: "in_use" });
+          if (Array.isArray(res)) liveList = res;
+        } catch (e) {}
+      }
+      const presetScripts = (preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts))
+        ? preset.extensions.regex_scripts
+        : [];
+      const merged = mergePresetRegexes(liveList, presetScripts);
+      return resolveSummaryDepthConfig(merged).memoryDepth;
+    }
+
+    function loadAllChatMessagesWithSwipesSafe(chatApi) {
+      if (!chatApi || !chatApi.getChatMessages) return null;
+      try {
+        let rangeStr = "0-{{lastMessageId}}";
+        if (typeof chatApi.getLastMessageId === "function") {
+          const lastId = chatApi.getLastMessageId();
+          if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) return [];
+          rangeStr = "0-" + Math.floor(lastId);
+        }
+        const res = chatApi.getChatMessages(rangeStr, { include_swipes: true });
+        return Array.isArray(res) ? res : [];
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function loadAllChatMessagesPlainSafe(chatApi) {
+      if (!chatApi || !chatApi.getChatMessages) return null;
+      try {
+        let rangeStr = "0-{{lastMessageId}}";
+        if (typeof chatApi.getLastMessageId === "function") {
+          const lastId = chatApi.getLastMessageId();
+          if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) return [];
+          rangeStr = "0-" + Math.floor(lastId);
+        }
+        const res = chatApi.getChatMessages(rangeStr);
+        return Array.isArray(res) ? res : [];
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function commitVolumeOperation(taskFn) {
+      let outcome = { ok: false, error: "" };
+      volumeQueue = volumeQueue.then(async function () {
+        if (cleaned) return;
+        try {
+          outcome = (await taskFn()) || { ok: true };
+        } catch (err) {
+          outcome = { ok: false, error: err && err.message ? err.message : String(err) };
+          if (!cleaned && ui && ui.showToast) ui.showToast(outcome.error, true);
+        }
+      });
+      return volumeQueue.then(function () { return outcome; });
+    }
+
+    async function commitNewVolumeFloor(params) {
+      const p = params && typeof params === "object" ? params : {};
+      return commitVolumeOperation(async function () {
+        const chatApi = resolveChatMessagesApi();
+        if (!chatApi || !chatApi.createChatMessages) {
+          return { ok: false, error: "未检测到酒馆助手 createChatMessages 接口，请确认版本" };
+        }
+        const chatState = resolveActiveChatId();
+        if (chatState.known && !chatState.chatId) {
+          return { ok: false, error: "当前未打开聊天会话，操作已取消" };
+        }
+        if (p.expectedChatId !== undefined && p.expectedChatId !== null && chatState.known && chatState.chatId !== p.expectedChatId) {
+          return { ok: false, error: "聊天会话已切换，操作已取消" };
+        }
+        const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
+        if (!Array.isArray(plainMsgs) || !plainMsgs.length) {
+          return { ok: false, error: "读取聊天记录失败或当前无消息" };
+        }
+        const scan = scanChatVolumes(plainMsgs);
+        const volId = generateVolumeId(scan.volumes);
+        const cleanTitle = String(p.title || "").replace(/[\r\n]+/g, " ").trim() || ("第 " + scan.nextVolumeSeq + " 卷");
+        const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text);
+
+        const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
+          ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
+          : plainMsgs.filter(function (m, idx) {
+            if (!m || isVolumeMessage(m)) return false;
+            const mid = (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+            return mid >= p.startFloor && mid <= p.endFloor;
+          }).map(function (m, idx) {
+            return (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+          });
+
+        const insertBefore = targetIds.length > 0 ? (targetIds[targetIds.length - 1] + 1) : (Math.floor(Number(p.endFloor) || 0) + 1);
+        const shouldHide = p.hideFloors !== false;
+        const hiddenRollback = [];
+        const markUpdates = [];
+
+        if (targetIds.length > 0) {
+          const swipeMsgs = loadAllChatMessagesWithSwipesSafe(chatApi) || [];
+          const swipeById = {};
+          swipeMsgs.forEach(function (sm, idx) {
+            const mid = (sm && typeof sm.message_id === "number" && isFinite(sm.message_id)) ? Math.floor(sm.message_id) : idx;
+            swipeById[mid] = sm;
+          });
+          const plainById = {};
+          plainMsgs.forEach(function (pm, idx) {
+            const mid = (pm && typeof pm.message_id === "number" && isFinite(pm.message_id)) ? Math.floor(pm.message_id) : idx;
+            plainById[mid] = pm;
+          });
+          targetIds.forEach(function (tid) {
+            const srcMsg = swipeById[tid] || plainById[tid];
+            if (!srcMsg || isVolumeMessage(srcMsg)) return;
+            const prevHidden = Boolean(plainById[tid] && (plainById[tid].is_hidden || plainById[tid].is_system));
+            const upd = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
+              info[VOLUME_COVER_EXTRA_KEY] = volId;
+            }, shouldHide ? true : prevHidden);
+            if (upd) {
+              markUpdates.push(upd);
+              const revert = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
+                if (srcMsg.extra && srcMsg.extra[VOLUME_COVER_EXTRA_KEY]) {
+                  info[VOLUME_COVER_EXTRA_KEY] = srcMsg.extra[VOLUME_COVER_EXTRA_KEY];
+                } else {
+                  delete info[VOLUME_COVER_EXTRA_KEY];
+                }
+              }, prevHidden);
+              if (revert) hiddenRollback.push(revert);
+            }
+          });
+        }
+
+        beginSelfUpdate();
+        try {
+          if (markUpdates.length > 0) {
+            await Promise.resolve(chatApi.setChatMessages(markUpdates, { refresh: "none" }));
+          }
+          const extraObj = {};
+          extraObj[VOLUME_EXTRA_KEY] = { id: volId, title: cleanTitle, isVolume: true };
+          try {
+            await Promise.resolve(chatApi.createChatMessages([{
+              role: "assistant",
+              name: VOLUME_MSG_NAME,
+              message: formattedMsg,
+              is_hidden: false,
+              extra: extraObj,
+            }], { insert_before: insertBefore, refresh: "all" }));
+          } catch (insertErr) {
+            if (hiddenRollback.length > 0) {
+              try { await Promise.resolve(chatApi.setChatMessages(hiddenRollback, { refresh: "none" })); } catch (e) {}
+            }
+            throw insertErr;
+          }
+        } finally {
+          endSelfUpdate();
+        }
+        if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+          memoryTab.refreshMemoryTab();
+        }
+        if (!cleaned && ui && ui.showToast) {
+          ui.showToast(p.okToast || ("已插入「" + cleanTitle + "」总结楼层" + (shouldHide && markUpdates.length > 0 ? ("，并隐藏 " + markUpdates.length + " 条原楼层") : "")));
+        }
+        return { ok: true, id: volId, title: cleanTitle, hiddenCount: shouldHide ? markUpdates.length : 0 };
+      });
+    }
+
+    async function queueAutoVolumeCheck() {
+      if (cleaned || autoVolumeRunning) return;
+      const api = resolvePresetApi();
+      let curPreset = null;
+      try { curPreset = api && api.getPreset ? api.getPreset("in_use") : null; } catch (e) {}
+      if (!isVolumesModuleEnabled(curPreset && curPreset.prompts)) return;
+      const memPrefs = loadMemoryPrefs();
+      if (!memPrefs.autoVolumeEnabled) return;
+      const chatApi = resolveChatMessagesApi();
+      const genApi = resolveGenerateRawApi();
+      if (!chatApi || !chatApi.createChatMessages || !genApi) return;
+      const chatState = resolveActiveChatId();
+      if (chatState.known && !chatState.chatId) return;
+      const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
+      if (!Array.isArray(plainMsgs) || !plainMsgs.length) return;
+      const keepRawFloors = readPresetMemoryDepth(curPreset);
+      const plan = computeAutoVolumeBatch(plainMsgs, keepRawFloors, memPrefs.volumeBatchSize);
+      if (!plan.shouldTrigger) return;
+
+      const targetIds = plan.targetFloors.map(function (f) { return f.messageId; });
+      const targetSet = {};
+      targetIds.forEach(function (id) { targetSet[id] = true; });
+      const pickedMsgs = plainMsgs.filter(function (m, idx) {
+        const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+        return Boolean(targetSet[mid]);
+      });
+      let srcMsgs = [];
+      try {
+        srcMsgs = extractVolumeSourceMessages(pickedMsgs, plan.startFloor, plan.endFloor);
+      } catch (e) {
+        return;
+      }
+      if (!srcMsgs.length) return;
+
+      const snapChatId = chatState.chatId;
+      autoVolumeRunning = true;
+      if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
+      try {
+        const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: plan.historyVolumes });
+        const rawRes = await Promise.resolve(genApi(reqPayload));
+        if (cleaned) return;
+        const curChat = resolveActiveChatId();
+        if (snapChatId !== null && curChat.known && curChat.chatId !== snapChatId) {
+          if (ui && ui.showToast) ui.showToast("聊天已切换，自动总结结果已丢弃");
+          return;
+        }
+        const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
+        if (!outText) {
+          if (ui && ui.showToast) ui.showToast("自动总结返回为空，未隐藏原楼层", true);
+          return;
+        }
+        const latestApi = resolvePresetApi();
+        const latestPreset = latestApi && latestApi.getPreset ? latestApi.getPreset("in_use") : curPreset;
+        if (!isVolumesModuleEnabled(latestPreset && latestPreset.prompts) || !loadMemoryPrefs().autoVolumeEnabled) {
+          return;
+        }
+        const verifyMsgs = loadAllChatMessagesPlainSafe(chatApi) || [];
+        const verifyScan = scanChatVolumes(verifyMsgs);
+        const stillEligible = {};
+        verifyScan.unrolledFloors.forEach(function (f) { stillEligible[f.messageId] = true; });
+        const safeTargetIds = targetIds.filter(function (id) { return Boolean(stillEligible[id]); });
+        if (!safeTargetIds.length) return;
+
+        await commitNewVolumeFloor({
+          title: plan.title,
+          startFloor: safeTargetIds[0],
+          endFloor: safeTargetIds[safeTargetIds.length - 1],
+          targetMessageIds: safeTargetIds,
+          text: extractRecapInnerText(outText),
+          hideFloors: true,
+          expectedChatId: snapChatId,
+          okToast: "已自动总结「" + plan.title + "」，隐藏 " + safeTargetIds.length + " 条原楼层",
+        });
+      } catch (err) {
+        if (!cleaned && ui && ui.showToast) {
+          ui.showToast("自动总结失败：" + (err && err.message ? err.message : String(err)), true);
+        }
+      } finally {
+        autoVolumeRunning = false;
+      }
+    }
+
+    function queueNotesSettlement(hintId) {
+      notesQueue = notesQueue.then(async function () {
+        if (cleaned) return;
+        const enabled = isLiveNotesEnabled();
+        if (!enabled) {
+          pendingNotesGen = null;
+          return;
+        }
+        const chatApi = resolveChatMessagesApi();
+        const target = readLatestAssistantMessage(chatApi, hintId);
+        if (!target || !target.text) return;
+        const parsed = parseUpdateNotesOps(target.text);
+        if (!parsed.hasBlock) return;
+        const loaded = readChatNotesStoreSafe();
+        if (!loaded.ok || !loaded.sessionOpen) return;
+        const settleKey = (loaded.chatId || "") + "::" + target.messageId + "::" + parsed.rawBlock;
+        if (settleKey === lastSettledNoteMsgKey) return;
+        const snap = (pendingNotesGen && pendingNotesGen.chatId === loaded.chatId && Array.isArray(pendingNotesGen.sentSnapshot))
+          ? pendingNotesGen.sentSnapshot
+          : renderNotesModuleBlock(loaded.store.active).sentSnapshot;
+        pendingNotesGen = null;
+        lastSettledNoteMsgKey = settleKey;
+        const res = applyUpdateNotesToStore(loaded.store, snap, parsed.ops, { source: "ai" });
+        if (!res.changed && res.blockedCount === 0) return;
+        try {
+          await writeChatNotesStoreAndPrompt(res.store, enabled);
+          if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+            memoryTab.refreshMemoryTab();
+          }
+          if (res.blockedCount > 0 && ui && ui.showToast) {
+            ui.showToast("已拦截 " + res.blockedCount + " 条对锁定便笺的改动");
+          }
+        } catch (e) {}
+      });
+      return notesQueue;
     }
 
     async function runDraftTagSanitize(targetIdHint) {
@@ -11092,7 +13473,7 @@
           : null;
         await syncRegexChange({
           tavernUpdater: function (list) {
-            return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, DEFAULT_BANNED_WORDS, fallbackPresetScripts);
+            return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, fallbackPresetScripts);
           },
           presetUpdater: function (preset) {
             applyFactoryResetToPreset(preset, FACTORY_BASELINE);
@@ -11190,6 +13571,10 @@
       const cardResolved = applyCardThemeTokens(theme.accent);
       const activeTask = resolveActiveCoreTask(prompts);
       applyPillMeta(activeTask.spec);
+      const curNotesEnabled = isNotesModuleEnabled(prompts);
+      if (lastSyncedNotesEnabled !== curNotesEnabled) {
+        syncNotesPromptForActiveChat(preset);
+      }
 
       syncTabButtons();
       ui.closeHelpPopover();
@@ -11364,6 +13749,9 @@
     presetTab = createPresetTab(ctx);
     paramsTab = createParamsTab(ctx);
     regexTab = createRegexTab(ctx);
+    ctx.mutateSessionNotes = mutateSessionNotes;
+    ctx.commitNewVolumeFloor = commitNewVolumeFloor;
+    ctx.commitVolumeOperation = commitVolumeOperation;
     memoryTab = createMemoryTab(ctx);
     ctx.applyChatMemoryUpdate = memoryTab.applyChatMemoryUpdate;
     assistantTab = createAssistantTab(ctx);
@@ -11524,7 +13912,7 @@
       }
     }
 
-    const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-config-list", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-banned-tags"];
+    const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-config-list", "yd-modal-body", "yd-floor-list", "yd-help-popover"];
     const scrollResetTargets = new Set();
 
     function markElementScrolling(el) {
@@ -11653,6 +14041,12 @@
       if (recapAutoOffSub && typeof recapAutoOffSub.stop === "function") {
         try { recapAutoOffSub.stop(); } catch (e) {}
       }
+      if (notesGenStartSub && typeof notesGenStartSub.stop === "function") {
+        try { notesGenStartSub.stop(); } catch (e) {}
+      }
+      if (volumeButtonSub && typeof volumeButtonSub.stop === "function") {
+        try { volumeButtonSub.stop(); } catch (e) {}
+      }
       chatEventSubs.forEach(function (sub) {
         if (sub && typeof sub.stop === "function") {
           try { sub.stop(); } catch (e) {}
@@ -11715,16 +14109,28 @@
         "MESSAGE_RENDERED",
       ].forEach(function (evName) {
         if (!tev[evName]) return;
-        const sub = hwEvents(tev[evName], function (evArg) {
-          if (!cleaned && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+        const sub = hwEvents(tev[evName], function (evArg, evSourceType) {
+          const isExtMsgReceived = evName === "MESSAGE_RECEIVED" && evSourceType === "extension";
+          if (!cleaned && !isExtMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
             const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
             queueDraftTagSanitize(hintId);
           }
-          if (evName === "CHAT_CHANGED" && !cleaned && memoryTab && typeof memoryTab.handleChatChanged === "function") {
-            memoryTab.handleChatChanged();
+          if (!cleaned && !isExtMsgReceived && evName === "MESSAGE_RECEIVED") {
+            const noteHintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
+            queueNotesSettlement(noteHintId);
+            queueAutoVolumeCheck();
+          }
+          if (evName === "CHAT_CHANGED" && !cleaned) {
+            pendingNotesGen = null;
+            lastSettledNoteMsgKey = "";
+            syncNotesPromptForActiveChat();
+            if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
+              memoryTab.handleChatChanged();
+            }
           }
           if (!cleaned && (evName === "CHAT_CHANGED" || evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_RENDERED" || evName === "MESSAGE_SWIPED")) {
             enhanceSceneCards();
+            enhanceNotesCards();
           }
           if (!cleaned && evName !== "MESSAGE_RENDERED" && (evName === "CHAT_CHANGED" || selfUpdateCount === 0) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
             memoryTab.refreshMemoryTab();
@@ -11732,6 +14138,38 @@
         });
         if (sub) chatEventSubs.push(sub);
       });
+    }
+    if (hwEvents && tev && tev.GENERATION_STARTED) {
+      notesGenStartSub = hwEvents(tev.GENERATION_STARTED, function () {
+        if (cleaned) return;
+        const enabled = isLiveNotesEnabled();
+        const loaded = readChatNotesStoreSafe();
+        if (!loaded.ok || !loaded.sessionOpen) {
+          pendingNotesGen = null;
+          return;
+        }
+        if (enabled) {
+          const rendered = renderNotesModuleBlock(loaded.store.active);
+          pendingNotesGen = { chatId: loaded.chatId, sentSnapshot: rendered.sentSnapshot };
+        } else {
+          pendingNotesGen = null;
+        }
+        syncNotesPromptForActiveChat();
+      });
+    }
+    const scriptBtnApi = resolveScriptButtonsApi();
+    if (scriptBtnApi.appendInexistentScriptButtons) {
+      try {
+        scriptBtnApi.appendInexistentScriptButtons([{ name: "生成总结", visible: true }]);
+      } catch (e) {}
+    }
+    if (scriptBtnApi.eventOn && scriptBtnApi.getButtonEvent) {
+      try {
+        volumeButtonSub = scriptBtnApi.eventOn(scriptBtnApi.getButtonEvent("生成总结"), function () {
+          if (cleaned || !memoryTab || typeof memoryTab.openGenerateVolumeDialog !== "function") return;
+          memoryTab.openGenerateVolumeDialog(null);
+        });
+      } catch (e) {}
     }
     if (hwEvents && tev && tev.GENERATION_ENDED) {
       recapAutoOffSub = hwEvents(tev.GENERATION_ENDED, function () {
@@ -11754,6 +14192,7 @@
     }
 
     enhanceSceneCards();
+    enhanceNotesCards();
     schedulePillTuck();
     renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
       if (!cleaned && state.open) maybeShowReleaseNotice();

@@ -56,6 +56,120 @@ function resolveGlobalVarsApi() {
   };
 }
 
+function resolveChatVarsApi() {
+  const hw = getHostWin();
+  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+  const getVariables = window.getVariables || (th && th.getVariables) || (hw && hw.getVariables) || null;
+  const updateVariablesWith = window.updateVariablesWith || (th && th.updateVariablesWith) || (hw && hw.updateVariablesWith) || null;
+  const replaceVariables = window.replaceVariables || (th && th.replaceVariables) || (hw && hw.replaceVariables) || null;
+  if (!getVariables || (!updateVariablesWith && !replaceVariables)) return null;
+  return {
+    getVariables: getVariables,
+    updateVariablesWith: updateVariablesWith,
+    replaceVariables: replaceVariables,
+  };
+}
+
+async function patchChatVariables(chatVarsApi, patchFn) {
+  if (typeof chatVarsApi.updateVariablesWith === "function") {
+    await Promise.resolve(chatVarsApi.updateVariablesWith(function (vars) {
+      const next = (vars && typeof vars === "object" && !Array.isArray(vars)) ? vars : {};
+      patchFn(next);
+      return next;
+    }, { type: "chat" }));
+    return;
+  }
+  const cur = chatVarsApi.getVariables({ type: "chat" });
+  const copy = (cur && typeof cur === "object" && !Array.isArray(cur)) ? Object.assign({}, cur) : {};
+  patchFn(copy);
+  await Promise.resolve(chatVarsApi.replaceVariables(copy, { type: "chat" }));
+}
+
+function readChatNotesStoreSafe() {
+  const chatVarsApi = resolveChatVarsApi();
+  if (!chatVarsApi) {
+    return {
+      ok: false,
+      sessionOpen: false,
+      chatId: null,
+      error: "未检测到会话变量接口，请确认已启用酒馆助手",
+      store: createEmptyNotesStore(),
+    };
+  }
+  const chatState = resolveActiveChatId();
+  if (chatState.known && !chatState.chatId) {
+    return {
+      ok: true,
+      sessionOpen: false,
+      chatId: null,
+      error: "",
+      store: createEmptyNotesStore(),
+    };
+  }
+  try {
+    const vars = chatVarsApi.getVariables({ type: "chat" });
+    const raw = (vars && typeof vars === "object" && !Array.isArray(vars)) ? vars[NOTES_STORE_VAR] : null;
+    return {
+      ok: true,
+      sessionOpen: true,
+      chatId: chatState.chatId,
+      error: "",
+      store: normalizeNotesStore(raw),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      sessionOpen: chatState.known,
+      chatId: chatState.chatId,
+      error: "读取创作便笺失败：" + (err && err.message ? err.message : String(err)),
+      store: createEmptyNotesStore(),
+    };
+  }
+}
+
+async function writeChatNotesStoreAndPrompt(nextStore, notesEnabled) {
+  const chatVarsApi = resolveChatVarsApi();
+  if (!chatVarsApi) throw new Error("未检测到会话变量接口，请确认已启用酒馆助手");
+  const cleanStore = normalizeNotesStore(nextStore);
+  const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+  await patchChatVariables(chatVarsApi, function (vars) {
+    vars[NOTES_STORE_VAR] = cleanStore;
+    vars[NOTES_PROMPT_VAR] = promptText;
+  });
+  return { store: cleanStore, promptText: promptText };
+}
+
+async function syncChatNotesPromptVar(store, notesEnabled) {
+  const chatVarsApi = resolveChatVarsApi();
+  if (!chatVarsApi) return "";
+  const cleanStore = normalizeNotesStore(store);
+  const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+  await patchChatVariables(chatVarsApi, function (vars) {
+    vars[NOTES_PROMPT_VAR] = promptText;
+  });
+  return promptText;
+}
+
+function resolveGenerateRawApi() {
+  const hw = getHostWin();
+  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+  const generateRaw = window.generateRaw || (th && th.generateRaw) || (hw && hw.generateRaw) || null;
+  return typeof generateRaw === "function" ? generateRaw : null;
+}
+
+function resolveScriptButtonsApi() {
+  const hw = getHostWin();
+  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
+  const getButtonEvent = window.getButtonEvent || (th && th.getButtonEvent) || (hw && hw.getButtonEvent) || null;
+  const appendInexistentScriptButtons = window.appendInexistentScriptButtons || (th && th.appendInexistentScriptButtons) || (hw && hw.appendInexistentScriptButtons) || null;
+  const eventOn = window.eventOn || (th && th.eventOn) || (hw && hw.eventOn) || null;
+  return {
+    getButtonEvent: typeof getButtonEvent === "function" ? getButtonEvent : null,
+    appendInexistentScriptButtons: typeof appendInexistentScriptButtons === "function" ? appendInexistentScriptButtons : null,
+    eventOn: typeof eventOn === "function" ? eventOn : null,
+  };
+}
+
 function resolveActiveChatId() {
   const hw = getHostWin();
   const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
@@ -87,11 +201,15 @@ function resolveChatMessagesApi() {
   const getLastMessageId = window.getLastMessageId || (th && th.getLastMessageId) || (hw && hw.getLastMessageId) || null;
   const getChatMessages = window.getChatMessages || (th && th.getChatMessages) || (hw && hw.getChatMessages) || null;
   const setChatMessages = window.setChatMessages || (th && th.setChatMessages) || (hw && hw.setChatMessages) || null;
+  const createChatMessages = window.createChatMessages || (th && th.createChatMessages) || (hw && hw.createChatMessages) || null;
+  const deleteChatMessages = window.deleteChatMessages || (th && th.deleteChatMessages) || (hw && hw.deleteChatMessages) || null;
   if (!getChatMessages || !setChatMessages) return null;
   return {
     getLastMessageId: getLastMessageId,
     getChatMessages: getChatMessages,
     setChatMessages: setChatMessages,
+    createChatMessages: typeof createChatMessages === "function" ? createChatMessages : null,
+    deleteChatMessages: typeof deleteChatMessages === "function" ? deleteChatMessages : null,
   };
 }
 
@@ -167,6 +285,14 @@ function normalizePanelStateSlice(raw) {
   };
 }
 
+function normalizeMemoryPrefsSlice(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  return {
+    autoVolumeEnabled: typeof src.autoVolumeEnabled === "boolean" ? src.autoVolumeEnabled : DEFAULT_AUTO_VOLUME_ENABLED,
+    volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
+  };
+}
+
 function normalizePrefsObject(raw) {
   const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const panelAccent = normalizeHex(src.panelAccent) || DEFAULT_PANEL_ACCENT;
@@ -183,6 +309,7 @@ function normalizePrefsObject(raw) {
     autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
     pillEdgeTuck: typeof src.pillEdgeTuck === "boolean" ? src.pillEdgeTuck : false,
     lastSeenVersion: typeof src.lastSeenVersion === "string" ? src.lastSeenVersion.trim() : "",
+    memory: normalizeMemoryPrefsSlice(src.memory),
   };
 }
 
@@ -215,6 +342,7 @@ function resetAssistantPrefs(keepOpenTab) {
     autoUpdate: true,
     pillEdgeTuck: false,
     lastSeenVersion: (typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) ? PRESET_VERSION : "",
+    memory: normalizeMemoryPrefsSlice({}),
   };
   saveAssistantPrefs(nextPrefs);
   return nextPrefs;
@@ -282,6 +410,18 @@ function saveLastSeenVersion(ver) {
   const prefs = loadAssistantPrefs();
   prefs.lastSeenVersion = String(ver || "").trim();
   saveAssistantPrefs(prefs);
+}
+
+function loadMemoryPrefs() {
+  return normalizeMemoryPrefsSlice(loadAssistantPrefs().memory);
+}
+
+function saveMemoryPrefs(patch) {
+  const prefs = loadAssistantPrefs();
+  const nextMem = Object.assign({}, normalizeMemoryPrefsSlice(prefs.memory), patch && typeof patch === "object" ? patch : {});
+  prefs.memory = normalizeMemoryPrefsSlice(nextMem);
+  saveAssistantPrefs(prefs);
+  return prefs.memory;
 }
 
 function ensureStyles(hd) {

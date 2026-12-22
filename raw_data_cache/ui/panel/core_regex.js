@@ -1,4 +1,4 @@
-// Pure regex normalization, CRUD, validation, banned words compiler, depth sync, and draft inner-tag sanitization.
+// Pure regex normalization, CRUD, validation, depth sync, and draft inner-tag sanitization.
 function formatRegexDepthText(minDepth, maxDepth) {
   const hasMin = typeof minDepth === "number" && isFinite(minDepth);
   const hasMax = typeof maxDepth === "number" && isFinite(maxDepth);
@@ -225,7 +225,7 @@ function classifyRegexSections(regexList) {
       beautifyItems.push(rx);
     } else if (name.indexOf(REGEX_HIDE_PREFIX) === 0) {
       hideItems.push(rx);
-    } else if (name.indexOf(REGEX_CLEANER_PREFIX) === 0 || id === BANNED_REGEX_ID) {
+    } else if (name.indexOf(REGEX_CLEANER_PREFIX) === 0) {
       cleanerItems.push(rx);
     } else {
       otherItems.push(rx);
@@ -530,103 +530,6 @@ function deleteRegexFromPreset(preset, target) {
   return true;
 }
 
-function escapeRegexLiteral(text) {
-  return String(text || "").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-}
-
-function normalizeBannedWords(words) {
-  if (!Array.isArray(words)) return [];
-  const seen = {};
-  const out = [];
-  for (let i = 0; i < words.length; i++) {
-    const w = String(words[i] || "").trim().slice(0, MAX_BANNED_WORD_LEN);
-    if (!w || seen[w]) continue;
-    seen[w] = true;
-    out.push(w);
-    if (out.length >= MAX_BANNED_WORDS) break;
-  }
-  return out;
-}
-
-function compileBannedRegex(words) {
-  const clean = normalizeBannedWords(words);
-  if (clean.length === 0) {
-    return "/^(?!)/";
-  }
-  const sorted = clean.slice().sort(function (a, b) {
-    return (b.length - a.length) || (a < b ? -1 : (a > b ? 1 : 0));
-  });
-  const alts = sorted.map(function (w) {
-    const esc = escapeRegexLiteral(w);
-    if (/^[A-Za-z0-9_ ]+$/.test(w) && w.trim()) {
-      return "(?<![A-Za-z0-9_])" + esc + "(?![A-Za-z0-9_])";
-    }
-    const suffixGuard = (w.endsWith("的") || w.endsWith("地")) ? "" : "(?![的里中])";
-    if (/^(?:从|在)?某种/.test(w)) {
-      return "(?:(?<=(?:^|[，,。！？；：\\n])[ \\t]*)" + esc + suffixGuard + "[，,、]?[ \\t]*|" + esc + suffixGuard + ")";
-    }
-    return esc + suffixGuard;
-  });
-  return "/(?:" + alts.join("|") + ")" + BANNED_EXEMPTION_GUARD + "/gi";
-}
-
-function readPresetBannedWords(preset) {
-  const ext = preset && preset.extensions;
-  const thVars = ext && ext.tavern_helper && ext.tavern_helper.variables;
-  if (thVars && Array.isArray(thVars.yd_banned_words)) {
-    return normalizeBannedWords(thVars.yd_banned_words);
-  }
-  return DEFAULT_BANNED_WORDS.slice();
-}
-
-function hasBannedRegexEntry(list) {
-  if (!Array.isArray(list)) return false;
-  return list.some(function (item) {
-    if (!item) return false;
-    const itemId = String(item.id || "").trim();
-    const itemName = String((isTavernRegexShape(item) ? item.script_name : item.scriptName) || "").trim();
-    return itemId === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME;
-  });
-}
-
-function buildDefaultBannedRegexData(words) {
-  const clean = normalizeBannedWords(words);
-  return {
-    id: BANNED_REGEX_ID,
-    presetId: BANNED_REGEX_ID,
-    name: BANNED_REGEX_NAME,
-    enabled: true,
-    findRegex: compileBannedRegex(clean),
-    replaceString: "",
-    trimStrings: [],
-    placement: [2],
-    markdownOnly: false,
-    promptOnly: true,
-    runOnEdit: true,
-    substituteRegex: 0,
-    minDepth: null,
-    maxDepth: null,
-  };
-}
-
-function restoreBannedRegexInTavernList(list, words) {
-  const data = buildDefaultBannedRegexData(words);
-  return upsertRegexInTavernList(list, data, {
-    id: BANNED_REGEX_ID,
-    presetId: BANNED_REGEX_ID,
-    name: BANNED_REGEX_NAME,
-  });
-}
-
-function restoreBannedRegexInPreset(preset, words) {
-  const data = buildDefaultBannedRegexData(words);
-  return upsertRegexInPreset(preset, data, {
-    id: BANNED_REGEX_ID,
-    presetId: BANNED_REGEX_ID,
-    name: BANNED_REGEX_NAME,
-  });
-}
-
 function buildFactoryMetaSpecs(baseline) {
   const b = baseline && typeof baseline === "object" ? baseline : FACTORY_BASELINE;
   const rawList = (b && Array.isArray(b.regexScripts)) ? b.regexScripts : [];
@@ -655,39 +558,18 @@ function buildFactoryMetaSpecs(baseline) {
   return specs;
 }
 
-function restoreFactoryRegexRecords(curList, baseline, bannedWords, fallbackList, toRecordFn) {
+function restoreFactoryRegexRecords(curList, baseline, fallbackList, toRecordFn) {
   const safeCur = Array.isArray(curList) ? curList : [];
   const safeFallback = Array.isArray(fallbackList) ? fallbackList : [];
-  const bannedList = Array.isArray(bannedWords) ? bannedWords : DEFAULT_BANNED_WORDS;
   const specs = buildFactoryMetaSpecs(baseline);
   const consumed = {};
   const restored = [];
-  let handledBanned = false;
 
   specs.forEach(function (meta) {
     const target = { id: meta.id, presetId: meta.id, name: meta.name };
     const hitIndices = findRegexTargetIndices(safeCur, target);
     hitIndices.forEach(function (idx) { consumed[idx] = true; });
     const curRaw = hitIndices.length ? safeCur[hitIndices[0]] : null;
-
-    if (meta.id === BANNED_REGEX_ID || meta.name === BANNED_REGEX_NAME) {
-      handledBanned = true;
-      const bannedData = Object.assign(buildDefaultBannedRegexData(bannedList), {
-        id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
-        presetId: meta.id,
-        name: meta.name || BANNED_REGEX_NAME,
-        enabled: meta.enabled,
-        placement: meta.placement.slice(),
-        markdownOnly: meta.markdownOnly,
-        promptOnly: meta.promptOnly,
-        runOnEdit: meta.runOnEdit,
-        substituteRegex: meta.substituteRegex,
-        minDepth: meta.minDepth,
-        maxDepth: meta.maxDepth,
-      });
-      restored.push(toRecordFn(bannedData, curRaw));
-      return;
-    }
 
     const fbIndices = (!curRaw && safeFallback.length) ? findRegexTargetIndices(safeFallback, target) : [];
     const srcRaw = curRaw || (fbIndices.length ? safeFallback[fbIndices[0]] : null);
@@ -711,105 +593,25 @@ function restoreFactoryRegexRecords(curList, baseline, bannedWords, fallbackList
     restored.push(toRecordFn(mergedData, curRaw));
   });
 
-  if (!handledBanned) {
-    const bannedHits = findRegexTargetIndices(safeCur, { id: BANNED_REGEX_ID, presetId: BANNED_REGEX_ID, name: BANNED_REGEX_NAME });
-    bannedHits.forEach(function (idx) { consumed[idx] = true; });
-    const bannedCur = bannedHits.length ? safeCur[bannedHits[0]] : null;
-    restored.push(toRecordFn(buildDefaultBannedRegexData(bannedList), bannedCur));
-  }
-
   safeCur.forEach(function (item, idx) {
     if (!consumed[idx]) restored.push(item);
   });
   return restored;
 }
 
-function restoreFactoryRegexesInTavernList(list, baseline, bannedWords, fallbackList) {
-  return restoreFactoryRegexRecords(list, baseline, bannedWords, fallbackList, toTavernRegexRecord);
+function restoreFactoryRegexesInTavernList(list, baseline, fallbackList) {
+  return restoreFactoryRegexRecords(list, baseline, fallbackList, toTavernRegexRecord);
 }
 
-function restoreFactoryRegexesInPreset(preset, baseline, bannedWords) {
+function restoreFactoryRegexesInPreset(preset, baseline) {
   if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
   if (!preset.extensions) preset.extensions = {};
   const cur = Array.isArray(preset.extensions.regex_scripts) ? preset.extensions.regex_scripts : [];
-  preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, bannedWords, null, function (data, curRaw) {
+  preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, null, function (data, curRaw) {
     const keepRaw = curRaw && curRaw.id === (data.presetId || data.id) ? curRaw : null;
     return toPresetRegexRecord(data, keepRaw);
   });
   return true;
-}
-
-function applyBannedRegexToTavernList(list, nextFindRegex) {
-  if (!Array.isArray(list)) {
-    throw new Error("酒馆正则列表格式异常，无法更新禁词清洗规则");
-  }
-  let found = false;
-  const mapped = list.map(function (item) {
-    if (!item) return item;
-    const itemId = String(item.id || "");
-    const itemName = String(item.script_name || "");
-    if (itemId === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME) {
-      found = true;
-      return Object.assign({}, item, {
-        find_regex: nextFindRegex,
-        replace_string: "",
-      });
-    }
-    return item;
-  });
-  if (!found) {
-    throw new Error("未找到「" + BANNED_REGEX_NAME + "」正则规则，词表变更未写入正则");
-  }
-  return mapped;
-}
-
-function applyBannedRegexToPreset(preset, nextFindRegex) {
-  if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) {
-    throw new Error("预设缺少 extensions.regex_scripts 结构");
-  }
-  let found = false;
-  preset.extensions.regex_scripts.forEach(function (item) {
-    if (!item) return;
-    const itemName = String(item.scriptName || "");
-    if (String(item.id || "") === BANNED_REGEX_ID || itemName === BANNED_REGEX_NAME) {
-      item.findRegex = nextFindRegex;
-      item.replaceString = "";
-      found = true;
-    }
-  });
-  if (!found) {
-    throw new Error("预设中未找到「" + BANNED_REGEX_NAME + "」正则规则，词表变更未写入正则");
-  }
-  return true;
-}
-
-function writePresetBannedWords(preset, words) {
-  if (!preset || typeof preset !== "object") {
-    throw new Error("预设对象无效");
-  }
-  const clean = normalizeBannedWords(words);
-  applyBannedRegexToPreset(preset, compileBannedRegex(clean));
-  if (!preset.extensions.tavern_helper) preset.extensions.tavern_helper = { scripts: [], variables: {} };
-  if (!preset.extensions.tavern_helper.variables) preset.extensions.tavern_helper.variables = {};
-  preset.extensions.tavern_helper.variables.yd_banned_words = clean;
-  return clean;
-}
-
-function addBannedWord(words, rawInput) {
-  const current = normalizeBannedWords(words);
-  const val = String(rawInput || "").trim();
-  if (!val) return { words: current, added: false, reason: "empty" };
-  if (val.length > MAX_BANNED_WORD_LEN) return { words: current, added: false, reason: "too_long" };
-  if (current.indexOf(val) !== -1) return { words: current, added: false, reason: "duplicate" };
-  if (current.length >= MAX_BANNED_WORDS) return { words: current, added: false, reason: "limit" };
-  return { words: current.concat([val]), added: true, reason: "ok" };
-}
-
-function removeBannedWord(words, targetWord) {
-  const cleanTarget = String(targetWord || "").trim();
-  return normalizeBannedWords(words).filter(function (w) {
-    return w !== cleanTarget;
-  });
 }
 
 function parseDepthInt(rawDepth, label) {
