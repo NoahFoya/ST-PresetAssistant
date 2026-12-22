@@ -329,7 +329,7 @@ function createMemoryModals(ctx, helpers) {
     const titleMap = {
       create: "新增楼层记忆",
       "edit-item": "编辑剧情笔记条目",
-      "edit-block": currentKind === "summary" ? "编辑摘要小结" : (currentKind === "recap" ? "编辑全文总结" : "编辑整块剧情笔记"),
+      "edit-block": currentKind === "summary" ? "编辑摘要小结" : (currentKind === "recap" ? "编辑分卷总结" : "编辑整块剧情笔记"),
     };
 
     const shell = createModalShell({

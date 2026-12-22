@@ -624,18 +624,10 @@ function parseDepthInt(rawDepth, label) {
   return n;
 }
 
-function isBeautifyCardEntry(normRx) {
-  if (!normRx) return false;
-  return BEAUTIFY_CARD_TARGETS.some(function (t) {
-    return normRx.id === t.id || normRx.presetId === t.presetId || normRx.name === t.name;
-  });
-}
-
 function resolveSummaryDepthConfig(regexList) {
   const safeList = Array.isArray(regexList) ? regexList : [];
   let nearRx = null;
   let farRx = null;
-  const beautifyMatches = [];
   safeList.forEach(function (rx) {
     if (!rx) return;
     const n = normalizeRegexEntry(rx);
@@ -643,8 +635,6 @@ function resolveSummaryDepthConfig(regexList) {
       nearRx = n;
     } else if (n.id === FAR_PROSE_REGEX_ID || n.presetId === FAR_PROSE_REGEX_ID || n.name === FAR_PROSE_REGEX_NAME) {
       farRx = n;
-    } else if (isBeautifyCardEntry(n)) {
-      beautifyMatches.push(n);
     }
   });
   let memoryDepth = DEFAULT_MEMORY_DEPTH;
@@ -653,68 +643,13 @@ function resolveSummaryDepthConfig(regexList) {
   } else if (nearRx && typeof nearRx.maxDepth === "number" && isFinite(nearRx.maxDepth)) {
     memoryDepth = Math.max(1, Math.floor(nearRx.maxDepth) + 1);
   }
-  let beautifyDepth = beautifyMatches.length > 0 ? 0 : DEFAULT_BEAUTIFY_DEPTH;
-  for (let i = 0; i < beautifyMatches.length; i++) {
-    const m = beautifyMatches[i];
-    if (typeof m.maxDepth === "number" && isFinite(m.maxDepth)) {
-      beautifyDepth = Math.max(1, Math.floor(m.maxDepth) + 1);
-      break;
-    }
-  }
   return {
-    beautifyDepth: beautifyDepth,
-    beautifyPresent: beautifyMatches.length > 0,
     memoryDepth: memoryDepth,
     summaryDepth: memoryDepth,
     nearPresent: Boolean(nearRx),
     farPresent: Boolean(farRx),
     tieringEnabled: Boolean((farRx && farRx.enabled) || (nearRx && nearRx.enabled)),
   };
-}
-
-function collectRegexIndexSet(list, targets) {
-  const indexSet = {};
-  (targets || []).forEach(function (t) {
-    findRegexTargetIndices(list, t).forEach(function (idx) {
-      indexSet[idx] = true;
-    });
-  });
-  return indexSet;
-}
-
-function applyBeautifyDepthToTavernList(list, rawDepth) {
-  if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-  const depth = parseDepthInt(rawDepth, "美化渲染楼层");
-  const beautifySet = collectRegexIndexSet(list, BEAUTIFY_CARD_TARGETS);
-  const nextMax = depth === 0 ? null : (depth - 1);
-  return list.map(function (item, idx) {
-    if (!item) return item;
-    if (beautifySet[idx]) {
-      return Object.assign({}, item, {
-        min_depth: null,
-        max_depth: nextMax,
-      });
-    }
-    return item;
-  });
-}
-
-function applyBeautifyDepthToPreset(preset, rawDepth) {
-  if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) return false;
-  const depth = parseDepthInt(rawDepth, "美化渲染楼层");
-  const scripts = preset.extensions.regex_scripts;
-  const beautifySet = collectRegexIndexSet(scripts, BEAUTIFY_CARD_TARGETS);
-  const nextMax = depth === 0 ? null : (depth - 1);
-  let touched = false;
-  scripts.forEach(function (item, idx) {
-    if (!item) return;
-    if (beautifySet[idx]) {
-      item.minDepth = null;
-      item.maxDepth = nextMax;
-      touched = true;
-    }
-  });
-  return touched;
 }
 
 function applyMemoryDepthToTavernList(list, rawDepth) {

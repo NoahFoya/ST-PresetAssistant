@@ -51,109 +51,21 @@ function createRegexTab(ctx) {
     toolbar.appendChild(totalMuted);
     toolbar.appendChild(newBtn);
 
-    // 美化渲染楼层参数行（保留原始正文楼层已移至「记忆 → 对话摘要」内聚管理）
-    const paramsBar = hd.createElement("div");
-    paramsBar.className = "yd-rx-params-bar";
-    paramsBar.setAttribute("data-yd-rx-params-bar", "true");
-
-    function createDepthParamField(labelText, attrName, titleText) {
-      const item = hd.createElement("label");
-      item.className = "yd-rx-param-item";
-      item.setAttribute("data-yd-rx-param-row", attrName);
-      item.title = titleText;
-      const lbl = hd.createElement("span");
-      lbl.className = "yd-rx-param-label";
-      lbl.textContent = labelText;
-      const ctrl = hd.createElement("span");
-      ctrl.className = "yd-rx-param-ctrl";
-      const inp = hd.createElement("input");
-      inp.type = "number";
-      inp.min = "0";
-      inp.max = "999";
-      inp.step = "1";
-      inp.className = "yd-rx-param-input";
-      inp.setAttribute("data-yd-rx-param", attrName);
-      inp.setAttribute("aria-label", labelText + "（层数）");
-      const unit = hd.createElement("span");
-      unit.className = "yd-rx-param-unit";
-      unit.textContent = "层";
-      ctrl.appendChild(inp);
-      ctrl.appendChild(unit);
-      item.appendChild(lbl);
-      item.appendChild(ctrl);
-      return { item: item, inp: inp };
-    }
-
-    const beautifyField = createDepthParamField(
-      "美化渲染楼层",
-      "beautify-depth",
-      "最近 N 层使用卡片显示（填 0 表示全部楼层）；剧情选项固定只显示最近 2 层"
-    );
-    paramsBar.appendChild(beautifyField.item);
-
     const loadErrEl = hd.createElement("div");
     loadErrEl.className = "yd-error-banner";
     loadErrEl.setAttribute("data-yd-regex-load-error", "true");
     loadErrEl.style.display = "none";
 
     body.appendChild(toolbar);
-    body.appendChild(paramsBar);
     body.appendChild(loadErrEl);
 
     const viewObj = {
       toolbar: toolbar,
       totalMuted: totalMuted,
-      paramsBar: paramsBar,
-      beautifyDepthInput: beautifyField.inp,
-      prevDepthCfg: null,
       loadErrEl: loadErrEl,
       lastLoadError: "",
       groupSecs: {},
     };
-
-    async function commitBeautifyDepthChange(rawStr) {
-      if (isCleaned()) return;
-      const fallbackDepth = (viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.beautifyDepth === "number")
-        ? viewObj.prevDepthCfg.beautifyDepth
-        : DEFAULT_BEAUTIFY_DEPTH;
-      let nextDepth;
-      try {
-        nextDepth = parseDepthInt(rawStr, "美化渲染楼层");
-      } catch (err) {
-        viewObj.beautifyDepthInput.value = String(fallbackDepth);
-        showToast(err && err.message ? err.message : String(err), true);
-        return;
-      }
-      if (nextDepth === fallbackDepth) return;
-      try {
-        await syncRegexChange({
-          tavernUpdater: function (list) {
-            return applyBeautifyDepthToTavernList(list, nextDepth);
-          },
-          presetUpdater: function (p) {
-            applyBeautifyDepthToPreset(p, nextDepth);
-          },
-        });
-        if (isCleaned()) return;
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast(nextDepth === 0
-          ? "已设为全部楼层启用卡片美化"
-          : ("已设美化渲染为最近 " + nextDepth + " 层"));
-      } catch (err) {
-        viewObj.beautifyDepthInput.value = String(fallbackDepth);
-        showToast("更新楼层参数失败：" + (err && err.message ? err.message : String(err)), true);
-      }
-    }
-
-    beautifyField.inp.addEventListener("change", function () {
-      commitBeautifyDepthChange(beautifyField.inp.value);
-    });
-    beautifyField.inp.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        beautifyField.inp.blur();
-      }
-    });
 
     return viewObj;
   }
@@ -293,14 +205,6 @@ function createRegexTab(ctx) {
     const groups = classifyRegexSections(merged);
 
     view.totalMuted.textContent = "共 " + merged.length + " 条预设正则";
-    const depthCfg = resolveSummaryDepthConfig(merged);
-    view.prevDepthCfg = depthCfg;
-    if (view.beautifyDepthInput) {
-      view.beautifyDepthInput.disabled = !depthCfg.beautifyPresent;
-      if (hd.activeElement !== view.beautifyDepthInput && view.beautifyDepthInput.value !== String(depthCfg.beautifyDepth)) {
-        view.beautifyDepthInput.value = String(depthCfg.beautifyDepth);
-      }
-    }
     if (regexLoadError) {
       view.loadErrEl.textContent = regexLoadError;
       view.loadErrEl.style.display = "";

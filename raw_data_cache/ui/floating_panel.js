@@ -268,7 +268,7 @@
     ],
     regex_beautify: [
       { k: "本组功能", v: "将正文中的结构化标签在聊天界面渲染为折叠面板、信息卡片或交互选项。" },
-      { k: "作用边界", v: "只改界面显示，不改聊天记录；默认作用于最近 10 层，先于隐藏规则执行。" },
+      { k: "作用边界", v: "只改界面显示，不改聊天记录；5 张静态卡片全楼层生效，剧情选项固定只显示最近 2 层，先于隐藏规则执行。" },
     ],
     regex_hide: [
       { k: "本组功能", v: "在界面中隐藏未被美化规则处理的原始结构化标签区块。" },
@@ -411,14 +411,14 @@
     "[美化] 渲染场景状态栏": "界面显示：将 scene 标签渲染为横条式状态栏",
     "[美化] 渲染便笺更新": "界面显示：将 update_notes 更新块渲染为默认展开卡片",
     "[美化] 渲染摘要小结": "界面显示：将 summary 区块渲染为默认展开卡片",
-    "[美化] 渲染全文总结": "界面显示：将 recap 区块渲染为可滚动档案卡片",
+    "[美化] 渲染分卷总结": "界面显示：将 recap 区块渲染为可滚动档案卡片",
     "[美化] 渲染剧情选项": "界面显示：将 options 区块渲染为交互选项按钮",
     "[隐藏] 隐藏剧情选项": "界面显示：隐藏未美化的 options 区块",
     "[隐藏] 隐藏思考面板": "界面显示：隐藏未美化的 draft 区块",
     "[隐藏] 隐藏场景状态栏": "界面显示：隐藏未美化的 scene 标签",
     "[隐藏] 隐藏便笺更新": "界面显示：隐藏未美化的 update_notes 更新块，保留存档",
     "[隐藏] 隐藏摘要小结": "界面显示：隐藏未美化的 summary 区块",
-    "[隐藏] 隐藏全文总结": "界面显示：隐藏未美化的 recap 区块",
+    "[隐藏] 隐藏分卷总结": "界面显示：隐藏未美化的 recap 区块",
     "[历史清洗] 过滤思考面板与选项": "发前清理：从历史消息移除 draft 与 options 区块",
     "[历史清洗] 清理原生思考标签": "发前清理：移除历史正文外泄的原生思考标签",
     "[历史清洗] 清理场景状态栏": "发前清理：移除超出保留范围的旧 scene 标签",
@@ -833,15 +833,7 @@
   const NEAR_SUMMARY_REGEX_NAME = "[历史清洗] 近层不发摘要小结";
   const FAR_PROSE_REGEX_ID = "b2c3d4e5-2129-4e8a-9b10-111122220029";
   const FAR_PROSE_REGEX_NAME = "[历史清洗] 远层不发正文";
-  const DEFAULT_BEAUTIFY_DEPTH = 10;
   const DEFAULT_MEMORY_DEPTH = 10;
-  const BEAUTIFY_CARD_TARGETS = [
-    { id: "b2c3d4e5-2101-4e8a-9b10-111122220001", presetId: "b2c3d4e5-2101-4e8a-9b10-111122220001", name: "[美化] 折叠思考面板" },
-    { id: "b2c3d4e5-2107-4e8a-9b10-111122220007", presetId: "b2c3d4e5-2107-4e8a-9b10-111122220007", name: "[美化] 渲染场景状态栏" },
-    { id: "b2c3d4e5-2102-4e8a-9b10-111122220002", presetId: "b2c3d4e5-2102-4e8a-9b10-111122220002", name: "[美化] 渲染便笺更新" },
-    { id: "b2c3d4e5-2108-4e8a-9b10-111122220008", presetId: "b2c3d4e5-2108-4e8a-9b10-111122220008", name: "[美化] 渲染摘要小结" },
-    { id: "b2c3d4e5-2109-4e8a-9b10-111122220009", presetId: "b2c3d4e5-2109-4e8a-9b10-111122220009", name: "[美化] 渲染全文总结" },
-  ];
   const NOTES_MODULE_ID = "yd_mem_notes";
   const NOTES_STORE_VAR = "yd_notes_v1";
   const NOTES_PROMPT_VAR = "yd_notes_prompt";
@@ -884,7 +876,7 @@
     "核心规则": true,
     "核心任务": true,
   };
-  const FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_erotica",0],["yd_style_sensual",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_short",0],["yd_length_medium",1],["yd_length_long",0],["yd_writing_spec_general",1],["yd_writing_spec_relaxed",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染便笺更新","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要小结","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染全文总结","disabled":false,"minDepth":null,"maxDepth":9,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏便笺更新","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要小结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏全文总结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 </ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理便笺更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要小结","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0}]};
+  const FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_erotica",0],["yd_style_sensual",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_short",0],["yd_length_medium",1],["yd_length_long",0],["yd_writing_spec_general",1],["yd_writing_spec_relaxed",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染便笺更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要小结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染分卷总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏便笺更新","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要小结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏分卷总结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 </ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理便笺更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要小结","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0}]};
 
   const PARAM_BOUNDS = {
     max_completion_tokens: { min: 256, max: 131072, step: 1, integer: true },
@@ -2468,18 +2460,10 @@
     return n;
   }
 
-  function isBeautifyCardEntry(normRx) {
-    if (!normRx) return false;
-    return BEAUTIFY_CARD_TARGETS.some(function (t) {
-      return normRx.id === t.id || normRx.presetId === t.presetId || normRx.name === t.name;
-    });
-  }
-
   function resolveSummaryDepthConfig(regexList) {
     const safeList = Array.isArray(regexList) ? regexList : [];
     let nearRx = null;
     let farRx = null;
-    const beautifyMatches = [];
     safeList.forEach(function (rx) {
       if (!rx) return;
       const n = normalizeRegexEntry(rx);
@@ -2487,8 +2471,6 @@
         nearRx = n;
       } else if (n.id === FAR_PROSE_REGEX_ID || n.presetId === FAR_PROSE_REGEX_ID || n.name === FAR_PROSE_REGEX_NAME) {
         farRx = n;
-      } else if (isBeautifyCardEntry(n)) {
-        beautifyMatches.push(n);
       }
     });
     let memoryDepth = DEFAULT_MEMORY_DEPTH;
@@ -2497,68 +2479,13 @@
     } else if (nearRx && typeof nearRx.maxDepth === "number" && isFinite(nearRx.maxDepth)) {
       memoryDepth = Math.max(1, Math.floor(nearRx.maxDepth) + 1);
     }
-    let beautifyDepth = beautifyMatches.length > 0 ? 0 : DEFAULT_BEAUTIFY_DEPTH;
-    for (let i = 0; i < beautifyMatches.length; i++) {
-      const m = beautifyMatches[i];
-      if (typeof m.maxDepth === "number" && isFinite(m.maxDepth)) {
-        beautifyDepth = Math.max(1, Math.floor(m.maxDepth) + 1);
-        break;
-      }
-    }
     return {
-      beautifyDepth: beautifyDepth,
-      beautifyPresent: beautifyMatches.length > 0,
       memoryDepth: memoryDepth,
       summaryDepth: memoryDepth,
       nearPresent: Boolean(nearRx),
       farPresent: Boolean(farRx),
       tieringEnabled: Boolean((farRx && farRx.enabled) || (nearRx && nearRx.enabled)),
     };
-  }
-
-  function collectRegexIndexSet(list, targets) {
-    const indexSet = {};
-    (targets || []).forEach(function (t) {
-      findRegexTargetIndices(list, t).forEach(function (idx) {
-        indexSet[idx] = true;
-      });
-    });
-    return indexSet;
-  }
-
-  function applyBeautifyDepthToTavernList(list, rawDepth) {
-    if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-    const depth = parseDepthInt(rawDepth, "美化渲染楼层");
-    const beautifySet = collectRegexIndexSet(list, BEAUTIFY_CARD_TARGETS);
-    const nextMax = depth === 0 ? null : (depth - 1);
-    return list.map(function (item, idx) {
-      if (!item) return item;
-      if (beautifySet[idx]) {
-        return Object.assign({}, item, {
-          min_depth: null,
-          max_depth: nextMax,
-        });
-      }
-      return item;
-    });
-  }
-
-  function applyBeautifyDepthToPreset(preset, rawDepth) {
-    if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) return false;
-    const depth = parseDepthInt(rawDepth, "美化渲染楼层");
-    const scripts = preset.extensions.regex_scripts;
-    const beautifySet = collectRegexIndexSet(scripts, BEAUTIFY_CARD_TARGETS);
-    const nextMax = depth === 0 ? null : (depth - 1);
-    let touched = false;
-    scripts.forEach(function (item, idx) {
-      if (!item) return;
-      if (beautifySet[idx]) {
-        item.minDepth = null;
-        item.maxDepth = nextMax;
-        touched = true;
-      }
-    });
-    return touched;
   }
 
   function applyMemoryDepthToTavernList(list, rawDepth) {
@@ -5127,9 +5054,7 @@
     NEAR_SUMMARY_REGEX_NAME: NEAR_SUMMARY_REGEX_NAME,
     FAR_PROSE_REGEX_ID: FAR_PROSE_REGEX_ID,
     FAR_PROSE_REGEX_NAME: FAR_PROSE_REGEX_NAME,
-    DEFAULT_BEAUTIFY_DEPTH: DEFAULT_BEAUTIFY_DEPTH,
     DEFAULT_MEMORY_DEPTH: DEFAULT_MEMORY_DEPTH,
-    BEAUTIFY_CARD_TARGETS: BEAUTIFY_CARD_TARGETS,
     NOTES_MODULE_ID: NOTES_MODULE_ID,
     VOLUMES_MODULE_ID: VOLUMES_MODULE_ID,
     SUMMARY_MODULE_ID: SUMMARY_MODULE_ID,
@@ -5189,8 +5114,6 @@
     toggleCollapsedSection: toggleCollapsedSection,
     resolveSummaryDepthConfig: resolveSummaryDepthConfig,
     parseDepthInt: parseDepthInt,
-    applyBeautifyDepthToTavernList: applyBeautifyDepthToTavernList,
-    applyBeautifyDepthToPreset: applyBeautifyDepthToPreset,
     applyMemoryDepthToTavernList: applyMemoryDepthToTavernList,
     applyMemoryDepthToPreset: applyMemoryDepthToPreset,
     cloneNotesActive: cloneNotesActive,
@@ -7429,7 +7352,7 @@
       const titleMap = {
         create: "新增楼层记忆",
         "edit-item": "编辑剧情笔记条目",
-        "edit-block": currentKind === "summary" ? "编辑摘要小结" : (currentKind === "recap" ? "编辑全文总结" : "编辑整块剧情笔记"),
+        "edit-block": currentKind === "summary" ? "编辑摘要小结" : (currentKind === "recap" ? "编辑分卷总结" : "编辑整块剧情笔记"),
       };
 
       const shell = createModalShell({
@@ -9537,109 +9460,21 @@
       toolbar.appendChild(totalMuted);
       toolbar.appendChild(newBtn);
 
-      // 美化渲染楼层参数行（保留原始正文楼层已移至「记忆 → 对话摘要」内聚管理）
-      const paramsBar = hd.createElement("div");
-      paramsBar.className = "yd-rx-params-bar";
-      paramsBar.setAttribute("data-yd-rx-params-bar", "true");
-
-      function createDepthParamField(labelText, attrName, titleText) {
-        const item = hd.createElement("label");
-        item.className = "yd-rx-param-item";
-        item.setAttribute("data-yd-rx-param-row", attrName);
-        item.title = titleText;
-        const lbl = hd.createElement("span");
-        lbl.className = "yd-rx-param-label";
-        lbl.textContent = labelText;
-        const ctrl = hd.createElement("span");
-        ctrl.className = "yd-rx-param-ctrl";
-        const inp = hd.createElement("input");
-        inp.type = "number";
-        inp.min = "0";
-        inp.max = "999";
-        inp.step = "1";
-        inp.className = "yd-rx-param-input";
-        inp.setAttribute("data-yd-rx-param", attrName);
-        inp.setAttribute("aria-label", labelText + "（层数）");
-        const unit = hd.createElement("span");
-        unit.className = "yd-rx-param-unit";
-        unit.textContent = "层";
-        ctrl.appendChild(inp);
-        ctrl.appendChild(unit);
-        item.appendChild(lbl);
-        item.appendChild(ctrl);
-        return { item: item, inp: inp };
-      }
-
-      const beautifyField = createDepthParamField(
-        "美化渲染楼层",
-        "beautify-depth",
-        "最近 N 层使用卡片显示（填 0 表示全部楼层）；剧情选项固定只显示最近 2 层"
-      );
-      paramsBar.appendChild(beautifyField.item);
-
       const loadErrEl = hd.createElement("div");
       loadErrEl.className = "yd-error-banner";
       loadErrEl.setAttribute("data-yd-regex-load-error", "true");
       loadErrEl.style.display = "none";
 
       body.appendChild(toolbar);
-      body.appendChild(paramsBar);
       body.appendChild(loadErrEl);
 
       const viewObj = {
         toolbar: toolbar,
         totalMuted: totalMuted,
-        paramsBar: paramsBar,
-        beautifyDepthInput: beautifyField.inp,
-        prevDepthCfg: null,
         loadErrEl: loadErrEl,
         lastLoadError: "",
         groupSecs: {},
       };
-
-      async function commitBeautifyDepthChange(rawStr) {
-        if (isCleaned()) return;
-        const fallbackDepth = (viewObj.prevDepthCfg && typeof viewObj.prevDepthCfg.beautifyDepth === "number")
-          ? viewObj.prevDepthCfg.beautifyDepth
-          : DEFAULT_BEAUTIFY_DEPTH;
-        let nextDepth;
-        try {
-          nextDepth = parseDepthInt(rawStr, "美化渲染楼层");
-        } catch (err) {
-          viewObj.beautifyDepthInput.value = String(fallbackDepth);
-          showToast(err && err.message ? err.message : String(err), true);
-          return;
-        }
-        if (nextDepth === fallbackDepth) return;
-        try {
-          await syncRegexChange({
-            tavernUpdater: function (list) {
-              return applyBeautifyDepthToTavernList(list, nextDepth);
-            },
-            presetUpdater: function (p) {
-              applyBeautifyDepthToPreset(p, nextDepth);
-            },
-          });
-          if (isCleaned()) return;
-          await renderFromPreset({ preserveScroll: true, reposition: false });
-          showToast(nextDepth === 0
-            ? "已设为全部楼层启用卡片美化"
-            : ("已设美化渲染为最近 " + nextDepth + " 层"));
-        } catch (err) {
-          viewObj.beautifyDepthInput.value = String(fallbackDepth);
-          showToast("更新楼层参数失败：" + (err && err.message ? err.message : String(err)), true);
-        }
-      }
-
-      beautifyField.inp.addEventListener("change", function () {
-        commitBeautifyDepthChange(beautifyField.inp.value);
-      });
-      beautifyField.inp.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          beautifyField.inp.blur();
-        }
-      });
 
       return viewObj;
     }
@@ -9779,14 +9614,6 @@
       const groups = classifyRegexSections(merged);
 
       view.totalMuted.textContent = "共 " + merged.length + " 条预设正则";
-      const depthCfg = resolveSummaryDepthConfig(merged);
-      view.prevDepthCfg = depthCfg;
-      if (view.beautifyDepthInput) {
-        view.beautifyDepthInput.disabled = !depthCfg.beautifyPresent;
-        if (hd.activeElement !== view.beautifyDepthInput && view.beautifyDepthInput.value !== String(depthCfg.beautifyDepth)) {
-          view.beautifyDepthInput.value = String(depthCfg.beautifyDepth);
-        }
-      }
       if (regexLoadError) {
         view.loadErrEl.textContent = regexLoadError;
         view.loadErrEl.style.display = "";
