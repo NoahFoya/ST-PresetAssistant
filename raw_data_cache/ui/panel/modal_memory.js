@@ -878,7 +878,7 @@ function createMemoryModals(ctx, helpers) {
         });
         const minId = Math.min.apply(null, initVol.coveredMessageIds);
         const maxId = Math.max.apply(null, initVol.coveredMessageIds);
-        srcMsgs = extractVolumeSourceMessages(picked, minId, maxId);
+        srcMsgs = extractVolumeSourceMessages(picked, minId, maxId, { includeHidden: true });
         refLimit = initVol.messageId;
       } else {
         const range = parseCurrentRange();

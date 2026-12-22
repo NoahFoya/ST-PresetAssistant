@@ -250,7 +250,12 @@ function createMemoryTab(ctx) {
       const cleanTitle = String(nextTitle || "").replace(/[\r\n]+/g, " ").trim() || volume.title;
       const formatted = formatVolumeRecapMessage(cleanTitle, nextBody);
       const extraMeta = Object.assign({}, (targetMsg.extra && typeof targetMsg.extra === "object") ? targetMsg.extra : {});
-      extraMeta[VOLUME_EXTRA_KEY] = { id: volume.id, title: cleanTitle, isVolume: true };
+      const nextVolMeta = { id: volume.id, title: cleanTitle, isVolume: true };
+      extraMeta[VOLUME_EXTRA_KEY] = nextVolMeta;
+      if (extraMeta.extra && typeof extraMeta.extra === "object" && !Array.isArray(extraMeta.extra)) {
+        extraMeta.extra = Object.assign({}, extraMeta.extra);
+        extraMeta.extra[VOLUME_EXTRA_KEY] = nextVolMeta;
+      }
       const updateMsg = {
         message_id: volume.messageId,
         message: formatted,
@@ -350,10 +355,22 @@ function createMemoryTab(ctx) {
       loadedPlain.messages.forEach(function (pm, idx) {
         plainById[getMsgFloorId(pm, idx)] = pm;
       });
+      const volMsgId = volume.messageId;
+      const liveVolMsg = plainById[volMsgId];
+      if (!liveVolMsg || !isVolumeMessage(liveVolMsg)) {
+        return { ok: false, error: "未找到对应总结楼层，可能已被删除或移动" };
+      }
+      const liveVolMeta = getVolumeMeta(liveVolMsg);
+      const liveVolId = String((liveVolMeta && liveVolMeta.id) || volume.id || "").trim();
+      if (liveVolId !== String(volume.id || "").trim()) {
+        return { ok: false, error: "总结楼层索引已变化，请刷新列表后重试" };
+      }
       const restoreUpdates = [];
-      (volume.coveredMessageIds || []).forEach(function (cid) {
-        const src = swipeById[cid] || plainById[cid];
-        if (!src || isVolumeMessage(src)) return;
+      loadedPlain.messages.forEach(function (pm, idx) {
+        if (!pm || isVolumeMessage(pm)) return;
+        const cid = getMsgFloorId(pm, idx);
+        const src = swipeById[cid] || pm;
+        if (getMessageVolumeCoverId(src) !== liveVolId && getMessageVolumeCoverId(pm) !== liveVolId) return;
         const upd = buildSwipeExtraUpdatePayload(src, function (info) {
           delete info[VOLUME_COVER_EXTRA_KEY];
         }, false);

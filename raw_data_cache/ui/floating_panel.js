@@ -3807,13 +3807,43 @@
     return Boolean(msg && (msg.is_hidden || msg.is_system));
   }
 
+  function readMessageMetaField(msg, key) {
+    if (!msg || typeof msg !== "object" || !key) return undefined;
+    const check = function (obj) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) return undefined;
+      if (obj[key] !== undefined) return obj[key];
+      if (obj.extra && typeof obj.extra === "object" && !Array.isArray(obj.extra) && obj.extra[key] !== undefined) {
+        return obj.extra[key];
+      }
+      return undefined;
+    };
+    const direct = check(msg.extra);
+    if (direct !== undefined) return direct;
+    const infos = Array.isArray(msg.swipes_info)
+      ? msg.swipes_info
+      : (Array.isArray(msg.swipe_info) ? msg.swipe_info : null);
+    if (infos && infos.length > 0) {
+      const sid = (typeof msg.swipe_id === "number" && isFinite(msg.swipe_id))
+        ? Math.max(0, Math.min(infos.length - 1, Math.floor(msg.swipe_id)))
+        : 0;
+      const fromSwipe = check(infos[sid]);
+      if (fromSwipe !== undefined) return fromSwipe;
+    }
+    return undefined;
+  }
+
+  function getVolumeMeta(msg) {
+    const meta = readMessageMetaField(msg, VOLUME_EXTRA_KEY);
+    return (meta && typeof meta === "object" && !Array.isArray(meta) && meta.isVolume === true) ? meta : null;
+  }
+
   function isVolumeMessage(msg) {
-    return Boolean(msg && msg.extra && typeof msg.extra === "object" && msg.extra[VOLUME_EXTRA_KEY] && msg.extra[VOLUME_EXTRA_KEY].isVolume === true);
+    return Boolean(getVolumeMeta(msg));
   }
 
   function getMessageVolumeCoverId(msg) {
-    if (!msg || typeof msg !== "object" || !msg.extra || typeof msg.extra !== "object") return "";
-    return String(msg.extra[VOLUME_COVER_EXTRA_KEY] || "").trim();
+    const val = readMessageMetaField(msg, VOLUME_COVER_EXTRA_KEY);
+    return val ? String(val).trim() : "";
   }
 
   function extractRecapInnerText(rawText) {
@@ -3883,7 +3913,7 @@
       const rawMessage = getMsgRawText(msg);
 
       if (isVolumeMessage(msg)) {
-        const meta = msg.extra[VOLUME_EXTRA_KEY];
+        const meta = getVolumeMeta(msg);
         const volId = String(meta.id || ("vol_msg_" + messageId)).trim();
         const title = String(meta.title || ("第 " + (volumes.length + 1) + " 卷")).replace(/[\r\n]+/g, " ").trim();
         const inner = extractRecapInnerText(rawMessage);
@@ -4032,6 +4062,11 @@
     }
     const targetInfo = nextInfos[swipeId] ? Object.assign({}, nextInfos[swipeId]) : {};
     patchExtraFn(targetInfo);
+    if (targetInfo.extra && typeof targetInfo.extra === "object" && !Array.isArray(targetInfo.extra)) {
+      const nestedExtra = Object.assign({}, targetInfo.extra);
+      patchExtraFn(nestedExtra);
+      targetInfo.extra = nestedExtra;
+    }
     nextInfos[swipeId] = targetInfo;
     const payload = {
       message_id: messageId,
@@ -4043,8 +4078,10 @@
     return payload;
   }
 
-  function extractVolumeSourceMessages(messages, startFloor, endFloor) {
+  function extractVolumeSourceMessages(messages, startFloor, endFloor, opts) {
     const list = Array.isArray(messages) ? messages : [];
+    const options = opts && typeof opts === "object" ? opts : {};
+    const includeHidden = options.includeHidden === true;
     const start = parseNonNegFloorInt(startFloor, "起始楼层");
     const end = parseNonNegFloorInt(endFloor, "截止楼层");
     if (end < start) {
@@ -4056,6 +4093,7 @@
       const msg = list[i];
       if (!msg || typeof msg !== "object") continue;
       if (isVolumeMessage(msg)) continue;
+      if (!includeHidden && isMessageHiddenFlag(msg)) continue;
       const messageId = getMsgFloorId(msg, i);
       if (messageId < start || messageId > end) continue;
       const rawContent = getMsgRawText(msg);
@@ -4129,7 +4167,6 @@
     return {
       ordered_prompts: [
         { role: "system", content: instruction },
-        { role: "user", content: userContent },
       ],
       user_input: userContent,
       should_stream: false,
@@ -7941,7 +7978,7 @@
           });
           const minId = Math.min.apply(null, initVol.coveredMessageIds);
           const maxId = Math.max.apply(null, initVol.coveredMessageIds);
-          srcMsgs = extractVolumeSourceMessages(picked, minId, maxId);
+          srcMsgs = extractVolumeSourceMessages(picked, minId, maxId, { includeHidden: true });
           refLimit = initVol.messageId;
         } else {
           const range = parseCurrentRange();
@@ -10073,7 +10110,12 @@
         const cleanTitle = String(nextTitle || "").replace(/[\r\n]+/g, " ").trim() || volume.title;
         const formatted = formatVolumeRecapMessage(cleanTitle, nextBody);
         const extraMeta = Object.assign({}, (targetMsg.extra && typeof targetMsg.extra === "object") ? targetMsg.extra : {});
-        extraMeta[VOLUME_EXTRA_KEY] = { id: volume.id, title: cleanTitle, isVolume: true };
+        const nextVolMeta = { id: volume.id, title: cleanTitle, isVolume: true };
+        extraMeta[VOLUME_EXTRA_KEY] = nextVolMeta;
+        if (extraMeta.extra && typeof extraMeta.extra === "object" && !Array.isArray(extraMeta.extra)) {
+          extraMeta.extra = Object.assign({}, extraMeta.extra);
+          extraMeta.extra[VOLUME_EXTRA_KEY] = nextVolMeta;
+        }
         const updateMsg = {
           message_id: volume.messageId,
           message: formatted,
@@ -10173,10 +10215,22 @@
         loadedPlain.messages.forEach(function (pm, idx) {
           plainById[getMsgFloorId(pm, idx)] = pm;
         });
+        const volMsgId = volume.messageId;
+        const liveVolMsg = plainById[volMsgId];
+        if (!liveVolMsg || !isVolumeMessage(liveVolMsg)) {
+          return { ok: false, error: "未找到对应总结楼层，可能已被删除或移动" };
+        }
+        const liveVolMeta = getVolumeMeta(liveVolMsg);
+        const liveVolId = String((liveVolMeta && liveVolMeta.id) || volume.id || "").trim();
+        if (liveVolId !== String(volume.id || "").trim()) {
+          return { ok: false, error: "总结楼层索引已变化，请刷新列表后重试" };
+        }
         const restoreUpdates = [];
-        (volume.coveredMessageIds || []).forEach(function (cid) {
-          const src = swipeById[cid] || plainById[cid];
-          if (!src || isVolumeMessage(src)) return;
+        loadedPlain.messages.forEach(function (pm, idx) {
+          if (!pm || isVolumeMessage(pm)) return;
+          const cid = getMsgFloorId(pm, idx);
+          const src = swipeById[cid] || pm;
+          if (getMessageVolumeCoverId(src) !== liveVolId && getMessageVolumeCoverId(pm) !== liveVolId) return;
           const upd = buildSwipeExtraUpdatePayload(src, function (info) {
             delete info[VOLUME_COVER_EXTRA_KEY];
           }, false);
@@ -12802,7 +12856,7 @@
         const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
           ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
           : plainMsgs.filter(function (m, idx) {
-            if (!m || isVolumeMessage(m)) return false;
+            if (!m || isVolumeMessage(m) || isMessageHiddenFlag(m)) return false;
             const mid = (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
             return mid >= p.startFloor && mid <= p.endFloor;
           }).map(function (m, idx) {
@@ -12830,14 +12884,16 @@
             const srcMsg = swipeById[tid] || plainById[tid];
             if (!srcMsg || isVolumeMessage(srcMsg)) return;
             const prevHidden = Boolean(plainById[tid] && (plainById[tid].is_hidden || plainById[tid].is_system));
+            if (prevHidden) return;
+            const prevCoverId = getMessageVolumeCoverId(srcMsg);
             const upd = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
               info[VOLUME_COVER_EXTRA_KEY] = volId;
             }, shouldHide ? true : prevHidden);
             if (upd) {
               markUpdates.push(upd);
               const revert = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
-                if (srcMsg.extra && srcMsg.extra[VOLUME_COVER_EXTRA_KEY]) {
-                  info[VOLUME_COVER_EXTRA_KEY] = srcMsg.extra[VOLUME_COVER_EXTRA_KEY];
+                if (prevCoverId) {
+                  info[VOLUME_COVER_EXTRA_KEY] = prevCoverId;
                 } else {
                   delete info[VOLUME_COVER_EXTRA_KEY];
                 }

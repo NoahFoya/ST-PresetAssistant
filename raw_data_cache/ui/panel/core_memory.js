@@ -998,13 +998,43 @@ function isMessageHiddenFlag(msg) {
   return Boolean(msg && (msg.is_hidden || msg.is_system));
 }
 
+function readMessageMetaField(msg, key) {
+  if (!msg || typeof msg !== "object" || !key) return undefined;
+  const check = function (obj) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return undefined;
+    if (obj[key] !== undefined) return obj[key];
+    if (obj.extra && typeof obj.extra === "object" && !Array.isArray(obj.extra) && obj.extra[key] !== undefined) {
+      return obj.extra[key];
+    }
+    return undefined;
+  };
+  const direct = check(msg.extra);
+  if (direct !== undefined) return direct;
+  const infos = Array.isArray(msg.swipes_info)
+    ? msg.swipes_info
+    : (Array.isArray(msg.swipe_info) ? msg.swipe_info : null);
+  if (infos && infos.length > 0) {
+    const sid = (typeof msg.swipe_id === "number" && isFinite(msg.swipe_id))
+      ? Math.max(0, Math.min(infos.length - 1, Math.floor(msg.swipe_id)))
+      : 0;
+    const fromSwipe = check(infos[sid]);
+    if (fromSwipe !== undefined) return fromSwipe;
+  }
+  return undefined;
+}
+
+function getVolumeMeta(msg) {
+  const meta = readMessageMetaField(msg, VOLUME_EXTRA_KEY);
+  return (meta && typeof meta === "object" && !Array.isArray(meta) && meta.isVolume === true) ? meta : null;
+}
+
 function isVolumeMessage(msg) {
-  return Boolean(msg && msg.extra && typeof msg.extra === "object" && msg.extra[VOLUME_EXTRA_KEY] && msg.extra[VOLUME_EXTRA_KEY].isVolume === true);
+  return Boolean(getVolumeMeta(msg));
 }
 
 function getMessageVolumeCoverId(msg) {
-  if (!msg || typeof msg !== "object" || !msg.extra || typeof msg.extra !== "object") return "";
-  return String(msg.extra[VOLUME_COVER_EXTRA_KEY] || "").trim();
+  const val = readMessageMetaField(msg, VOLUME_COVER_EXTRA_KEY);
+  return val ? String(val).trim() : "";
 }
 
 function extractRecapInnerText(rawText) {
@@ -1074,7 +1104,7 @@ function scanChatVolumes(messages) {
     const rawMessage = getMsgRawText(msg);
 
     if (isVolumeMessage(msg)) {
-      const meta = msg.extra[VOLUME_EXTRA_KEY];
+      const meta = getVolumeMeta(msg);
       const volId = String(meta.id || ("vol_msg_" + messageId)).trim();
       const title = String(meta.title || ("第 " + (volumes.length + 1) + " 卷")).replace(/[\r\n]+/g, " ").trim();
       const inner = extractRecapInnerText(rawMessage);
@@ -1223,6 +1253,11 @@ function buildSwipeExtraUpdatePayload(msg, patchExtraFn, isHiddenOpt) {
   }
   const targetInfo = nextInfos[swipeId] ? Object.assign({}, nextInfos[swipeId]) : {};
   patchExtraFn(targetInfo);
+  if (targetInfo.extra && typeof targetInfo.extra === "object" && !Array.isArray(targetInfo.extra)) {
+    const nestedExtra = Object.assign({}, targetInfo.extra);
+    patchExtraFn(nestedExtra);
+    targetInfo.extra = nestedExtra;
+  }
   nextInfos[swipeId] = targetInfo;
   const payload = {
     message_id: messageId,
@@ -1234,8 +1269,10 @@ function buildSwipeExtraUpdatePayload(msg, patchExtraFn, isHiddenOpt) {
   return payload;
 }
 
-function extractVolumeSourceMessages(messages, startFloor, endFloor) {
+function extractVolumeSourceMessages(messages, startFloor, endFloor, opts) {
   const list = Array.isArray(messages) ? messages : [];
+  const options = opts && typeof opts === "object" ? opts : {};
+  const includeHidden = options.includeHidden === true;
   const start = parseNonNegFloorInt(startFloor, "起始楼层");
   const end = parseNonNegFloorInt(endFloor, "截止楼层");
   if (end < start) {
@@ -1247,6 +1284,7 @@ function extractVolumeSourceMessages(messages, startFloor, endFloor) {
     const msg = list[i];
     if (!msg || typeof msg !== "object") continue;
     if (isVolumeMessage(msg)) continue;
+    if (!includeHidden && isMessageHiddenFlag(msg)) continue;
     const messageId = getMsgFloorId(msg, i);
     if (messageId < start || messageId > end) continue;
     const rawContent = getMsgRawText(msg);
@@ -1320,7 +1358,6 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
   return {
     ordered_prompts: [
       { role: "system", content: instruction },
-      { role: "user", content: userContent },
     ],
     user_input: userContent,
     should_stream: false,

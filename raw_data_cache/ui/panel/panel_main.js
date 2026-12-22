@@ -704,7 +704,7 @@ function mountPanel() {
       const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
         ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
         : plainMsgs.filter(function (m, idx) {
-          if (!m || isVolumeMessage(m)) return false;
+          if (!m || isVolumeMessage(m) || isMessageHiddenFlag(m)) return false;
           const mid = (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
           return mid >= p.startFloor && mid <= p.endFloor;
         }).map(function (m, idx) {
@@ -732,14 +732,16 @@ function mountPanel() {
           const srcMsg = swipeById[tid] || plainById[tid];
           if (!srcMsg || isVolumeMessage(srcMsg)) return;
           const prevHidden = Boolean(plainById[tid] && (plainById[tid].is_hidden || plainById[tid].is_system));
+          if (prevHidden) return;
+          const prevCoverId = getMessageVolumeCoverId(srcMsg);
           const upd = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
             info[VOLUME_COVER_EXTRA_KEY] = volId;
           }, shouldHide ? true : prevHidden);
           if (upd) {
             markUpdates.push(upd);
             const revert = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
-              if (srcMsg.extra && srcMsg.extra[VOLUME_COVER_EXTRA_KEY]) {
-                info[VOLUME_COVER_EXTRA_KEY] = srcMsg.extra[VOLUME_COVER_EXTRA_KEY];
+              if (prevCoverId) {
+                info[VOLUME_COVER_EXTRA_KEY] = prevCoverId;
               } else {
                 delete info[VOLUME_COVER_EXTRA_KEY];
               }
