@@ -1,3 +1,6 @@
+import { applyRegexToggleToPreset, applyRegexToggleToTavernList, classifyRegexSections, findRegexTargetIndices, formatRegexLabel, formatRegexSummary, mergePresetRegexes } from "../core/regex.js";
+import { resolveRegexApi } from "../host/adapters.js";
+
 // Regex tab controller: live/preset regex rules list and beautify depth sync.
 function createRegexTab(ctx) {
   const { hd, body } = ctx;
@@ -275,3 +278,5 @@ function createRegexTab(ctx) {
     resetView: function () { regexView = null; },
   };
 }
+
+export { createRegexTab };

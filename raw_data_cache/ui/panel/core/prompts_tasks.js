@@ -1,3 +1,7 @@
+import { CORE_TASK_SPECS, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_EXPANDED_PRESET_CATEGORY, DEFAULT_PARAM_SETTINGS, HELP_TOPICS, ITEM_TOOLTIPS, MEMORY_MANAGED_GROUP_KEY, PARAM_PROFILES, PARAM_TOOLTIPS, PRESET_CATEGORIES, REASONING_EFFORT_OPTIONS, RENDER_MODULE_IDS, REQUIRED_SINGLE_GROUPS } from "./constants.js";
+import { resolveParamProfileTooltip } from "./params.js";
+import { formatRegexLabel, resolveRegexTooltip } from "./regex.js";
+
 // Pure prompt parsing, grouping, mode coupling, core tasks, feature profiles, and help model.
 function resolveItemTooltip(sec, item) {
   if (!item) return "";
@@ -683,14 +687,4 @@ function resolveFeatureProfileTooltip(prof, prompts) {
   return "功能方案「" + prof.label + "」：" + formatFeatureProfileSummary(prof, prompts) + "。";
 }
 
-function matchesSearchQuery(query, haystacks) {
-  const q = String(query || "").trim().toLowerCase();
-  if (!q) return true;
-  const tokens = q.split(/\s+/).filter(Boolean);
-  if (!tokens.length) return true;
-  const safeList = Array.isArray(haystacks) ? haystacks : [haystacks];
-  const merged = safeList
-    .map(function (v) { return String(v === null || v === undefined ? "" : v).toLowerCase(); })
-    .join("\n");
-  return tokens.every(function (tok) { return merged.indexOf(tok) !== -1; });
-}
+export { applyDynamicToggle, applyFeatureProfile, buildFeatureProfileDetails, buildHelpPopoverModel, buildPresetSections, buildVisiblePresetSections, captureFeatureSnapshot, categorizePresetSections, createDefaultCollapsedSections, featureSnapshotMatches, formatFeatureProfileSummary, getCoreTaskSpec, getPromptId, isPromptVisible, normalizeFeatureSnapshot, parsePromptEntry, resolveActiveCoreTask, resolveFeatureProfileTooltip, resolveItemTooltip, resolvePresetSectionRule, setRenderModulesEnabled, switchCoreTask, syncBoundVisibility, syncCoreTaskRenderModules, toggleCollapsedSection };

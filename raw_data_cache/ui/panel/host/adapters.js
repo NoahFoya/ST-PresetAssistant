@@ -1,6 +1,12 @@
+import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
+import { createEmptyNotesStore, normalizeNotesStore, normalizeVolumeBatchSize, renderNotesModuleBlock } from "../core/memory/index.js";
+import { clampNumber } from "../core/params.js";
+import { createDefaultCollapsedSections } from "../core/prompts_tasks.js";
+import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
+
 // Host window/document resolution, TavernHelper API adapters, localStorage persistence, and style injection.
-const PANEL_CSS_TEXT = /*__PANEL_CSS__*/ "";
-const CARD_CSS_TEXT = /*__CARD_CSS__*/ "";
+const PANEL_CSS_TEXT = "__PANEL_CSS__";
+const CARD_CSS_TEXT = "__CARD_CSS__";
 
 function getHostWin() {
   try {
@@ -317,7 +323,11 @@ function loadAssistantPrefs() {
   try {
     const raw = getHostWin().localStorage.getItem(PREFS_STORAGE_KEY);
     if (raw) {
-      return normalizePrefsObject(JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.schemaVersion === PREFS_SCHEMA_VERSION) {
+        return normalizePrefsObject(parsed);
+      }
+      return normalizePrefsObject({});
     }
   } catch (e) {}
   return normalizePrefsObject({});
@@ -441,3 +451,5 @@ function ensureCardStyles(hd) {
   style.textContent = CARD_CSS_TEXT;
   (hd.head || hd.documentElement).appendChild(style);
 }
+
+export { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readLatestAssistantMessage, resetAssistantPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };

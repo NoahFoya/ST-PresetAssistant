@@ -1,0 +1,323 @@
+import { DEFAULT_MEMORY_DEPTH } from "../../core/constants.js";
+import { buildVolumeSummaryPrompt, extractRecapInnerText, extractVolumeSourceMessages, normalizeVolumeBatchSize, scanChatVolumes, suggestNextVolumeRangeFromMessages } from "../../core/memory/index.js";
+import { resolveActiveChatId, resolveGenerateRawApi } from "../../host/adapters.js";
+
+function createVolumeModalOpener(deps) {
+  const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, trackModal, clearModal } = deps;
+  function openVolumeModal(opts) {
+    closeMemoryModal();
+    const o = opts && typeof opts === "object" ? opts : {};
+    const isCreate = (o.mode || "create") === "create";
+    const initVol = o.volume && typeof o.volume === "object" ? o.volume : null;
+    const messages = Array.isArray(o.messages) ? o.messages : [];
+    const expectedChatId = ("chatId" in o) ? o.chatId : undefined;
+    const keepRawFloors = (typeof o.keepRawFloors === "number" && isFinite(o.keepRawFloors)) ? Math.max(0, Math.floor(o.keepRawFloors)) : DEFAULT_MEMORY_DEPTH;
+    const batchSize = normalizeVolumeBatchSize(o.batchSize);
+    const scan = scanChatVolumes(messages);
+    const lastId = messages.reduce(function (acc, m, idx) {
+      const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+      return mid > acc ? mid : acc;
+    }, -1);
+    const suggested = isCreate
+      ? suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize)
+      : {
+          available: true,
+          startFloor: (initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0)
+            ? Math.min.apply(null, initVol.coveredMessageIds)
+            : 0,
+          endFloor: (initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0)
+            ? Math.max.apply(null, initVol.coveredMessageIds)
+            : Math.max(0, initVol ? initVol.messageId - 1 : lastId),
+          title: initVol ? initVol.title : ("第 " + scan.nextVolumeSeq + " 卷"),
+          unrolledCount: scan.unrolledFloors.length,
+          reason: "",
+        };
+
+    const shell = createModalShell({
+      title: isCreate ? "生成总结" : "编辑总结",
+      role: "dialog",
+      modalKey: "volume-editor",
+      onClose: function () {
+        clearModal(controller);
+      },
+    });
+    const modalBody = shell.body;
+
+    const errBanner = hd.createElement("div");
+    errBanner.className = "yd-error-banner";
+    errBanner.setAttribute("data-yd-vol-error", "true");
+    errBanner.style.display = "none";
+    modalBody.appendChild(errBanner);
+
+    function setErr(msg) {
+      errBanner.textContent = msg || "";
+      errBanner.style.display = msg ? "block" : "none";
+      if (msg) showToast(msg, true);
+    }
+
+    const card = hd.createElement("div");
+    card.className = "yd-param-card";
+
+    const titleInput = hd.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "yd-input";
+    titleInput.value = initVol ? String(initVol.title || "") : String(suggested.title || "第 1 卷");
+    titleInput.placeholder = "例如：第 1 卷";
+    titleInput.setAttribute("data-yd-vol-field", "title");
+    card.appendChild(createEditorField("名称", titleInput));
+
+    const rangeGrid = hd.createElement("div");
+    rangeGrid.className = "yd-mem-range-grid";
+    const startInput = hd.createElement("input");
+    startInput.type = "number";
+    startInput.min = "0";
+    startInput.step = "1";
+    startInput.className = "yd-input";
+    startInput.value = String(suggested.startFloor >= 0 ? suggested.startFloor : 0);
+    startInput.setAttribute("data-yd-vol-field", "startFloor");
+    const endInput = hd.createElement("input");
+    endInput.type = "number";
+    endInput.min = "0";
+    endInput.step = "1";
+    endInput.className = "yd-input";
+    const fallbackEnd = suggested.endFloor >= 0 ? suggested.endFloor : Math.max(0, lastId);
+    endInput.value = String(Math.max(Number(startInput.value) || 0, fallbackEnd));
+    endInput.setAttribute("data-yd-vol-field", "endFloor");
+    rangeGrid.appendChild(createEditorField("起始楼层", startInput));
+    rangeGrid.appendChild(createEditorField("截止楼层", endInput));
+    if (isCreate || !initVol || !Array.isArray(initVol.coveredMessageIds) || initVol.coveredMessageIds.length === 0) {
+      card.appendChild(rangeGrid);
+    }
+
+    const hintEl = hd.createElement("div");
+    hintEl.className = "yd-field-hint";
+    if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
+      hintEl.textContent = "本卷已关联 " + initVol.coveredMessageIds.length + " 条原楼层；修改正文不会改动原楼层位置。";
+    } else if (lastId >= 0) {
+      hintEl.textContent = "当前未总结可见 " + scan.unrolledFloors.length + " 楼（分层缓冲 " + keepRawFloors + " 楼）。保存后将作为独立总结楼层插入截止楼层之后。" + (suggested.reason ? (" " + suggested.reason) : "");
+    } else {
+      hintEl.textContent = "当前暂无可总结的楼层。";
+    }
+    card.appendChild(hintEl);
+
+    const prevRefLabel = hd.createElement("label");
+    prevRefLabel.className = "yd-check-item";
+    const prevRefChk = hd.createElement("input");
+    prevRefChk.type = "checkbox";
+    prevRefChk.checked = true;
+    prevRefChk.setAttribute("data-yd-vol-field", "includePrev");
+    prevRefLabel.appendChild(prevRefChk);
+    prevRefLabel.appendChild(hd.createTextNode("参考已有总结（只读衔接，不重写历史总结）"));
+    card.appendChild(prevRefLabel);
+
+    const genRow = hd.createElement("div");
+    genRow.className = "yd-mem-vol-actions";
+    const genBtn = hd.createElement("button");
+    genBtn.type = "button";
+    genBtn.className = "yd-btn-sm";
+    genBtn.setAttribute("data-yd-action", "volume-generate");
+    genBtn.textContent = isCreate ? "使用酒馆连接生成" : "重新生成总结";
+    const genStatus = hd.createElement("span");
+    genStatus.className = "yd-field-hint";
+    genStatus.setAttribute("data-yd-vol-status", "true");
+    genRow.appendChild(genBtn);
+    genRow.appendChild(genStatus);
+    card.appendChild(genRow);
+
+    const textArea = hd.createElement("textarea");
+    textArea.className = "yd-textarea";
+    textArea.rows = 8;
+    textArea.value = initVol ? String(initVol.text || "") : "";
+    textArea.placeholder = "点击上方「使用酒馆连接生成」自动草拟，也可直接编辑或粘贴内容…";
+    textArea.setAttribute("data-yd-vol-field", "content");
+    card.appendChild(createEditorField("总结内容", textArea));
+
+    const hideLabel = hd.createElement("label");
+    hideLabel.className = "yd-check-item";
+    const hideChk = hd.createElement("input");
+    hideChk.type = "checkbox";
+    hideChk.checked = true;
+    hideChk.setAttribute("data-yd-vol-field", "hideFloors");
+    hideLabel.appendChild(hideChk);
+    hideLabel.appendChild(hd.createTextNode("保存后隐藏原楼层（保留存档，可在卡片随时恢复）"));
+    if (isCreate) card.appendChild(hideLabel);
+    modalBody.appendChild(card);
+
+    function parseCurrentRange() {
+      const s = Number(String(startInput.value || "").trim());
+      const e = Number(String(endInput.value || "").trim());
+      if (!isFinite(s) || !isFinite(e) || Math.floor(s) !== s || Math.floor(e) !== e || s < 0 || e < 0) {
+        return { ok: false, error: "起止楼层必须是非负整数" };
+      }
+      if (e < s) {
+        return { ok: false, error: "截止楼层不能小于起始楼层" };
+      }
+      return { ok: true, startFloor: s, endFloor: e };
+    }
+
+    function refreshHistoryRefVisibility() {
+      const refLimit = !isCreate && initVol
+        ? initVol.messageId
+        : (parseCurrentRange().ok ? parseCurrentRange().startFloor : Number.MAX_SAFE_INTEGER);
+      const hasHistory = scan.allRecapTexts.some(function (r) {
+        if (initVol && r.messageId === initVol.messageId) return false;
+        return r.messageId < refLimit;
+      });
+      prevRefLabel.style.display = hasHistory ? "" : "none";
+    }
+
+    startInput.addEventListener("input", refreshHistoryRefVisibility);
+    endInput.addEventListener("input", refreshHistoryRefVisibility);
+    refreshHistoryRefVisibility();
+
+    let generating = false;
+    let saving = false;
+
+    genBtn.addEventListener("click", async function () {
+      if (generating || saving) return;
+      const genApi = resolveGenerateRawApi();
+      if (!genApi) {
+        setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
+        return;
+      }
+      let srcMsgs = [];
+      let refLimit = Number.MAX_SAFE_INTEGER;
+      if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
+        const idSet = {};
+        initVol.coveredMessageIds.forEach(function (cid) { idSet[cid] = true; });
+        const picked = messages.filter(function (m, idx) {
+          const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+          return Boolean(idSet[mid]);
+        });
+        const minId = Math.min.apply(null, initVol.coveredMessageIds);
+        const maxId = Math.max.apply(null, initVol.coveredMessageIds);
+        srcMsgs = extractVolumeSourceMessages(picked, minId, maxId, { includeHidden: true });
+        refLimit = initVol.messageId;
+      } else {
+        const range = parseCurrentRange();
+        if (!range.ok) {
+          setErr(range.error);
+          return;
+        }
+        srcMsgs = extractVolumeSourceMessages(messages, range.startFloor, range.endFloor);
+        refLimit = range.startFloor;
+      }
+      if (!srcMsgs.length) {
+        setErr("所选范围内没有可用于总结的对话正文");
+        return;
+      }
+      const historyVolumes = prevRefChk.checked
+        ? scan.allRecapTexts.filter(function (r) {
+          if (initVol && r.messageId === initVol.messageId) return false;
+          return r.messageId < refLimit;
+        })
+        : [];
+      const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: historyVolumes });
+
+      setErr("");
+      generating = true;
+      genBtn.disabled = true;
+      genStatus.textContent = "正在调用酒馆连接生成（参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
+      try {
+        const rawRes = await Promise.resolve(genApi(reqPayload));
+        const curChat = resolveActiveChatId();
+        if (expectedChatId !== undefined && expectedChatId !== null && curChat.known && curChat.chatId !== expectedChatId) {
+          setErr("生成期间聊天已切换，结果已丢弃");
+          genStatus.textContent = "";
+          return;
+        }
+        const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
+        if (!outText) {
+          setErr("返回内容为空，请重试");
+          genStatus.textContent = "";
+          return;
+        }
+        textArea.value = extractRecapInnerText(outText);
+        genStatus.textContent = "已生成（" + textArea.value.length + " 字），确认后点击「保存总结」";
+        showToast("已生成总结草稿，确认后保存");
+      } catch (err) {
+        setErr("生成失败：" + (err && err.message ? err.message : String(err)));
+        genStatus.textContent = "";
+      } finally {
+        generating = false;
+        genBtn.disabled = false;
+      }
+    });
+
+    const rightBtns = hd.createElement("div");
+    rightBtns.className = "yd-modal-foot-right";
+    const cancelBtn = hd.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "yd-chip";
+    cancelBtn.textContent = "取消";
+    cancelBtn.addEventListener("click", shell.close);
+
+    const saveBtn = hd.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "yd-btn-primary";
+    saveBtn.setAttribute("data-yd-action", "volume-save");
+    saveBtn.textContent = isCreate ? "插入总结楼层" : "保存修改";
+
+    saveBtn.addEventListener("click", async function () {
+      if (saving || generating) return;
+      const bodyVal = String(textArea.value || "").trim();
+      if (!bodyVal) {
+        setErr("请先生成或填写总结内容");
+        return;
+      }
+      let startFloor = 0;
+      let endFloor = 0;
+      if (isCreate) {
+        const range = parseCurrentRange();
+        if (!range.ok) {
+          setErr(range.error);
+          return;
+        }
+        startFloor = range.startFloor;
+        endFloor = range.endFloor;
+      }
+      const nextTitle = String(titleInput.value || "").replace(/[\r\n]+/g, " ").trim() || (initVol ? initVol.title : ("第 " + scan.nextVolumeSeq + " 卷"));
+      saving = true;
+      saveBtn.disabled = true;
+      try {
+        if (typeof o.onSave === "function") {
+          const res = await Promise.resolve(o.onSave({
+            mode: isCreate ? "create" : "edit",
+            existingVolume: initVol,
+            title: nextTitle,
+            startFloor: startFloor,
+            endFloor: endFloor,
+            text: bodyVal,
+            hideFloors: isCreate ? Boolean(hideChk.checked) : false,
+            expectedChatId: expectedChatId,
+          }));
+          if (res && res.ok === false) {
+            setErr(res.error || "保存总结失败");
+            return;
+          }
+        }
+        shell.close();
+      } catch (err) {
+        setErr(err && err.message ? err.message : String(err));
+      } finally {
+        saving = false;
+        saveBtn.disabled = false;
+      }
+    });
+
+    rightBtns.appendChild(cancelBtn);
+    rightBtns.appendChild(saveBtn);
+    shell.foot.appendChild(rightBtns);
+
+    const controller = {
+      close: shell.close,
+      handleEsc: function () { return false; },
+    };
+    trackModal(controller);
+    shell.focusEl(titleInput);
+    return controller;
+  }
+
+  return openVolumeModal;
+}
+export { createVolumeModalOpener };

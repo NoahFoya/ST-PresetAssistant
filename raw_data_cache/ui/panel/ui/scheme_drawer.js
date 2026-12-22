@@ -1,3 +1,9 @@
+import { DEFAULT_PARAM_SETTINGS, MAX_PARAM_PROFILES } from "../core/constants.js";
+import { buildParamProfileDetails, clampNumber, computeSchemeHandlePosition, profileMatchesSettings, readPresetSettings, snapSchemeHandlePosition } from "../core/params.js";
+import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, resolveDomainSelectionState } from "../core/profiles.js";
+import { buildFeatureProfileDetails, captureFeatureSnapshot, featureSnapshotMatches } from "../core/prompts_tasks.js";
+import { resolvePresetApi, savePanelState } from "../host/adapters.js";
+
 // In-panel draggable floating scheme trigger and compact centered dropdown toolbox.
 
 function getSchemeDomainNoun(domain) {
@@ -725,3 +731,5 @@ function createSchemeDrawer(ctx) {
     },
   };
 }
+
+export { createSchemeDrawer };

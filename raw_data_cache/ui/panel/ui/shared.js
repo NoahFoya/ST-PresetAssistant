@@ -1,3 +1,10 @@
+import { DEFAULT_PARAM_SETTINGS, GITHUB_CHANGELOG_URL, HELP_TOPICS, MAX_PARAM_PROFILE_NAME_LEN, PRESET_VERSION, RELEASE_NOTICE } from "../core/constants.js";
+import { computePopoverPosition, formatParamProfileSummary } from "../core/params.js";
+import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS } from "../core/profiles.js";
+import { buildHelpPopoverModel, formatFeatureProfileSummary } from "../core/prompts_tasks.js";
+import { createMemoryModals } from "../modals/memory/index.js";
+import { createRegexModals } from "../modals/regex.js";
+
 // Shared panel UI primitives: SVG icons, toast notifications, help popovers, section chrome, and modal shells.
 function createUiShared(ctx) {
   const { hw, hd, rootEl, drawer, head, body, toast, toastMsgEl, toastActionBtn, helpPopover } = ctx;
@@ -904,93 +911,12 @@ function createUiShared(ctx) {
     return false;
   }
 
-  function createSearchFilterBar(opts) {
-    const cfg = opts || {};
-    const wrap = hd.createElement("div");
-    wrap.className = "yd-search-bar";
-    if (cfg.scope) wrap.setAttribute("data-yd-search-bar", cfg.scope);
-    const input = hd.createElement("input");
-    input.type = "text";
-    input.className = "yd-search-input";
-    input.placeholder = cfg.placeholder || "搜索…";
-    input.setAttribute("aria-label", cfg.ariaLabel || cfg.placeholder || "搜索筛选");
-    if (cfg.scope) input.setAttribute("data-yd-search-input", cfg.scope);
-    input.value = String(cfg.initialValue || "");
-
-    const clearBtn = hd.createElement("button");
-    clearBtn.type = "button";
-    clearBtn.className = "yd-search-clear";
-    clearBtn.textContent = "×";
-    clearBtn.title = "清空筛选";
-    clearBtn.setAttribute("aria-label", "清空筛选");
-    if (cfg.scope) clearBtn.setAttribute("data-yd-search-clear", cfg.scope);
-    clearBtn.style.display = input.value ? "" : "none";
-
-    function notify(val) {
-      clearBtn.style.display = val ? "" : "none";
-      if (typeof cfg.onChange === "function") cfg.onChange(val);
-    }
-    input.addEventListener("input", function () {
-      notify(input.value);
-    });
-    input.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape" && input.value) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        input.value = "";
-        notify("");
-      }
-    });
-    clearBtn.addEventListener("click", function () {
-      input.value = "";
-      notify("");
-      if (typeof input.focus === "function") input.focus();
-    });
-
-    wrap.appendChild(input);
-    wrap.appendChild(clearBtn);
-    return {
-      el: wrap,
-      input: input,
-      clearBtn: clearBtn,
-      setValue: function (val) {
-        const next = String(val || "");
-        if (input.value !== next) input.value = next;
-        clearBtn.style.display = next ? "" : "none";
-      },
-      clear: function () {
-        input.value = "";
-        notify("");
-      },
-    };
-  }
-
-  function createSearchEmptyState(msg, onClear) {
-    const box = hd.createElement("div");
-    box.className = "yd-search-empty";
-    box.setAttribute("data-yd-search-empty", "true");
-    const txt = hd.createElement("span");
-    txt.textContent = msg || "未找到匹配内容。";
-    const btn = hd.createElement("button");
-    btn.type = "button";
-    btn.className = "yd-btn-sm";
-    btn.textContent = "清空筛选";
-    btn.addEventListener("click", function () {
-      if (typeof onClear === "function") onClear();
-    });
-    box.appendChild(txt);
-    box.appendChild(btn);
-    return box;
-  }
-
   return {
     ICON_SPECS: ICON_SPECS,
     createSvgIcon: createSvgIcon,
     createStrokeIcon: createStrokeIcon,
     createCheckOption: createCheckOption,
     syncChildSequence: syncChildSequence,
-    createSearchFilterBar: createSearchFilterBar,
-    createSearchEmptyState: createSearchEmptyState,
     copyTextToClipboard: copyTextToClipboard,
     hideToast: hideToast,
     showToast: showToast,
@@ -1023,3 +949,5 @@ function createUiShared(ctx) {
     openVolumeModal: openVolumeModal,
   };
 }
+
+export { createUiShared };

@@ -1,45 +1,23 @@
+import { PRESET_HELP_MAP, REQUIRED_SINGLE_GROUPS } from "../core/constants.js";
+import { applyDynamicToggle, buildPresetSections, buildVisiblePresetSections, categorizePresetSections, getCoreTaskSpec, resolvePresetSectionRule, toggleCollapsedSection } from "../core/prompts_tasks.js";
+import { savePanelState } from "../host/adapters.js";
+
 // Preset tab controller: category grouping, quick task switches, mutex & dynamic prompt chips.
 function createPresetTab(ctx) {
-  const { hd, state, head, body, presetSearchSlot } = ctx;
+  const { hd, state, body } = ctx;
 
-  const { ICON_SPECS, createSvgIcon, syncChildSequence, createSearchFilterBar, createSearchEmptyState, closeHelpPopover, showToast, buildHelpHead } = ctx.ui;
+  const { ICON_SPECS, createSvgIcon, syncChildSequence, closeHelpPopover, showToast, buildHelpHead } = ctx.ui;
 
   const { switchBackToContinue, mutatePreset } = ctx;
 
   let presetView = null;
-  let presetSearchQuery = "";
   let latestPrompts = [];
 
   function renderPresetTab(prompts) {
     latestPrompts = Array.isArray(prompts) ? prompts : [];
     const sections = buildVisiblePresetSections(latestPrompts);
-    if (!ENABLE_PRESET_SEARCH) {
-      presetSearchQuery = "";
-      if (presetView && presetView.searchBar && presetView.searchBar.el && presetView.searchBar.el.parentNode) {
-        presetView.searchBar.el.remove();
-      }
-      if (!presetView) {
-        presetView = { cats: {}, emptySec: null, searchBar: null, searchEmptyEl: null };
-      }
-    } else {
-      if (!presetView || !presetView.searchBar) {
-        const searchBar = createSearchFilterBar({
-          scope: "preset",
-          placeholder: "搜索功能名称或说明…",
-          ariaLabel: "筛选功能列表",
-          initialValue: presetSearchQuery,
-          onChange: function (val) {
-            presetSearchQuery = val;
-            renderPresetTab(latestPrompts);
-          },
-        });
-        presetView = { cats: {}, emptySec: null, searchBar: searchBar, searchEmptyEl: null };
-      }
-      const searchHost = presetSearchSlot || body;
-      if (!presetView.searchBar.el.parentNode) {
-        searchHost.appendChild(presetView.searchBar.el);
-      }
-      presetView.searchBar.setValue(presetSearchQuery);
+    if (!presetView) {
+      presetView = { cats: {}, emptySec: null };
     }
 
     if (!sections.length) {
@@ -57,30 +35,19 @@ function createPresetTab(ctx) {
         presetView.emptySec = emptySec;
       }
       presetView.cats = {};
-      syncChildSequence(body, [presetView.emptySec], (!presetSearchSlot && presetView.searchBar) ? presetView.searchBar.el : null, null);
+      syncChildSequence(body, [presetView.emptySec], null, null);
       return;
     }
 
     const presetHelpMap = PRESET_HELP_MAP;
-    const hasQuery = Boolean(presetSearchQuery.trim());
 
     const categories = categorizePresetSections(sections);
     const nextCats = {};
     const desiredCatEls = [];
 
     categories.forEach(function (cat) {
-      const matchedSections = [];
-      cat.sections.forEach(function (sec) {
-        if (!hasQuery) {
-          matchedSections.push({ sec: sec, items: sec.items });
-          return;
-        }
-        const matchedItems = sec.items.filter(function (it) {
-          return matchesSearchQuery(presetSearchQuery, [it.label, sec.title, cat.title, resolveItemTooltip(it.id, it.label)]);
-        });
-        if (matchedItems.length) {
-          matchedSections.push({ sec: sec, items: matchedItems });
-        }
+      const matchedSections = cat.sections.map(function (sec) {
+        return { sec: sec, items: sec.items };
       });
       if (!matchedSections.length) return;
 
@@ -122,7 +89,6 @@ function createPresetTab(ctx) {
         };
 
         function toggleCat() {
-          if (Boolean(presetSearchQuery.trim())) return;
           closeHelpPopover();
           state.collapsedSections = toggleCollapsedSection(state.collapsedSections, catSecKey);
           savePanelState(state);
@@ -144,7 +110,7 @@ function createPresetTab(ctx) {
         catEl.appendChild(catHead);
       }
 
-      const isCatCollapsed = hasQuery ? false : Boolean(state.collapsedSections && state.collapsedSections[catSecKey]);
+      const isCatCollapsed = Boolean(state.collapsedSections && state.collapsedSections[catSecKey]);
       catRec.el.classList.toggle("is-collapsed", isCatCollapsed);
       catRec.headEl.setAttribute("aria-expanded", String(!isCatCollapsed));
       catRec.headEl.setAttribute("aria-label", "展开或收起「" + cat.title + "」");
@@ -253,26 +219,15 @@ function createPresetTab(ctx) {
     });
 
     presetView.cats = nextCats;
-    const bodyAnchor = (!presetSearchSlot && presetView.searchBar) ? presetView.searchBar.el : null;
-    if (hasQuery && !desiredCatEls.length) {
-      if (!presetView.searchEmptyEl) {
-        presetView.searchEmptyEl = createSearchEmptyState("未找到匹配的功能条目。", function () {
-          presetView.searchBar.clear();
-        });
-      }
-      syncChildSequence(body, [presetView.searchEmptyEl], bodyAnchor, null);
-    } else {
-      syncChildSequence(body, desiredCatEls, bodyAnchor, null);
-    }
+    syncChildSequence(body, desiredCatEls, null, null);
   }
 
   return {
     renderPresetTab: renderPresetTab,
     resetView: function () {
-      if (presetView && presetView.searchBar && presetView.searchBar.el && presetView.searchBar.el.parentNode) {
-        presetView.searchBar.el.remove();
-      }
       presetView = null;
     },
   };
 }
+
+export { createPresetTab };

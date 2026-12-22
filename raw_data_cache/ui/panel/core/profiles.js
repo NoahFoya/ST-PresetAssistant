@@ -1,3 +1,7 @@
+import { FEATURE_PROFILES, MAX_PARAM_PROFILES, MAX_PARAM_PROFILE_NAME_LEN, PROFILES_SCHEMA_VERSION } from "./constants.js";
+import { extractProfileSettings, getDefaultParamProfiles } from "./params.js";
+import { normalizeFeatureSnapshot } from "./prompts_tasks.js";
+
 // Generic scheme profile collection CRUD shared by model param profiles and feature preset profiles.
 function generateSchemeProfileId(prefix) {
   const rand = Math.random().toString(36).slice(2, 7);
@@ -219,3 +223,5 @@ function resolveDomainSelectionState(domainList, activeId, matchFn) {
     isDirty: !matched,
   };
 }
+
+export { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState, resolveDomainSelectionState };

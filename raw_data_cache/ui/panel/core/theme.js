@@ -1,3 +1,5 @@
+import { DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT } from "./constants.js";
+
 // Pure hex color utilities, contrast math, panel theme, and card theme token calculation.
 function normalizeHex(hex) {
   const raw = String(hex || "").trim();
@@ -217,3 +219,5 @@ function resolvePanelTheme(accentHex) {
   const clean = normalizeHex(accentHex) || DEFAULT_PANEL_ACCENT;
   return buildThemeFromHex(clean, "unified");
 }
+
+export { buildThemeFromHex, computeContrastRatio, computeHexRelativeLuminance, ensureAccentLegible, hexToRgba, normalizeCardThemeConfig, normalizeHex, parseCssColorToHex, resolveCardThemeTokens, resolveHostPanelPalette, resolvePanelTheme };

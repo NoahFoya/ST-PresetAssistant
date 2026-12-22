@@ -1,3 +1,26 @@
+import { createPanelStore } from "./store.js";
+import { createBackgroundQueues } from "./queues.js";
+import { enhanceSceneCards as runEnhanceSceneCards, enhanceNotesCards as runEnhanceNotesCards } from "./scene_enhancers.js";
+import { createDraftSanitizer } from "./draft_sanitizer.js";
+import { createNotesOps } from "./notes_ops.js";
+import { createVolumeOps } from "./volume_ops.js";
+import { CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_PANEL_ACCENT, FACTORY_BASELINE, GITHUB_CHANGELOG_URL, GLOBAL_PROFILES_VAR, PANEL_TABS, PRESET_VERSION, PROFILES_SCHEMA_VERSION, RENDER_MODULE_IDS, ROOT_EL_ID, STYLE_EL_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "../core/constants.js";
+import { isNotesModuleEnabled, renderNotesModuleBlock } from "../core/memory/index.js";
+import { CoreEngine, applyFactoryResetToPreset, applyParamProfile, clampNumber, computeDrawerPosition, computePillPosition, getDefaultParamProfiles, posToRatio, profileMatchesSettings, readPresetSettings } from "../core/params.js";
+import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState, resolveDomainSelectionState } from "../core/profiles.js";
+import { applyFeatureProfile, captureFeatureSnapshot, featureSnapshotMatches, getPromptId, resolveActiveCoreTask, switchCoreTask, syncCoreTaskRenderModules } from "../core/prompts_tasks.js";
+import { mergePresetRegexes, normalizeSubstituteRegex, resolveSummaryDepthConfig, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags } from "../core/regex.js";
+import { hexToRgba, normalizeHex, parseCssColorToHex, resolveCardThemeTokens, resolveHostPanelPalette, resolvePanelTheme } from "../core/theme.js";
+import { checkRemoteUpdateOnce, downloadRemotePresetOnce, formatVerTag, resolveVersionLabel } from "../core/updater.js";
+import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readLatestAssistantMessage, resetAssistantPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt } from "../host/adapters.js";
+import { createAssistantTab } from "../tabs/assistant.js";
+import { createMemoryTab } from "../tabs/memory/index.js";
+import { createParamsTab } from "../tabs/params.js";
+import { createPresetTab } from "../tabs/preset.js";
+import { createRegexTab } from "../tabs/regex.js";
+import { createSchemeDrawer } from "../ui/scheme_drawer.js";
+import { createUiShared } from "../ui/shared.js";
+
 // Panel main shell, mount lifecycle, shared context wiring, event listeners, and module/browser bootstrap.
 function mountPanel() {
   const hw = getHostWin();
@@ -89,11 +112,6 @@ function mountPanel() {
     tabsBar.appendChild(tbtn);
   });
 
-  const presetSearchSlot = hd.createElement("div");
-  presetSearchSlot.className = "yd-preset-search-slot";
-  presetSearchSlot.setAttribute("data-yd-preset-search-slot", "true");
-  presetSearchSlot.style.display = (ENABLE_PRESET_SEARCH && state.activeTab === "preset") ? "" : "none";
-
   const contentStage = hd.createElement("div");
   contentStage.className = "yd-content-stage";
 
@@ -122,7 +140,6 @@ function mountPanel() {
 
   drawer.appendChild(head);
   drawer.appendChild(tabsBar);
-  drawer.appendChild(presetSearchSlot);
   drawer.appendChild(contentStage);
   drawer.appendChild(helpPopover);
 
@@ -166,13 +183,10 @@ function mountPanel() {
     }
   }
 
-  let selfUpdateCount = 0;
+  const store = createPanelStore(state);
+  const queues = createBackgroundQueues(store);
   let isAligningTaskRenders = false;
   let globalProfileQueue = Promise.resolve();
-  let draftSanitizeQueue = Promise.resolve();
-  let isSanitizingDraft = false;
-  let activeSanitizeId = null;
-  const queuedDraftSanitizeIds = new Set();
   let updateCheckResult = null;
   let hasCheckedUpdateOnLoad = false;
   let isCheckingUpdate = false;
@@ -187,16 +201,9 @@ function mountPanel() {
   let pillTuckTimer = null;
   let isPillTucked = false;
   let chatEventSubs = [];
-  let cleaned = false;
   let presetChangedSub = null;
   let recapAutoOffSub = null;
   let notesGenStartSub = null;
-  let pendingNotesGen = null;
-  let lastSettledNoteMsgKey = "";
-  let lastSyncedNotesEnabled = null;
-  let notesQueue = Promise.resolve();
-  let volumeQueue = Promise.resolve();
-  let autoVolumeRunning = false;
   let volumeButtonSub = null;
   let ui = null;
   let schemeDrawer = null;
@@ -325,12 +332,12 @@ function mountPanel() {
   const profileStore = createUnifiedProfileStore();
 
   function beginSelfUpdate() {
-    selfUpdateCount += 1;
+    store.beginSelfUpdate();
   }
 
   function endSelfUpdate() {
     setTimeout(function () {
-      selfUpdateCount = Math.max(0, selfUpdateCount - 1);
+      store.endSelfUpdate();
     }, 320);
   }
 
@@ -383,7 +390,7 @@ function mountPanel() {
   }
 
   function tuckPillNow() {
-    if (cleaned || state.open || isDragging || !isPillEdgeTuckEnabled()) return;
+    if (store.isCleaned() || state.open || isDragging || !isPillEdgeTuckEnabled()) return;
     const edge = getPillEdgeState();
     if (!edge.isNearEdge) {
       untuckPill();
@@ -403,7 +410,7 @@ function mountPanel() {
 
   function schedulePillTuck() {
     clearPillTuckTimer();
-    if (cleaned || state.open || isDragging || !isPillEdgeTuckEnabled() || !getPillEdgeState().isNearEdge) {
+    if (store.isCleaned() || state.open || isDragging || !isPillEdgeTuckEnabled() || !getPillEdgeState().isNearEdge) {
       untuckPill();
       return;
     }
@@ -487,462 +494,34 @@ function mountPanel() {
     saveBtn.title = isDirty ? SAVE_PRESET_DIRTY_TITLE : SAVE_PRESET_TITLE;
   }
 
-  function enhanceSceneCards() {
-    if (!hd || typeof hd.querySelectorAll !== "function") return;
-    const nodes = hd.querySelectorAll("#chat .yd-scene-card .yd-scene-text, #chat .custom-yd-scene-card .custom-yd-scene-text");
-    if (!nodes || !nodes.length) return;
-    for (let i = 0; i < nodes.length; i++) {
-      const el = nodes[i];
-      if (!el || (el.getAttribute && el.getAttribute("data-yd-scene-enhanced") === "1")) continue;
-      if (el.setAttribute) el.setAttribute("data-yd-scene-enhanced", "1");
-      const raw = String(el.textContent || "").trim();
-      const parts = raw.split("｜").map(function (s) { return s.trim(); });
-      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) continue;
-      el.classList.add("is-segmented");
-      el.innerHTML = "";
-      for (let j = 0; j < parts.length; j++) {
-        if (j > 0) {
-          const sep = hd.createElement("span");
-          sep.className = "yd-scene-sep";
-          sep.setAttribute("aria-hidden", "true");
-          el.appendChild(sep);
-        }
-        const seg = hd.createElement("span");
-        seg.className = "yd-scene-seg";
-        seg.textContent = parts[j];
-        el.appendChild(seg);
-      }
+  function refreshMemoryTabIfOpen() {
+    if (!store.isCleaned() && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+      memoryTab.refreshMemoryTab();
     }
   }
-
-  function enhanceNotesCards() {
-    if (!hd || typeof hd.querySelectorAll !== "function") return;
-    const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body li");
-    if (!nodes || !nodes.length) return;
-    for (let i = 0; i < nodes.length; i++) {
-      const el = nodes[i];
-      if (!el || (el.getAttribute && el.getAttribute("data-yd-note-op-enhanced") === "1")) continue;
-      const raw = String(el.textContent || "").trim();
-      const m = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
-      if (!m) continue;
-      const parts = String(m[1] || "").split(/[|｜]/).map(function (s) { return s.trim(); });
-      const action = parts[0] || "";
-      if (action !== "新增" && action !== "修改" && action !== "归档") continue;
-      if (el.setAttribute) el.setAttribute("data-yd-note-op-enhanced", "1");
-      el.innerHTML = "";
-      const tag = hd.createElement("span");
-      tag.className = "yd-note-op-tag" + (action === "归档" ? " is-archive" : "");
-      tag.textContent = parts.join(" · ");
-      const txt = hd.createElement("span");
-      txt.className = "yd-note-op-text";
-      txt.textContent = String(m[2] || "").trim();
-      el.appendChild(tag);
-      el.appendChild(txt);
-    }
-  }
-
-  function isLiveNotesEnabled() {
-    const api = resolvePresetApi();
-    if (!api || !api.getPreset) return false;
-    try {
-      const cur = api.getPreset("in_use");
-      return isNotesModuleEnabled(cur && cur.prompts);
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function syncNotesPromptForActiveChat(presetHint) {
-    notesQueue = notesQueue.then(async function () {
-      if (cleaned) return;
-      const loaded = readChatNotesStoreSafe();
-      if (!loaded.ok || !loaded.sessionOpen) return;
-      const enabled = presetHint
-        ? isNotesModuleEnabled(presetHint.prompts)
-        : isLiveNotesEnabled();
-      lastSyncedNotesEnabled = enabled;
-      try {
-        await syncChatNotesPromptVar(loaded.store, enabled);
-      } catch (e) {}
-    });
-    return notesQueue;
-  }
-
-  function mutateSessionNotes(updaterFn, opts) {
-    const options = opts && typeof opts === "object" ? opts : {};
-    let outcome = { ok: false, error: "" };
-    notesQueue = notesQueue.then(async function () {
-      if (cleaned) return;
-      const loaded = readChatNotesStoreSafe();
-      if (!loaded.ok) {
-        outcome = { ok: false, error: loaded.error || "读取创作便笺失败" };
-        if (ui && ui.showToast) ui.showToast(outcome.error, true);
-        return;
-      }
-      if (!loaded.sessionOpen) {
-        outcome = { ok: false, error: "当前未打开聊天会话，操作已取消" };
-        if (ui && ui.showToast) ui.showToast(outcome.error, true);
-        return;
-      }
-      if (options.expectedChatId !== undefined && options.expectedChatId !== null && loaded.chatId !== options.expectedChatId) {
-        outcome = { ok: false, error: "聊天会话已切换，操作已取消" };
-        if (ui && ui.showToast) ui.showToast(outcome.error, true);
-        return;
-      }
-      const res = updaterFn(loaded.store);
-      if (!res || res.ok === false) {
-        outcome = res || { ok: false, error: "操作未执行" };
-        return;
-      }
-      const nextStore = res.store || res;
-      if (res.unchanged) {
-        outcome = res;
-        return;
-      }
-      try {
-        const enabled = isLiveNotesEnabled();
-        lastSyncedNotesEnabled = enabled;
-        await writeChatNotesStoreAndPrompt(nextStore, enabled);
-        outcome = res;
-        if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
-          memoryTab.refreshMemoryTab();
-        }
-        if (options.okToast && ui && ui.showToast) ui.showToast(options.okToast);
-      } catch (err) {
-        outcome = { ok: false, error: "保存创作便笺失败：" + (err && err.message ? err.message : String(err)) };
-        if (ui && ui.showToast) ui.showToast(outcome.error, true);
-      }
-    });
-    return notesQueue.then(function () { return outcome; });
-  }
-
-  function readPresetMemoryDepth(preset) {
-    const regexApi = resolveRegexApi();
-    let liveList = [];
-    if (regexApi && regexApi.getTavernRegexes) {
-      try {
-        const res = regexApi.getTavernRegexes({ type: "preset", name: "in_use" });
-        if (Array.isArray(res)) liveList = res;
-      } catch (e) {}
-    }
-    const presetScripts = (preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts))
-      ? preset.extensions.regex_scripts
-      : [];
-    const merged = mergePresetRegexes(liveList, presetScripts);
-    return resolveSummaryDepthConfig(merged).memoryDepth;
-  }
-
-  function loadAllChatMessagesWithSwipesSafe(chatApi) {
-    if (!chatApi || !chatApi.getChatMessages) return null;
-    try {
-      let rangeStr = "0-{{lastMessageId}}";
-      if (typeof chatApi.getLastMessageId === "function") {
-        const lastId = chatApi.getLastMessageId();
-        if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) return [];
-        rangeStr = "0-" + Math.floor(lastId);
-      }
-      const res = chatApi.getChatMessages(rangeStr, { include_swipes: true });
-      return Array.isArray(res) ? res : [];
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function loadAllChatMessagesPlainSafe(chatApi) {
-    if (!chatApi || !chatApi.getChatMessages) return null;
-    try {
-      let rangeStr = "0-{{lastMessageId}}";
-      if (typeof chatApi.getLastMessageId === "function") {
-        const lastId = chatApi.getLastMessageId();
-        if (typeof lastId !== "number" || !isFinite(lastId) || lastId < 0) return [];
-        rangeStr = "0-" + Math.floor(lastId);
-      }
-      const res = chatApi.getChatMessages(rangeStr);
-      return Array.isArray(res) ? res : [];
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function commitVolumeOperation(taskFn) {
-    let outcome = { ok: false, error: "" };
-    volumeQueue = volumeQueue.then(async function () {
-      if (cleaned) return;
-      try {
-        outcome = (await taskFn()) || { ok: true };
-      } catch (err) {
-        outcome = { ok: false, error: err && err.message ? err.message : String(err) };
-        if (!cleaned && ui && ui.showToast) ui.showToast(outcome.error, true);
-      }
-    });
-    return volumeQueue.then(function () { return outcome; });
-  }
-
-  async function commitNewVolumeFloor(params) {
-    const p = params && typeof params === "object" ? params : {};
-    return commitVolumeOperation(async function () {
-      const chatApi = resolveChatMessagesApi();
-      if (!chatApi || !chatApi.createChatMessages) {
-        return { ok: false, error: "未检测到酒馆助手 createChatMessages 接口，请确认版本" };
-      }
-      const chatState = resolveActiveChatId();
-      if (chatState.known && !chatState.chatId) {
-        return { ok: false, error: "当前未打开聊天会话，操作已取消" };
-      }
-      if (p.expectedChatId !== undefined && p.expectedChatId !== null && chatState.known && chatState.chatId !== p.expectedChatId) {
-        return { ok: false, error: "聊天会话已切换，操作已取消" };
-      }
-      const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
-      if (!Array.isArray(plainMsgs) || !plainMsgs.length) {
-        return { ok: false, error: "读取聊天记录失败或当前无消息" };
-      }
-      const scan = scanChatVolumes(plainMsgs);
-      const volId = generateVolumeId(scan.volumes);
-      const cleanTitle = String(p.title || "").replace(/[\r\n]+/g, " ").trim() || ("第 " + scan.nextVolumeSeq + " 卷");
-      const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text);
-
-      const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
-        ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
-        : plainMsgs.filter(function (m, idx) {
-          if (!m || isVolumeMessage(m) || isMessageHiddenFlag(m)) return false;
-          const mid = (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
-          return mid >= p.startFloor && mid <= p.endFloor;
-        }).map(function (m, idx) {
-          return (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
-        });
-
-      const insertBefore = targetIds.length > 0 ? (targetIds[targetIds.length - 1] + 1) : (Math.floor(Number(p.endFloor) || 0) + 1);
-      const shouldHide = p.hideFloors !== false;
-      const hiddenRollback = [];
-      const markUpdates = [];
-
-      if (targetIds.length > 0) {
-        const swipeMsgs = loadAllChatMessagesWithSwipesSafe(chatApi) || [];
-        const swipeById = {};
-        swipeMsgs.forEach(function (sm, idx) {
-          const mid = (sm && typeof sm.message_id === "number" && isFinite(sm.message_id)) ? Math.floor(sm.message_id) : idx;
-          swipeById[mid] = sm;
-        });
-        const plainById = {};
-        plainMsgs.forEach(function (pm, idx) {
-          const mid = (pm && typeof pm.message_id === "number" && isFinite(pm.message_id)) ? Math.floor(pm.message_id) : idx;
-          plainById[mid] = pm;
-        });
-        targetIds.forEach(function (tid) {
-          const srcMsg = swipeById[tid] || plainById[tid];
-          if (!srcMsg || isVolumeMessage(srcMsg)) return;
-          const prevHidden = Boolean(plainById[tid] && (plainById[tid].is_hidden || plainById[tid].is_system));
-          if (prevHidden) return;
-          const prevCoverId = getMessageVolumeCoverId(srcMsg);
-          const upd = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
-            info[VOLUME_COVER_EXTRA_KEY] = volId;
-          }, shouldHide ? true : prevHidden);
-          if (upd) {
-            markUpdates.push(upd);
-            const revert = buildSwipeExtraUpdatePayload(srcMsg, function (info) {
-              if (prevCoverId) {
-                info[VOLUME_COVER_EXTRA_KEY] = prevCoverId;
-              } else {
-                delete info[VOLUME_COVER_EXTRA_KEY];
-              }
-            }, prevHidden);
-            if (revert) hiddenRollback.push(revert);
-          }
-        });
-      }
-
-      beginSelfUpdate();
-      try {
-        if (markUpdates.length > 0) {
-          await Promise.resolve(chatApi.setChatMessages(markUpdates, { refresh: "none" }));
-        }
-        const extraObj = {};
-        extraObj[VOLUME_EXTRA_KEY] = { id: volId, title: cleanTitle, isVolume: true };
-        try {
-          await Promise.resolve(chatApi.createChatMessages([{
-            role: "assistant",
-            name: VOLUME_MSG_NAME,
-            message: formattedMsg,
-            is_hidden: false,
-            extra: extraObj,
-          }], { insert_before: insertBefore, refresh: "all" }));
-        } catch (insertErr) {
-          if (hiddenRollback.length > 0) {
-            try { await Promise.resolve(chatApi.setChatMessages(hiddenRollback, { refresh: "none" })); } catch (e) {}
-          }
-          throw insertErr;
-        }
-      } finally {
-        endSelfUpdate();
-      }
-      if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
-        memoryTab.refreshMemoryTab();
-      }
-      if (!cleaned && ui && ui.showToast) {
-        ui.showToast(p.okToast || ("已插入「" + cleanTitle + "」总结楼层" + (shouldHide && markUpdates.length > 0 ? ("，并隐藏 " + markUpdates.length + " 条原楼层") : "")));
-      }
-      return { ok: true, id: volId, title: cleanTitle, hiddenCount: shouldHide ? markUpdates.length : 0 };
-    });
-  }
-
-  async function queueAutoVolumeCheck() {
-    if (cleaned || autoVolumeRunning) return;
-    const api = resolvePresetApi();
-    let curPreset = null;
-    try { curPreset = api && api.getPreset ? api.getPreset("in_use") : null; } catch (e) {}
-    if (!isVolumesModuleEnabled(curPreset && curPreset.prompts)) return;
-    const memPrefs = loadMemoryPrefs();
-    if (!memPrefs.autoVolumeEnabled) return;
-    const chatApi = resolveChatMessagesApi();
-    const genApi = resolveGenerateRawApi();
-    if (!chatApi || !chatApi.createChatMessages || !genApi) return;
-    const chatState = resolveActiveChatId();
-    if (chatState.known && !chatState.chatId) return;
-    const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
-    if (!Array.isArray(plainMsgs) || !plainMsgs.length) return;
-    const keepRawFloors = readPresetMemoryDepth(curPreset);
-    const plan = computeAutoVolumeBatch(plainMsgs, keepRawFloors, memPrefs.volumeBatchSize);
-    if (!plan.shouldTrigger) return;
-
-    const targetIds = plan.targetFloors.map(function (f) { return f.messageId; });
-    const targetSet = {};
-    targetIds.forEach(function (id) { targetSet[id] = true; });
-    const pickedMsgs = plainMsgs.filter(function (m, idx) {
-      const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
-      return Boolean(targetSet[mid]);
-    });
-    let srcMsgs = [];
-    try {
-      srcMsgs = extractVolumeSourceMessages(pickedMsgs, plan.startFloor, plan.endFloor);
-    } catch (e) {
-      return;
-    }
-    if (!srcMsgs.length) return;
-
-    const snapChatId = chatState.chatId;
-    autoVolumeRunning = true;
-    if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
-    try {
-      const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: plan.historyVolumes });
-      const rawRes = await Promise.resolve(genApi(reqPayload));
-      if (cleaned) return;
-      const curChat = resolveActiveChatId();
-      if (snapChatId !== null && curChat.known && curChat.chatId !== snapChatId) {
-        if (ui && ui.showToast) ui.showToast("聊天已切换，自动总结结果已丢弃");
-        return;
-      }
-      const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
-      if (!outText) {
-        if (ui && ui.showToast) ui.showToast("自动总结返回为空，未隐藏原楼层", true);
-        return;
-      }
-      const latestApi = resolvePresetApi();
-      const latestPreset = latestApi && latestApi.getPreset ? latestApi.getPreset("in_use") : curPreset;
-      if (!isVolumesModuleEnabled(latestPreset && latestPreset.prompts) || !loadMemoryPrefs().autoVolumeEnabled) {
-        return;
-      }
-      const verifyMsgs = loadAllChatMessagesPlainSafe(chatApi) || [];
-      const verifyScan = scanChatVolumes(verifyMsgs);
-      const stillEligible = {};
-      verifyScan.unrolledFloors.forEach(function (f) { stillEligible[f.messageId] = true; });
-      const safeTargetIds = targetIds.filter(function (id) { return Boolean(stillEligible[id]); });
-      if (!safeTargetIds.length) return;
-
-      await commitNewVolumeFloor({
-        title: plan.title,
-        startFloor: safeTargetIds[0],
-        endFloor: safeTargetIds[safeTargetIds.length - 1],
-        targetMessageIds: safeTargetIds,
-        text: extractRecapInnerText(outText),
-        hideFloors: true,
-        expectedChatId: snapChatId,
-        okToast: "已自动总结「" + plan.title + "」，隐藏 " + safeTargetIds.length + " 条原楼层",
-      });
-    } catch (err) {
-      if (!cleaned && ui && ui.showToast) {
-        ui.showToast("自动总结失败：" + (err && err.message ? err.message : String(err)), true);
-      }
-    } finally {
-      autoVolumeRunning = false;
-    }
-  }
-
-  function queueNotesSettlement(hintId) {
-    notesQueue = notesQueue.then(async function () {
-      if (cleaned) return;
-      const enabled = isLiveNotesEnabled();
-      if (!enabled) {
-        pendingNotesGen = null;
-        return;
-      }
-      const chatApi = resolveChatMessagesApi();
-      const target = readLatestAssistantMessage(chatApi, hintId);
-      if (!target || !target.text) return;
-      const parsed = parseUpdateNotesOps(target.text);
-      if (!parsed.hasBlock) return;
-      const loaded = readChatNotesStoreSafe();
-      if (!loaded.ok || !loaded.sessionOpen) return;
-      const settleKey = (loaded.chatId || "") + "::" + target.messageId + "::" + parsed.rawBlock;
-      if (settleKey === lastSettledNoteMsgKey) return;
-      const snap = (pendingNotesGen && pendingNotesGen.chatId === loaded.chatId && Array.isArray(pendingNotesGen.sentSnapshot))
-        ? pendingNotesGen.sentSnapshot
-        : renderNotesModuleBlock(loaded.store.active).sentSnapshot;
-      pendingNotesGen = null;
-      lastSettledNoteMsgKey = settleKey;
-      const res = applyUpdateNotesToStore(loaded.store, snap, parsed.ops, { source: "ai" });
-      if (!res.changed && res.blockedCount === 0) return;
-      try {
-        await writeChatNotesStoreAndPrompt(res.store, enabled);
-        if (!cleaned && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
-          memoryTab.refreshMemoryTab();
-        }
-        if (res.blockedCount > 0 && ui && ui.showToast) {
-          ui.showToast("已拦截 " + res.blockedCount + " 条对锁定便笺的改动");
-        }
-      } catch (e) {}
-    });
-    return notesQueue;
-  }
-
-  async function runDraftTagSanitize(targetIdHint) {
-    if (cleaned) return false;
-    const chatApi = resolveChatMessagesApi();
-    if (!chatApi) return false;
-    const target = readLatestAssistantMessage(chatApi, targetIdHint);
-    if (!target || !target.text) return false;
-    const nextText = sanitizeDraftInnerTags(target.text);
-    if (nextText === target.text) return false;
-    isSanitizingDraft = true;
-    activeSanitizeId = target.messageId;
-    beginSelfUpdate();
-    try {
-      await Promise.resolve(
-        chatApi.setChatMessages([{ message_id: target.messageId, message: nextText }], { refresh: "affected" })
-      );
-      return true;
-    } catch (e) {
-      return false;
-    } finally {
-      isSanitizingDraft = false;
-      activeSanitizeId = null;
-      endSelfUpdate();
-    }
-  }
-
-  function queueDraftTagSanitize(targetIdHint) {
-    if (cleaned) return;
-    const hasNumericId = typeof targetIdHint === "number" && isFinite(targetIdHint) && targetIdHint >= 0;
-    const key = hasNumericId ? Math.floor(targetIdHint) : "__latest__";
-    if (isSanitizingDraft && key === activeSanitizeId) return;
-    if (queuedDraftSanitizeIds.has(key)) return;
-    queuedDraftSanitizeIds.add(key);
-    draftSanitizeQueue = draftSanitizeQueue.then(function () {
-      queuedDraftSanitizeIds.delete(key);
-      return runDraftTagSanitize(key === "__latest__" ? null : key);
-    }).catch(function () {
-      queuedDraftSanitizeIds.delete(key);
-    });
-  }
+  function enhanceSceneCards() { runEnhanceSceneCards(hd); }
+  function enhanceNotesCards() { runEnhanceNotesCards(hd); }
+  const draftSanitizer = createDraftSanitizer({ store: store, queues: queues });
+  const notesOps = createNotesOps({
+    store: store,
+    queues: queues,
+    getUi: function () { return ui; },
+    onMemoryRefresh: refreshMemoryTabIfOpen,
+  });
+  const volumeOps = createVolumeOps({
+    store: store,
+    queues: queues,
+    getUi: function () { return ui; },
+    onMemoryRefresh: refreshMemoryTabIfOpen,
+  });
+  const isLiveNotesEnabled = notesOps.isLiveNotesEnabled;
+  const syncNotesPromptForActiveChat = notesOps.syncNotesPromptForActiveChat;
+  const mutateSessionNotes = notesOps.mutateSessionNotes;
+  const queueNotesSettlement = notesOps.queueNotesSettlement;
+  const commitVolumeOperation = volumeOps.commitVolumeOperation;
+  const commitNewVolumeFloor = volumeOps.commitNewVolumeFloor;
+  const queueAutoVolumeCheck = volumeOps.queueAutoVolumeCheck;
+  const queueDraftTagSanitize = draftSanitizer.queue;
 
   function getCurrentBaseVerTag() {
     let curVer = PRESET_VERSION;
@@ -1015,7 +594,7 @@ function mountPanel() {
   }
 
   async function runInitialUpdateCheck(forceManual) {
-    if (cleaned || isCheckingUpdate || isDownloadingUpdate) return;
+    if (store.isCleaned() || isCheckingUpdate || isDownloadingUpdate) return;
     if (!forceManual) {
       if (hasCheckedUpdateOnLoad || !isAutoUpdateEnabled()) return;
       hasCheckedUpdateOnLoad = true;
@@ -1031,7 +610,7 @@ function mountPanel() {
     } finally {
       isCheckingUpdate = false;
     }
-    if (cleaned) return;
+    if (store.isCleaned()) return;
     updateCheckResult = res;
     syncUpdateIndicators(baseVerLabel);
     if (res && res.hasUpdate && res.remoteVersion) {
@@ -1049,7 +628,7 @@ function mountPanel() {
   }
 
   async function runDownloadPresetUpdate() {
-    if (cleaned || isCheckingUpdate || isDownloadingUpdate) return;
+    if (store.isCleaned() || isCheckingUpdate || isDownloadingUpdate) return;
     if (!updateCheckResult || !updateCheckResult.hasUpdate || !updateCheckResult.remoteVersion) return;
     const baseVerLabel = getCurrentBaseVerTag();
     const testFetcher = window.__YD_TEST_FETCH__ || (hw && hw.__YD_TEST_FETCH__) || null;
@@ -1062,7 +641,7 @@ function mountPanel() {
         updateCheckResult.preferredSource,
         testFetcher
       );
-      if (cleaned) return;
+      if (store.isCleaned()) return;
       if (res && res.ok) {
         triggerJsonDownload(res.filename, res.text);
         ui.showToast({
@@ -1078,7 +657,7 @@ function mountPanel() {
         });
       }
     } catch (err) {
-      if (!cleaned) {
+      if (!store.isCleaned()) {
         const errMsg = (err && err.message) ? String(err.message) : "文件保存失败";
         ui.showToast({
           msg: "下载失败：" + errMsg + "，可在「助手设置 → 更新说明」查看日志",
@@ -1088,7 +667,7 @@ function mountPanel() {
       }
     } finally {
       isDownloadingUpdate = false;
-      if (!cleaned) {
+      if (!store.isCleaned()) {
         syncUpdateIndicators(baseVerLabel);
       }
     }
@@ -1193,7 +772,7 @@ function mountPanel() {
   }
 
   async function mutatePreset(updaterFn, toastMsg) {
-    if (cleaned) return false;
+    if (store.isCleaned()) return false;
     const api = resolvePresetApi();
     if (!api) {
       ui.showToast("未检测到预设接口");
@@ -1205,7 +784,7 @@ function mountPanel() {
         updaterFn(preset);
         return preset;
       }, { render: "debounced" });
-      if (cleaned) return false;
+      if (store.isCleaned()) return false;
       await renderFromPreset({ preserveScroll: true, reposition: false });
       if (toastMsg) ui.showToast(toastMsg);
       return true;
@@ -1218,7 +797,7 @@ function mountPanel() {
   }
 
   async function applySchemeProfile(domain, prof) {
-    if (cleaned || !prof) return false;
+    if (store.isCleaned() || !prof) return false;
     const api = resolvePresetApi();
     if (!api) {
       ui.showToast("未检测到预设接口");
@@ -1240,7 +819,7 @@ function mountPanel() {
         return p;
       }, { render: "debounced" });
       presetUpdated = true;
-      if (cleaned) return false;
+      if (store.isCleaned()) return false;
       try {
         await profileStore.mutateDomain(domain, function (profiles) {
           return { profiles: profiles, activeId: liveTarget.id };
@@ -1248,7 +827,7 @@ function mountPanel() {
       } catch (storeErr) {
         ui.showToast("方案激活状态写入失败：" + (storeErr && storeErr.message ? storeErr.message : String(storeErr)), true);
       }
-      if (cleaned) return false;
+      if (store.isCleaned()) return false;
       await renderFromPreset({ preserveScroll: true, reposition: false });
       ui.showToast("已应用「" + liveTarget.label + "」" + noun);
       return true;
@@ -1263,7 +842,7 @@ function mountPanel() {
   }
 
   async function updateSchemeProfile(domain, prof) {
-    if (cleaned || !prof) return false;
+    if (store.isCleaned() || !prof) return false;
     const api = resolvePresetApi();
     if (!api) {
       ui.showToast("未检测到预设接口");
@@ -1296,7 +875,7 @@ function mountPanel() {
         ui.showToast((out && out.error) || ("更新" + noun + "失败"), true);
         return false;
       }
-      if (cleaned) return false;
+      if (store.isCleaned()) return false;
       await renderFromPreset({ preserveScroll: true, reposition: false });
       ui.showToast("已保存" + noun + "「" + prof.label + "」");
       return true;
@@ -1330,7 +909,7 @@ function mountPanel() {
         features: { list: featRes.profiles, activeId: curAll.features.activeId },
       };
     });
-    if (cleaned) return { addedFeatures: 0, addedParams: 0 };
+    if (store.isCleaned()) return { addedFeatures: 0, addedParams: 0 };
     await renderFromPreset({ preserveScroll: true, reposition: false });
     const parts = [];
     if (addedFeatures > 0) parts.push(addedFeatures + " 套功能方案");
@@ -1341,14 +920,14 @@ function mountPanel() {
 
   let releaseNoticeShownInMount = false;
   function openReleaseNotice(opts) {
-    if (cleaned || !ui || typeof ui.openReleaseNoticeModal !== "function") return;
+    if (store.isCleaned() || !ui || typeof ui.openReleaseNoticeModal !== "function") return;
     const markSeen = Boolean(opts && opts.markSeenOnClose);
     ui.openReleaseNoticeModal({
       markSeenOnClose: markSeen,
       getMissingCounts: getMissingDefaultCounts,
       onImportDefaults: importMissingDefaultProfiles,
       onDismiss: function () {
-        if (!cleaned && typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) {
+        if (!store.isCleaned() && typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) {
           saveLastSeenVersion(PRESET_VERSION);
         }
       },
@@ -1356,7 +935,7 @@ function mountPanel() {
   }
 
   function maybeShowReleaseNotice() {
-    if (cleaned || releaseNoticeShownInMount) return;
+    if (store.isCleaned() || releaseNoticeShownInMount) return;
     if (typeof PRESET_VERSION !== "string" || /^__/.test(PRESET_VERSION)) return;
     if (loadLastSeenVersion() === PRESET_VERSION) return;
     releaseNoticeShownInMount = true;
@@ -1364,7 +943,7 @@ function mountPanel() {
   }
 
   async function applyFactoryReset() {
-    if (cleaned) return false;
+    if (store.isCleaned()) return false;
     const api = resolvePresetApi();
     if (!api) {
       ui.showToast("未检测到预设接口", true);
@@ -1383,10 +962,10 @@ function mountPanel() {
           applyFactoryResetToPreset(preset, FACTORY_BASELINE);
         },
       });
-      if (cleaned) return false;
+      if (store.isCleaned()) return false;
       if (resolveGlobalVarsApi()) {
         await profileStore.resetToFactory();
-        if (cleaned) return false;
+        if (store.isCleaned()) return false;
       }
       const nextPrefs = resetAssistantPrefs({ open: state.open, activeTab: state.activeTab });
       state.xRatio = nextPrefs.panel.xRatio;
@@ -1414,7 +993,6 @@ function mountPanel() {
   }
 
   function syncTabButtons() {
-    presetSearchSlot.style.display = (ENABLE_PRESET_SEARCH && state.activeTab === "preset") ? "" : "none";
     PANEL_TABS.forEach(function (tab) {
       const btn = tabButtons[tab.key];
       if (!btn) return;
@@ -1425,7 +1003,7 @@ function mountPanel() {
   }
 
   async function syncRegexChange(opts) {
-    if (cleaned) return;
+    if (store.isCleaned()) return;
     const api = resolvePresetApi();
     const regexApi = resolveRegexApi();
     if (!api || !api.updatePresetWith) {
@@ -1446,7 +1024,7 @@ function mountPanel() {
   }
 
   async function renderFromPreset(opts) {
-    if (cleaned) return;
+    if (store.isCleaned()) return;
     const options = opts || {};
     const preserveScroll = options.preserveScroll !== false;
     const shouldReposition = Boolean(options.reposition);
@@ -1476,7 +1054,7 @@ function mountPanel() {
     const activeTask = resolveActiveCoreTask(prompts);
     applyPillMeta(activeTask.spec);
     const curNotesEnabled = isNotesModuleEnabled(prompts);
-    if (lastSyncedNotesEnabled !== curNotesEnabled) {
+    if (notesOps.getLastSyncedEnabled() !== curNotesEnabled) {
       syncNotesPromptForActiveChat(preset);
     }
 
@@ -1490,7 +1068,7 @@ function mountPanel() {
       const pid = getPromptId(p);
       return RENDER_MODULE_IDS.indexOf(pid) !== -1 && Boolean(p.enabled) !== expectedRenderEnabled;
     });
-    if (needsRenderSync && selfUpdateCount === 0 && !isAligningTaskRenders) {
+    if (needsRenderSync && !store.isSelfUpdating() && !isAligningTaskRenders) {
       isAligningTaskRenders = true;
       mutatePreset(function (p) {
         syncCoreTaskRenderModules(p.prompts || []);
@@ -1567,7 +1145,6 @@ function mountPanel() {
     rootEl: rootEl,
     pill: pill,
     drawer: drawer,
-    presetSearchSlot: presetSearchSlot,
     contentStage: contentStage,
     head: head,
     headTitle: headTitle,
@@ -1577,7 +1154,7 @@ function mountPanel() {
     toastMsgEl: toastMsgEl,
     toastActionBtn: toastActionBtn,
     helpPopover: helpPopover,
-    isCleaned: function () { return cleaned; },
+    isCleaned: function () { return store.isCleaned(); },
     beginSelfUpdate: beginSelfUpdate,
     endSelfUpdate: endSelfUpdate,
     profileStore: profileStore,
@@ -1708,7 +1285,7 @@ function mountPanel() {
   });
 
   function openDrawer(opts) {
-    if (cleaned) return;
+    if (store.isCleaned()) return;
     const focusDrawer = Boolean(opts && opts.focusDrawer);
     clearPillTuckTimer();
     untuckPill();
@@ -1716,11 +1293,11 @@ function mountPanel() {
     rootEl.classList.add("is-open");
     savePanelState(state);
     renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
-      if (!cleaned && state.open) maybeShowReleaseNotice();
+      if (!store.isCleaned() && state.open) maybeShowReleaseNotice();
     });
     if (focusDrawer && typeof closeBtn.focus === "function") {
       setTimeout(function () {
-        if (!cleaned && state.open) {
+        if (!store.isCleaned() && state.open) {
           try { closeBtn.focus({ preventScroll: true }); } catch (e) { try { closeBtn.focus(); } catch (_) {} }
         }
       }, 0);
@@ -1728,7 +1305,7 @@ function mountPanel() {
   }
 
   function closeDrawer(opts) {
-    if (cleaned) return;
+    if (store.isCleaned()) return;
     const restoreFocus = Boolean(opts && opts.restoreFocus);
     suppressClickUntil = 0;
     ui.closeAllModals({ silentNotice: true });
@@ -1820,7 +1397,7 @@ function mountPanel() {
   const scrollResetTargets = new Set();
 
   function markElementScrolling(el) {
-    if (!el || !el.classList || cleaned) return;
+    if (!el || !el.classList || store.isCleaned()) return;
     if (el.__ydScrollTimer) clearTimeout(el.__ydScrollTimer);
     el.classList.add("is-scrolling");
     scrollResetTargets.add(el);
@@ -1875,7 +1452,7 @@ function mountPanel() {
 
   let isSaving = false;
   saveBtn.addEventListener("click", async function () {
-    if (isSaving || cleaned) return;
+    if (isSaving || store.isCleaned()) return;
     const api = resolvePresetApi();
     if (!api || !api.replacePreset || !api.getLoadedPresetName) {
       ui.showToast("当前环境不支持保存预设");
@@ -1893,12 +1470,12 @@ function mountPanel() {
     try {
       const cur = api.getPreset("in_use");
       await api.replacePreset(name, cur);
-      if (!cleaned) {
+      if (!store.isCleaned()) {
         syncSaveButtonDirty(cur, name, api, true);
         ui.showToast("已保存至酒馆预设：" + name);
       }
     } catch (err) {
-      if (!cleaned) ui.showToast("保存预设失败：" + (err && err.message ? err.message : String(err)));
+      if (!store.isCleaned()) ui.showToast("保存预设失败：" + (err && err.message ? err.message : String(err)));
     } finally {
       endSelfUpdate();
       isSaving = false;
@@ -1929,11 +1506,10 @@ function mountPanel() {
   }
 
   function cleanupPanel() {
-    if (cleaned) return;
-    cleaned = true;
+    if (store.isCleaned()) return;
+    store.markCleaned();
     clearPillTuckTimer();
     untuckPill();
-    queuedDraftSanitizeIds.clear();
     ui.closeAllModals();
     ui.closeHelpPopover();
     ui.resetToastOnCleanup();
@@ -1966,6 +1542,7 @@ function mountPanel() {
     hw.removeEventListener("keydown", handlePanelEsc);
     rootEl.removeEventListener("scroll", handlePanelScrollCapture, true);
     clearAllScrollTimers();
+    store.dispose();
     window.removeEventListener("pagehide", cleanupPanel);
     if (typeof window.$ === "function") {
       try { window.$(window).off("pagehide", cleanupPanel); } catch (e) {}
@@ -1999,7 +1576,7 @@ function mountPanel() {
   const tev = eventsApi ? eventsApi.tavernEvents : null;
   if (hwEvents && tev && tev.PRESET_CHANGED) {
     presetChangedSub = hwEvents(tev.PRESET_CHANGED, function () {
-      if (!cleaned && selfUpdateCount === 0) renderFromPreset({ preserveScroll: true, reposition: false });
+      if (!store.isCleaned() && !store.isSelfUpdating()) renderFromPreset({ preserveScroll: true, reposition: false });
     });
   }
   if (hwEvents && tev) {
@@ -2015,28 +1592,28 @@ function mountPanel() {
       if (!tev[evName]) return;
       const sub = hwEvents(tev[evName], function (evArg, evSourceType) {
         const isExtMsgReceived = evName === "MESSAGE_RECEIVED" && evSourceType === "extension";
-        if (!cleaned && !isExtMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+        if (!store.isCleaned() && !isExtMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
           const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
           queueDraftTagSanitize(hintId);
         }
-        if (!cleaned && !isExtMsgReceived && evName === "MESSAGE_RECEIVED") {
+        if (!store.isCleaned() && !isExtMsgReceived && evName === "MESSAGE_RECEIVED") {
           const noteHintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
           queueNotesSettlement(noteHintId);
           queueAutoVolumeCheck();
         }
-        if (evName === "CHAT_CHANGED" && !cleaned) {
-          pendingNotesGen = null;
-          lastSettledNoteMsgKey = "";
+        if (evName === "CHAT_CHANGED" && !store.isCleaned()) {
+          store.runtime.pendingNotesGen = null;
+          store.runtime.lastSettledNoteMsgKey = "";
           syncNotesPromptForActiveChat();
           if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
             memoryTab.handleChatChanged();
           }
         }
-        if (!cleaned && (evName === "CHAT_CHANGED" || evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_RENDERED" || evName === "MESSAGE_SWIPED")) {
+        if (!store.isCleaned() && (evName === "CHAT_CHANGED" || evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_RENDERED" || evName === "MESSAGE_SWIPED")) {
           enhanceSceneCards();
           enhanceNotesCards();
         }
-        if (!cleaned && evName !== "MESSAGE_RENDERED" && (evName === "CHAT_CHANGED" || selfUpdateCount === 0) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+        if (!store.isCleaned() && evName !== "MESSAGE_RENDERED" && (evName === "CHAT_CHANGED" || !store.isSelfUpdating()) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
           memoryTab.refreshMemoryTab();
         }
       });
@@ -2045,18 +1622,18 @@ function mountPanel() {
   }
   if (hwEvents && tev && tev.GENERATION_STARTED) {
     notesGenStartSub = hwEvents(tev.GENERATION_STARTED, function () {
-      if (cleaned) return;
+      if (store.isCleaned()) return;
       const enabled = isLiveNotesEnabled();
       const loaded = readChatNotesStoreSafe();
       if (!loaded.ok || !loaded.sessionOpen) {
-        pendingNotesGen = null;
+        store.runtime.pendingNotesGen = null;
         return;
       }
       if (enabled) {
         const rendered = renderNotesModuleBlock(loaded.store.active);
-        pendingNotesGen = { chatId: loaded.chatId, sentSnapshot: rendered.sentSnapshot };
+        store.runtime.pendingNotesGen = { chatId: loaded.chatId, sentSnapshot: rendered.sentSnapshot };
       } else {
-        pendingNotesGen = null;
+        store.runtime.pendingNotesGen = null;
       }
       syncNotesPromptForActiveChat();
     });
@@ -2070,14 +1647,14 @@ function mountPanel() {
   if (scriptBtnApi.eventOn && scriptBtnApi.getButtonEvent) {
     try {
       volumeButtonSub = scriptBtnApi.eventOn(scriptBtnApi.getButtonEvent("生成总结"), function () {
-        if (cleaned || !memoryTab || typeof memoryTab.openGenerateVolumeDialog !== "function") return;
+        if (store.isCleaned() || !memoryTab || typeof memoryTab.openGenerateVolumeDialog !== "function") return;
         memoryTab.openGenerateVolumeDialog(null);
       });
     } catch (e) {}
   }
   if (hwEvents && tev && tev.GENERATION_ENDED) {
     recapAutoOffSub = hwEvents(tev.GENERATION_ENDED, function () {
-      if (cleaned) return;
+      if (store.isCleaned()) return;
       const api = resolvePresetApi();
       if (!api) return;
       try {
@@ -2099,29 +1676,28 @@ function mountPanel() {
   enhanceNotesCards();
   schedulePillTuck();
   renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
-    if (!cleaned && state.open) maybeShowReleaseNotice();
+    if (!store.isCleaned() && state.open) maybeShowReleaseNotice();
   });
   runInitialUpdateCheck();
   return { refresh: renderFromPreset, cleanup: cleanupPanel };
 }
 
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = CoreEngine;
-}
-root.__YD_CORE_ENGINE__ = CoreEngine;
-
-if (typeof window === "undefined" || typeof document === "undefined") {
-  return;
+const __ydGlobal = typeof globalThis !== "undefined" ? globalThis : null;
+if (__ydGlobal) {
+  __ydGlobal.__YD_CORE_ENGINE__ = CoreEngine;
 }
 
-const start = function () {
-  mountPanel();
-};
-
-if (typeof window.$ === "function") {
-  window.$(start);
-} else if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", start);
-} else {
-  start();
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const start = function () {
+    mountPanel();
+  };
+  if (typeof window.$ === "function") {
+    window.$(start);
+  } else if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
 }
+
+export { CoreEngine };

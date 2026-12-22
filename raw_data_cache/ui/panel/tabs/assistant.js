@@ -1,3 +1,8 @@
+import { CARD_BG_SWATCHES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, GITHUB_REPO, GITHUB_REPO_URL, LICENSE_NAME, PRESET_VERSION } from "../core/constants.js";
+import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
+import { formatVerTag, resolveUpdateButtonState } from "../core/updater.js";
+import { loadCardTheme, loadPanelAccent, saveCardTheme, savePanelAccent } from "../host/adapters.js";
+
 // Assistant tab controller: modern grouped settings list for Appearance, Updates, About, Factory Reset, and Copyright Footer.
 function createAssistantTab(ctx) {
   const { hd, body } = ctx;
@@ -614,3 +619,5 @@ function createAssistantTab(ctx) {
     },
   };
 }
+
+export { createAssistantTab };

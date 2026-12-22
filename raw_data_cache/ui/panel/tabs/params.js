@@ -1,3 +1,6 @@
+import { PARAM_BOUNDS, REASONING_EFFORT_OPTIONS } from "../core/constants.js";
+import { clampNumber, normalizeParamValue, readPresetSettings, writePresetSettings, zeroSamplingPenalties } from "../core/params.js";
+
 // Parameters tab controller: reasoning effort, budgets, sampling sliders, switches, and penalty reset control.
 function createParamsTab(ctx) {
   const { hd, body } = ctx;
@@ -360,3 +363,5 @@ function createParamsTab(ctx) {
     resetView: function () { paramsView = null; },
   };
 }
+
+export { createParamsTab };

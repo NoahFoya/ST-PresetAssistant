@@ -1,3 +1,5 @@
+import { GITHUB_PACKAGE_URLS, GITHUB_REPO, PRESET_VERSION } from "./constants.js";
+
 // Version label formatting, semver comparison, remote preset validation, and GitHub dual-source updater.
 function formatVerTag(rawVer) {
   const cleaned = String(rawVer || PRESET_VERSION).trim().replace(/^[vV]/, "");
@@ -283,3 +285,5 @@ function resolveUpdateButtonState(updateResult, opts) {
     statusText: "当前版本：" + baseVer + statusSuffix,
   };
 }
+
+export { buildRemotePresetUrls, checkRemoteUpdateOnce, compareSemver, downloadRemotePresetOnce, formatVerTag, normalizeRemotePresetFile, resolveUpdateButtonState, resolveVersionLabel };

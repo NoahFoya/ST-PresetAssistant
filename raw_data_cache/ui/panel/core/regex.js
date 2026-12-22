@@ -1,3 +1,5 @@
+import { DEFAULT_MEMORY_DEPTH, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_TOOLTIPS } from "./constants.js";
+
 // Pure regex normalization, CRUD, validation, depth sync, and draft inner-tag sanitization.
 function formatRegexDepthText(minDepth, maxDepth) {
   const hasMin = typeof minDepth === "number" && isFinite(minDepth);
@@ -897,3 +899,5 @@ function sanitizeDraftInnerTags(messageText) {
   if (!changed) return messageText;
   return out + messageText.slice(cursor);
 }
+
+export { applyMemoryDepthToPreset, applyMemoryDepthToTavernList, applyRegexToggleToPreset, applyRegexToggleToTavernList, classifyRegexSections, deleteRegexFromPreset, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexDepthText, formatRegexEffectLabel, formatRegexLabel, formatRegexPlacementSummary, formatRegexScopeClause, formatRegexSummary, locateDraftBodies, mergePresetRegexes, normalizeRegexEntry, normalizeSubstituteRegex, parseDepthInt, parseRegexLiteral, resolveRegexTooltip, resolveSummaryDepthConfig, restoreFactoryRegexesInPreset, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags, upsertRegexInPreset, upsertRegexInTavernList, validateAndBuildRegexPayload };

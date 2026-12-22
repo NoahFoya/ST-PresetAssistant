@@ -1,3 +1,6 @@
+import { REGEX_PLACEMENT_OPTIONS, REGEX_SUBSTITUTE_OPTIONS } from "../core/constants.js";
+import { deleteRegexFromPreset, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexLabel, normalizeSubstituteRegex, upsertRegexInPreset, upsertRegexInTavernList, validateAndBuildRegexPayload } from "../core/regex.js";
+
 // Regex rule editor modal and delete confirmation dialog.
 function createRegexModals(ctx, helpers) {
   const { hd, isCleaned, syncRegexChange, renderFromPreset } = ctx;
@@ -338,3 +341,5 @@ function createRegexModals(ctx, helpers) {
     openRegexModal: openRegexModal,
   };
 }
+
+export { createRegexModals };

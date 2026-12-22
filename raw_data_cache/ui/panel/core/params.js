@@ -1,3 +1,11 @@
+import { CARD_BG_SWATCHES, CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, CORE_TASK_SPECS, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_THEME_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_EXPANDED_PRESET_CATEGORY, DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY, DEFAULT_PANEL_ACCENT, DEFAULT_PARAM_SETTINGS, DEFAULT_RECENT_RAW_FLOORS, DEFAULT_VOLUME_BATCH_SIZE, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, FEATURE_PROFILES, GITHUB_CHANGELOG_URL, GITHUB_PACKAGE_URLS, GITHUB_REPO, GITHUB_REPO_URL, GLOBAL_PROFILES_VAR, HELP_TOPICS, ITEM_TOOLTIPS, LICENSE_NAME, MAX_NOTES_HISTORY, MAX_PARAM_PROFILES, MAX_PARAM_PROFILE_NAME_LEN, MAX_RECENT_RAW_FLOORS, MAX_VOLUME_BATCH_SIZE, MEMORY_MANAGED_GROUP_KEY, MEMORY_NOTE_CATEGORIES, MIN_VOLUME_BATCH_SIZE, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, NOTES_MODULE_ID, NOTES_PROMPT_VAR, NOTES_STORE_SCHEMA_VERSION, NOTES_STORE_VAR, PANEL_TABS, PARAM_BOUNDS, PARAM_PROFILES, PARAM_TOOLTIPS, PREFS_STORAGE_KEY, PRESET_CATEGORIES, PRESET_HELP_MAP, PRESET_VERSION, PROFILES_SCHEMA_VERSION, PROFILE_SETTING_KEYS, REASONING_EFFORT_OPTIONS, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_SUBSTITUTE_OPTIONS, REGEX_TOOLTIPS, RELEASE_NOTICE, RENDER_MODULE_IDS, REQUIRED_SINGLE_GROUPS, ROOT_EL_ID, SUMMARY_MODULE_ID, VALID_REASONING_EFFORTS, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "./constants.js";
+import { addManualNote, applyUpdateNotesToStore, archiveManualNote, buildFloorPickerEntries, buildMemoryTimeline, buildSwipeExtraUpdatePayload, buildVolumeSummaryPrompt, clearArchivedNotes, cloneNotesActive, computeAutoVolumeBatch, createEmptyNotesStore, deleteArchivedNote, deleteMemoryBlockInText, deleteNoteItemInText, extractFloorPreviewText, extractRecapInnerText, extractVolumeSourceMessages, filterFloorPickerEntries, formatVolumeRecapMessage, generateVolumeId, getMessageVolumeCoverId, isNotesModuleEnabled, isSummaryModuleToggleOn, isVolumeMessage, isVolumesModuleEnabled, isVolumesModuleToggleOn, maskProtectedRegions, normalizeNoteDedupKey, normalizeNoteSingleLineText, normalizeNotesStore, normalizeVolumeBatchSize, parseMessageMemoryBlocks, parseNoteItemLine, parseNotesItems, parseUpdateNotesOps, renderNotesModuleBlock, restoreArchivedNote, restoreNotesToBeforeHistory, scanChatVolumes, serializeNoteItemLine, serializeNotesItems, suggestNextVolumeRangeFromMessages, toggleManualNoteLocked, toggleNoteItemArchivedInText, updateManualNote, updateNoteItemInText, upsertMemoryBlockInText } from "./memory/index.js";
+import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState, resolveDomainSelectionState } from "./profiles.js";
+import { applyDynamicToggle, applyFeatureProfile, buildFeatureProfileDetails, buildHelpPopoverModel, buildPresetSections, buildVisiblePresetSections, captureFeatureSnapshot, categorizePresetSections, createDefaultCollapsedSections, featureSnapshotMatches, formatFeatureProfileSummary, getPromptId, isPromptVisible, normalizeFeatureSnapshot, parsePromptEntry, resolveActiveCoreTask, resolveFeatureProfileTooltip, resolveItemTooltip, resolvePresetSectionRule, setRenderModulesEnabled, switchCoreTask, syncBoundVisibility, syncCoreTaskRenderModules, toggleCollapsedSection } from "./prompts_tasks.js";
+import { applyMemoryDepthToPreset, applyMemoryDepthToTavernList, applyRegexToggleToPreset, applyRegexToggleToTavernList, classifyRegexSections, deleteRegexFromPreset, deleteRegexFromTavernList, formatRegexDepthText, formatRegexEffectLabel, formatRegexLabel, formatRegexPlacementSummary, formatRegexScopeClause, formatRegexSummary, locateDraftBodies, mergePresetRegexes, normalizeRegexEntry, parseDepthInt, parseRegexLiteral, resolveRegexTooltip, resolveSummaryDepthConfig, restoreFactoryRegexesInPreset, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags, upsertRegexInPreset, upsertRegexInTavernList, validateAndBuildRegexPayload } from "./regex.js";
+import { buildThemeFromHex, computeContrastRatio, computeHexRelativeLuminance, ensureAccentLegible, normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens, resolvePanelTheme } from "./theme.js";
+import { buildRemotePresetUrls, checkRemoteUpdateOnce, compareSemver, downloadRemotePresetOnce, normalizeRemotePresetFile, resolveUpdateButtonState, resolveVersionLabel } from "./updater.js";
+
 // Pure param settings/profiles CRUD, factory reset, layout geometry calculators, and CoreEngine export.
 function clampNumber(val, min, max) {
   return Math.min(Math.max(val, min), max);
@@ -258,7 +266,6 @@ function applyFactoryResetToPreset(preset, baseline) {
   if (!preset.extensions.tavern_helper.variables || typeof preset.extensions.tavern_helper.variables !== "object") {
     preset.extensions.tavern_helper.variables = {};
   }
-  delete preset.extensions.tavern_helper.variables.yd_banned_words;
   if (typeof PRESET_VERSION === "string" && PRESET_VERSION && !/^__/.test(PRESET_VERSION)) {
     preset.extensions.tavern_helper.variables.st_preset_version = PRESET_VERSION;
   }
@@ -419,7 +426,6 @@ const CoreEngine = {
   restoreFactoryRegexesInPreset: restoreFactoryRegexesInPreset,
   applyFactoryResetToPreset: applyFactoryResetToPreset,
   DEFAULT_PARAM_SETTINGS: DEFAULT_PARAM_SETTINGS,
-  ENABLE_PRESET_SEARCH: ENABLE_PRESET_SEARCH,
   PARAM_PROFILES: PARAM_PROFILES,
   FEATURE_PROFILES: FEATURE_PROFILES,
   PARAM_BOUNDS: PARAM_BOUNDS,
@@ -587,7 +593,6 @@ const CoreEngine = {
   formatFeatureProfileSummary: formatFeatureProfileSummary,
   buildFeatureProfileDetails: buildFeatureProfileDetails,
   resolveFeatureProfileTooltip: resolveFeatureProfileTooltip,
-  matchesSearchQuery: matchesSearchQuery,
   getDefaultGlobalProfilesState: getDefaultGlobalProfilesState,
   normalizeGlobalProfilesState: normalizeGlobalProfilesState,
   resolveDomainSelectionState: resolveDomainSelectionState,
@@ -599,3 +604,5 @@ const CoreEngine = {
   computeSchemeHandlePosition: computeSchemeHandlePosition,
   snapSchemeHandlePosition: snapSchemeHandlePosition,
 };
+
+export { CoreEngine, applyFactoryResetToPreset, applyParamProfile, buildParamProfileDetails, clampNumber, computeDrawerPosition, computePillPosition, computePopoverPosition, computeSchemeHandlePosition, extractProfileSettings, formatParamProfileSummary, getDefaultParamProfiles, normalizeParamValue, posToRatio, profileMatchesSettings, readPresetSettings, resolveParamProfileTooltip, snapSchemeHandlePosition, writePresetSettings, zeroSamplingPenalties };
