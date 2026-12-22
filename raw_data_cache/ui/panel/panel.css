@@ -33,6 +33,7 @@
   font-family: var(--mainFontFamily, "PingFang SC", "Microsoft YaHei", sans-serif);
   color: var(--yd-fg); font-size: 13px; line-height: 1.45;
 }
+#yd-floating-root.is-open { z-index: 10080; }
 #yd-floating-root * { box-sizing: border-box; }
 @keyframes yd-sphere-breathe {
   0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }
@@ -384,6 +385,10 @@
 #yd-floating-root .yd-mem-settings-box { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 9px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 24%, transparent); }
 #yd-floating-root .yd-mem-switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 #yd-floating-root .yd-mem-param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#yd-floating-root .yd-mem-param-grid .yd-rx-param-item { padding: 6px 8px; gap: 4px; }
+#yd-floating-root .yd-mem-param-grid .yd-rx-param-label { font-size: 11px; }
+#yd-floating-root .yd-mem-param-grid .yd-rx-param-ctrl { gap: 3px; }
+#yd-floating-root .yd-mem-param-grid .yd-rx-param-input { width: 42px; padding: 1px 3px; }
 #yd-floating-root .yd-mem-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }
 #yd-floating-root .yd-mem-switch-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 #yd-floating-root .yd-mem-switch-title { font-weight: 600; color: var(--yd-fg); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -396,8 +401,8 @@
 #yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }
 #yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }
 #yd-floating-root .yd-icon-action:active { transform: scale(0.94); }
-#yd-floating-root .yd-modal-backdrop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10003; background: rgba(8, 7, 11, 0.62); }
+#yd-floating-root .yd-modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10090; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10095; background: rgba(8, 7, 11, 0.62); }
 #yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: var(--yd-modal-blur); -webkit-backdrop-filter: var(--yd-modal-blur); animation: yd-modal-pop 160ms var(--yd-ease); }
 #yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }
 #yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }
@@ -485,17 +490,17 @@
 #yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }
 #yd-floating-root .yd-param-field .yd-num-input { width: 64px; }
 #yd-floating-root .yd-toast {
-  position: fixed; left: 50%; bottom: 20px; z-index: 10004; width: max-content; max-width: calc(100vw - 24px);
+  position: fixed; left: 50vw; top: calc(100vh - 20px); top: calc(100dvh - 20px); z-index: 10099; width: max-content; max-width: calc(100vw - 24px);
   display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;
   padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);
   background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);
   backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);
-  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 8px) scale(0.97);
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, calc(-100% + 8px)) scale(0.97);
   transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;
 }
 #yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }
 #yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }
-#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }
+#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -100%) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }
 #yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }
 #yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }
 #yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }
@@ -527,7 +532,7 @@
 #yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }
 @media (max-width: 600px) {
   #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }
-  #yd-floating-root .yd-toast { bottom: 14px; max-width: calc(100vw - 20px); }
+  #yd-floating-root .yd-toast { top: calc(100vh - 14px); top: calc(100dvh - 14px); max-width: calc(100vw - 20px); }
   #yd-floating-root .yd-modal-backdrop { padding: 10px; }
   #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }
   #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }
@@ -551,6 +556,15 @@
   #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }
   #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }
   #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }
+  #yd-floating-root .yd-mem-param-grid { grid-template-columns: 1fr; }
+  #yd-floating-root .yd-mem-param-grid .yd-rx-param-item { padding: 7px 10px; gap: 8px; }
+  #yd-floating-root .yd-mem-param-grid .yd-rx-param-label { font-size: 12px; }
+  #yd-floating-root .yd-mem-param-grid .yd-rx-param-ctrl { gap: 5px; }
+  #yd-floating-root .yd-mem-param-grid .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }
+  #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }
+  #yd-floating-root .yd-mem-mode-btn { min-height: 30px; }
+  #yd-floating-root .yd-mini-link { min-height: 28px; padding: 3px 9px; display: inline-flex; align-items: center; }
+  #yd-floating-root .yd-ver-badge { min-height: 24px; padding: 2px 4px; }
   #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }
   #yd-floating-root .yd-body { padding: 10px 12px 18px; }
   #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }
@@ -571,5 +585,5 @@
   #yd-floating-root * { transition-duration: 0.01ms !important; }
   #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-tab:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }
   #yd-floating-root .yd-scheme-sheet { transform: translate(-50%, -50%); }
-  #yd-floating-root .yd-toast { transform: translate(-50%, 0) !important; }
+  #yd-floating-root .yd-toast { transform: translate(-50%, -100%) !important; }
 }
