@@ -741,18 +741,21 @@ function buildFeatureEditorGroups(prompts) {
   const secByKey = {};
   sections.forEach(function (sec) { secByKey[sec.key] = sec; });
 
-  const orderedKeys = [];
+  const orderedEntries = [];
   const seen = {};
-  function pushKey(gKey) {
+  function pushKey(gKey, catKey, catTitle) {
     if (!gKey || gKey === MEMORY_MANAGED_GROUP_KEY || seen[gKey]) return;
     if (!secByKey[gKey] || !secByKey[gKey].items.length) return;
     seen[gKey] = true;
-    orderedKeys.push(gKey);
+    orderedEntries.push({ key: gKey, catKey: catKey, catTitle: catTitle });
   }
-  PRESET_CATEGORIES.forEach(function (cat) { cat.groups.forEach(pushKey); });
-  sections.forEach(function (sec) { pushKey(sec.key); });
+  PRESET_CATEGORIES.forEach(function (cat) {
+    cat.groups.forEach(function (gKey) { pushKey(gKey, cat.key, cat.title); });
+  });
+  sections.forEach(function (sec) { pushKey(sec.key, "other_groups", "其他分组"); });
 
-  return orderedKeys.map(function (gKey) {
+  return orderedEntries.map(function (entry) {
+    const gKey = entry.key;
     const sec = secByKey[gKey];
     const isSingle = sec.items.some(function (it) { return it.selectType === "single"; });
     const opts = [];
@@ -772,6 +775,8 @@ function buildFeatureEditorGroups(prompts) {
     return {
       key: gKey,
       title: sec.title || gKey,
+      categoryKey: entry.catKey,
+      categoryTitle: entry.catTitle,
       isSingle: isSingle,
       required: Boolean(REQUIRED_SINGLE_GROUPS[gKey]),
       note: note,

@@ -104,8 +104,10 @@ function extractProfileSettings(rawSettings) {
   const s = rawSettings && typeof rawSettings === "object" && !Array.isArray(rawSettings) ? rawSettings : {};
   const out = {};
   PROFILE_SETTING_KEYS.forEach(function (k) {
-    if (!Object.prototype.hasOwnProperty.call(s, k) || s[k] === undefined || s[k] === null) return;
-    out[k] = normalizeParamValue(k, s[k], DEFAULT_PARAM_SETTINGS[k]);
+    const raw = Object.prototype.hasOwnProperty.call(s, k) && s[k] !== undefined && s[k] !== null
+      ? s[k]
+      : DEFAULT_PARAM_SETTINGS[k];
+    out[k] = normalizeParamValue(k, raw, DEFAULT_PARAM_SETTINGS[k]);
   });
   return out;
 }

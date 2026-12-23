@@ -117,6 +117,11 @@ function createUiShared(ctx) {
       { d: "M3 12a9 9 0 1 0 3-6.7L3 8" },
       { d: "M3 3v5h5" },
     ],
+    download: [
+      { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" },
+      { d: "M7 10l5 5 5-5" },
+      { tag: "line", x1: 12, y1: 15, x2: 12, y2: 3 },
+    ],
   };
 
   function createStrokeIcon(specs) {

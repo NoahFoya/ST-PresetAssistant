@@ -4,10 +4,11 @@ import { resolvePresetApi, savePanelState } from "../host/adapters.js";
 import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS } from "../core/profiles.js";
 import { buildFeatureEditorGroups, captureFeatureSnapshot, normalizeFeatureSnapshot } from "../core/prompts_tasks.js";
 
-// Draggable floating scheme handle and decoupled modal editor supporting per-field 保持预设设置 / 不启用 overrides.
+// In-panel draggable floating scheme handle and centered compact form-row editor supporting 保持预设设置 / 不启用 overrides.
 
 const KEEP_VALUE = "__yd_keep__";
 const NONE_VALUE = "__yd_none__";
+const CUSTOM_VALUE = "__yd_custom__";
 
 const PARAM_EDITOR_GROUPS = [
   {
@@ -39,8 +40,6 @@ const PARAM_EDITOR_GROUPS = [
     ],
   },
 ];
-
-const ALL_PARAM_KEYS_COUNT = PARAM_EDITOR_GROUPS.reduce(function (sum, g) { return sum + g.fields.length; }, 0);
 
 function getSchemeDomainNoun(domain) {
   return domain === "feature" ? "功能方案" : "参数方案";
@@ -93,15 +92,18 @@ function buildSchemeEditorDom(hd, ui) {
   handleBtn.appendChild(handleIcon);
 
   const layerEl = hd.createElement("div");
-  layerEl.className = "yd-modal-backdrop yd-scheme-layer";
+  layerEl.className = "yd-scheme-layer";
   layerEl.setAttribute("data-yd-scheme-drawer", "true");
-  layerEl.setAttribute("data-yd-modal", "scheme-editor");
   layerEl.setAttribute("data-yd-scheme-side", "right");
   layerEl.ariaHidden = "true";
   layerEl.setAttribute("aria-hidden", "true");
 
+  const maskEl = hd.createElement("div");
+  maskEl.className = "yd-scheme-mask";
+  maskEl.setAttribute("data-yd-scheme-mask", "true");
+
   const sheetEl = hd.createElement("div");
-  sheetEl.className = "yd-modal yd-scheme-modal";
+  sheetEl.className = "yd-scheme-sheet";
   sheetEl.setAttribute("role", "dialog");
   sheetEl.setAttribute("aria-modal", "true");
   sheetEl.setAttribute("aria-label", "方案管理");
@@ -109,11 +111,11 @@ function buildSchemeEditorDom(hd, ui) {
 
   // Header
   const headEl = hd.createElement("div");
-  headEl.className = "yd-modal-head";
+  headEl.className = "yd-scheme-head";
   const titleWrap = hd.createElement("div");
   titleWrap.className = "yd-scheme-title-wrap";
   const titleEl = hd.createElement("span");
-  titleEl.className = "yd-modal-title";
+  titleEl.className = "yd-scheme-title";
   titleEl.setAttribute("data-yd-scheme-title", "true");
   const countEl = hd.createElement("span");
   countEl.className = "yd-sec-count";
@@ -139,7 +141,7 @@ function buildSchemeEditorDom(hd, ui) {
   headEl.appendChild(titleWrap);
   headEl.appendChild(closeBtn);
 
-  // Top controls: Row 1 [select] [应用]; Row 2 [新增] [重命名] [删除] [从当前读取]
+  // Top controls: Row 1 [select] [应用]; Row 2 six equal-width icon buttons
   const controlsEl = hd.createElement("div");
   controlsEl.className = "yd-scheme-controls";
 
@@ -151,58 +153,43 @@ function buildSchemeEditorDom(hd, ui) {
   selectEl.setAttribute("aria-label", "选择方案");
   const applyBtn = hd.createElement("button");
   applyBtn.type = "button";
-  applyBtn.className = "yd-btn-primary";
+  applyBtn.className = "yd-btn-primary yd-scheme-apply-btn";
   applyBtn.setAttribute("data-yd-action", "apply-scheme");
+  applyBtn.title = "将当前编辑内容应用到预设";
   applyBtn.textContent = "应用";
   selectRow.appendChild(selectEl);
   selectRow.appendChild(applyBtn);
 
   const toolbarEl = hd.createElement("div");
-  toolbarEl.className = "yd-scheme-actions-row";
-  const newBtn = hd.createElement("button");
-  newBtn.type = "button";
-  newBtn.className = "yd-btn-sm";
-  newBtn.setAttribute("data-yd-action", "add-custom-profile");
-  newBtn.textContent = "新增";
+  toolbarEl.className = "yd-scheme-toolbar";
 
-  const renameBtn = hd.createElement("button");
-  renameBtn.type = "button";
-  renameBtn.className = "yd-mini-link";
-  renameBtn.setAttribute("data-yd-action", "rename-profile");
-  renameBtn.textContent = "重命名";
+  function makeIconBtn(action, iconSpec, label, extraCls) {
+    const btn = hd.createElement("button");
+    btn.type = "button";
+    btn.className = "yd-scheme-icon-btn" + (extraCls ? (" " + extraCls) : "");
+    btn.setAttribute("data-yd-action", action);
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    btn.appendChild(ui.createStrokeIcon(iconSpec));
+    return btn;
+  }
 
-  const deleteBtn = hd.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className = "yd-mini-link is-danger";
-  deleteBtn.setAttribute("data-yd-action", "delete-profile");
-  deleteBtn.textContent = "删除";
+  const saveBtn = makeIconBtn("save-scheme", ui.ICON_SPECS.save, "保存修改到所选方案", "is-primary");
+  const newBtn = makeIconBtn("add-custom-profile", ui.ICON_SPECS.plus, "新增方案（从当前预设创建）", "");
+  const renameBtn = makeIconBtn("rename-profile", ui.ICON_SPECS.pencil, "重命名所选方案", "");
+  const captureBtn = makeIconBtn("capture-from-preset", ui.ICON_SPECS.download, "从当前预设读取到草稿", "");
+  const discardBtn = makeIconBtn("discard-scheme-draft", ui.ICON_SPECS.rotateCcw, "放弃未保存改动", "");
+  const deleteBtn = makeIconBtn("delete-profile", ui.ICON_SPECS.trash, "删除所选方案", "is-danger");
 
-  const captureBtn = hd.createElement("button");
-  captureBtn.type = "button";
-  captureBtn.className = "yd-mini-link";
-  captureBtn.setAttribute("data-yd-action", "capture-from-preset");
-  captureBtn.textContent = "从当前读取";
-
+  toolbarEl.appendChild(saveBtn);
   toolbarEl.appendChild(newBtn);
   toolbarEl.appendChild(renameBtn);
-  toolbarEl.appendChild(deleteBtn);
   toolbarEl.appendChild(captureBtn);
+  toolbarEl.appendChild(discardBtn);
+  toolbarEl.appendChild(deleteBtn);
 
   controlsEl.appendChild(selectRow);
   controlsEl.appendChild(toolbarEl);
-
-  const statusBar = hd.createElement("div");
-  statusBar.className = "yd-scheme-status-bar";
-  const statusTextEl = hd.createElement("span");
-  statusTextEl.className = "yd-muted";
-  statusTextEl.setAttribute("data-yd-scheme-status", "true");
-  const dirtyPill = hd.createElement("span");
-  dirtyPill.className = "yd-pref-badge is-update";
-  dirtyPill.setAttribute("data-yd-scheme-dirty-badge", "true");
-  dirtyPill.textContent = "未保存修改";
-  dirtyPill.style.display = "none";
-  statusBar.appendChild(statusTextEl);
-  statusBar.appendChild(dirtyPill);
 
   const storeErrEl = hd.createElement("div");
   storeErrEl.className = "yd-error-banner yd-scheme-err";
@@ -210,71 +197,62 @@ function buildSchemeEditorDom(hd, ui) {
   storeErrEl.style.display = "none";
 
   const emptyEl = hd.createElement("div");
-  emptyEl.className = "yd-mem-empty yd-scheme-empty";
+  emptyEl.className = "yd-scheme-empty";
   emptyEl.setAttribute("data-yd-scheme-empty", "true");
   emptyEl.style.display = "none";
 
+  // Compact borderless form-row container with inline status count
+  const configBox = hd.createElement("div");
+  configBox.className = "yd-scheme-config-box";
+
+  const configHead = hd.createElement("div");
+  configHead.className = "yd-scheme-config-head";
+  const configTitle = hd.createElement("span");
+  configTitle.textContent = "方案配置";
+  const statusTextEl = hd.createElement("span");
+  statusTextEl.className = "yd-scheme-status-text";
+  statusTextEl.setAttribute("data-yd-scheme-status", "true");
+  configHead.appendChild(configTitle);
+  configHead.appendChild(statusTextEl);
+
   const editorBody = hd.createElement("div");
-  editorBody.className = "yd-modal-body yd-scheme-editor-body";
+  editorBody.className = "yd-scheme-editor-body";
   editorBody.setAttribute("data-yd-scheme-editor-body", "true");
 
-  // Footer
-  const footEl = hd.createElement("div");
-  footEl.className = "yd-modal-foot";
-  const discardBtn = hd.createElement("button");
-  discardBtn.type = "button";
-  discardBtn.className = "yd-mini-link";
-  discardBtn.setAttribute("data-yd-action", "discard-scheme-draft");
-  discardBtn.textContent = "放弃改动";
-
-  const footRight = hd.createElement("div");
-  footRight.className = "yd-modal-foot-right";
-  const footCloseBtn = hd.createElement("button");
-  footCloseBtn.type = "button";
-  footCloseBtn.className = "yd-chip";
-  footCloseBtn.textContent = "关闭";
-  const saveBtn = hd.createElement("button");
-  saveBtn.type = "button";
-  saveBtn.className = "yd-btn-primary";
-  saveBtn.setAttribute("data-yd-action", "save-scheme");
-  saveBtn.textContent = "保存方案";
-  footRight.appendChild(footCloseBtn);
-  footRight.appendChild(saveBtn);
-  footEl.appendChild(discardBtn);
-  footEl.appendChild(footRight);
+  configBox.appendChild(configHead);
+  configBox.appendChild(editorBody);
 
   sheetEl.appendChild(headEl);
   sheetEl.appendChild(controlsEl);
-  sheetEl.appendChild(statusBar);
   sheetEl.appendChild(storeErrEl);
   sheetEl.appendChild(emptyEl);
-  sheetEl.appendChild(editorBody);
-  sheetEl.appendChild(footEl);
+  sheetEl.appendChild(configBox);
+
+  layerEl.appendChild(maskEl);
   layerEl.appendChild(sheetEl);
 
   return {
     handleBtn,
     layerEl,
+    maskEl,
     sheetEl,
     titleEl,
     countEl,
     helpBtn,
     closeBtn,
-    footCloseBtn,
     selectEl,
     applyBtn,
+    saveBtn,
     newBtn,
     renameBtn,
-    deleteBtn,
     captureBtn,
-    statusBar,
-    statusTextEl,
-    dirtyPill,
+    discardBtn,
+    deleteBtn,
     storeErrEl,
     emptyEl,
+    configBox,
+    statusTextEl,
     editorBody,
-    discardBtn,
-    saveBtn,
   };
 }
 
@@ -293,6 +271,8 @@ function createSchemeDrawer(ctx) {
     param: { ok: false, error: "", profiles: [] },
   };
   let selectedIdByDomain = { feature: "", param: "" };
+  let collapsedCatKeys = new Set();
+  let multiModeByKey = new Map();
   let draftData = null;
   let draftDirty = false;
   let isBusy = false;
@@ -319,10 +299,40 @@ function createSchemeDrawer(ctx) {
     return cloneDomainData(domain, domain === "feature" ? prof.snapshot : prof.settings);
   }
 
+  function deriveMultiModesFromDraft() {
+    multiModeByKey.clear();
+    if (activeDomain !== "feature" || !draftData) return;
+    buildFeatureEditorGroups(lastPrompts).forEach(function (grp) {
+      if (grp.isSingle) return;
+      if (!Object.prototype.hasOwnProperty.call(draftData, grp.key)) {
+        multiModeByKey.set(grp.key, "keep");
+      } else if (Array.isArray(draftData[grp.key]) && draftData[grp.key].length > 0) {
+        multiModeByKey.set(grp.key, "custom");
+      } else {
+        multiModeByKey.set(grp.key, "none");
+      }
+    });
+  }
+
   function loadDraftFromSelected() {
     const prof = getSelectedProfile(activeDomain);
     draftData = prof ? getProfileData(activeDomain, prof) : null;
     draftDirty = false;
+    deriveMultiModesFromDraft();
+  }
+
+  function syncControlsDisabled() {
+    const store = lastStoreByDomain[activeDomain] || { ok: false, profiles: [] };
+    const storeReady = Boolean(store.ok);
+    const prof = storeReady ? getSelectedProfile(activeDomain) : null;
+    dom.selectEl.disabled = !storeReady || !store.profiles.length || isBusy;
+    dom.applyBtn.disabled = !storeReady || !prof || isBusy;
+    dom.newBtn.disabled = !storeReady || store.profiles.length >= MAX_PARAM_PROFILES || isBusy;
+    dom.renameBtn.disabled = !storeReady || !prof || isBusy;
+    dom.deleteBtn.disabled = !storeReady || !prof || isBusy;
+    dom.captureBtn.disabled = !storeReady || !prof || isBusy;
+    dom.saveBtn.disabled = !prof || !draftDirty || isBusy;
+    dom.discardBtn.disabled = !prof || !draftDirty || isBusy;
   }
 
   function updateDraftDirtyState() {
@@ -332,17 +342,10 @@ function createSchemeDrawer(ctx) {
     } else {
       draftDirty = !isDomainDataEqual(activeDomain, draftData, getProfileData(activeDomain, prof));
     }
-    dom.dirtyPill.style.display = draftDirty ? "" : "none";
-    dom.saveBtn.disabled = !prof || !draftDirty || isBusy;
-    dom.discardBtn.disabled = !prof || !draftDirty || isBusy;
-
-    const totalCount = activeDomain === "feature"
-      ? buildFeatureEditorGroups(lastPrompts).length
-      : ALL_PARAM_KEYS_COUNT;
-    const controlledCount = draftData ? Object.keys(draftData).length : 0;
-    dom.statusTextEl.textContent = prof
-      ? ("已控制 " + controlledCount + " / " + totalCount + " 项（其余保持预设设置）")
-      : "";
+    dom.selectEl.classList.toggle("is-dirty", Boolean(prof && draftDirty));
+    dom.statusTextEl.classList.toggle("is-dirty", Boolean(prof && draftDirty));
+    dom.statusTextEl.textContent = prof && draftDirty ? "未保存" : "";
+    syncControlsDisabled();
   }
 
   function readLivePresetSnapshot() {
@@ -359,239 +362,289 @@ function createSchemeDrawer(ctx) {
     return { prompts: livePrompts, settings: liveSettings };
   }
 
+  function createCollapsibleCategory(catKey, catTitle) {
+    const isCollapsed = collapsedCatKeys.has(catKey);
+    const sec = hd.createElement("div");
+    sec.className = "yd-scheme-cat" + (isCollapsed ? " is-collapsed" : "");
+    sec.setAttribute("data-yd-scheme-cat", catKey);
+
+    const headBtn = hd.createElement("button");
+    headBtn.type = "button";
+    headBtn.className = "yd-scheme-cat-head";
+    headBtn.setAttribute("aria-expanded", String(!isCollapsed));
+    headBtn.setAttribute("data-yd-scheme-cat-toggle", catKey);
+
+    const titleEl = hd.createElement("span");
+    titleEl.className = "yd-scheme-cat-title";
+    titleEl.textContent = catTitle;
+
+    const chev = hd.createElement("span");
+    chev.className = "yd-scheme-chev";
+    chev.appendChild(ctx.ui.createStrokeIcon(ctx.ui.ICON_SPECS.chevronDown));
+
+    headBtn.appendChild(titleEl);
+    headBtn.appendChild(chev);
+
+    const bodyEl = hd.createElement("div");
+    bodyEl.className = "yd-scheme-cat-body";
+    bodyEl.style.display = isCollapsed ? "none" : "";
+
+    headBtn.addEventListener("click", function () {
+      const nextCollapsed = !collapsedCatKeys.has(catKey);
+      if (nextCollapsed) collapsedCatKeys.add(catKey);
+      else collapsedCatKeys.delete(catKey);
+      sec.classList.toggle("is-collapsed", nextCollapsed);
+      headBtn.setAttribute("aria-expanded", String(!nextCollapsed));
+      bodyEl.style.display = nextCollapsed ? "none" : "";
+    });
+
+    sec.appendChild(headBtn);
+    sec.appendChild(bodyEl);
+    return { sec: sec, bodyEl: bodyEl };
+  }
+
   function renderFeatureEditor(prof) {
     dom.editorBody.innerHTML = "";
     if (!prof || !draftData) return;
     const groups = buildFeatureEditorGroups(lastPrompts);
+
+    const catOrder = [];
+    const catByKey = {};
     groups.forEach(function (grp) {
-      const controlled = Object.prototype.hasOwnProperty.call(draftData, grp.key);
-      const selectedIds = controlled ? draftData[grp.key] : [];
+      const cKey = grp.categoryKey || "other_groups";
+      const cTitle = grp.categoryTitle || "其他分组";
+      if (!catByKey[cKey]) {
+        catByKey[cKey] = { key: cKey, title: cTitle, groups: [] };
+        catOrder.push(catByKey[cKey]);
+      }
+      catByKey[cKey].groups.push(grp);
+    });
 
-      if (grp.isSingle) {
-        const row = hd.createElement("div");
-        row.className = "yd-scheme-single-row" + (controlled ? "" : " is-keep");
-        row.setAttribute("data-yd-scheme-group", grp.key);
+    catOrder.forEach(function (cat) {
+      const catRec = createCollapsibleCategory("feature:" + cat.key, cat.title);
 
-        const meta = hd.createElement("div");
-        meta.className = "yd-scheme-field-meta";
-        const lbl = hd.createElement("span");
-        lbl.className = "yd-scheme-field-label";
-        lbl.textContent = grp.title;
-        meta.appendChild(lbl);
-        if (grp.note) {
-          const noteEl = hd.createElement("span");
-          noteEl.className = "yd-scheme-field-note";
-          noteEl.textContent = grp.note;
-          meta.appendChild(noteEl);
-        }
+      cat.groups.forEach(function (grp) {
+        if (grp.isSingle) {
+          const controlled = Object.prototype.hasOwnProperty.call(draftData, grp.key);
+          const selectedIds = controlled ? draftData[grp.key] : [];
+          const row = hd.createElement("div");
+          row.className = "yd-scheme-kv-row yd-scheme-single-row" + (controlled ? "" : " is-keep");
+          row.setAttribute("data-yd-scheme-group", grp.key);
 
-        const sel = hd.createElement("select");
-        sel.className = "yd-select yd-scheme-field-select";
-        sel.setAttribute("data-yd-scheme-group-select", grp.key);
-        sel.setAttribute("aria-label", grp.title);
+          const meta = hd.createElement("div");
+          meta.className = "yd-scheme-field-meta";
+          const lbl = hd.createElement("span");
+          lbl.className = "yd-scheme-field-label";
+          lbl.textContent = grp.title;
+          meta.appendChild(lbl);
+          if (grp.note) {
+            const noteEl = hd.createElement("span");
+            noteEl.className = "yd-scheme-field-note";
+            noteEl.textContent = grp.note;
+            meta.appendChild(noteEl);
+          }
 
-        const keepOpt = hd.createElement("option");
-        keepOpt.value = KEEP_VALUE;
-        keepOpt.textContent = "保持预设设置";
-        sel.appendChild(keepOpt);
+          const sel = hd.createElement("select");
+          sel.className = "yd-select yd-scheme-field-select";
+          sel.setAttribute("data-yd-scheme-group-select", grp.key);
+          sel.setAttribute("aria-label", grp.title);
 
-        if (!grp.required) {
+          const keepOpt = hd.createElement("option");
+          keepOpt.value = KEEP_VALUE;
+          keepOpt.textContent = "保持预设设置";
+          sel.appendChild(keepOpt);
+
+          if (!grp.required) {
+            const noneOpt = hd.createElement("option");
+            noneOpt.value = NONE_VALUE;
+            noneOpt.textContent = "不启用";
+            sel.appendChild(noneOpt);
+          }
+
+          grp.options.forEach(function (opt) {
+            const o = hd.createElement("option");
+            o.value = opt.id;
+            o.textContent = opt.label;
+            sel.appendChild(o);
+          });
+
+          sel.value = !controlled
+            ? KEEP_VALUE
+            : (selectedIds.length ? selectedIds[0] : (grp.required ? KEEP_VALUE : NONE_VALUE));
+
+          sel.addEventListener("change", function () {
+            const v = sel.value;
+            if (v === KEEP_VALUE) {
+              delete draftData[grp.key];
+            } else if (v === NONE_VALUE) {
+              draftData[grp.key] = [];
+            } else {
+              draftData[grp.key] = [v];
+            }
+            row.classList.toggle("is-keep", v === KEEP_VALUE);
+            updateDraftDirtyState();
+          });
+
+          row.appendChild(meta);
+          row.appendChild(sel);
+          catRec.bodyEl.appendChild(row);
+        } else {
+          const curMode = multiModeByKey.get(grp.key)
+            || (Object.prototype.hasOwnProperty.call(draftData, grp.key)
+              ? (draftData[grp.key].length > 0 ? "custom" : "none")
+              : "keep");
+          const selectedIds = Object.prototype.hasOwnProperty.call(draftData, grp.key)
+            ? draftData[grp.key]
+            : [];
+
+          const item = hd.createElement("div");
+          item.className = "yd-scheme-multi-item" + (curMode === "keep" ? " is-keep" : "");
+          item.setAttribute("data-yd-scheme-group", grp.key);
+
+          const row = hd.createElement("div");
+          row.className = "yd-scheme-kv-row yd-scheme-single-row" + (curMode === "keep" ? " is-keep" : "");
+
+          const meta = hd.createElement("div");
+          meta.className = "yd-scheme-field-meta";
+          const lbl = hd.createElement("span");
+          lbl.className = "yd-scheme-field-label";
+          lbl.textContent = grp.title;
+          meta.appendChild(lbl);
+
+          const sel = hd.createElement("select");
+          sel.className = "yd-select yd-scheme-field-select";
+          sel.setAttribute("data-yd-scheme-group-select", grp.key);
+          sel.setAttribute("aria-label", grp.title);
+
+          const keepOpt = hd.createElement("option");
+          keepOpt.value = KEEP_VALUE;
+          keepOpt.textContent = "保持预设设置";
           const noneOpt = hd.createElement("option");
           noneOpt.value = NONE_VALUE;
           noneOpt.textContent = "不启用";
+          const customOpt = hd.createElement("option");
+          customOpt.value = CUSTOM_VALUE;
+          customOpt.textContent = "使用勾选项";
+          sel.appendChild(keepOpt);
           sel.appendChild(noneOpt);
-        }
+          sel.appendChild(customOpt);
+          sel.value = curMode === "custom" ? CUSTOM_VALUE : (curMode === "none" ? NONE_VALUE : KEEP_VALUE);
 
-        grp.options.forEach(function (opt) {
-          const o = hd.createElement("option");
-          o.value = opt.id;
-          o.textContent = opt.label;
-          sel.appendChild(o);
-        });
+          const grid = hd.createElement("div");
+          grid.className = "yd-check-grid yd-scheme-multi-grid";
+          grid.style.display = curMode === "custom" ? "" : "none";
 
-        sel.value = !controlled
-          ? KEEP_VALUE
-          : (selectedIds.length ? selectedIds[0] : (grp.required ? KEEP_VALUE : NONE_VALUE));
-
-        sel.addEventListener("change", function () {
-          const v = sel.value;
-          if (v === KEEP_VALUE) {
-            delete draftData[grp.key];
-          } else if (v === NONE_VALUE) {
-            draftData[grp.key] = [];
-          } else {
-            draftData[grp.key] = [v];
+          function syncMultiModeUI(mode) {
+            multiModeByKey.set(grp.key, mode);
+            item.classList.toggle("is-keep", mode === "keep");
+            row.classList.toggle("is-keep", mode === "keep");
+            grid.style.display = mode === "custom" ? "" : "none";
           }
-          row.classList.toggle("is-keep", v === KEEP_VALUE);
-          updateDraftDirtyState();
-        });
 
-        row.appendChild(meta);
-        row.appendChild(sel);
-        dom.editorBody.appendChild(row);
-        return;
-      }
-
-      // Multi-choice group
-      const box = hd.createElement("div");
-      box.className = "yd-scheme-multi-box" + (controlled ? "" : " is-keep");
-      box.setAttribute("data-yd-scheme-group", grp.key);
-
-      const head = hd.createElement("div");
-      head.className = "yd-scheme-multi-head";
-      const meta = hd.createElement("div");
-      meta.className = "yd-scheme-field-meta";
-      const lbl = hd.createElement("span");
-      lbl.className = "yd-scheme-field-label";
-      lbl.textContent = grp.title;
-      const hintEl = hd.createElement("span");
-      hintEl.className = "yd-scheme-field-note";
-      meta.appendChild(lbl);
-      meta.appendChild(hintEl);
-
-      const sw = hd.createElement("button");
-      sw.type = "button";
-      sw.className = "yd-switch" + (controlled ? " is-checked" : "");
-      sw.setAttribute("role", "switch");
-      sw.setAttribute("aria-checked", String(controlled));
-      sw.setAttribute("aria-label", "控制" + grp.title);
-      sw.setAttribute("data-yd-scheme-group-toggle", grp.key);
-      sw.title = controlled ? "设为「保持预设设置」" : "开启控制并勾选具体项";
-      const thumb = hd.createElement("span");
-      thumb.className = "yd-switch-thumb";
-      sw.appendChild(thumb);
-
-      const grid = hd.createElement("div");
-      grid.className = "yd-check-grid yd-scheme-multi-grid";
-
-      function syncMultiState() {
-        const isCtrl = Object.prototype.hasOwnProperty.call(draftData, grp.key);
-        const curList = isCtrl ? draftData[grp.key] : [];
-        box.classList.toggle("is-keep", !isCtrl);
-        sw.classList.toggle("is-checked", isCtrl);
-        sw.setAttribute("aria-checked", String(isCtrl));
-        hintEl.textContent = isCtrl
-          ? (curList.length ? ("已选 " + curList.length + " 项") : "全部不启用")
-          : "保持预设设置";
-        grid.style.display = isCtrl ? "" : "none";
-      }
-
-      grp.options.forEach(function (opt) {
-        const lblWrap = hd.createElement("label");
-        lblWrap.className = "yd-check-item";
-        const chk = hd.createElement("input");
-        chk.type = "checkbox";
-        chk.checked = selectedIds.indexOf(opt.id) !== -1;
-        chk.setAttribute("data-yd-scheme-group-opt", grp.key + ":" + opt.id);
-        chk.addEventListener("change", function () {
-          if (!Object.prototype.hasOwnProperty.call(draftData, grp.key)) draftData[grp.key] = [];
-          const nextSet = draftData[grp.key].filter(function (id) { return id !== opt.id; });
-          if (chk.checked) nextSet.push(opt.id);
-          draftData[grp.key] = nextSet;
-          syncMultiState();
-          updateDraftDirtyState();
-        });
-        lblWrap.appendChild(chk);
-        lblWrap.appendChild(hd.createTextNode(opt.label));
-        grid.appendChild(lblWrap);
-      });
-
-      sw.addEventListener("click", function () {
-        if (Object.prototype.hasOwnProperty.call(draftData, grp.key)) {
-          delete draftData[grp.key];
-        } else {
-          const live = captureFeatureSnapshot(readLivePresetSnapshot().prompts);
-          draftData[grp.key] = Array.isArray(live[grp.key]) ? live[grp.key].slice() : [];
-          grid.querySelectorAll("input[type='checkbox']").forEach(function (c) {
-            const attr = c.getAttribute("data-yd-scheme-group-opt") || "";
-            const optId = attr.slice(grp.key.length + 1);
-            c.checked = draftData[grp.key].indexOf(optId) !== -1;
+          const checkboxEls = [];
+          grp.options.forEach(function (opt) {
+            const lblWrap = hd.createElement("label");
+            lblWrap.className = "yd-check-item";
+            const chk = hd.createElement("input");
+            chk.type = "checkbox";
+            chk.checked = selectedIds.indexOf(opt.id) !== -1;
+            chk.setAttribute("data-yd-scheme-group-opt", grp.key + ":" + opt.id);
+            chk.addEventListener("change", function () {
+              const prevList = Array.isArray(draftData[grp.key]) ? draftData[grp.key] : [];
+              const nextSet = prevList.filter(function (id) { return id !== opt.id; });
+              if (chk.checked) nextSet.push(opt.id);
+              draftData[grp.key] = nextSet;
+              syncMultiModeUI("custom");
+              updateDraftDirtyState();
+            });
+            checkboxEls.push(chk);
+            lblWrap.appendChild(chk);
+            lblWrap.appendChild(hd.createTextNode(opt.label));
+            grid.appendChild(lblWrap);
           });
+
+          sel.addEventListener("change", function () {
+            const v = sel.value;
+            if (v === KEEP_VALUE) {
+              delete draftData[grp.key];
+              checkboxEls.forEach(function (c) { c.checked = false; });
+              syncMultiModeUI("keep");
+            } else if (v === NONE_VALUE) {
+              draftData[grp.key] = [];
+              checkboxEls.forEach(function (c) { c.checked = false; });
+              syncMultiModeUI("none");
+            } else {
+              // Start blank when switching to 使用勾选项, and stay in 使用勾选项 even when 0 boxes checked.
+              draftData[grp.key] = [];
+              checkboxEls.forEach(function (c) { c.checked = false; });
+              syncMultiModeUI("custom");
+            }
+            updateDraftDirtyState();
+          });
+
+          row.appendChild(meta);
+          row.appendChild(sel);
+          item.appendChild(row);
+          item.appendChild(grid);
+          catRec.bodyEl.appendChild(item);
         }
-        syncMultiState();
-        updateDraftDirtyState();
       });
 
-      head.appendChild(meta);
-      head.appendChild(sw);
-      box.appendChild(head);
-      box.appendChild(grid);
-      syncMultiState();
-      dom.editorBody.appendChild(box);
+      dom.editorBody.appendChild(catRec.sec);
     });
   }
 
   function renderParamEditor(prof) {
     dom.editorBody.innerHTML = "";
     if (!prof || !draftData) return;
-    const liveSettings = readLivePresetSnapshot().settings;
 
     PARAM_EDITOR_GROUPS.forEach(function (grp) {
-      const sec = hd.createElement("div");
-      sec.className = "yd-scheme-param-sec";
-      const secTitle = hd.createElement("div");
-      secTitle.className = "yd-sec-title";
-      secTitle.textContent = grp.title;
-      sec.appendChild(secTitle);
-
-      const list = hd.createElement("div");
-      list.className = "yd-pref-list";
+      const catRec = createCollapsibleCategory("param:" + grp.title, grp.title);
 
       grp.fields.forEach(function (field) {
         const key = field.key;
         const row = hd.createElement("div");
-        row.className = "yd-pref-row yd-scheme-param-row";
+        row.className = "yd-scheme-kv-row yd-scheme-param-row";
         row.setAttribute("data-yd-scheme-param-row", key);
 
-        const left = hd.createElement("label");
-        left.className = "yd-scheme-param-left";
-        const ctrlChk = hd.createElement("input");
-        ctrlChk.type = "checkbox";
-        ctrlChk.className = "yd-mem-check";
-        ctrlChk.checked = Object.prototype.hasOwnProperty.call(draftData, key);
-        ctrlChk.setAttribute("data-yd-scheme-param-ctrl", key);
-        ctrlChk.setAttribute("aria-label", "控制 " + field.label);
         const lbl = hd.createElement("span");
         lbl.className = "yd-scheme-field-label";
         lbl.textContent = field.label;
-        left.appendChild(ctrlChk);
-        left.appendChild(lbl);
-
-        const right = hd.createElement("div");
-        right.className = "yd-scheme-param-right";
-        const keepTag = hd.createElement("span");
-        keepTag.className = "yd-scheme-keep-tag";
-        keepTag.textContent = "保持预设设置";
 
         let ctrlEl = null;
         if (field.kind === "select") {
           ctrlEl = hd.createElement("select");
           ctrlEl.className = "yd-select yd-scheme-param-select";
           ctrlEl.setAttribute("data-yd-scheme-param-val", key);
+          ctrlEl.setAttribute("aria-label", field.label);
           field.options.forEach(function (opt) {
             const o = hd.createElement("option");
             o.value = opt.value;
             o.textContent = opt.label;
             ctrlEl.appendChild(o);
           });
+          ctrlEl.value = String(draftData[key]);
           ctrlEl.addEventListener("change", function () {
-            if (!Object.prototype.hasOwnProperty.call(draftData, key)) return;
             draftData[key] = normalizeParamValue(key, ctrlEl.value, DEFAULT_PARAM_SETTINGS[key]);
             updateDraftDirtyState();
           });
         } else if (field.kind === "bool") {
+          const on = Boolean(draftData[key]);
           ctrlEl = hd.createElement("button");
           ctrlEl.type = "button";
-          ctrlEl.className = "yd-switch";
+          ctrlEl.className = "yd-switch" + (on ? " is-checked" : "");
           ctrlEl.setAttribute("role", "switch");
+          ctrlEl.setAttribute("aria-checked", String(on));
+          ctrlEl.setAttribute("aria-label", field.label);
           ctrlEl.setAttribute("data-yd-scheme-param-val", key);
           const thumb = hd.createElement("span");
           thumb.className = "yd-switch-thumb";
           ctrlEl.appendChild(thumb);
           ctrlEl.addEventListener("click", function () {
-            if (!Object.prototype.hasOwnProperty.call(draftData, key)) return;
-            draftData[key] = !draftData[key];
-            syncParamRow();
+            const nextOn = !draftData[key];
+            draftData[key] = nextOn;
+            ctrlEl.classList.toggle("is-checked", nextOn);
+            ctrlEl.setAttribute("aria-checked", String(nextOn));
             updateDraftDirtyState();
           });
         } else {
@@ -602,9 +655,10 @@ function createSchemeDrawer(ctx) {
           ctrlEl.min = String(b.min);
           ctrlEl.max = String(b.max);
           ctrlEl.step = String(b.step);
+          ctrlEl.setAttribute("aria-label", field.label);
           ctrlEl.setAttribute("data-yd-scheme-param-val", key);
+          ctrlEl.value = String(draftData[key]);
           ctrlEl.addEventListener("change", function () {
-            if (!Object.prototype.hasOwnProperty.call(draftData, key)) return;
             const nextVal = normalizeParamValue(key, ctrlEl.value, draftData[key]);
             draftData[key] = nextVal;
             ctrlEl.value = String(nextVal);
@@ -612,43 +666,11 @@ function createSchemeDrawer(ctx) {
           });
         }
 
-        function syncParamRow() {
-          const isCtrl = Object.prototype.hasOwnProperty.call(draftData, key);
-          row.classList.toggle("is-keep", !isCtrl);
-          ctrlChk.checked = isCtrl;
-          keepTag.style.display = isCtrl ? "none" : "";
-          ctrlEl.style.display = isCtrl ? "" : "none";
-          if (isCtrl) {
-            if (field.kind === "bool") {
-              const on = Boolean(draftData[key]);
-              ctrlEl.classList.toggle("is-checked", on);
-              ctrlEl.setAttribute("aria-checked", String(on));
-            } else {
-              ctrlEl.value = String(draftData[key]);
-            }
-          }
-        }
-
-        ctrlChk.addEventListener("change", function () {
-          if (ctrlChk.checked) {
-            draftData[key] = normalizeParamValue(key, liveSettings[key], DEFAULT_PARAM_SETTINGS[key]);
-          } else {
-            delete draftData[key];
-          }
-          syncParamRow();
-          updateDraftDirtyState();
-        });
-
-        right.appendChild(keepTag);
-        right.appendChild(ctrlEl);
-        row.appendChild(left);
-        row.appendChild(right);
-        syncParamRow();
-        list.appendChild(row);
+        row.appendChild(lbl);
+        row.appendChild(ctrlEl);
+        catRec.bodyEl.appendChild(row);
       });
-
-      sec.appendChild(list);
-      dom.editorBody.appendChild(sec);
+      dom.editorBody.appendChild(catRec.sec);
     });
   }
 
@@ -690,6 +712,7 @@ function createSchemeDrawer(ctx) {
     if (selectedProf && draftData === null) {
       draftData = getProfileData(activeDomain, selectedProf);
       draftDirty = false;
+      deriveMultiModesFromDraft();
     }
 
     dom.titleEl.textContent = noun;
@@ -699,12 +722,7 @@ function createSchemeDrawer(ctx) {
     dom.countEl.textContent = storeReady ? (store.profiles.length + " / " + MAX_PARAM_PROFILES) : "未就绪";
 
     syncSelectOptions(store.profiles, selectedProf ? selectedProf.id : "", storeReady, noun);
-    dom.selectEl.disabled = !storeReady || !store.profiles.length || isBusy;
-    dom.applyBtn.disabled = !storeReady || !selectedProf || isBusy;
-    dom.newBtn.disabled = !storeReady || store.profiles.length >= MAX_PARAM_PROFILES || isBusy;
-    dom.renameBtn.disabled = !storeReady || !selectedProf || isBusy;
-    dom.deleteBtn.disabled = !storeReady || !selectedProf || isBusy;
-    dom.captureBtn.disabled = !storeReady || !selectedProf || isBusy;
+    syncControlsDisabled();
 
     if (!storeReady) {
       dom.storeErrEl.textContent = store.error;
@@ -715,17 +733,14 @@ function createSchemeDrawer(ctx) {
 
     if (storeReady && !store.profiles.length) {
       dom.emptyEl.style.display = "";
-      dom.emptyEl.textContent = "暂无" + noun + "，可点击上方「新增」将当前预设保存为新方案。";
-      dom.statusBar.style.display = "none";
-      dom.editorBody.style.display = "none";
+      dom.emptyEl.textContent = "暂无" + noun + "，点击上方「+」将当前预设存为新方案。";
+      dom.configBox.style.display = "none";
     } else if (!storeReady) {
       dom.emptyEl.style.display = "none";
-      dom.statusBar.style.display = "none";
-      dom.editorBody.style.display = "none";
+      dom.configBox.style.display = "none";
     } else {
       dom.emptyEl.style.display = "none";
-      dom.statusBar.style.display = "";
-      dom.editorBody.style.display = "";
+      dom.configBox.style.display = "";
       if (activeDomain === "feature") {
         renderFeatureEditor(selectedProf);
       } else {
@@ -830,6 +845,7 @@ function createSchemeDrawer(ctx) {
     if (isCleaned()) return;
     closeHelpPopover();
     activeDomain = resolveTabDomain();
+    collapsedCatKeys.clear();
     refreshDomainStore(activeDomain);
     loadDraftFromSelected();
     isOpen = true;
@@ -845,6 +861,8 @@ function createSchemeDrawer(ctx) {
     isOpen = false;
     draftDirty = false;
     draftData = null;
+    multiModeByKey.clear();
+    collapsedCatKeys.clear();
     dom.layerEl.classList.remove("is-open");
     dom.layerEl.setAttribute("aria-hidden", "true");
     renderHandle();
@@ -966,11 +984,8 @@ function createSchemeDrawer(ctx) {
     toggleFromHandle();
   });
 
-  dom.layerEl.addEventListener("click", function (ev) {
-    if (ev.target === dom.layerEl) requestClose({ restoreFocus: false });
-  });
+  dom.maskEl.addEventListener("click", function () { requestClose({ restoreFocus: true }); });
   dom.closeBtn.addEventListener("click", function () { requestClose({ restoreFocus: true }); });
-  dom.footCloseBtn.addEventListener("click", function () { requestClose({ restoreFocus: true }); });
 
   dom.selectEl.addEventListener("change", function () {
     const nextId = dom.selectEl.value;
@@ -1002,7 +1017,7 @@ function createSchemeDrawer(ctx) {
     const prof = getSelectedProfile(activeDomain);
     if (!prof || !draftData) return;
     isBusy = true;
-    dom.applyBtn.disabled = true;
+    syncControlsDisabled();
     try {
       const payload = { id: prof.id, label: prof.label };
       if (activeDomain === "feature") payload.snapshot = cloneDomainData("feature", draftData);
@@ -1011,7 +1026,6 @@ function createSchemeDrawer(ctx) {
     } finally {
       isBusy = false;
       if (!isCleaned() && isOpen) updateDraftDirtyState();
-      if (!isCleaned() && isOpen) dom.applyBtn.disabled = false;
     }
   });
 
@@ -1020,17 +1034,21 @@ function createSchemeDrawer(ctx) {
     const prof = getSelectedProfile(activeDomain);
     if (!prof || !draftData) return;
     isBusy = true;
-    updateDraftDirtyState();
+    syncControlsDisabled();
+    let savedOk = false;
     try {
-      const ok = await updateSchemeProfile(activeDomain, prof, cloneDomainData(activeDomain, draftData));
-      if (ok) {
-        refreshDomainStore(activeDomain);
-        loadDraftFromSelected();
-        if (!isCleaned() && isOpen) renderModal();
-      }
+      savedOk = await updateSchemeProfile(activeDomain, prof, cloneDomainData(activeDomain, draftData));
     } finally {
       isBusy = false;
-      if (!isCleaned() && isOpen) updateDraftDirtyState();
+      if (!isCleaned() && isOpen) {
+        if (savedOk) {
+          refreshDomainStore(activeDomain);
+          loadDraftFromSelected();
+          renderModal();
+        } else {
+          updateDraftDirtyState();
+        }
+      }
     }
   });
 
@@ -1047,6 +1065,7 @@ function createSchemeDrawer(ctx) {
     draftData = activeDomain === "feature"
       ? cloneDomainData("feature", captureFeatureSnapshot(live.prompts))
       : cloneDomainData("param", live.settings);
+    deriveMultiModesFromDraft();
     renderModal();
     showToast("已读取当前预设到编辑草稿，可按需修改后保存");
   });
@@ -1148,6 +1167,8 @@ function createSchemeDrawer(ctx) {
       isOpen = false;
       draftDirty = false;
       draftData = null;
+      multiModeByKey.clear();
+      collapsedCatKeys.clear();
       isHandleDragging = false;
       handleMoved = false;
       dom.handleBtn.classList.remove("is-dragging");

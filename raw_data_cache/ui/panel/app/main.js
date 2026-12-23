@@ -1178,7 +1178,7 @@ function mountPanel() {
   ctx.ui = ui;
 
   schemeDrawer = createSchemeDrawer(ctx);
-  rootEl.appendChild(schemeDrawer.layerEl);
+  contentStage.appendChild(schemeDrawer.layerEl);
   contentStage.appendChild(schemeDrawer.handleBtn);
   schemeDrawer.applyHandlePosition();
 
