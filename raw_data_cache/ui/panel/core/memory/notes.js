@@ -2,130 +2,82 @@ import { MAX_NOTES_HISTORY, NOTES_MODULE_ID, NOTES_STORE_SCHEMA_VERSION } from "
 import { getPromptId, resolveActiveCoreTask } from "../prompts_tasks.js";
 import { maskProtectedRegions } from "./blocks.js";
 
-function cloneNotesActive(active) {
-  const src = active && typeof active === "object" ? active : {};
-  function cloneList(arr) {
-    return (Array.isArray(arr) ? arr : [])
-      .filter(function (it) { return it && typeof it === "object" && String(it.text || "").trim(); })
-      .map(function (it) {
-        return {
-          id: String(it.id || "").trim(),
-          text: String(it.text || "").trim(),
-          locked: Boolean(it.locked),
-        };
-      });
-  }
-  return {
-    pending: cloneList(src.pending),
-    direction: cloneList(src.direction),
-  };
+// Session-level numbered note floors (#1, #2, ...): free-form multiline text with user-only archive state.
+
+function normalizeNoteText(rawText) {
+  return String(rawText || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split("\n")
+    .map(function (line) { return line.replace(/[ \t]+$/g, ""); })
+    .join("\n")
+    .replace(/^\n+|\n+$/g, "");
+}
+
+function cloneNoteFloors(floors) {
+  return (Array.isArray(floors) ? floors : [])
+    .filter(function (f) { return f && typeof f === "object" && normalizeNoteText(f.text); })
+    .map(function (f) {
+      return {
+        id: Math.max(1, Math.floor(Number(f.id) || 1)),
+        text: normalizeNoteText(f.text),
+        locked: Boolean(f.locked),
+        archived: Boolean(f.archived),
+        archivedAt: (typeof f.archivedAt === "number" && isFinite(f.archivedAt)) ? f.archivedAt : 0,
+        archivedBy: f.archivedBy === "ai" ? "ai" : (f.archivedBy === "manual" ? "manual" : ""),
+      };
+    });
 }
 
 function createEmptyNotesStore() {
   return {
     schemaVersion: NOTES_STORE_SCHEMA_VERSION,
-    active: { pending: [], direction: [] },
-    archived: [],
+    floors: [],
     history: [],
     nextSeq: 1,
-    nextItemSeq: 1,
+    nextFloorId: 1,
   };
 }
 
-function normalizeNoteDedupKey(rawText) {
-  return String(rawText || "").replace(/\s+/g, " ").trim();
-}
-
-function normalizeNoteSingleLineText(rawText) {
-  return String(rawText || "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function nextNoteId(store, listKey) {
-  const prefix = listKey === "direction" ? "d_" : "p_";
-  const seq = (typeof store.nextItemSeq === "number" && isFinite(store.nextItemSeq) && store.nextItemSeq >= 1)
-    ? Math.floor(store.nextItemSeq)
-    : 1;
-  store.nextItemSeq = seq + 1;
-  return prefix + seq;
-}
-
 function normalizeNotesStore(raw) {
-  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const activeSrc = src.active && typeof src.active === "object" && !Array.isArray(src.active) ? src.active : {};
-  let maxItemSeq = (typeof src.nextItemSeq === "number" && isFinite(src.nextItemSeq) && src.nextItemSeq >= 1)
-    ? Math.floor(src.nextItemSeq)
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return createEmptyNotesStore();
+  }
+  if (raw.schemaVersion !== NOTES_STORE_SCHEMA_VERSION) {
+    return createEmptyNotesStore();
+  }
+  let maxFloorId = (typeof raw.nextFloorId === "number" && isFinite(raw.nextFloorId) && raw.nextFloorId >= 1)
+    ? Math.floor(raw.nextFloorId)
     : 1;
   const seenIds = {};
-
-  function trackId(rawId, prefix) {
-    const clean = String(rawId || "").trim();
-    if (clean) {
-      const m = clean.match(/_(\d+)$/);
-      if (m) {
-        const n = Number(m[1]);
-        if (isFinite(n) && n >= maxItemSeq) maxItemSeq = n + 1;
-      }
-      if (!seenIds[clean]) {
-        seenIds[clean] = true;
-        return clean;
-      }
+  const floors = [];
+  (Array.isArray(raw.floors) ? raw.floors : []).forEach(function (it) {
+    if (!it || typeof it !== "object") return;
+    const text = normalizeNoteText(it.text);
+    if (!text) return;
+    let fid = (typeof it.id === "number" && isFinite(it.id) && it.id >= 1) ? Math.floor(it.id) : 0;
+    if (!fid || seenIds[fid]) {
+      fid = maxFloorId++;
     }
-    const gen = prefix + maxItemSeq;
-    maxItemSeq += 1;
-    seenIds[gen] = true;
-    return gen;
-  }
-
-  function normActiveList(arr, listKey) {
-    const prefix = listKey === "direction" ? "d_" : "p_";
-    const seenTexts = {};
-    const out = [];
-    (Array.isArray(arr) ? arr : []).forEach(function (it) {
-      if (!it || typeof it !== "object") return;
-      const text = normalizeNoteSingleLineText(it.text);
-      if (!text) return;
-      const dk = normalizeNoteDedupKey(text);
-      if (seenTexts[dk]) return;
-      seenTexts[dk] = true;
-      out.push({
-        id: trackId(it.id, prefix),
-        text: text,
-        locked: Boolean(it.locked),
-      });
+    if (fid >= maxFloorId) maxFloorId = fid + 1;
+    seenIds[fid] = true;
+    const isArchived = Boolean(it.archived);
+    floors.push({
+      id: fid,
+      text: text,
+      locked: Boolean(it.locked),
+      archived: isArchived,
+      archivedAt: isArchived && typeof it.archivedAt === "number" && isFinite(it.archivedAt) ? it.archivedAt : 0,
+      archivedBy: isArchived ? (it.archivedBy === "ai" ? "ai" : "manual") : "",
     });
-    return out;
-  }
+  });
+  floors.sort(function (a, b) { return a.id - b.id; });
 
-  const pending = normActiveList(activeSrc.pending, "pending");
-  const direction = normActiveList(activeSrc.direction, "direction");
-  const archived = (Array.isArray(src.archived) ? src.archived : [])
-    .filter(function (it) { return it && typeof it === "object" && normalizeNoteSingleLineText(it.text); })
-    .map(function (it) {
-      const listKey = it.list === "direction" ? "direction" : "pending";
-      const prefix = listKey === "direction" ? "d_" : "p_";
-      const cleanId = String(it.id || "").trim();
-      if (cleanId) {
-        const m = cleanId.match(/_(\d+)$/);
-        if (m) {
-          const n = Number(m[1]);
-          if (isFinite(n) && n >= maxItemSeq) maxItemSeq = n + 1;
-        }
-      }
-      return {
-        id: cleanId || (prefix + (maxItemSeq++)),
-        list: listKey,
-        text: normalizeNoteSingleLineText(it.text),
-        reason: normalizeNoteSingleLineText(it.reason),
-        archivedAt: typeof it.archivedAt === "number" && isFinite(it.archivedAt) ? it.archivedAt : 0,
-      };
-    });
-
-  let maxSeq = (typeof src.nextSeq === "number" && isFinite(src.nextSeq) && src.nextSeq >= 1)
-    ? Math.floor(src.nextSeq)
+  let maxSeq = (typeof raw.nextSeq === "number" && isFinite(raw.nextSeq) && raw.nextSeq >= 1)
+    ? Math.floor(raw.nextSeq)
     : 1;
-  const rawHistory = Array.isArray(src.history) ? src.history : [];
-  const normHistory = rawHistory
-    .filter(function (h) { return h && typeof h === "object" && h.beforeActive && typeof h.beforeActive === "object"; })
+  const normHistory = (Array.isArray(raw.history) ? raw.history : [])
+    .filter(function (h) { return h && typeof h === "object" && Array.isArray(h.beforeFloors); })
     .map(function (h) {
       const seq = (typeof h.seq === "number" && isFinite(h.seq) && h.seq >= 1) ? Math.floor(h.seq) : (maxSeq++);
       if (seq >= maxSeq) maxSeq = seq + 1;
@@ -134,7 +86,7 @@ function normalizeNotesStore(raw) {
         seq: seq,
         at: typeof h.at === "number" && isFinite(h.at) ? h.at : 0,
         source: source,
-        beforeActive: cloneNotesActive(h.beforeActive),
+        beforeFloors: cloneNoteFloors(h.beforeFloors),
         ops: Array.isArray(h.ops) ? h.ops.map(function (op) { return Object.assign({}, op); }) : [],
       };
     });
@@ -144,12 +96,34 @@ function normalizeNotesStore(raw) {
 
   return {
     schemaVersion: NOTES_STORE_SCHEMA_VERSION,
-    active: { pending: pending, direction: direction },
-    archived: archived,
+    floors: floors,
     history: trimmedHistory,
     nextSeq: maxSeq,
-    nextItemSeq: maxItemSeq,
+    nextFloorId: maxFloorId,
   };
+}
+
+function getActiveNoteFloors(storeOrFloors) {
+  const arr = Array.isArray(storeOrFloors)
+    ? storeOrFloors
+    : ((storeOrFloors && Array.isArray(storeOrFloors.floors)) ? storeOrFloors.floors : []);
+  return arr
+    .filter(function (f) { return f && !f.archived && normalizeNoteText(f.text); })
+    .slice()
+    .sort(function (a, b) { return a.id - b.id; });
+}
+
+function getArchivedNoteFloors(storeOrFloors) {
+  const arr = Array.isArray(storeOrFloors)
+    ? storeOrFloors
+    : ((storeOrFloors && Array.isArray(storeOrFloors.floors)) ? storeOrFloors.floors : []);
+  return arr
+    .filter(function (f) { return f && f.archived && normalizeNoteText(f.text); })
+    .slice()
+    .sort(function (a, b) {
+      if ((b.archivedAt || 0) !== (a.archivedAt || 0)) return (b.archivedAt || 0) - (a.archivedAt || 0);
+      return b.id - a.id;
+    });
 }
 
 function isNotesModuleEnabled(prompts) {
@@ -167,68 +141,50 @@ function isNotesModuleEnabled(prompts) {
   return Boolean(!activeTask || !activeTask.spec || activeTask.spec.enableRenders);
 }
 
-function renderNotesModuleBlock(active) {
-  const clean = cloneNotesActive(active);
-  const sentSnapshot = [];
-  let cursor = 0;
-  const sections = [];
+function renderNotesModuleBlock(storeOrFloors) {
+  const activeFloors = getActiveNoteFloors(storeOrFloors);
+  const sentFloorIds = activeFloors.map(function (f) { return f.id; });
 
-  if (clean.pending.length > 0) {
-    const pLines = ["### 待承接事项"];
-    clean.pending.forEach(function (it) {
-      pLines.push("[" + cursor + "] " + it.text);
-      sentSnapshot.push({ index: cursor, list: "pending", id: it.id, text: it.text });
-      cursor += 1;
-    });
-    sections.push(pLines.join("\n"));
-  }
-  if (clean.direction.length > 0) {
-    const dLines = ["### 创作方向"];
-    clean.direction.forEach(function (it) {
-      dLines.push("[" + cursor + "] " + it.text);
-      sentSnapshot.push({ index: cursor, list: "direction", id: it.id, text: it.text });
-      cursor += 1;
-    });
-    sections.push(dLines.join("\n"));
-  }
-
-  const hasItems = sentSnapshot.length > 0;
-  if (!hasItems) {
+  if (!activeFloors.length) {
     const emptyText = [
       "## 创作便笺",
-      "当前暂无历史笔记。请在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，记录本轮新出现的待承接事项或创作方向：",
-      "- `待承接事项`：已出现、尚未收束的伏笔、线索、约定与暗线。",
-      "- `创作方向`：供后续参考的走向、节奏重点与提醒。",
+      "当前暂无笔记楼层。可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按需新建笔记：",
       "<update_notes>",
-      "- [新增|待承接事项] 新出现的未收束事项",
-      "- [新增|创作方向] 新的参考方向或提醒",
+      "[新增]",
+      "任意自由笔记内容（支持单行或多行）",
       "</update_notes>",
     ].join("\n");
-    return { text: emptyText, sentSnapshot: sentSnapshot };
+    return { text: emptyText, sentFloorIds: sentFloorIds };
   }
+
+  const blocks = activeFloors.map(function (f) {
+    return "#" + f.id + "\n" + normalizeNoteText(f.text);
+  });
 
   const fullText = [
     "## 创作便笺",
-    "以下是此前记录的历史笔记，写作时按需参考沿用。若与最新要求或已发生事实有出入，以后者为准。",
+    "以下是此前记录的笔记楼层，写作时按需参考沿用；若与最新要求或已发生事实有出入，以后者为准。",
     "",
     "<notes>",
-    sections.join("\n\n"),
+    blocks.join("\n\n"),
     "</notes>",
     "",
     "### 笔记更新规则",
-    "- `待承接事项`：已出现、尚未收束的伏笔、线索、约定与暗线；若含尚未公开的实情，可在句末括注供写作核对，角色仍按各自见闻知情。",
-    "- `创作方向`：供后续参考的走向、节奏重点与提醒。",
-    "- 请在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，对照本轮推进与最新要求，新增未收束的新事项或新方向，修改已有进展的旧条目，归档已兑现、失效或被取代的条目：",
-    "  - 每行一条；下标照抄上方 `<notes>` 中的整数。",
-    "  - `修改` 写出更新后的完整单行内容；`归档` 写明该条已兑现、失效或被取代的具体依据。",
+    "- 可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按楼层号直接新增、修改或删除：",
+    "  - `[新增]`：新增一个笔记楼层，下方写完整内容（支持多行）。",
+    "  - `[修改|#N]`：改写对应 `#N` 楼层的完整内容，下方写新内容（支持多行）。",
+    "  - `[删除|#N]`：删除对应 `#N` 楼层，无需附带正文。",
+    "- 每个指令行独立起行，编号照抄上方 `<notes>` 中的整数。",
     "<update_notes>",
-    "- [新增|待承接事项] 新出现的未收束事项",
-    "- [新增|创作方向] 新的参考方向或提醒",
-    "- [修改|0] 修改后的完整单行内容",
-    "- [归档|1] 该条已兑现、失效或被取代的具体依据",
+    "[新增]",
+    "新的笔记内容",
+    "[修改|#1]",
+    "改写后的完整内容",
+    "[删除|#2]",
     "</update_notes>",
   ].join("\n");
-  return { text: fullText, sentSnapshot: sentSnapshot };
+
+  return { text: fullText, sentFloorIds: sentFloorIds };
 }
 
 function parseUpdateNotesOps(rawMessage) {
@@ -238,51 +194,72 @@ function parseUpdateNotesOps(rawMessage) {
   }
   const masked = maskProtectedRegions(src);
   const re = /<update_notes(?![^>]*\bclass=["']?yd-)(?=[\s>])[^>]*>([\s\S]*?)<\/update_notes\b[^>]*>/gi;
+  const headerRe = /^(?:[-*•·]\s*)?\[(新增|修改|删除)(?:\s*[|｜]\s*#?(\d+))?\]\s*(.*)$/;
   const rawBodies = [];
   const ops = [];
   let skipped = 0;
   let m;
+
   while ((m = re.exec(masked)) !== null) {
     const closeBracket = m[0].indexOf(">");
     const lastOpen = m[0].lastIndexOf("<");
     if (closeBracket === -1 || lastOpen <= closeBracket) continue;
     const inner = src.slice(m.index + closeBracket + 1, m.index + lastOpen);
     rawBodies.push(inner.trim());
+
+    let current = null;
+    function flushCurrent() {
+      if (!current) return;
+      const body = normalizeNoteText(current.lines.join("\n"));
+      if (!body) {
+        skipped += 1;
+      } else if (current.op === "add") {
+        ops.push({ op: "add", text: body });
+      } else if (current.op === "modify") {
+        ops.push({ op: "modify", floorId: current.floorId, text: body });
+      }
+      current = null;
+    }
+
     inner.split(/\r?\n/).forEach(function (rawLine) {
-      const line = String(rawLine || "").trim();
-      if (!line) return;
-      const hm = line.match(/^(?:[-*•·]\s*)?\[([^\]]+)\]\s*(.*)$/);
-      if (!hm) { skipped += 1; return; }
-      const parts = String(hm[1] || "").split(/[|｜]/).map(function (s) { return s.trim(); });
-      const action = parts[0] || "";
-      const bodyText = normalizeNoteSingleLineText(hm[2]);
-      if (action === "新增" && parts.length === 2) {
-        const listName = parts[1];
-        const listKey = listName === "待承接事项" ? "pending" : (listName === "创作方向" ? "direction" : "");
-        if (!listKey || !bodyText) { skipped += 1; return; }
-        ops.push({ op: "add", list: listKey, text: bodyText });
+      const trimmed = String(rawLine || "").trim();
+      const hm = trimmed.match(headerRe);
+      if (hm) {
+        flushCurrent();
+        const action = hm[1];
+        const rawNum = hm[2];
+        const rest = hm[3] || "";
+        if (action === "新增" && !rawNum) {
+          current = { op: "add", lines: rest ? [rest] : [] };
+          return;
+        }
+        if (action === "修改" && rawNum) {
+          current = { op: "modify", floorId: Math.floor(Number(rawNum)), lines: rest ? [rest] : [] };
+          return;
+        }
+        if (action === "删除" && rawNum) {
+          ops.push({ op: "delete", floorId: Math.floor(Number(rawNum)) });
+          return;
+        }
+        skipped += 1;
         return;
       }
-      if (action === "修改" && parts.length === 2 && /^\d+$/.test(parts[1])) {
-        if (!bodyText) { skipped += 1; return; }
-        ops.push({ op: "modify", index: Number(parts[1]), text: bodyText });
-        return;
+      if (current) {
+        current.lines.push(rawLine);
+      } else if (trimmed) {
+        skipped += 1;
       }
-      if (action === "归档" && parts.length === 2 && /^\d+$/.test(parts[1])) {
-        if (!bodyText) { skipped += 1; return; }
-        ops.push({ op: "archive", index: Number(parts[1]), reason: bodyText });
-        return;
-      }
-      skipped += 1;
     });
+    flushCurrent();
   }
+
   if (!rawBodies.length) {
     return { hasBlock: false, rawBlock: "", ops: [], skipped: 0 };
   }
   return { hasBlock: true, rawBlock: rawBodies.join("\n"), ops: ops, skipped: skipped };
 }
 
-function pushNotesHistoryEntry(store, beforeActive, ops, source, nowMs) {
+function pushNotesHistoryEntry(store, beforeFloors, ops, source, nowMs) {
   if (!Array.isArray(ops) || !ops.length) return;
   const seq = store.nextSeq;
   store.nextSeq = seq + 1;
@@ -290,7 +267,7 @@ function pushNotesHistoryEntry(store, beforeActive, ops, source, nowMs) {
     seq: seq,
     at: typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now(),
     source: (source === "manual" || source === "restore") ? source : "ai",
-    beforeActive: cloneNotesActive(beforeActive),
+    beforeFloors: cloneNoteFloors(beforeFloors),
     ops: ops,
   });
   if (store.history.length > MAX_NOTES_HISTORY) {
@@ -298,325 +275,257 @@ function pushNotesHistoryEntry(store, beforeActive, ops, source, nowMs) {
   }
 }
 
-function findActiveNoteRefById(active, targetId, hintList) {
-  const lists = hintList ? [hintList] : ["pending", "direction"];
-  for (let li = 0; li < lists.length; li++) {
-    const lk = lists[li];
-    const arr = active[lk];
-    for (let i = 0; i < arr.length; i++) {
-      if (arr[i].id === targetId) return { list: lk, idx: i, item: arr[i] };
-    }
+function findNoteFloor(store, floorId) {
+  const target = Math.floor(Number(floorId) || 0);
+  if (!target) return null;
+  for (let i = 0; i < store.floors.length; i++) {
+    if (store.floors[i].id === target) return store.floors[i];
   }
   return null;
 }
 
-function applyUpdateNotesToStore(rawStore, sentSnapshot, ops, opts) {
+function applyUpdateNotesToStore(rawStore, sentFloorIds, ops, opts) {
   const store = normalizeNotesStore(rawStore);
   const options = opts && typeof opts === "object" ? opts : {};
   const nowMs = typeof options.now === "number" && isFinite(options.now) ? options.now : Date.now();
   const source = options.source || "ai";
-  const snapByIndex = {};
-  (Array.isArray(sentSnapshot) ? sentSnapshot : []).forEach(function (entry) {
-    if (entry && typeof entry.index === "number" && isFinite(entry.index)) {
-      snapByIndex[Math.floor(entry.index)] = entry;
-    }
+  const allowedIds = {};
+  (Array.isArray(sentFloorIds) ? sentFloorIds : []).forEach(function (id) {
+    const n = Math.floor(Number(id) || 0);
+    if (n >= 1) allowedIds[n] = true;
   });
-  const beforeActive = cloneNotesActive(store.active);
+  const beforeFloors = cloneNoteFloors(store.floors);
   const safeOps = Array.isArray(ops) ? ops : [];
   const appliedOps = [];
   let blockedCount = 0;
 
-  // 1) Modifications resolved strictly against sentSnapshot -> item id
+  // 1) Modify active floors present in sentFloorIds
   safeOps.forEach(function (op) {
     if (!op || op.op !== "modify") return;
-    const snap = snapByIndex[op.index];
-    if (!snap) return;
-    const ref = findActiveNoteRefById(store.active, snap.id, snap.list);
-    if (!ref) return;
-    const nextText = normalizeNoteSingleLineText(op.text);
-    if (!nextText || nextText === ref.item.text) return;
-    if (ref.item.locked) {
+    const fid = Math.floor(Number(op.floorId) || 0);
+    if (!allowedIds[fid]) return;
+    const floor = findNoteFloor(store, fid);
+    if (!floor || floor.archived) return;
+    const nextText = normalizeNoteText(op.text);
+    if (!nextText || nextText === floor.text) return;
+    if (floor.locked) {
       blockedCount += 1;
-      appliedOps.push({ op: "blocked", list: ref.list, attemptedOp: "modify", text: ref.item.text, after: nextText });
+      appliedOps.push({ op: "blocked", floorId: fid, attemptedOp: "modify", text: floor.text, after: nextText });
       return;
     }
-    const prevText = ref.item.text;
-    ref.item.text = nextText;
-    appliedOps.push({ op: "modify", list: ref.list, id: ref.item.id, before: prevText, after: nextText });
+    const prevText = floor.text;
+    floor.text = nextText;
+    appliedOps.push({ op: "modify", floorId: fid, before: prevText, after: nextText });
   });
 
-  // 2) Archives collected against sentSnapshot (non-empty reason), removed once by id
-  const toArchiveById = {};
+  // 2) AI delete -> user-side soft archive (AI never perceives archive status)
+  const deletedSet = {};
   safeOps.forEach(function (op) {
-    if (!op || op.op !== "archive") return;
-    const reason = normalizeNoteSingleLineText(op.reason);
-    if (!reason) return;
-    const snap = snapByIndex[op.index];
-    if (!snap || toArchiveById[snap.id]) return;
-    const ref = findActiveNoteRefById(store.active, snap.id, snap.list);
-    if (!ref) return;
-    if (ref.item.locked) {
+    if (!op || op.op !== "delete") return;
+    const fid = Math.floor(Number(op.floorId) || 0);
+    if (!allowedIds[fid] || deletedSet[fid]) return;
+    const floor = findNoteFloor(store, fid);
+    if (!floor || floor.archived) return;
+    deletedSet[fid] = true;
+    if (floor.locked) {
       blockedCount += 1;
-      appliedOps.push({ op: "blocked", list: ref.list, attemptedOp: "archive", text: ref.item.text, reason: reason });
-      toArchiveById[snap.id] = { blocked: true };
+      appliedOps.push({ op: "blocked", floorId: fid, attemptedOp: "delete", text: floor.text });
       return;
     }
-    toArchiveById[snap.id] = { blocked: false, list: ref.list, id: ref.item.id, text: ref.item.text, reason: reason };
+    floor.archived = true;
+    floor.archivedAt = nowMs;
+    floor.archivedBy = "ai";
+    appliedOps.push({ op: "delete", floorId: fid, before: floor.text });
   });
 
-  ["pending", "direction"].forEach(function (lk) {
-    store.active[lk] = store.active[lk].filter(function (it) {
-      const rec = toArchiveById[it.id];
-      if (!rec || rec.blocked) return true;
-      store.archived.unshift({
-        id: it.id,
-        list: lk,
-        text: it.text,
-        reason: rec.reason,
-        archivedAt: nowMs,
-      });
-      appliedOps.push({ op: "archive", list: lk, id: it.id, before: it.text, reason: rec.reason });
-      return false;
-    });
-  });
-
-  // 3) Additions with exact normalized deduplication inside target list
+  // 3) Append new floors
   safeOps.forEach(function (op) {
     if (!op || op.op !== "add") return;
-    const lk = op.list === "direction" ? "direction" : (op.list === "pending" ? "pending" : "");
-    if (!lk) return;
-    const nextText = normalizeNoteSingleLineText(op.text);
+    const nextText = normalizeNoteText(op.text);
     if (!nextText) return;
-    const dk = normalizeNoteDedupKey(nextText);
-    const dup = store.active[lk].some(function (it) {
-      return normalizeNoteDedupKey(it.text) === dk;
+    const newId = store.nextFloorId++;
+    store.floors.push({
+      id: newId,
+      text: nextText,
+      locked: false,
+      archived: false,
+      archivedAt: 0,
+      archivedBy: "",
     });
-    if (dup) return;
-    const newId = nextNoteId(store, lk);
-    store.active[lk].push({ id: newId, text: nextText, locked: false });
-    appliedOps.push({ op: "add", list: lk, id: newId, after: nextText });
+    appliedOps.push({ op: "add", floorId: newId, after: nextText });
   });
 
   const changed = appliedOps.some(function (a) { return a.op !== "blocked"; });
   if (appliedOps.length > 0) {
-    pushNotesHistoryEntry(store, beforeActive, appliedOps, source, nowMs);
+    pushNotesHistoryEntry(store, beforeFloors, appliedOps, source, nowMs);
   }
   return { store: store, changed: changed, ops: appliedOps, blockedCount: blockedCount };
 }
 
-function addManualNote(rawStore, listKey, rawText, locked, nowMs) {
+function addManualNoteFloor(rawStore, rawText, locked, nowMs) {
   const store = normalizeNotesStore(rawStore);
-  const lk = listKey === "direction" ? "direction" : "pending";
-  const text = normalizeNoteSingleLineText(rawText);
-  if (!text) return { store: store, ok: false, error: "请输入条目内容" };
-  const dk = normalizeNoteDedupKey(text);
-  if (store.active[lk].some(function (it) { return normalizeNoteDedupKey(it.text) === dk; })) {
-    return { store: store, ok: false, error: "该栏目已存在相同条目" };
-  }
-  const beforeActive = cloneNotesActive(store.active);
-  const newId = nextNoteId(store, lk);
-  store.active[lk].push({ id: newId, text: text, locked: Boolean(locked) });
-  pushNotesHistoryEntry(store, beforeActive, [{ op: "add", list: lk, id: newId, after: text }], "manual", nowMs);
+  const text = normalizeNoteText(rawText);
+  if (!text) return { store: store, ok: false, error: "请输入笔记内容" };
+  const beforeFloors = cloneNoteFloors(store.floors);
+  const newId = store.nextFloorId++;
+  store.floors.push({
+    id: newId,
+    text: text,
+    locked: Boolean(locked),
+    archived: false,
+    archivedAt: 0,
+    archivedBy: "",
+  });
+  pushNotesHistoryEntry(store, beforeFloors, [{ op: "add", floorId: newId, after: text }], "manual", nowMs);
   return { store: store, ok: true, id: newId };
 }
 
-function updateManualNote(rawStore, noteId, nextListKey, rawText, nextLocked, nowMs) {
+function updateManualNoteFloor(rawStore, floorId, rawText, nextLocked, nowMs) {
   const store = normalizeNotesStore(rawStore);
-  const ref = findActiveNoteRefById(store.active, String(noteId || ""));
-  if (!ref) return { store: store, ok: false, error: "未找到该条目" };
-  const text = normalizeNoteSingleLineText(rawText);
-  if (!text) return { store: store, ok: false, error: "条目内容不能为空" };
-  const targetList = (nextListKey === "direction" || nextListKey === "pending") ? nextListKey : ref.list;
-  const dk = normalizeNoteDedupKey(text);
-  const dup = store.active[targetList].some(function (it) {
-    return it.id !== ref.item.id && normalizeNoteDedupKey(it.text) === dk;
-  });
-  if (dup) return { store: store, ok: false, error: "目标栏目已存在相同条目" };
-  const lockedVal = typeof nextLocked === "boolean" ? nextLocked : ref.item.locked;
-  if (targetList === ref.list && text === ref.item.text && lockedVal === ref.item.locked) {
+  const floor = findNoteFloor(store, floorId);
+  if (!floor) return { store: store, ok: false, error: "未找到该笔记楼层" };
+  const text = normalizeNoteText(rawText);
+  if (!text) return { store: store, ok: false, error: "笔记内容不能为空" };
+  const lockedVal = typeof nextLocked === "boolean" ? nextLocked : floor.locked;
+  if (text === floor.text && lockedVal === floor.locked) {
     return { store: store, ok: true, unchanged: true };
   }
-  const textOrListChanged = targetList !== ref.list || text !== ref.item.text;
-  const beforeActive = cloneNotesActive(store.active);
-  const prevText = ref.item.text;
-  const prevList = ref.list;
-  if (targetList !== ref.list) {
-    store.active[ref.list].splice(ref.idx, 1);
-    store.active[targetList].push({ id: ref.item.id, text: text, locked: lockedVal });
-  } else {
-    ref.item.text = text;
-    ref.item.locked = lockedVal;
-  }
-  if (textOrListChanged) {
-    pushNotesHistoryEntry(
-      store,
-      beforeActive,
-      [{ op: "modify", list: targetList, fromList: prevList, id: ref.item.id, before: prevText, after: text }],
-      "manual",
-      nowMs
-    );
+  const textChanged = text !== floor.text;
+  const beforeFloors = cloneNoteFloors(store.floors);
+  const prevText = floor.text;
+  floor.text = text;
+  floor.locked = lockedVal;
+  if (textChanged) {
+    pushNotesHistoryEntry(store, beforeFloors, [{ op: "modify", floorId: floor.id, before: prevText, after: text }], "manual", nowMs);
   }
   return { store: store, ok: true };
 }
 
-function toggleManualNoteLocked(rawStore, noteId) {
+function toggleManualNoteLocked(rawStore, floorId) {
   const store = normalizeNotesStore(rawStore);
-  const ref = findActiveNoteRefById(store.active, String(noteId || ""));
-  if (!ref) return { store: store, ok: false };
-  ref.item.locked = !ref.item.locked;
-  return { store: store, ok: true, locked: ref.item.locked };
+  const floor = findNoteFloor(store, floorId);
+  if (!floor || floor.archived) return { store: store, ok: false };
+  floor.locked = !floor.locked;
+  return { store: store, ok: true, locked: floor.locked };
 }
 
-function setManualNotesLockedBatch(rawStore, noteIds, lockedFlag) {
+function setManualNotesLockedBatch(rawStore, floorIds, lockedFlag) {
   const store = normalizeNotesStore(rawStore);
   const targetSet = {};
-  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
-    const clean = String(id || "").trim();
-    if (clean) targetSet[clean] = true;
+  (Array.isArray(floorIds) ? floorIds : []).forEach(function (id) {
+    const n = Math.floor(Number(id) || 0);
+    if (n >= 1) targetSet[n] = true;
   });
   const nextLocked = Boolean(lockedFlag);
   let count = 0;
-  ["pending", "direction"].forEach(function (lk) {
-    store.active[lk].forEach(function (it) {
-      if (!targetSet[it.id]) return;
-      if (it.locked !== nextLocked) {
-        it.locked = nextLocked;
-        count += 1;
-      }
-    });
+  store.floors.forEach(function (f) {
+    if (!targetSet[f.id] || f.archived) return;
+    if (f.locked !== nextLocked) {
+      f.locked = nextLocked;
+      count += 1;
+    }
   });
   return { store: store, ok: count > 0, count: count };
 }
 
-function archiveManualNote(rawStore, noteId, rawReason, nowMs) {
-  const store = normalizeNotesStore(rawStore);
-  const ref = findActiveNoteRefById(store.active, String(noteId || ""));
-  if (!ref) return { store: store, ok: false, error: "未找到该条目" };
-  const reason = normalizeNoteSingleLineText(rawReason) || "手动归档";
-  const beforeActive = cloneNotesActive(store.active);
-  store.active[ref.list].splice(ref.idx, 1);
-  store.archived.unshift({
-    id: ref.item.id,
-    list: ref.list,
-    text: ref.item.text,
-    reason: reason,
-    archivedAt: typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now(),
-  });
-  pushNotesHistoryEntry(store, beforeActive, [{ op: "archive", list: ref.list, id: ref.item.id, before: ref.item.text, reason: reason }], "manual", nowMs);
-  return { store: store, ok: true };
+function archiveManualNoteFloor(rawStore, floorId, nowMs) {
+  return archiveManualNotesBatch(rawStore, [floorId], nowMs);
 }
 
-function archiveManualNotesBatch(rawStore, noteIds, rawReason, nowMs) {
+function archiveManualNotesBatch(rawStore, floorIds, nowMs) {
   const store = normalizeNotesStore(rawStore);
   const targetSet = {};
-  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
-    const clean = String(id || "").trim();
-    if (clean) targetSet[clean] = true;
+  (Array.isArray(floorIds) ? floorIds : []).forEach(function (id) {
+    const n = Math.floor(Number(id) || 0);
+    if (n >= 1) targetSet[n] = true;
   });
-  const reason = normalizeNoteSingleLineText(rawReason) || "手动归档";
   const ts = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
-  const beforeActive = cloneNotesActive(store.active);
+  const beforeFloors = cloneNoteFloors(store.floors);
   const ops = [];
-  ["pending", "direction"].forEach(function (lk) {
-    store.active[lk] = store.active[lk].filter(function (it) {
-      if (!targetSet[it.id]) return true;
-      store.archived.unshift({
-        id: it.id,
-        list: lk,
-        text: it.text,
-        reason: reason,
-        archivedAt: ts,
-      });
-      ops.push({ op: "archive", list: lk, id: it.id, before: it.text, reason: reason });
-      return false;
-    });
+  store.floors.forEach(function (f) {
+    if (!targetSet[f.id] || f.archived) return;
+    f.archived = true;
+    f.archivedAt = ts;
+    f.archivedBy = "manual";
+    ops.push({ op: "archive", floorId: f.id, before: f.text });
   });
-  if (!ops.length) return { store: store, ok: false, error: "未选中可归档条目", count: 0 };
-  pushNotesHistoryEntry(store, beforeActive, ops, "manual", ts);
+  if (!ops.length) return { store: store, ok: false, error: "未选中可归档楼层", count: 0 };
+  pushNotesHistoryEntry(store, beforeFloors, ops, "manual", ts);
   return { store: store, ok: true, count: ops.length };
 }
 
-function restoreArchivedNote(rawStore, noteId, nowMs) {
-  const store = normalizeNotesStore(rawStore);
-  const idx = store.archived.findIndex(function (it) { return it.id === String(noteId || ""); });
-  if (idx === -1) return { store: store, ok: false, error: "未找到该归档条目" };
-  const arch = store.archived[idx];
-  const lk = arch.list === "direction" ? "direction" : "pending";
-  const dk = normalizeNoteDedupKey(arch.text);
-  const beforeActive = cloneNotesActive(store.active);
-  store.archived.splice(idx, 1);
-  if (!store.active[lk].some(function (it) { return normalizeNoteDedupKey(it.text) === dk; })) {
-    const newId = findActiveNoteRefById(store.active, arch.id) ? nextNoteId(store, lk) : arch.id;
-    store.active[lk].push({ id: newId, text: arch.text, locked: false });
-    pushNotesHistoryEntry(store, beforeActive, [{ op: "add", list: lk, id: newId, after: arch.text }], "restore", nowMs);
-  }
-  return { store: store, ok: true };
+function restoreArchivedNoteFloor(rawStore, floorId, nowMs) {
+  return restoreArchivedNotesBatch(rawStore, [floorId], nowMs);
 }
 
-function restoreArchivedNotesBatch(rawStore, noteIds, nowMs) {
+function restoreArchivedNotesBatch(rawStore, floorIds, nowMs) {
   const store = normalizeNotesStore(rawStore);
   const targetSet = {};
-  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
-    const clean = String(id || "").trim();
-    if (clean) targetSet[clean] = true;
+  (Array.isArray(floorIds) ? floorIds : []).forEach(function (id) {
+    const n = Math.floor(Number(id) || 0);
+    if (n >= 1) targetSet[n] = true;
   });
   const ts = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
-  const beforeActive = cloneNotesActive(store.active);
+  const beforeFloors = cloneNoteFloors(store.floors);
+  const ops = [];
+  store.floors.forEach(function (f) {
+    if (!targetSet[f.id] || !f.archived) return;
+    f.archived = false;
+    f.archivedAt = 0;
+    f.archivedBy = "";
+    f.locked = false;
+    ops.push({ op: "restore", floorId: f.id, after: f.text });
+  });
+  if (!ops.length) return { store: store, ok: false, error: "未选中可恢复楼层", count: 0 };
+  pushNotesHistoryEntry(store, beforeFloors, ops, "restore", ts);
+  return { store: store, ok: true, count: ops.length };
+}
+
+function deleteNoteFloor(rawStore, floorId, nowMs) {
+  return deleteNoteFloorsBatch(rawStore, [floorId], nowMs);
+}
+
+function deleteNoteFloorsBatch(rawStore, floorIds, nowMs) {
+  const store = normalizeNotesStore(rawStore);
+  const targetSet = {};
+  (Array.isArray(floorIds) ? floorIds : []).forEach(function (id) {
+    const n = Math.floor(Number(id) || 0);
+    if (n >= 1) targetSet[n] = true;
+  });
+  const beforeFloors = cloneNoteFloors(store.floors);
   const ops = [];
   let removed = 0;
-  store.archived = store.archived.filter(function (arch) {
-    if (!targetSet[arch.id]) return true;
+  store.floors = store.floors.filter(function (f) {
+    if (!targetSet[f.id]) return true;
     removed += 1;
-    const lk = arch.list === "direction" ? "direction" : "pending";
-    const dk = normalizeNoteDedupKey(arch.text);
-    if (!store.active[lk].some(function (it) { return normalizeNoteDedupKey(it.text) === dk; })) {
-      const newId = findActiveNoteRefById(store.active, arch.id) ? nextNoteId(store, lk) : arch.id;
-      store.active[lk].push({ id: newId, text: arch.text, locked: false });
-      ops.push({ op: "add", list: lk, id: newId, after: arch.text });
+    if (!f.archived) {
+      ops.push({ op: "delete", floorId: f.id, before: f.text });
     }
     return false;
   });
-  if (!removed) return { store: store, ok: false, error: "未选中可恢复条目", count: 0 };
+  if (!removed) return { store: store, ok: false, error: "未找到目标楼层", count: 0 };
   if (ops.length > 0) {
-    pushNotesHistoryEntry(store, beforeActive, ops, "restore", ts);
+    pushNotesHistoryEntry(store, beforeFloors, ops, "manual", nowMs);
   }
-  return { store: store, ok: true, count: removed, addedCount: ops.length };
-}
-
-function deleteArchivedNote(rawStore, noteId) {
-  const store = normalizeNotesStore(rawStore);
-  store.archived = store.archived.filter(function (it) { return it.id !== String(noteId || ""); });
-  return store;
-}
-
-function deleteArchivedNotesBatch(rawStore, noteIds) {
-  const store = normalizeNotesStore(rawStore);
-  const targetSet = {};
-  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
-    const clean = String(id || "").trim();
-    if (clean) targetSet[clean] = true;
-  });
-  const prevLen = store.archived.length;
-  store.archived = store.archived.filter(function (it) { return !targetSet[it.id]; });
-  return { store: store, count: prevLen - store.archived.length };
-}
-
-function clearArchivedNotes(rawStore) {
-  const store = normalizeNotesStore(rawStore);
-  store.archived = [];
-  return store;
+  return { store: store, ok: true, count: removed };
 }
 
 function restoreNotesToBeforeHistory(rawStore, targetSeq, nowMs) {
   const store = normalizeNotesStore(rawStore);
   const hit = store.history.find(function (h) { return h.seq === targetSeq; });
   if (!hit) return { store: store, ok: false, error: "未找到对应的变更记录" };
-  const beforeActive = cloneNotesActive(store.active);
-  store.active = cloneNotesActive(hit.beforeActive);
+  const beforeFloors = cloneNoteFloors(store.floors);
+  let maxId = store.nextFloorId;
+  const restored = cloneNoteFloors(hit.beforeFloors);
+  restored.forEach(function (f) {
+    if (f.id >= maxId) maxId = f.id + 1;
+  });
+  store.floors = restored;
+  store.nextFloorId = maxId;
   pushNotesHistoryEntry(
     store,
-    beforeActive,
-    [{ op: "restore", list: "all", targetSeq: targetSeq, after: "恢复至变更 #" + targetSeq + " 之前的状态" }],
+    beforeFloors,
+    [{ op: "restore", targetSeq: targetSeq, after: "恢复至变更 #" + targetSeq + " 之前的状态" }],
     "restore",
     nowMs
   );
@@ -624,10 +533,12 @@ function restoreNotesToBeforeHistory(rawStore, targetSeq, nowMs) {
 }
 
 export {
-  cloneNotesActive, createEmptyNotesStore, normalizeNoteDedupKey,
-  normalizeNoteSingleLineText, normalizeNotesStore, isNotesModuleEnabled,
-  renderNotesModuleBlock, parseUpdateNotesOps, applyUpdateNotesToStore,
-  addManualNote, updateManualNote, toggleManualNoteLocked, setManualNotesLockedBatch,
-  archiveManualNote, archiveManualNotesBatch, restoreArchivedNote, restoreArchivedNotesBatch,
-  deleteArchivedNote, deleteArchivedNotesBatch, clearArchivedNotes, restoreNotesToBeforeHistory,
+  normalizeNoteText, cloneNoteFloors, createEmptyNotesStore,
+  normalizeNotesStore, getActiveNoteFloors, getArchivedNoteFloors,
+  isNotesModuleEnabled, renderNotesModuleBlock, parseUpdateNotesOps,
+  applyUpdateNotesToStore, addManualNoteFloor, updateManualNoteFloor,
+  toggleManualNoteLocked, setManualNotesLockedBatch,
+  archiveManualNoteFloor, archiveManualNotesBatch,
+  restoreArchivedNoteFloor, restoreArchivedNotesBatch,
+  deleteNoteFloor, deleteNoteFloorsBatch, restoreNotesToBeforeHistory,
 };

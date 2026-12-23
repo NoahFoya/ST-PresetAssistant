@@ -182,7 +182,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function enhanceNotesCards(hd) {
     if (!hd || typeof hd.querySelectorAll !== "function") return;
-    const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body li");
+    const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .yd-notes-box .yd-notes-body p, #chat .custom-yd-notes-box .custom-yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body p");
     if (!nodes || !nodes.length) return;
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
@@ -194,17 +194,17 @@ var __YD_PANEL_BUNDLE__ = (() => {
         return s.trim();
       });
       const action = parts[0] || "";
-      if (action !== "新增" && action !== "修改" && action !== "归档") continue;
+      if (action !== "新增" && action !== "修改" && action !== "删除" && action !== "归档") continue;
       if (el.setAttribute) el.setAttribute("data-yd-note-op-enhanced", "1");
       el.innerHTML = "";
       const tag = hd.createElement("span");
-      tag.className = "yd-note-op-tag" + (action === "归档" ? " is-archive" : "");
+      tag.className = "yd-note-op-tag" + (action === "归档" || action === "删除" ? " is-archive" : "");
       tag.textContent = parts.join(" · ");
       const txt = hd.createElement("span");
       txt.className = "yd-note-op-text";
       txt.textContent = String(m[2] || "").trim();
       el.appendChild(tag);
-      el.appendChild(txt);
+      if (txt.textContent) el.appendChild(txt);
     }
   }
 
@@ -480,7 +480,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     ],
     memory_panel: [
       { k: "设置页", v: "统一开关「启用笔记 / 启用摘要 / 启用总结 / 启用自动总结」，并配置「记忆分层楼层」（留出最近原文并同步 #18/#19）与「自动总结间隔」。" },
-      { k: "笔记", v: "独立保存在当前会话变量中；开启后仅在「续写故事」时附带发送。" },
+      { k: "笔记", v: "会话内独立编号的笔记楼层（#1、#2…），支持多行自由内容与玩家侧归档（归档内容对 AI 不可见）；开启后仅在「续写故事」时附带发送。" },
       { k: "摘要", v: "随 AI 回复写入聊天楼层（<summary>）；列表仅展示未归卷楼层。" },
       { k: "总结", v: "以独立总结楼层（<recap>）插在区间之后并隐藏原楼层；生成时参考全部已有总结。" }
     ]
@@ -1024,7 +1024,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var NOTES_MODULE_ID = "yd_mem_notes";
   var NOTES_STORE_VAR = "yd_notes_v1";
   var NOTES_PROMPT_VAR = "yd_notes_prompt";
-  var NOTES_STORE_SCHEMA_VERSION = 1;
+  var NOTES_STORE_SCHEMA_VERSION = 2;
   var MAX_NOTES_HISTORY = 30;
   var VOLUMES_MODULE_ID = "yd_mem_volumes";
   var SUMMARY_MODULE_ID = "yd_mem_summary";
@@ -3116,22 +3116,26 @@ var __YD_PANEL_BUNDLE__ = (() => {
     parseDepthInt,
     applyMemoryDepthToTavernList,
     applyMemoryDepthToPreset,
-    cloneNotesActive,
+    cloneNoteFloors,
     createEmptyNotesStore,
-    normalizeNoteDedupKey,
-    normalizeNoteSingleLineText,
+    normalizeNoteText,
     normalizeNotesStore,
+    getActiveNoteFloors,
+    getArchivedNoteFloors,
     isNotesModuleEnabled,
     renderNotesModuleBlock,
     parseUpdateNotesOps,
     applyUpdateNotesToStore,
-    addManualNote,
-    updateManualNote,
+    addManualNoteFloor,
+    updateManualNoteFloor,
     toggleManualNoteLocked,
-    archiveManualNote,
-    restoreArchivedNote,
-    deleteArchivedNote,
-    clearArchivedNotes,
+    setManualNotesLockedBatch,
+    archiveManualNoteFloor,
+    archiveManualNotesBatch,
+    restoreArchivedNoteFloor,
+    restoreArchivedNotesBatch,
+    deleteNoteFloor,
+    deleteNoteFloorsBatch,
     restoreNotesToBeforeHistory,
     isVolumesModuleToggleOn,
     isVolumesModuleEnabled,
@@ -4278,115 +4282,70 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
 
   // raw_data_cache/ui/panel/core/memory/notes.js
-  function cloneNotesActive(active) {
-    const src = active && typeof active === "object" ? active : {};
-    function cloneList(arr) {
-      return (Array.isArray(arr) ? arr : []).filter(function(it) {
-        return it && typeof it === "object" && String(it.text || "").trim();
-      }).map(function(it) {
-        return {
-          id: String(it.id || "").trim(),
-          text: String(it.text || "").trim(),
-          locked: Boolean(it.locked)
-        };
-      });
-    }
-    return {
-      pending: cloneList(src.pending),
-      direction: cloneList(src.direction)
-    };
+  function normalizeNoteText(rawText) {
+    return String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").map(function(line) {
+      return line.replace(/[ \t]+$/g, "");
+    }).join("\n").replace(/^\n+|\n+$/g, "");
+  }
+  function cloneNoteFloors(floors) {
+    return (Array.isArray(floors) ? floors : []).filter(function(f) {
+      return f && typeof f === "object" && normalizeNoteText(f.text);
+    }).map(function(f) {
+      return {
+        id: Math.max(1, Math.floor(Number(f.id) || 1)),
+        text: normalizeNoteText(f.text),
+        locked: Boolean(f.locked),
+        archived: Boolean(f.archived),
+        archivedAt: typeof f.archivedAt === "number" && isFinite(f.archivedAt) ? f.archivedAt : 0,
+        archivedBy: f.archivedBy === "ai" ? "ai" : f.archivedBy === "manual" ? "manual" : ""
+      };
+    });
   }
   function createEmptyNotesStore() {
     return {
       schemaVersion: NOTES_STORE_SCHEMA_VERSION,
-      active: { pending: [], direction: [] },
-      archived: [],
+      floors: [],
       history: [],
       nextSeq: 1,
-      nextItemSeq: 1
+      nextFloorId: 1
     };
   }
-  function normalizeNoteDedupKey(rawText) {
-    return String(rawText || "").replace(/\s+/g, " ").trim();
-  }
-  function normalizeNoteSingleLineText(rawText) {
-    return String(rawText || "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
-  }
-  function nextNoteId(store, listKey) {
-    const prefix = listKey === "direction" ? "d_" : "p_";
-    const seq = typeof store.nextItemSeq === "number" && isFinite(store.nextItemSeq) && store.nextItemSeq >= 1 ? Math.floor(store.nextItemSeq) : 1;
-    store.nextItemSeq = seq + 1;
-    return prefix + seq;
-  }
   function normalizeNotesStore(raw) {
-    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const activeSrc = src.active && typeof src.active === "object" && !Array.isArray(src.active) ? src.active : {};
-    let maxItemSeq = typeof src.nextItemSeq === "number" && isFinite(src.nextItemSeq) && src.nextItemSeq >= 1 ? Math.floor(src.nextItemSeq) : 1;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return createEmptyNotesStore();
+    }
+    if (raw.schemaVersion !== NOTES_STORE_SCHEMA_VERSION) {
+      return createEmptyNotesStore();
+    }
+    let maxFloorId = typeof raw.nextFloorId === "number" && isFinite(raw.nextFloorId) && raw.nextFloorId >= 1 ? Math.floor(raw.nextFloorId) : 1;
     const seenIds = {};
-    function trackId(rawId, prefix) {
-      const clean = String(rawId || "").trim();
-      if (clean) {
-        const m = clean.match(/_(\d+)$/);
-        if (m) {
-          const n = Number(m[1]);
-          if (isFinite(n) && n >= maxItemSeq) maxItemSeq = n + 1;
-        }
-        if (!seenIds[clean]) {
-          seenIds[clean] = true;
-          return clean;
-        }
+    const floors = [];
+    (Array.isArray(raw.floors) ? raw.floors : []).forEach(function(it) {
+      if (!it || typeof it !== "object") return;
+      const text = normalizeNoteText(it.text);
+      if (!text) return;
+      let fid = typeof it.id === "number" && isFinite(it.id) && it.id >= 1 ? Math.floor(it.id) : 0;
+      if (!fid || seenIds[fid]) {
+        fid = maxFloorId++;
       }
-      const gen = prefix + maxItemSeq;
-      maxItemSeq += 1;
-      seenIds[gen] = true;
-      return gen;
-    }
-    function normActiveList(arr, listKey) {
-      const prefix = listKey === "direction" ? "d_" : "p_";
-      const seenTexts = {};
-      const out = [];
-      (Array.isArray(arr) ? arr : []).forEach(function(it) {
-        if (!it || typeof it !== "object") return;
-        const text = normalizeNoteSingleLineText(it.text);
-        if (!text) return;
-        const dk = normalizeNoteDedupKey(text);
-        if (seenTexts[dk]) return;
-        seenTexts[dk] = true;
-        out.push({
-          id: trackId(it.id, prefix),
-          text,
-          locked: Boolean(it.locked)
-        });
+      if (fid >= maxFloorId) maxFloorId = fid + 1;
+      seenIds[fid] = true;
+      const isArchived = Boolean(it.archived);
+      floors.push({
+        id: fid,
+        text,
+        locked: Boolean(it.locked),
+        archived: isArchived,
+        archivedAt: isArchived && typeof it.archivedAt === "number" && isFinite(it.archivedAt) ? it.archivedAt : 0,
+        archivedBy: isArchived ? it.archivedBy === "ai" ? "ai" : "manual" : ""
       });
-      return out;
-    }
-    const pending = normActiveList(activeSrc.pending, "pending");
-    const direction = normActiveList(activeSrc.direction, "direction");
-    const archived = (Array.isArray(src.archived) ? src.archived : []).filter(function(it) {
-      return it && typeof it === "object" && normalizeNoteSingleLineText(it.text);
-    }).map(function(it) {
-      const listKey = it.list === "direction" ? "direction" : "pending";
-      const prefix = listKey === "direction" ? "d_" : "p_";
-      const cleanId = String(it.id || "").trim();
-      if (cleanId) {
-        const m = cleanId.match(/_(\d+)$/);
-        if (m) {
-          const n = Number(m[1]);
-          if (isFinite(n) && n >= maxItemSeq) maxItemSeq = n + 1;
-        }
-      }
-      return {
-        id: cleanId || prefix + maxItemSeq++,
-        list: listKey,
-        text: normalizeNoteSingleLineText(it.text),
-        reason: normalizeNoteSingleLineText(it.reason),
-        archivedAt: typeof it.archivedAt === "number" && isFinite(it.archivedAt) ? it.archivedAt : 0
-      };
     });
-    let maxSeq = typeof src.nextSeq === "number" && isFinite(src.nextSeq) && src.nextSeq >= 1 ? Math.floor(src.nextSeq) : 1;
-    const rawHistory = Array.isArray(src.history) ? src.history : [];
-    const normHistory = rawHistory.filter(function(h) {
-      return h && typeof h === "object" && h.beforeActive && typeof h.beforeActive === "object";
+    floors.sort(function(a, b) {
+      return a.id - b.id;
+    });
+    let maxSeq = typeof raw.nextSeq === "number" && isFinite(raw.nextSeq) && raw.nextSeq >= 1 ? Math.floor(raw.nextSeq) : 1;
+    const normHistory = (Array.isArray(raw.history) ? raw.history : []).filter(function(h) {
+      return h && typeof h === "object" && Array.isArray(h.beforeFloors);
     }).map(function(h) {
       const seq = typeof h.seq === "number" && isFinite(h.seq) && h.seq >= 1 ? Math.floor(h.seq) : maxSeq++;
       if (seq >= maxSeq) maxSeq = seq + 1;
@@ -4395,7 +4354,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         seq,
         at: typeof h.at === "number" && isFinite(h.at) ? h.at : 0,
         source,
-        beforeActive: cloneNotesActive(h.beforeActive),
+        beforeFloors: cloneNoteFloors(h.beforeFloors),
         ops: Array.isArray(h.ops) ? h.ops.map(function(op) {
           return Object.assign({}, op);
         }) : []
@@ -4404,12 +4363,28 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const trimmedHistory = normHistory.length > MAX_NOTES_HISTORY ? normHistory.slice(normHistory.length - MAX_NOTES_HISTORY) : normHistory;
     return {
       schemaVersion: NOTES_STORE_SCHEMA_VERSION,
-      active: { pending, direction },
-      archived,
+      floors,
       history: trimmedHistory,
       nextSeq: maxSeq,
-      nextItemSeq: maxItemSeq
+      nextFloorId: maxFloorId
     };
+  }
+  function getActiveNoteFloors(storeOrFloors) {
+    const arr = Array.isArray(storeOrFloors) ? storeOrFloors : storeOrFloors && Array.isArray(storeOrFloors.floors) ? storeOrFloors.floors : [];
+    return arr.filter(function(f) {
+      return f && !f.archived && normalizeNoteText(f.text);
+    }).slice().sort(function(a, b) {
+      return a.id - b.id;
+    });
+  }
+  function getArchivedNoteFloors(storeOrFloors) {
+    const arr = Array.isArray(storeOrFloors) ? storeOrFloors : storeOrFloors && Array.isArray(storeOrFloors.floors) ? storeOrFloors.floors : [];
+    return arr.filter(function(f) {
+      return f && f.archived && normalizeNoteText(f.text);
+    }).slice().sort(function(a, b) {
+      if ((b.archivedAt || 0) !== (a.archivedAt || 0)) return (b.archivedAt || 0) - (a.archivedAt || 0);
+      return b.id - a.id;
+    });
   }
   function isNotesModuleEnabled(prompts) {
     const list = Array.isArray(prompts) ? prompts : [];
@@ -4425,65 +4400,48 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const activeTask = resolveActiveCoreTask(list);
     return Boolean(!activeTask || !activeTask.spec || activeTask.spec.enableRenders);
   }
-  function renderNotesModuleBlock(active) {
-    const clean = cloneNotesActive(active);
-    const sentSnapshot = [];
-    let cursor = 0;
-    const sections = [];
-    if (clean.pending.length > 0) {
-      const pLines = ["### 待承接事项"];
-      clean.pending.forEach(function(it) {
-        pLines.push("[" + cursor + "] " + it.text);
-        sentSnapshot.push({ index: cursor, list: "pending", id: it.id, text: it.text });
-        cursor += 1;
-      });
-      sections.push(pLines.join("\n"));
-    }
-    if (clean.direction.length > 0) {
-      const dLines = ["### 创作方向"];
-      clean.direction.forEach(function(it) {
-        dLines.push("[" + cursor + "] " + it.text);
-        sentSnapshot.push({ index: cursor, list: "direction", id: it.id, text: it.text });
-        cursor += 1;
-      });
-      sections.push(dLines.join("\n"));
-    }
-    const hasItems = sentSnapshot.length > 0;
-    if (!hasItems) {
+  function renderNotesModuleBlock(storeOrFloors) {
+    const activeFloors = getActiveNoteFloors(storeOrFloors);
+    const sentFloorIds = activeFloors.map(function(f) {
+      return f.id;
+    });
+    if (!activeFloors.length) {
       const emptyText = [
         "## 创作便笺",
-        "当前暂无历史笔记。请在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，记录本轮新出现的待承接事项或创作方向：",
-        "- `待承接事项`：已出现、尚未收束的伏笔、线索、约定与暗线。",
-        "- `创作方向`：供后续参考的走向、节奏重点与提醒。",
+        "当前暂无笔记楼层。可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按需新建笔记：",
         "<update_notes>",
-        "- [新增|待承接事项] 新出现的未收束事项",
-        "- [新增|创作方向] 新的参考方向或提醒",
+        "[新增]",
+        "任意自由笔记内容（支持单行或多行）",
         "</update_notes>"
       ].join("\n");
-      return { text: emptyText, sentSnapshot };
+      return { text: emptyText, sentFloorIds };
     }
+    const blocks = activeFloors.map(function(f) {
+      return "#" + f.id + "\n" + normalizeNoteText(f.text);
+    });
     const fullText = [
       "## 创作便笺",
-      "以下是此前记录的历史笔记，写作时按需参考沿用。若与最新要求或已发生事实有出入，以后者为准。",
+      "以下是此前记录的笔记楼层，写作时按需参考沿用；若与最新要求或已发生事实有出入，以后者为准。",
       "",
       "<notes>",
-      sections.join("\n\n"),
+      blocks.join("\n\n"),
       "</notes>",
       "",
       "### 笔记更新规则",
-      "- `待承接事项`：已出现、尚未收束的伏笔、线索、约定与暗线；若含尚未公开的实情，可在句末括注供写作核对，角色仍按各自见闻知情。",
-      "- `创作方向`：供后续参考的走向、节奏重点与提醒。",
-      "- 请在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，对照本轮推进与最新要求，新增未收束的新事项或新方向，修改已有进展的旧条目，归档已兑现、失效或被取代的条目：",
-      "  - 每行一条；下标照抄上方 `<notes>` 中的整数。",
-      "  - `修改` 写出更新后的完整单行内容；`归档` 写明该条已兑现、失效或被取代的具体依据。",
+      "- 可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按楼层号直接新增、修改或删除：",
+      "  - `[新增]`：新增一个笔记楼层，下方写完整内容（支持多行）。",
+      "  - `[修改|#N]`：改写对应 `#N` 楼层的完整内容，下方写新内容（支持多行）。",
+      "  - `[删除|#N]`：删除对应 `#N` 楼层，无需附带正文。",
+      "- 每个指令行独立起行，编号照抄上方 `<notes>` 中的整数。",
       "<update_notes>",
-      "- [新增|待承接事项] 新出现的未收束事项",
-      "- [新增|创作方向] 新的参考方向或提醒",
-      "- [修改|0] 修改后的完整单行内容",
-      "- [归档|1] 该条已兑现、失效或被取代的具体依据",
+      "[新增]",
+      "新的笔记内容",
+      "[修改|#1]",
+      "改写后的完整内容",
+      "[删除|#2]",
       "</update_notes>"
     ].join("\n");
-    return { text: fullText, sentSnapshot };
+    return { text: fullText, sentFloorIds };
   }
   function parseUpdateNotesOps(rawMessage) {
     const src = String(rawMessage || "");
@@ -4492,64 +4450,67 @@ var __YD_PANEL_BUNDLE__ = (() => {
     }
     const masked = maskProtectedRegions(src);
     const re = /<update_notes(?![^>]*\bclass=["']?yd-)(?=[\s>])[^>]*>([\s\S]*?)<\/update_notes\b[^>]*>/gi;
+    const headerRe = /^(?:[-*•·]\s*)?\[(新增|修改|删除)(?:\s*[|｜]\s*#?(\d+))?\]\s*(.*)$/;
     const rawBodies = [];
     const ops = [];
     let skipped = 0;
     let m;
     while ((m = re.exec(masked)) !== null) {
+      let flushCurrent = function() {
+        if (!current) return;
+        const body = normalizeNoteText(current.lines.join("\n"));
+        if (!body) {
+          skipped += 1;
+        } else if (current.op === "add") {
+          ops.push({ op: "add", text: body });
+        } else if (current.op === "modify") {
+          ops.push({ op: "modify", floorId: current.floorId, text: body });
+        }
+        current = null;
+      };
       const closeBracket = m[0].indexOf(">");
       const lastOpen = m[0].lastIndexOf("<");
       if (closeBracket === -1 || lastOpen <= closeBracket) continue;
       const inner = src.slice(m.index + closeBracket + 1, m.index + lastOpen);
       rawBodies.push(inner.trim());
+      let current = null;
       inner.split(/\r?\n/).forEach(function(rawLine) {
-        const line = String(rawLine || "").trim();
-        if (!line) return;
-        const hm = line.match(/^(?:[-*•·]\s*)?\[([^\]]+)\]\s*(.*)$/);
-        if (!hm) {
+        const trimmed = String(rawLine || "").trim();
+        const hm = trimmed.match(headerRe);
+        if (hm) {
+          flushCurrent();
+          const action = hm[1];
+          const rawNum = hm[2];
+          const rest = hm[3] || "";
+          if (action === "新增" && !rawNum) {
+            current = { op: "add", lines: rest ? [rest] : [] };
+            return;
+          }
+          if (action === "修改" && rawNum) {
+            current = { op: "modify", floorId: Math.floor(Number(rawNum)), lines: rest ? [rest] : [] };
+            return;
+          }
+          if (action === "删除" && rawNum) {
+            ops.push({ op: "delete", floorId: Math.floor(Number(rawNum)) });
+            return;
+          }
           skipped += 1;
           return;
         }
-        const parts = String(hm[1] || "").split(/[|｜]/).map(function(s) {
-          return s.trim();
-        });
-        const action = parts[0] || "";
-        const bodyText = normalizeNoteSingleLineText(hm[2]);
-        if (action === "新增" && parts.length === 2) {
-          const listName = parts[1];
-          const listKey = listName === "待承接事项" ? "pending" : listName === "创作方向" ? "direction" : "";
-          if (!listKey || !bodyText) {
-            skipped += 1;
-            return;
-          }
-          ops.push({ op: "add", list: listKey, text: bodyText });
-          return;
+        if (current) {
+          current.lines.push(rawLine);
+        } else if (trimmed) {
+          skipped += 1;
         }
-        if (action === "修改" && parts.length === 2 && /^\d+$/.test(parts[1])) {
-          if (!bodyText) {
-            skipped += 1;
-            return;
-          }
-          ops.push({ op: "modify", index: Number(parts[1]), text: bodyText });
-          return;
-        }
-        if (action === "归档" && parts.length === 2 && /^\d+$/.test(parts[1])) {
-          if (!bodyText) {
-            skipped += 1;
-            return;
-          }
-          ops.push({ op: "archive", index: Number(parts[1]), reason: bodyText });
-          return;
-        }
-        skipped += 1;
       });
+      flushCurrent();
     }
     if (!rawBodies.length) {
       return { hasBlock: false, rawBlock: "", ops: [], skipped: 0 };
     }
     return { hasBlock: true, rawBlock: rawBodies.join("\n"), ops, skipped };
   }
-  function pushNotesHistoryEntry(store, beforeActive, ops, source, nowMs) {
+  function pushNotesHistoryEntry(store, beforeFloors, ops, source, nowMs) {
     if (!Array.isArray(ops) || !ops.length) return;
     const seq = store.nextSeq;
     store.nextSeq = seq + 1;
@@ -4557,314 +4518,230 @@ var __YD_PANEL_BUNDLE__ = (() => {
       seq,
       at: typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now(),
       source: source === "manual" || source === "restore" ? source : "ai",
-      beforeActive: cloneNotesActive(beforeActive),
+      beforeFloors: cloneNoteFloors(beforeFloors),
       ops
     });
     if (store.history.length > MAX_NOTES_HISTORY) {
       store.history = store.history.slice(store.history.length - MAX_NOTES_HISTORY);
     }
   }
-  function findActiveNoteRefById(active, targetId, hintList) {
-    const lists = hintList ? [hintList] : ["pending", "direction"];
-    for (let li = 0; li < lists.length; li++) {
-      const lk = lists[li];
-      const arr = active[lk];
-      for (let i = 0; i < arr.length; i++) {
-        if (arr[i].id === targetId) return { list: lk, idx: i, item: arr[i] };
-      }
+  function findNoteFloor(store, floorId) {
+    const target = Math.floor(Number(floorId) || 0);
+    if (!target) return null;
+    for (let i = 0; i < store.floors.length; i++) {
+      if (store.floors[i].id === target) return store.floors[i];
     }
     return null;
   }
-  function applyUpdateNotesToStore(rawStore, sentSnapshot, ops, opts) {
+  function applyUpdateNotesToStore(rawStore, sentFloorIds, ops, opts) {
     const store = normalizeNotesStore(rawStore);
     const options = opts && typeof opts === "object" ? opts : {};
     const nowMs = typeof options.now === "number" && isFinite(options.now) ? options.now : Date.now();
     const source = options.source || "ai";
-    const snapByIndex = {};
-    (Array.isArray(sentSnapshot) ? sentSnapshot : []).forEach(function(entry) {
-      if (entry && typeof entry.index === "number" && isFinite(entry.index)) {
-        snapByIndex[Math.floor(entry.index)] = entry;
-      }
+    const allowedIds = {};
+    (Array.isArray(sentFloorIds) ? sentFloorIds : []).forEach(function(id) {
+      const n = Math.floor(Number(id) || 0);
+      if (n >= 1) allowedIds[n] = true;
     });
-    const beforeActive = cloneNotesActive(store.active);
+    const beforeFloors = cloneNoteFloors(store.floors);
     const safeOps = Array.isArray(ops) ? ops : [];
     const appliedOps = [];
     let blockedCount = 0;
     safeOps.forEach(function(op) {
       if (!op || op.op !== "modify") return;
-      const snap = snapByIndex[op.index];
-      if (!snap) return;
-      const ref = findActiveNoteRefById(store.active, snap.id, snap.list);
-      if (!ref) return;
-      const nextText = normalizeNoteSingleLineText(op.text);
-      if (!nextText || nextText === ref.item.text) return;
-      if (ref.item.locked) {
+      const fid = Math.floor(Number(op.floorId) || 0);
+      if (!allowedIds[fid]) return;
+      const floor = findNoteFloor(store, fid);
+      if (!floor || floor.archived) return;
+      const nextText = normalizeNoteText(op.text);
+      if (!nextText || nextText === floor.text) return;
+      if (floor.locked) {
         blockedCount += 1;
-        appliedOps.push({ op: "blocked", list: ref.list, attemptedOp: "modify", text: ref.item.text, after: nextText });
+        appliedOps.push({ op: "blocked", floorId: fid, attemptedOp: "modify", text: floor.text, after: nextText });
         return;
       }
-      const prevText = ref.item.text;
-      ref.item.text = nextText;
-      appliedOps.push({ op: "modify", list: ref.list, id: ref.item.id, before: prevText, after: nextText });
+      const prevText = floor.text;
+      floor.text = nextText;
+      appliedOps.push({ op: "modify", floorId: fid, before: prevText, after: nextText });
     });
-    const toArchiveById = {};
+    const deletedSet = {};
     safeOps.forEach(function(op) {
-      if (!op || op.op !== "archive") return;
-      const reason = normalizeNoteSingleLineText(op.reason);
-      if (!reason) return;
-      const snap = snapByIndex[op.index];
-      if (!snap || toArchiveById[snap.id]) return;
-      const ref = findActiveNoteRefById(store.active, snap.id, snap.list);
-      if (!ref) return;
-      if (ref.item.locked) {
+      if (!op || op.op !== "delete") return;
+      const fid = Math.floor(Number(op.floorId) || 0);
+      if (!allowedIds[fid] || deletedSet[fid]) return;
+      const floor = findNoteFloor(store, fid);
+      if (!floor || floor.archived) return;
+      deletedSet[fid] = true;
+      if (floor.locked) {
         blockedCount += 1;
-        appliedOps.push({ op: "blocked", list: ref.list, attemptedOp: "archive", text: ref.item.text, reason });
-        toArchiveById[snap.id] = { blocked: true };
+        appliedOps.push({ op: "blocked", floorId: fid, attemptedOp: "delete", text: floor.text });
         return;
       }
-      toArchiveById[snap.id] = { blocked: false, list: ref.list, id: ref.item.id, text: ref.item.text, reason };
-    });
-    ["pending", "direction"].forEach(function(lk) {
-      store.active[lk] = store.active[lk].filter(function(it) {
-        const rec = toArchiveById[it.id];
-        if (!rec || rec.blocked) return true;
-        store.archived.unshift({
-          id: it.id,
-          list: lk,
-          text: it.text,
-          reason: rec.reason,
-          archivedAt: nowMs
-        });
-        appliedOps.push({ op: "archive", list: lk, id: it.id, before: it.text, reason: rec.reason });
-        return false;
-      });
+      floor.archived = true;
+      floor.archivedAt = nowMs;
+      floor.archivedBy = "ai";
+      appliedOps.push({ op: "delete", floorId: fid, before: floor.text });
     });
     safeOps.forEach(function(op) {
       if (!op || op.op !== "add") return;
-      const lk = op.list === "direction" ? "direction" : op.list === "pending" ? "pending" : "";
-      if (!lk) return;
-      const nextText = normalizeNoteSingleLineText(op.text);
+      const nextText = normalizeNoteText(op.text);
       if (!nextText) return;
-      const dk = normalizeNoteDedupKey(nextText);
-      const dup = store.active[lk].some(function(it) {
-        return normalizeNoteDedupKey(it.text) === dk;
+      const newId = store.nextFloorId++;
+      store.floors.push({
+        id: newId,
+        text: nextText,
+        locked: false,
+        archived: false,
+        archivedAt: 0,
+        archivedBy: ""
       });
-      if (dup) return;
-      const newId = nextNoteId(store, lk);
-      store.active[lk].push({ id: newId, text: nextText, locked: false });
-      appliedOps.push({ op: "add", list: lk, id: newId, after: nextText });
+      appliedOps.push({ op: "add", floorId: newId, after: nextText });
     });
     const changed = appliedOps.some(function(a) {
       return a.op !== "blocked";
     });
     if (appliedOps.length > 0) {
-      pushNotesHistoryEntry(store, beforeActive, appliedOps, source, nowMs);
+      pushNotesHistoryEntry(store, beforeFloors, appliedOps, source, nowMs);
     }
     return { store, changed, ops: appliedOps, blockedCount };
   }
-  function addManualNote(rawStore, listKey, rawText, locked, nowMs) {
+  function addManualNoteFloor(rawStore, rawText, locked, nowMs) {
     const store = normalizeNotesStore(rawStore);
-    const lk = listKey === "direction" ? "direction" : "pending";
-    const text = normalizeNoteSingleLineText(rawText);
-    if (!text) return { store, ok: false, error: "请输入条目内容" };
-    const dk = normalizeNoteDedupKey(text);
-    if (store.active[lk].some(function(it) {
-      return normalizeNoteDedupKey(it.text) === dk;
-    })) {
-      return { store, ok: false, error: "该栏目已存在相同条目" };
-    }
-    const beforeActive = cloneNotesActive(store.active);
-    const newId = nextNoteId(store, lk);
-    store.active[lk].push({ id: newId, text, locked: Boolean(locked) });
-    pushNotesHistoryEntry(store, beforeActive, [{ op: "add", list: lk, id: newId, after: text }], "manual", nowMs);
+    const text = normalizeNoteText(rawText);
+    if (!text) return { store, ok: false, error: "请输入笔记内容" };
+    const beforeFloors = cloneNoteFloors(store.floors);
+    const newId = store.nextFloorId++;
+    store.floors.push({
+      id: newId,
+      text,
+      locked: Boolean(locked),
+      archived: false,
+      archivedAt: 0,
+      archivedBy: ""
+    });
+    pushNotesHistoryEntry(store, beforeFloors, [{ op: "add", floorId: newId, after: text }], "manual", nowMs);
     return { store, ok: true, id: newId };
   }
-  function updateManualNote(rawStore, noteId, nextListKey, rawText, nextLocked, nowMs) {
+  function updateManualNoteFloor(rawStore, floorId, rawText, nextLocked, nowMs) {
     const store = normalizeNotesStore(rawStore);
-    const ref = findActiveNoteRefById(store.active, String(noteId || ""));
-    if (!ref) return { store, ok: false, error: "未找到该条目" };
-    const text = normalizeNoteSingleLineText(rawText);
-    if (!text) return { store, ok: false, error: "条目内容不能为空" };
-    const targetList = nextListKey === "direction" || nextListKey === "pending" ? nextListKey : ref.list;
-    const dk = normalizeNoteDedupKey(text);
-    const dup = store.active[targetList].some(function(it) {
-      return it.id !== ref.item.id && normalizeNoteDedupKey(it.text) === dk;
-    });
-    if (dup) return { store, ok: false, error: "目标栏目已存在相同条目" };
-    const lockedVal = typeof nextLocked === "boolean" ? nextLocked : ref.item.locked;
-    if (targetList === ref.list && text === ref.item.text && lockedVal === ref.item.locked) {
+    const floor = findNoteFloor(store, floorId);
+    if (!floor) return { store, ok: false, error: "未找到该笔记楼层" };
+    const text = normalizeNoteText(rawText);
+    if (!text) return { store, ok: false, error: "笔记内容不能为空" };
+    const lockedVal = typeof nextLocked === "boolean" ? nextLocked : floor.locked;
+    if (text === floor.text && lockedVal === floor.locked) {
       return { store, ok: true, unchanged: true };
     }
-    const textOrListChanged = targetList !== ref.list || text !== ref.item.text;
-    const beforeActive = cloneNotesActive(store.active);
-    const prevText = ref.item.text;
-    const prevList = ref.list;
-    if (targetList !== ref.list) {
-      store.active[ref.list].splice(ref.idx, 1);
-      store.active[targetList].push({ id: ref.item.id, text, locked: lockedVal });
-    } else {
-      ref.item.text = text;
-      ref.item.locked = lockedVal;
-    }
-    if (textOrListChanged) {
-      pushNotesHistoryEntry(
-        store,
-        beforeActive,
-        [{ op: "modify", list: targetList, fromList: prevList, id: ref.item.id, before: prevText, after: text }],
-        "manual",
-        nowMs
-      );
+    const textChanged = text !== floor.text;
+    const beforeFloors = cloneNoteFloors(store.floors);
+    const prevText = floor.text;
+    floor.text = text;
+    floor.locked = lockedVal;
+    if (textChanged) {
+      pushNotesHistoryEntry(store, beforeFloors, [{ op: "modify", floorId: floor.id, before: prevText, after: text }], "manual", nowMs);
     }
     return { store, ok: true };
   }
-  function toggleManualNoteLocked(rawStore, noteId) {
+  function toggleManualNoteLocked(rawStore, floorId) {
     const store = normalizeNotesStore(rawStore);
-    const ref = findActiveNoteRefById(store.active, String(noteId || ""));
-    if (!ref) return { store, ok: false };
-    ref.item.locked = !ref.item.locked;
-    return { store, ok: true, locked: ref.item.locked };
+    const floor = findNoteFloor(store, floorId);
+    if (!floor || floor.archived) return { store, ok: false };
+    floor.locked = !floor.locked;
+    return { store, ok: true, locked: floor.locked };
   }
-  function setManualNotesLockedBatch(rawStore, noteIds, lockedFlag) {
+  function setManualNotesLockedBatch(rawStore, floorIds, lockedFlag) {
     const store = normalizeNotesStore(rawStore);
     const targetSet = {};
-    (Array.isArray(noteIds) ? noteIds : []).forEach(function(id) {
-      const clean = String(id || "").trim();
-      if (clean) targetSet[clean] = true;
+    (Array.isArray(floorIds) ? floorIds : []).forEach(function(id) {
+      const n = Math.floor(Number(id) || 0);
+      if (n >= 1) targetSet[n] = true;
     });
     const nextLocked = Boolean(lockedFlag);
     let count = 0;
-    ["pending", "direction"].forEach(function(lk) {
-      store.active[lk].forEach(function(it) {
-        if (!targetSet[it.id]) return;
-        if (it.locked !== nextLocked) {
-          it.locked = nextLocked;
-          count += 1;
-        }
-      });
+    store.floors.forEach(function(f) {
+      if (!targetSet[f.id] || f.archived) return;
+      if (f.locked !== nextLocked) {
+        f.locked = nextLocked;
+        count += 1;
+      }
     });
     return { store, ok: count > 0, count };
   }
-  function archiveManualNote(rawStore, noteId, rawReason, nowMs) {
-    const store = normalizeNotesStore(rawStore);
-    const ref = findActiveNoteRefById(store.active, String(noteId || ""));
-    if (!ref) return { store, ok: false, error: "未找到该条目" };
-    const reason = normalizeNoteSingleLineText(rawReason) || "手动归档";
-    const beforeActive = cloneNotesActive(store.active);
-    store.active[ref.list].splice(ref.idx, 1);
-    store.archived.unshift({
-      id: ref.item.id,
-      list: ref.list,
-      text: ref.item.text,
-      reason,
-      archivedAt: typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now()
-    });
-    pushNotesHistoryEntry(store, beforeActive, [{ op: "archive", list: ref.list, id: ref.item.id, before: ref.item.text, reason }], "manual", nowMs);
-    return { store, ok: true };
+  function archiveManualNoteFloor(rawStore, floorId, nowMs) {
+    return archiveManualNotesBatch(rawStore, [floorId], nowMs);
   }
-  function archiveManualNotesBatch(rawStore, noteIds, rawReason, nowMs) {
+  function archiveManualNotesBatch(rawStore, floorIds, nowMs) {
     const store = normalizeNotesStore(rawStore);
     const targetSet = {};
-    (Array.isArray(noteIds) ? noteIds : []).forEach(function(id) {
-      const clean = String(id || "").trim();
-      if (clean) targetSet[clean] = true;
+    (Array.isArray(floorIds) ? floorIds : []).forEach(function(id) {
+      const n = Math.floor(Number(id) || 0);
+      if (n >= 1) targetSet[n] = true;
     });
-    const reason = normalizeNoteSingleLineText(rawReason) || "手动归档";
     const ts = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
-    const beforeActive = cloneNotesActive(store.active);
+    const beforeFloors = cloneNoteFloors(store.floors);
     const ops = [];
-    ["pending", "direction"].forEach(function(lk) {
-      store.active[lk] = store.active[lk].filter(function(it) {
-        if (!targetSet[it.id]) return true;
-        store.archived.unshift({
-          id: it.id,
-          list: lk,
-          text: it.text,
-          reason,
-          archivedAt: ts
-        });
-        ops.push({ op: "archive", list: lk, id: it.id, before: it.text, reason });
-        return false;
-      });
+    store.floors.forEach(function(f) {
+      if (!targetSet[f.id] || f.archived) return;
+      f.archived = true;
+      f.archivedAt = ts;
+      f.archivedBy = "manual";
+      ops.push({ op: "archive", floorId: f.id, before: f.text });
     });
-    if (!ops.length) return { store, ok: false, error: "未选中可归档条目", count: 0 };
-    pushNotesHistoryEntry(store, beforeActive, ops, "manual", ts);
+    if (!ops.length) return { store, ok: false, error: "未选中可归档楼层", count: 0 };
+    pushNotesHistoryEntry(store, beforeFloors, ops, "manual", ts);
     return { store, ok: true, count: ops.length };
   }
-  function restoreArchivedNote(rawStore, noteId, nowMs) {
-    const store = normalizeNotesStore(rawStore);
-    const idx = store.archived.findIndex(function(it) {
-      return it.id === String(noteId || "");
-    });
-    if (idx === -1) return { store, ok: false, error: "未找到该归档条目" };
-    const arch = store.archived[idx];
-    const lk = arch.list === "direction" ? "direction" : "pending";
-    const dk = normalizeNoteDedupKey(arch.text);
-    const beforeActive = cloneNotesActive(store.active);
-    store.archived.splice(idx, 1);
-    if (!store.active[lk].some(function(it) {
-      return normalizeNoteDedupKey(it.text) === dk;
-    })) {
-      const newId = findActiveNoteRefById(store.active, arch.id) ? nextNoteId(store, lk) : arch.id;
-      store.active[lk].push({ id: newId, text: arch.text, locked: false });
-      pushNotesHistoryEntry(store, beforeActive, [{ op: "add", list: lk, id: newId, after: arch.text }], "restore", nowMs);
-    }
-    return { store, ok: true };
+  function restoreArchivedNoteFloor(rawStore, floorId, nowMs) {
+    return restoreArchivedNotesBatch(rawStore, [floorId], nowMs);
   }
-  function restoreArchivedNotesBatch(rawStore, noteIds, nowMs) {
+  function restoreArchivedNotesBatch(rawStore, floorIds, nowMs) {
     const store = normalizeNotesStore(rawStore);
     const targetSet = {};
-    (Array.isArray(noteIds) ? noteIds : []).forEach(function(id) {
-      const clean = String(id || "").trim();
-      if (clean) targetSet[clean] = true;
+    (Array.isArray(floorIds) ? floorIds : []).forEach(function(id) {
+      const n = Math.floor(Number(id) || 0);
+      if (n >= 1) targetSet[n] = true;
     });
     const ts = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
-    const beforeActive = cloneNotesActive(store.active);
+    const beforeFloors = cloneNoteFloors(store.floors);
+    const ops = [];
+    store.floors.forEach(function(f) {
+      if (!targetSet[f.id] || !f.archived) return;
+      f.archived = false;
+      f.archivedAt = 0;
+      f.archivedBy = "";
+      f.locked = false;
+      ops.push({ op: "restore", floorId: f.id, after: f.text });
+    });
+    if (!ops.length) return { store, ok: false, error: "未选中可恢复楼层", count: 0 };
+    pushNotesHistoryEntry(store, beforeFloors, ops, "restore", ts);
+    return { store, ok: true, count: ops.length };
+  }
+  function deleteNoteFloor(rawStore, floorId, nowMs) {
+    return deleteNoteFloorsBatch(rawStore, [floorId], nowMs);
+  }
+  function deleteNoteFloorsBatch(rawStore, floorIds, nowMs) {
+    const store = normalizeNotesStore(rawStore);
+    const targetSet = {};
+    (Array.isArray(floorIds) ? floorIds : []).forEach(function(id) {
+      const n = Math.floor(Number(id) || 0);
+      if (n >= 1) targetSet[n] = true;
+    });
+    const beforeFloors = cloneNoteFloors(store.floors);
     const ops = [];
     let removed = 0;
-    store.archived = store.archived.filter(function(arch) {
-      if (!targetSet[arch.id]) return true;
+    store.floors = store.floors.filter(function(f) {
+      if (!targetSet[f.id]) return true;
       removed += 1;
-      const lk = arch.list === "direction" ? "direction" : "pending";
-      const dk = normalizeNoteDedupKey(arch.text);
-      if (!store.active[lk].some(function(it) {
-        return normalizeNoteDedupKey(it.text) === dk;
-      })) {
-        const newId = findActiveNoteRefById(store.active, arch.id) ? nextNoteId(store, lk) : arch.id;
-        store.active[lk].push({ id: newId, text: arch.text, locked: false });
-        ops.push({ op: "add", list: lk, id: newId, after: arch.text });
+      if (!f.archived) {
+        ops.push({ op: "delete", floorId: f.id, before: f.text });
       }
       return false;
     });
-    if (!removed) return { store, ok: false, error: "未选中可恢复条目", count: 0 };
+    if (!removed) return { store, ok: false, error: "未找到目标楼层", count: 0 };
     if (ops.length > 0) {
-      pushNotesHistoryEntry(store, beforeActive, ops, "restore", ts);
+      pushNotesHistoryEntry(store, beforeFloors, ops, "manual", nowMs);
     }
-    return { store, ok: true, count: removed, addedCount: ops.length };
-  }
-  function deleteArchivedNote(rawStore, noteId) {
-    const store = normalizeNotesStore(rawStore);
-    store.archived = store.archived.filter(function(it) {
-      return it.id !== String(noteId || "");
-    });
-    return store;
-  }
-  function deleteArchivedNotesBatch(rawStore, noteIds) {
-    const store = normalizeNotesStore(rawStore);
-    const targetSet = {};
-    (Array.isArray(noteIds) ? noteIds : []).forEach(function(id) {
-      const clean = String(id || "").trim();
-      if (clean) targetSet[clean] = true;
-    });
-    const prevLen = store.archived.length;
-    store.archived = store.archived.filter(function(it) {
-      return !targetSet[it.id];
-    });
-    return { store, count: prevLen - store.archived.length };
-  }
-  function clearArchivedNotes(rawStore) {
-    const store = normalizeNotesStore(rawStore);
-    store.archived = [];
-    return store;
+    return { store, ok: true, count: removed };
   }
   function restoreNotesToBeforeHistory(rawStore, targetSeq, nowMs) {
     const store = normalizeNotesStore(rawStore);
@@ -4872,12 +4749,18 @@ var __YD_PANEL_BUNDLE__ = (() => {
       return h.seq === targetSeq;
     });
     if (!hit) return { store, ok: false, error: "未找到对应的变更记录" };
-    const beforeActive = cloneNotesActive(store.active);
-    store.active = cloneNotesActive(hit.beforeActive);
+    const beforeFloors = cloneNoteFloors(store.floors);
+    let maxId = store.nextFloorId;
+    const restored = cloneNoteFloors(hit.beforeFloors);
+    restored.forEach(function(f) {
+      if (f.id >= maxId) maxId = f.id + 1;
+    });
+    store.floors = restored;
+    store.nextFloorId = maxId;
     pushNotesHistoryEntry(
       store,
-      beforeActive,
-      [{ op: "restore", list: "all", targetSeq, after: "恢复至变更 #" + targetSeq + " 之前的状态" }],
+      beforeFloors,
+      [{ op: "restore", targetSeq, after: "恢复至变更 #" + targetSeq + " 之前的状态" }],
       "restore",
       nowMs
     );
@@ -5387,7 +5270,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const chatVarsApi = resolveChatVarsApi();
     if (!chatVarsApi) throw new Error("未检测到会话变量接口，请确认已启用酒馆助手");
     const cleanStore = normalizeNotesStore(nextStore);
-    const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+    const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore).text : "";
     await patchChatVariables(chatVarsApi, function(vars) {
       vars[NOTES_STORE_VAR] = cleanStore;
       vars[NOTES_PROMPT_VAR] = promptText;
@@ -5398,7 +5281,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const chatVarsApi = resolveChatVarsApi();
     if (!chatVarsApi) return "";
     const cleanStore = normalizeNotesStore(store);
-    const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+    const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore).text : "";
     await patchChatVariables(chatVarsApi, function(vars) {
       vars[NOTES_PROMPT_VAR] = promptText;
     });
@@ -5807,10 +5690,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
         const settleKey = (loaded.chatId || "") + "::" + target.messageId + "::" + parsed.rawBlock;
         if (settleKey === store.runtime.lastSettledNoteMsgKey) return;
         const pending = store.runtime.pendingNotesGen;
-        const snap = pending && pending.chatId === loaded.chatId && Array.isArray(pending.sentSnapshot) ? pending.sentSnapshot : renderNotesModuleBlock(loaded.store.active).sentSnapshot;
+        const snapFloorIds = pending && pending.chatId === loaded.chatId && Array.isArray(pending.sentFloorIds) ? pending.sentFloorIds : renderNotesModuleBlock(loaded.store).sentFloorIds;
         store.runtime.pendingNotesGen = null;
         store.runtime.lastSettledNoteMsgKey = settleKey;
-        const res = applyUpdateNotesToStore(loaded.store, snap, parsed.ops, { source: "ai" });
+        const res = applyUpdateNotesToStore(loaded.store, snapFloorIds, parsed.ops, { source: "ai" });
         if (!res.changed && res.blockedCount === 0) return;
         try {
           await writeChatNotesStoreAndPrompt(res.store, enabled);
@@ -6740,170 +6623,207 @@ var __YD_PANEL_BUNDLE__ = (() => {
         return;
       }
       const store = loaded.store;
-      const totalActive = store.active.pending.length + store.active.direction.length;
       view.feed.innerHTML = "";
       if (subView === "active") {
-        view.notesStatsEl.textContent = "待承接 " + store.active.pending.length + " · 方向 " + store.active.direction.length;
-        const selectableIds = store.active.pending.concat(store.active.direction).map(function(it) {
-          return it.id;
+        const floors = getActiveNoteFloors(store);
+        const lockedCount = floors.filter(function(f) {
+          return f.locked;
+        }).length;
+        view.notesStatsEl.textContent = "共 " + floors.length + " 层" + (lockedCount > 0 ? " · 已锁 " + lockedCount : "");
+        const selectableKeys = floors.map(function(f) {
+          return String(f.id);
         });
-        selection.pruneToKeys(selectableIds);
-        const selectMode = selectableIds.length > 0 && selection.isActive();
-        if (selectableIds.length === 0) selection.exit();
-        view.notesSelectBtn.style.display = selectableIds.length > 0 ? "" : "none";
+        selection.pruneToKeys(selectableKeys);
+        const selectMode = selectableKeys.length > 0 && selection.isActive();
+        if (selectableKeys.length === 0) selection.exit();
+        view.notesSelectBtn.style.display = selectableKeys.length > 0 ? "" : "none";
         view.notesSelectBtn.textContent = selectMode ? "完成" : "多选";
         view.notesSelectBtn.classList.toggle("is-active", selectMode);
         view.addNoteBtn.style.display = selectMode ? "none" : "";
         if (selectMode) {
-          renderBatchBar(view.batchBar, selectableIds, [
+          renderBatchBar(view.batchBar, selectableKeys, [
             {
               label: "锁定",
               key: "lock",
-              onClick: function(ids) {
+              onClick: function(keys) {
                 selection.exit();
                 mutateSessionNotes(function(curStore) {
-                  return setManualNotesLockedBatch(curStore, ids, true);
-                }, { expectedChatId: view.latestChatId, okToast: "已锁定所选条目" });
+                  return setManualNotesLockedBatch(curStore, keys, true);
+                }, { expectedChatId: view.latestChatId, okToast: "已锁定所选楼层" });
               }
             },
             {
               label: "解锁",
               key: "unlock",
-              onClick: function(ids) {
+              onClick: function(keys) {
                 selection.exit();
                 mutateSessionNotes(function(curStore) {
-                  return setManualNotesLockedBatch(curStore, ids, false);
-                }, { expectedChatId: view.latestChatId, okToast: "已解锁所选条目" });
+                  return setManualNotesLockedBatch(curStore, keys, false);
+                }, { expectedChatId: view.latestChatId, okToast: "已解锁所选楼层" });
               }
             },
             {
               label: "归档",
               key: "archive",
-              onClick: function(ids) {
+              onClick: function(keys) {
                 selection.exit();
                 mutateSessionNotes(function(curStore) {
-                  return archiveManualNotesBatch(curStore, ids, "批量归档");
-                }, { expectedChatId: view.latestChatId, okToast: "已归档 " + ids.length + " 条笔记" });
+                  return archiveManualNotesBatch(curStore, keys);
+                }, { expectedChatId: view.latestChatId, okToast: "已归档 " + keys.length + " 层笔记" });
+              }
+            },
+            {
+              label: "删除",
+              key: "delete",
+              danger: true,
+              onClick: function(keys) {
+                const snapChatId = view.latestChatId;
+                openConfirmModal({
+                  title: "批量删除笔记楼层",
+                  message: "确认永久删除选中的 " + keys.length + " 层笔记？删除后仍可在「记录」中恢复。",
+                  confirmLabel: "确认删除",
+                  cancelLabel: "取消",
+                  danger: true,
+                  isMemoryConfirm: true,
+                  onConfirm: function() {
+                    selection.exit();
+                    return mutateSessionNotes(function(curStore) {
+                      return deleteNoteFloorsBatch(curStore, keys);
+                    }, { expectedChatId: snapChatId, okToast: "已删除 " + keys.length + " 层笔记" });
+                  }
+                });
               }
             }
           ]);
         } else {
           view.batchBar.style.display = "none";
         }
-        if (totalActive === 0) {
+        if (!floors.length) {
           const emptyEl = hd.createElement("div");
           emptyEl.className = "yd-mem-empty";
-          emptyEl.textContent = "当前暂无笔记条目；点击上方「新增」，或开启「启用笔记」后在对话中自动记录。";
+          emptyEl.textContent = "当前暂无笔记楼层；点击上方「新增」，或开启「启用笔记」后由 AI 自动新建。";
           view.feed.appendChild(emptyEl);
           return;
         }
-        let idxCursor = 0;
-        [
-          { key: "pending", title: "待承接事项", items: store.active.pending },
-          { key: "direction", title: "创作方向", items: store.active.direction }
-        ].forEach(function(sec) {
-          if (!sec.items.length) return;
-          const secHead = hd.createElement("div");
-          secHead.className = "yd-mem-group-head";
-          secHead.textContent = sec.title;
-          if (store.active.pending.length > 0 && store.active.direction.length > 0) {
-            const cntSpan = hd.createElement("span");
-            cntSpan.textContent = sec.items.length + " 条";
-            secHead.appendChild(cntSpan);
+        floors.forEach(function(floor) {
+          const keyStr = String(floor.id);
+          const isSelected = selectMode && selection.has(keyStr);
+          const card = hd.createElement("div");
+          card.className = "yd-mem-card" + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
+          card.setAttribute("data-yd-note-id", keyStr);
+          const cardHead = hd.createElement("div");
+          cardHead.className = "yd-mem-card-head";
+          const metaLeft = hd.createElement("div");
+          metaLeft.className = "yd-mem-card-meta";
+          if (selectMode) {
+            metaLeft.appendChild(createSelectCheckbox(keyStr, isSelected));
+            card.addEventListener("click", function(ev) {
+              if (ev.target && ev.target.closest && ev.target.closest("input, button")) return;
+              selection.toggle(keyStr);
+            });
           }
-          view.feed.appendChild(secHead);
-          sec.items.forEach(function(it) {
-            const displayIdx = idxCursor++;
-            const isSelected = selectMode && selection.has(it.id);
-            const card = hd.createElement("div");
-            card.className = "yd-mem-card" + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
-            card.setAttribute("data-yd-note-id", it.id);
-            card.setAttribute("data-yd-note-list", sec.key);
-            const cardHead = hd.createElement("div");
-            cardHead.className = "yd-mem-card-head";
-            const metaLeft = hd.createElement("div");
-            metaLeft.className = "yd-mem-card-meta";
-            if (selectMode) {
-              metaLeft.appendChild(createSelectCheckbox(it.id, isSelected));
-              card.addEventListener("click", function(ev) {
-                if (ev.target && ev.target.closest && ev.target.closest("input, button")) return;
-                selection.toggle(it.id);
+          const idEl = hd.createElement("span");
+          idEl.className = "yd-mem-floor-title";
+          idEl.textContent = "#" + floor.id;
+          metaLeft.appendChild(idEl);
+          if (floor.locked) {
+            const lkPill = hd.createElement("span");
+            lkPill.className = "yd-mem-cat-pill";
+            lkPill.textContent = "已锁定";
+            metaLeft.appendChild(lkPill);
+          }
+          cardHead.appendChild(metaLeft);
+          if (!selectMode) {
+            const acts = hd.createElement("div");
+            acts.className = "yd-mem-card-actions";
+            const lockBtn = hd.createElement("button");
+            lockBtn.type = "button";
+            lockBtn.className = "yd-icon-action" + (floor.locked ? " is-locked" : "");
+            lockBtn.title = floor.locked ? "取消锁定" : "锁定（防止 AI 修改或删除）";
+            lockBtn.setAttribute("data-yd-note-lock", keyStr);
+            lockBtn.appendChild(createSvgIcon("0 0 24 24", floor.locked ? ICON_SPECS.lock : ICON_SPECS.unlock, {
+              fill: "none",
+              stroke: "currentColor",
+              "stroke-width": 2,
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round"
+            }));
+            lockBtn.addEventListener("click", function() {
+              mutateSessionNotes(function(curStore) {
+                return toggleManualNoteLocked(curStore, floor.id);
+              }, { expectedChatId: view.latestChatId, okToast: floor.locked ? "已取消锁定" : "已锁定 #" + floor.id });
+            });
+            const editBtn = hd.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "yd-icon-action";
+            editBtn.title = "编辑";
+            editBtn.setAttribute("data-yd-note-edit", keyStr);
+            editBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
+              fill: "none",
+              stroke: "currentColor",
+              "stroke-width": 2,
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round"
+            }));
+            editBtn.addEventListener("click", function() {
+              openNoteItemModal({ mode: "edit", item: floor, chatId: view.latestChatId });
+            });
+            const delBtn = hd.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "yd-icon-action is-danger";
+            delBtn.title = "删除";
+            delBtn.setAttribute("data-yd-note-del", keyStr);
+            delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
+              fill: "none",
+              stroke: "currentColor",
+              "stroke-width": 2,
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round"
+            }));
+            delBtn.addEventListener("click", function() {
+              const snapChatId = view.latestChatId;
+              openConfirmModal({
+                title: "删除笔记楼层",
+                message: "确认删除笔记 #" + floor.id + "？删除后仍可在「记录」中恢复。",
+                confirmLabel: "确认删除",
+                cancelLabel: "取消",
+                danger: true,
+                isMemoryConfirm: true,
+                onConfirm: function() {
+                  return mutateSessionNotes(function(curStore) {
+                    return deleteNoteFloor(curStore, floor.id);
+                  }, { expectedChatId: snapChatId, okToast: "已删除笔记 #" + floor.id });
+                }
               });
-            }
-            const idxPill = hd.createElement("span");
-            idxPill.className = "yd-mem-idx-pill";
-            idxPill.textContent = "[" + displayIdx + "]";
-            metaLeft.appendChild(idxPill);
-            if (it.locked) {
-              const lkPill = hd.createElement("span");
-              lkPill.className = "yd-mem-cat-pill";
-              lkPill.textContent = "已锁定";
-              metaLeft.appendChild(lkPill);
-            }
-            cardHead.appendChild(metaLeft);
-            if (!selectMode) {
-              const acts = hd.createElement("div");
-              acts.className = "yd-mem-card-actions";
-              const lockBtn = hd.createElement("button");
-              lockBtn.type = "button";
-              lockBtn.className = "yd-icon-action" + (it.locked ? " is-locked" : "");
-              lockBtn.title = it.locked ? "取消锁定（模型不可见）" : "锁定（防止自动修改或归档）";
-              lockBtn.setAttribute("data-yd-note-lock", it.id);
-              lockBtn.appendChild(createSvgIcon("0 0 24 24", it.locked ? ICON_SPECS.lock : ICON_SPECS.unlock, {
-                fill: "none",
-                stroke: "currentColor",
-                "stroke-width": 2,
-                "stroke-linecap": "round",
-                "stroke-linejoin": "round"
-              }));
-              lockBtn.addEventListener("click", function() {
-                mutateSessionNotes(function(curStore) {
-                  return toggleManualNoteLocked(curStore, it.id);
-                }, { expectedChatId: view.latestChatId, okToast: it.locked ? "已取消锁定" : "已锁定该条目" });
-              });
-              const editBtn = hd.createElement("button");
-              editBtn.type = "button";
-              editBtn.className = "yd-icon-action";
-              editBtn.title = "编辑";
-              editBtn.setAttribute("data-yd-note-edit", it.id);
-              editBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
-                fill: "none",
-                stroke: "currentColor",
-                "stroke-width": 2,
-                "stroke-linecap": "round",
-                "stroke-linejoin": "round"
-              }));
-              editBtn.addEventListener("click", function() {
-                openNoteItemModal({ mode: "edit", listKey: sec.key, item: it, chatId: view.latestChatId });
-              });
-              acts.appendChild(lockBtn);
-              acts.appendChild(editBtn);
-              cardHead.appendChild(acts);
-            }
-            card.appendChild(cardHead);
-            const txtEl = hd.createElement("div");
-            txtEl.className = "yd-mem-text";
-            txtEl.textContent = it.text;
-            card.appendChild(txtEl);
-            if (!selectMode) {
-              const foot = hd.createElement("div");
-              foot.className = "yd-mem-card-foot";
-              const archBtn = hd.createElement("button");
-              archBtn.type = "button";
-              archBtn.className = "yd-mini-link";
-              archBtn.textContent = "归档";
-              archBtn.title = "移入已归档（后续不再发给模型）";
-              archBtn.setAttribute("data-yd-note-archive", it.id);
-              archBtn.addEventListener("click", function() {
-                mutateSessionNotes(function(curStore) {
-                  return archiveManualNote(curStore, it.id, "手动归档");
-                }, { expectedChatId: view.latestChatId, okToast: "已归档，后续不再发给模型" });
-              });
-              foot.appendChild(archBtn);
-              card.appendChild(foot);
-            }
-            view.feed.appendChild(card);
-          });
+            });
+            acts.appendChild(lockBtn);
+            acts.appendChild(editBtn);
+            acts.appendChild(delBtn);
+            cardHead.appendChild(acts);
+          }
+          card.appendChild(cardHead);
+          const txtEl = hd.createElement("div");
+          txtEl.className = "yd-mem-text";
+          txtEl.textContent = floor.text;
+          card.appendChild(txtEl);
+          if (!selectMode) {
+            const foot = hd.createElement("div");
+            foot.className = "yd-mem-card-foot";
+            const archBtn = hd.createElement("button");
+            archBtn.type = "button";
+            archBtn.className = "yd-mini-link";
+            archBtn.textContent = "归档";
+            archBtn.title = "移入已归档（对 AI 不可见，可随时恢复）";
+            archBtn.setAttribute("data-yd-note-archive", keyStr);
+            archBtn.addEventListener("click", function() {
+              mutateSessionNotes(function(curStore) {
+                return archiveManualNoteFloor(curStore, floor.id);
+              }, { expectedChatId: view.latestChatId, okToast: "已归档 #" + floor.id + "（对 AI 不可见）" });
+            });
+            foot.appendChild(archBtn);
+            card.appendChild(foot);
+          }
+          view.feed.appendChild(card);
         });
         return;
       }
@@ -6957,18 +6877,17 @@ var __YD_PANEL_BUNDLE__ = (() => {
             const opRow = hd.createElement("div");
             opRow.className = "yd-mem-op-row";
             const opTag = hd.createElement("span");
-            opTag.className = "yd-mem-op-tag" + (op.op === "archive" ? " is-archive" : op.op === "blocked" ? " is-blocked" : "");
-            const labelMap = { add: "新增", modify: "修改", archive: "归档", blocked: "已拦截", restore: "恢复" };
-            const listLabel = op.list === "direction" ? "创作方向" : op.list === "pending" ? "待承接事项" : "";
-            opTag.textContent = (labelMap[op.op] || op.op) + (listLabel ? "·" + listLabel : "");
+            opTag.className = "yd-mem-op-tag" + (op.op === "archive" || op.op === "delete" ? " is-archive" : op.op === "blocked" ? " is-blocked" : "");
+            const labelMap = { add: "新增", modify: "修改", delete: "删除", archive: "归档", blocked: "已拦截", restore: "恢复" };
+            opTag.textContent = (labelMap[op.op] || op.op) + (op.floorId ? "·#" + op.floorId : "");
             const opBody = hd.createElement("div");
             opBody.className = "yd-mem-op-body";
             if (op.op === "modify") {
               opBody.textContent = op.before + " → " + op.after;
-            } else if (op.op === "archive") {
-              opBody.textContent = op.before + (op.reason ? "（依据：" + op.reason + "）" : "");
+            } else if (op.op === "archive" || op.op === "delete") {
+              opBody.textContent = op.before || "";
             } else if (op.op === "blocked") {
-              opBody.textContent = "锁定保护：" + (op.text || "") + (op.attemptedOp === "archive" ? "（未执行归档）" : "（未执行修改）");
+              opBody.textContent = "锁定保护：" + (op.text || "") + (op.attemptedOp === "delete" ? "（未执行删除）" : "（未执行修改）");
             } else {
               opBody.textContent = op.after || op.text || "";
             }
@@ -6982,39 +6901,39 @@ var __YD_PANEL_BUNDLE__ = (() => {
         return;
       }
       if (subView === "archived") {
-        const list = store.archived;
-        view.notesStatsEl.textContent = "共 " + list.length + " 条";
-        const selectableIds = list.map(function(it) {
-          return it.id;
+        const list = getArchivedNoteFloors(store);
+        view.notesStatsEl.textContent = "共 " + list.length + " 层";
+        const selectableKeys = list.map(function(f) {
+          return String(f.id);
         });
-        selection.pruneToKeys(selectableIds);
-        const selectMode = selectableIds.length > 0 && selection.isActive();
-        if (selectableIds.length === 0) selection.exit();
-        view.notesSelectBtn.style.display = selectableIds.length > 0 ? "" : "none";
+        selection.pruneToKeys(selectableKeys);
+        const selectMode = selectableKeys.length > 0 && selection.isActive();
+        if (selectableKeys.length === 0) selection.exit();
+        view.notesSelectBtn.style.display = selectableKeys.length > 0 ? "" : "none";
         view.notesSelectBtn.textContent = selectMode ? "完成" : "多选";
         view.notesSelectBtn.classList.toggle("is-active", selectMode);
         view.addNoteBtn.style.display = selectMode ? "none" : "";
         if (selectMode) {
-          renderBatchBar(view.batchBar, selectableIds, [
+          renderBatchBar(view.batchBar, selectableKeys, [
             {
               label: "恢复",
               key: "restore",
-              onClick: function(ids) {
+              onClick: function(keys) {
                 selection.exit();
                 mutateSessionNotes(function(curStore) {
-                  return restoreArchivedNotesBatch(curStore, ids);
-                }, { expectedChatId: view.latestChatId, okToast: "已恢复 " + ids.length + " 条笔记" });
+                  return restoreArchivedNotesBatch(curStore, keys);
+                }, { expectedChatId: view.latestChatId, okToast: "已恢复 " + keys.length + " 层笔记" });
               }
             },
             {
               label: "删除",
               key: "delete",
               danger: true,
-              onClick: function(ids) {
+              onClick: function(keys) {
                 const snapChatId = view.latestChatId;
                 openConfirmModal({
                   title: "批量删除归档笔记",
-                  message: "确认永久删除选中的 " + ids.length + " 条已归档笔记？此操作不可撤销。",
+                  message: "确认永久删除选中的 " + keys.length + " 层已归档笔记？此操作不可撤销。",
                   confirmLabel: "确认删除",
                   cancelLabel: "取消",
                   danger: true,
@@ -7022,9 +6941,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
                   onConfirm: function() {
                     selection.exit();
                     return mutateSessionNotes(function(curStore) {
-                      const out = deleteArchivedNotesBatch(curStore, ids);
-                      return { store: out.store, ok: out.count > 0 };
-                    }, { expectedChatId: snapChatId, okToast: "已删除 " + ids.length + " 条归档笔记" });
+                      return deleteNoteFloorsBatch(curStore, keys);
+                    }, { expectedChatId: snapChatId, okToast: "已删除 " + keys.length + " 层归档笔记" });
                   }
                 });
               }
@@ -7036,30 +6954,35 @@ var __YD_PANEL_BUNDLE__ = (() => {
         if (!list.length) {
           const emptyEl = hd.createElement("div");
           emptyEl.className = "yd-mem-empty";
-          emptyEl.textContent = "暂无已归档条目。归档后的内容不会再发给模型，但可在此恢复或删除。";
+          emptyEl.textContent = "暂无已归档楼层。手动归档或被 AI 删除的楼层都会暂存在这里（对 AI 不可见）。";
           view.feed.appendChild(emptyEl);
           return;
         }
-        list.forEach(function(it) {
-          const isSelected = selectMode && selection.has(it.id);
+        list.forEach(function(floor) {
+          const keyStr = String(floor.id);
+          const isSelected = selectMode && selection.has(keyStr);
           const card = hd.createElement("div");
           card.className = "yd-mem-card is-archived" + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
-          card.setAttribute("data-yd-archived-id", it.id);
+          card.setAttribute("data-yd-archived-id", keyStr);
           const cardHead = hd.createElement("div");
           cardHead.className = "yd-mem-card-head";
           const metaLeft = hd.createElement("div");
           metaLeft.className = "yd-mem-card-meta";
           if (selectMode) {
-            metaLeft.appendChild(createSelectCheckbox(it.id, isSelected));
+            metaLeft.appendChild(createSelectCheckbox(keyStr, isSelected));
             card.addEventListener("click", function(ev) {
               if (ev.target && ev.target.closest && ev.target.closest("input, button")) return;
-              selection.toggle(it.id);
+              selection.toggle(keyStr);
             });
           }
-          const listPill = hd.createElement("span");
-          listPill.className = "yd-mem-arch-pill";
-          listPill.textContent = it.list === "direction" ? "创作方向" : "待承接事项";
-          metaLeft.appendChild(listPill);
+          const idEl = hd.createElement("span");
+          idEl.className = "yd-mem-floor-title";
+          idEl.textContent = "#" + floor.id;
+          const srcPill = hd.createElement("span");
+          srcPill.className = "yd-mem-arch-pill";
+          srcPill.textContent = floor.archivedBy === "ai" ? "AI 已删" : "手动归档";
+          metaLeft.appendChild(idEl);
+          metaLeft.appendChild(srcPill);
           cardHead.appendChild(metaLeft);
           if (!selectMode) {
             const acts = hd.createElement("div");
@@ -7068,7 +6991,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
             delBtn.type = "button";
             delBtn.className = "yd-icon-action is-danger";
             delBtn.title = "永久删除";
-            delBtn.setAttribute("data-yd-archived-del", it.id);
+            delBtn.setAttribute("data-yd-archived-del", keyStr);
             delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
               fill: "none",
               stroke: "currentColor",
@@ -7078,8 +7001,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
             }));
             delBtn.addEventListener("click", function() {
               mutateSessionNotes(function(curStore) {
-                return { store: deleteArchivedNote(curStore, it.id), ok: true };
-              }, { expectedChatId: view.latestChatId, okToast: "已删除归档条目" });
+                return deleteNoteFloor(curStore, floor.id);
+              }, { expectedChatId: view.latestChatId, okToast: "已删除归档楼层 #" + floor.id });
             });
             acts.appendChild(delBtn);
             cardHead.appendChild(acts);
@@ -7087,14 +7010,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
           card.appendChild(cardHead);
           const txtEl = hd.createElement("div");
           txtEl.className = "yd-mem-text";
-          txtEl.textContent = it.text;
+          txtEl.textContent = floor.text;
           card.appendChild(txtEl);
-          if (it.reason) {
-            const rEl = hd.createElement("div");
-            rEl.className = "yd-mem-floor";
-            rEl.textContent = "依据：" + it.reason;
-            card.appendChild(rEl);
-          }
           if (!selectMode) {
             const foot = hd.createElement("div");
             foot.className = "yd-mem-card-foot";
@@ -7102,11 +7019,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
             restoreBtn.type = "button";
             restoreBtn.className = "yd-mini-link";
             restoreBtn.textContent = "恢复";
-            restoreBtn.setAttribute("data-yd-archived-restore", it.id);
+            restoreBtn.setAttribute("data-yd-archived-restore", keyStr);
             restoreBtn.addEventListener("click", function() {
               mutateSessionNotes(function(curStore) {
-                return restoreArchivedNote(curStore, it.id);
-              }, { expectedChatId: view.latestChatId, okToast: "已恢复到当前笔记" });
+                return restoreArchivedNoteFloor(curStore, floor.id);
+              }, { expectedChatId: view.latestChatId, okToast: "已恢复 #" + floor.id + " 到当前笔记" });
             });
             foot.appendChild(restoreBtn);
             card.appendChild(foot);
@@ -7119,7 +7036,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       view.notesSelectBtn.style.display = "none";
       view.batchBar.style.display = "none";
       view.addNoteBtn.style.display = "";
-      const previewText = renderNotesModuleBlock(store.active).text;
+      const previewText = renderNotesModuleBlock(store).text;
       view.notesStatsEl.textContent = "发送预览 · " + previewText.length + " 字";
       view.notesExtraBtn.textContent = "复制";
       view.notesExtraBtn.style.display = "";
@@ -8857,11 +8774,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
           showToast("当前未打开聊天会话，请先打开一个对话后再新增笔记", true);
           return;
         }
-        openNoteItemModal({ mode: "create", listKey: "pending", chatId: live.chatId });
+        openNoteItemModal({ mode: "create", chatId: live.chatId });
       });
       notesExtraBtn.addEventListener("click", function() {
         if (notesSubView === "preview") {
-          const text = renderNotesModuleBlock(viewObj.latestNotesStore.active).text;
+          const text = renderNotesModuleBlock(viewObj.latestNotesStore).text;
           copyTextToClipboard(text).then(function(ok) {
             showToast(ok ? "已复制实际发送内容" : "复制失败", !ok);
           });
@@ -11019,11 +10936,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const mode = opts && opts.mode || "create";
       const isCreate = mode === "create";
       const initItem = opts && opts.item || {};
-      let currentList = opts && opts.listKey === "direction" ? "direction" : "pending";
       let currentLocked = Boolean(initItem.locked);
       const expectedChatId = opts && "chatId" in opts ? opts.chatId : void 0;
       const shell = createModalShell({
-        title: isCreate ? "新增便笺条目" : "编辑便笺条目",
+        title: isCreate ? "新增笔记楼层" : "编辑笔记 #" + initItem.id,
         role: "dialog",
         modalKey: "note-item-editor",
         onClose: function() {
@@ -11043,35 +10959,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
       const card = hd.createElement("div");
       card.className = "yd-param-card";
-      const listChips = hd.createElement("div");
-      listChips.className = "yd-chips";
-      const listBtns = {};
-      [
-        { key: "pending", label: "待承接事项" },
-        { key: "direction", label: "创作方向" }
-      ].forEach(function(ld) {
-        const btn = hd.createElement("button");
-        btn.type = "button";
-        btn.className = "yd-chip" + (currentList === ld.key ? " is-active" : "");
-        btn.setAttribute("data-yd-note-list-opt", ld.key);
-        btn.textContent = ld.label;
-        btn.addEventListener("click", function() {
-          currentList = ld.key;
-          Object.keys(listBtns).forEach(function(k) {
-            listBtns[k].classList.toggle("is-active", k === currentList);
-          });
-        });
-        listBtns[ld.key] = btn;
-        listChips.appendChild(btn);
-      });
-      card.appendChild(createEditorField("所属栏目", listChips));
       const textArea = hd.createElement("textarea");
       textArea.className = "yd-textarea";
-      textArea.rows = 4;
+      textArea.rows = 6;
       textArea.value = isCreate ? "" : String(initItem.text || "");
-      textArea.placeholder = "请输入单行条目内容（避免方括号与竖线）…";
+      textArea.placeholder = "输入笔记内容（支持多行自由格式）…";
       textArea.setAttribute("data-yd-note-field", "content");
-      card.appendChild(createEditorField("条目内容", textArea));
+      card.appendChild(createEditorField("笔记内容", textArea));
       const lockLabel = hd.createElement("label");
       lockLabel.className = "yd-check-item";
       const lockChk = hd.createElement("input");
@@ -11082,7 +10976,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         currentLocked = Boolean(lockChk.checked);
       });
       lockLabel.appendChild(lockChk);
-      lockLabel.appendChild(hd.createTextNode("锁定（仅后台生效，防止模型自动修改或归档）"));
+      lockLabel.appendChild(hd.createTextNode("锁定（防止 AI 自动修改或删除该楼层）"));
       card.appendChild(lockLabel);
       modalBody.appendChild(card);
       const rightBtns = hd.createElement("div");
@@ -11096,21 +10990,21 @@ var __YD_PANEL_BUNDLE__ = (() => {
       saveBtn.type = "button";
       saveBtn.className = "yd-btn-primary";
       saveBtn.setAttribute("data-yd-action", "note-save");
-      saveBtn.textContent = isCreate ? "添加条目" : "保存修改";
+      saveBtn.textContent = isCreate ? "新增" : "保存";
       let saving = false;
       saveBtn.addEventListener("click", async function() {
         if (saving) return;
-        const bodyVal = normalizeNoteSingleLineText(textArea.value);
+        const bodyVal = normalizeNoteText(textArea.value);
         if (!bodyVal) {
-          setErr("请填写条目内容");
+          setErr("请填写笔记内容");
           return;
         }
         saving = true;
         saveBtn.disabled = true;
         try {
           const res = await ctx.mutateSessionNotes(function(store) {
-            return isCreate ? addManualNote(store, currentList, bodyVal, currentLocked) : updateManualNote(store, initItem.id, currentList, bodyVal, currentLocked);
-          }, { expectedChatId, okToast: isCreate ? "已添加便笺条目" : "已保存便笺修改" });
+            return isCreate ? addManualNoteFloor(store, bodyVal, currentLocked) : updateManualNoteFloor(store, initItem.id, bodyVal, currentLocked);
+          }, { expectedChatId, okToast: isCreate ? "已新增笔记楼层" : "已保存笔记 #" + initItem.id });
           if (res && res.ok === false) {
             setErr(res.error || "保存失败");
             return;
@@ -14268,8 +14162,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
           return;
         }
         if (enabled) {
-          const rendered = renderNotesModuleBlock(loaded.store.active);
-          store.runtime.pendingNotesGen = { chatId: loaded.chatId, sentSnapshot: rendered.sentSnapshot };
+          const rendered = renderNotesModuleBlock(loaded.store);
+          store.runtime.pendingNotesGen = { chatId: loaded.chatId, sentFloorIds: rendered.sentFloorIds };
         } else {
           store.runtime.pendingNotesGen = null;
         }

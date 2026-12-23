@@ -1,19 +1,19 @@
-import { addManualNote, normalizeNoteSingleLineText, updateManualNote } from "../../core/memory/index.js";
+import { addManualNoteFloor, normalizeNoteText, updateManualNoteFloor } from "../../core/memory/index.js";
 
 function createNoteItemModalOpener(deps) {
   const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, trackModal, clearModal } = deps;
+
   function openNoteItemModal(opts) {
     closeHelpPopover();
     closeMemoryModal();
     const mode = (opts && opts.mode) || "create";
     const isCreate = mode === "create";
     const initItem = (opts && opts.item) || {};
-    let currentList = (opts && opts.listKey === "direction") ? "direction" : "pending";
     let currentLocked = Boolean(initItem.locked);
     const expectedChatId = opts && ("chatId" in opts) ? opts.chatId : undefined;
 
     const shell = createModalShell({
-      title: isCreate ? "新增便笺条目" : "编辑便笺条目",
+      title: isCreate ? "新增笔记楼层" : ("编辑笔记 #" + initItem.id),
       role: "dialog",
       modalKey: "note-item-editor",
       onClose: function () {
@@ -37,36 +37,13 @@ function createNoteItemModalOpener(deps) {
     const card = hd.createElement("div");
     card.className = "yd-param-card";
 
-    const listChips = hd.createElement("div");
-    listChips.className = "yd-chips";
-    const listBtns = {};
-    [
-      { key: "pending", label: "待承接事项" },
-      { key: "direction", label: "创作方向" },
-    ].forEach(function (ld) {
-      const btn = hd.createElement("button");
-      btn.type = "button";
-      btn.className = "yd-chip" + (currentList === ld.key ? " is-active" : "");
-      btn.setAttribute("data-yd-note-list-opt", ld.key);
-      btn.textContent = ld.label;
-      btn.addEventListener("click", function () {
-        currentList = ld.key;
-        Object.keys(listBtns).forEach(function (k) {
-          listBtns[k].classList.toggle("is-active", k === currentList);
-        });
-      });
-      listBtns[ld.key] = btn;
-      listChips.appendChild(btn);
-    });
-    card.appendChild(createEditorField("所属栏目", listChips));
-
     const textArea = hd.createElement("textarea");
     textArea.className = "yd-textarea";
-    textArea.rows = 4;
+    textArea.rows = 6;
     textArea.value = isCreate ? "" : String(initItem.text || "");
-    textArea.placeholder = "请输入单行条目内容（避免方括号与竖线）…";
+    textArea.placeholder = "输入笔记内容（支持多行自由格式）…";
     textArea.setAttribute("data-yd-note-field", "content");
-    card.appendChild(createEditorField("条目内容", textArea));
+    card.appendChild(createEditorField("笔记内容", textArea));
 
     const lockLabel = hd.createElement("label");
     lockLabel.className = "yd-check-item";
@@ -78,7 +55,7 @@ function createNoteItemModalOpener(deps) {
       currentLocked = Boolean(lockChk.checked);
     });
     lockLabel.appendChild(lockChk);
-    lockLabel.appendChild(hd.createTextNode("锁定（仅后台生效，防止模型自动修改或归档）"));
+    lockLabel.appendChild(hd.createTextNode("锁定（防止 AI 自动修改或删除该楼层）"));
     card.appendChild(lockLabel);
     modalBody.appendChild(card);
 
@@ -94,14 +71,14 @@ function createNoteItemModalOpener(deps) {
     saveBtn.type = "button";
     saveBtn.className = "yd-btn-primary";
     saveBtn.setAttribute("data-yd-action", "note-save");
-    saveBtn.textContent = isCreate ? "添加条目" : "保存修改";
+    saveBtn.textContent = isCreate ? "新增" : "保存";
     let saving = false;
 
     saveBtn.addEventListener("click", async function () {
       if (saving) return;
-      const bodyVal = normalizeNoteSingleLineText(textArea.value);
+      const bodyVal = normalizeNoteText(textArea.value);
       if (!bodyVal) {
-        setErr("请填写条目内容");
+        setErr("请填写笔记内容");
         return;
       }
       saving = true;
@@ -109,9 +86,9 @@ function createNoteItemModalOpener(deps) {
       try {
         const res = await ctx.mutateSessionNotes(function (store) {
           return isCreate
-            ? addManualNote(store, currentList, bodyVal, currentLocked)
-            : updateManualNote(store, initItem.id, currentList, bodyVal, currentLocked);
-        }, { expectedChatId: expectedChatId, okToast: isCreate ? "已添加便笺条目" : "已保存便笺修改" });
+            ? addManualNoteFloor(store, bodyVal, currentLocked)
+            : updateManualNoteFloor(store, initItem.id, bodyVal, currentLocked);
+        }, { expectedChatId: expectedChatId, okToast: isCreate ? "已新增笔记楼层" : ("已保存笔记 #" + initItem.id) });
         if (res && res.ok === false) {
           setErr(res.error || "保存失败");
           return;

@@ -276,7 +276,7 @@ const HELP_TOPICS = {
   ],
   memory_panel: [
     { k: "设置页", v: "统一开关「启用笔记 / 启用摘要 / 启用总结 / 启用自动总结」，并配置「记忆分层楼层」（留出最近原文并同步 #18/#19）与「自动总结间隔」。" },
-    { k: "笔记", v: "独立保存在当前会话变量中；开启后仅在「续写故事」时附带发送。" },
+    { k: "笔记", v: "会话内独立编号的笔记楼层（#1、#2…），支持多行自由内容与玩家侧归档（归档内容对 AI 不可见）；开启后仅在「续写故事」时附带发送。" },
     { k: "摘要", v: "随 AI 回复写入聊天楼层（<summary>）；列表仅展示未归卷楼层。" },
     { k: "总结", v: "以独立总结楼层（<recap>）插在区间之后并隐藏原楼层；生成时参考全部已有总结。" },
   ],
@@ -829,7 +829,7 @@ const DEFAULT_MEMORY_DEPTH = 10;
 const NOTES_MODULE_ID = "yd_mem_notes";
 const NOTES_STORE_VAR = "yd_notes_v1";
 const NOTES_PROMPT_VAR = "yd_notes_prompt";
-const NOTES_STORE_SCHEMA_VERSION = 1;
+const NOTES_STORE_SCHEMA_VERSION = 2;
 const MAX_NOTES_HISTORY = 30;
 const VOLUMES_MODULE_ID = "yd_mem_volumes";
 const SUMMARY_MODULE_ID = "yd_mem_summary";

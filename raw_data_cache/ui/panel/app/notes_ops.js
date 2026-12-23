@@ -97,12 +97,12 @@ function createNotesOps(deps) {
       const settleKey = (loaded.chatId || "") + "::" + target.messageId + "::" + parsed.rawBlock;
       if (settleKey === store.runtime.lastSettledNoteMsgKey) return;
       const pending = store.runtime.pendingNotesGen;
-      const snap = (pending && pending.chatId === loaded.chatId && Array.isArray(pending.sentSnapshot))
-        ? pending.sentSnapshot
-        : renderNotesModuleBlock(loaded.store.active).sentSnapshot;
+      const snapFloorIds = (pending && pending.chatId === loaded.chatId && Array.isArray(pending.sentFloorIds))
+        ? pending.sentFloorIds
+        : renderNotesModuleBlock(loaded.store).sentFloorIds;
       store.runtime.pendingNotesGen = null;
       store.runtime.lastSettledNoteMsgKey = settleKey;
-      const res = applyUpdateNotesToStore(loaded.store, snap, parsed.ops, { source: "ai" });
+      const res = applyUpdateNotesToStore(loaded.store, snapFloorIds, parsed.ops, { source: "ai" });
       if (!res.changed && res.blockedCount === 0) return;
       try {
         await writeChatNotesStoreAndPrompt(res.store, enabled);

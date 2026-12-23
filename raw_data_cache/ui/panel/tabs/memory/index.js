@@ -1000,12 +1000,12 @@ function createMemoryTab(ctx) {
         showToast("当前未打开聊天会话，请先打开一个对话后再新增笔记", true);
         return;
       }
-      openNoteItemModal({ mode: "create", listKey: "pending", chatId: live.chatId });
+      openNoteItemModal({ mode: "create", chatId: live.chatId });
     });
 
     notesExtraBtn.addEventListener("click", function () {
       if (notesSubView === "preview") {
-        const text = renderNotesModuleBlock(viewObj.latestNotesStore.active).text;
+        const text = renderNotesModuleBlock(viewObj.latestNotesStore).text;
         copyTextToClipboard(text).then(function (ok) {
           showToast(ok ? "已复制实际发送内容" : "复制失败", !ok);
         });

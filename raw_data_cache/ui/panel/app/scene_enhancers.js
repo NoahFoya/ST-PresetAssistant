@@ -29,7 +29,7 @@ function enhanceSceneCards(hd) {
 
 function enhanceNotesCards(hd) {
   if (!hd || typeof hd.querySelectorAll !== "function") return;
-  const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body li");
+  const nodes = hd.querySelectorAll("#chat .yd-notes-box .yd-notes-body li, #chat .yd-notes-box .yd-notes-body p, #chat .custom-yd-notes-box .custom-yd-notes-body li, #chat .custom-yd-notes-box .custom-yd-notes-body p");
   if (!nodes || !nodes.length) return;
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
@@ -39,17 +39,17 @@ function enhanceNotesCards(hd) {
     if (!m) continue;
     const parts = String(m[1] || "").split(/[|｜]/).map(function (s) { return s.trim(); });
     const action = parts[0] || "";
-    if (action !== "新增" && action !== "修改" && action !== "归档") continue;
+    if (action !== "新增" && action !== "修改" && action !== "删除" && action !== "归档") continue;
     if (el.setAttribute) el.setAttribute("data-yd-note-op-enhanced", "1");
     el.innerHTML = "";
     const tag = hd.createElement("span");
-    tag.className = "yd-note-op-tag" + (action === "归档" ? " is-archive" : "");
+    tag.className = "yd-note-op-tag" + ((action === "归档" || action === "删除") ? " is-archive" : "");
     tag.textContent = parts.join(" · ");
     const txt = hd.createElement("span");
     txt.className = "yd-note-op-text";
     txt.textContent = String(m[2] || "").trim();
     el.appendChild(tag);
-    el.appendChild(txt);
+    if (txt.textContent) el.appendChild(txt);
   }
 }
 

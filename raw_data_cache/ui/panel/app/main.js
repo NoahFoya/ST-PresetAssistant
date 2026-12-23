@@ -1630,8 +1630,8 @@ function mountPanel() {
         return;
       }
       if (enabled) {
-        const rendered = renderNotesModuleBlock(loaded.store.active);
-        store.runtime.pendingNotesGen = { chatId: loaded.chatId, sentSnapshot: rendered.sentSnapshot };
+        const rendered = renderNotesModuleBlock(loaded.store);
+        store.runtime.pendingNotesGen = { chatId: loaded.chatId, sentFloorIds: rendered.sentFloorIds };
       } else {
         store.runtime.pendingNotesGen = null;
       }

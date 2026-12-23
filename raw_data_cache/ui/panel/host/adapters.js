@@ -137,7 +137,7 @@ async function writeChatNotesStoreAndPrompt(nextStore, notesEnabled) {
   const chatVarsApi = resolveChatVarsApi();
   if (!chatVarsApi) throw new Error("未检测到会话变量接口，请确认已启用酒馆助手");
   const cleanStore = normalizeNotesStore(nextStore);
-  const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+  const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore).text : "";
   await patchChatVariables(chatVarsApi, function (vars) {
     vars[NOTES_STORE_VAR] = cleanStore;
     vars[NOTES_PROMPT_VAR] = promptText;
@@ -149,7 +149,7 @@ async function syncChatNotesPromptVar(store, notesEnabled) {
   const chatVarsApi = resolveChatVarsApi();
   if (!chatVarsApi) return "";
   const cleanStore = normalizeNotesStore(store);
-  const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore.active).text : "";
+  const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore).text : "";
   await patchChatVariables(chatVarsApi, function (vars) {
     vars[NOTES_PROMPT_VAR] = promptText;
   });
