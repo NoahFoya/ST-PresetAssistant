@@ -719,7 +719,7 @@ function createUiShared(ctx) {
         }
         const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
         const rawData = domain === "feature" ? curSnapshot : curSettings;
-        const out = await profileStore.mutateDomain(domain, function (profiles, curActive) {
+        const out = await profileStore.mutateDomain(domain, function (profiles) {
           const res = isRename
             ? ops.update(profiles, targetProf.id, { label: nameInput.value })
             : ops.create(profiles, nameInput.value, rawData);
@@ -729,11 +729,13 @@ function createUiShared(ctx) {
           return {
             profile: res.profile,
             profiles: res.profiles,
-            activeId: isRename ? curActive : res.profile.id,
           };
         });
         shell.close();
         if (isCleaned()) return;
+        if (typeof options.onSaved === "function" && out && out.profile) {
+          options.onSaved(out.profile);
+        }
         await renderFromPreset({ preserveScroll: true, reposition: false });
         const savedLabel = out && out.profile ? out.profile.label : nameInput.value.trim();
         showToast(isRename ? ("已重命名为「" + savedLabel + "」") : ("已保存" + noun + "「" + savedLabel + "」"));

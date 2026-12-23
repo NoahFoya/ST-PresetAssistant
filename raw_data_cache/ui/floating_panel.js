@@ -226,7 +226,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var PREFS_STORAGE_KEY = "yd_assistant_prefs";
   var PREFS_SCHEMA_VERSION = 2;
   var GLOBAL_PROFILES_VAR = "yd_assistant_profiles";
-  var PROFILES_SCHEMA_VERSION = 3;
+  var PROFILES_SCHEMA_VERSION = 4;
   var RELEASE_NOTICE = {
     version: PRESET_VERSION,
     title: "更新说明 · v" + PRESET_VERSION,
@@ -443,12 +443,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
       { k: "切换机制", v: "单选且必选一项；切换其他任务时暂缓常规写作规则并保留原开关，切回「续写故事」后恢复；剧情讨论保留聊天历史与已有总结，空载模式暂停笔记注入与自动总结。" }
     ],
     profiles: [
-      { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
-      { k: "本组功能", v: "管理全部 13 项模型参数（含最大上下文与流式输出）；选中下拉框立即切换，支持保存方案、另存为、改名、还原与删除，下方实时展示当前配置并高亮差异项。" }
+      { k: "存储位置", v: "方案跨预设通用，与当前预设解耦；切换下拉框仅加载到编辑器，点击「应用」才会写入当前预设。" },
+      { k: "局部覆盖", v: "可逐项勾选是否控制；设为「保持预设设置」的项在应用时保持当前预设不变。" }
     ],
     feature_profiles: [
-      { k: "存储位置", v: "方案跨预设通用；改动预设请点顶栏「保存预设」。" },
-      { k: "本组功能", v: "管理「功能列表」选项（含核心设置、输入处理、代写边界、格式要求与自定义分组）；切换方案不会改动「记忆」页内的开关。" }
+      { k: "存储位置", v: "方案跨预设通用，与当前预设解耦；切换下拉框仅加载到编辑器，点击「应用」才会写入当前预设。" },
+      { k: "局部覆盖", v: "单选组支持「保持预设设置 / 不启用（非必选组）/ 具体选项」，多选组可开关控制并精确勾选；「主思考」按档位自动匹配当前模式，「代写边界」仅在角色扮演生效。" }
     ],
     budget: [
       { k: "本组功能", v: "配置 API 层的模型原生思考深度、单次最大输出上限（Token）、上下文窗口长度，以及原生思考与流式输出开关。" },
@@ -782,9 +782,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
       id: "default",
       label: "默认",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_natural"],
         "节奏": ["yd_pace_auto"],
@@ -797,20 +794,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": [],
-        "主思考": ["yd_cot_heavy"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_heavy"]
       }
     },
     {
       id: "light_novel",
       label: "日轻",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_light_novel"],
         "节奏": ["yd_pace_auto"],
@@ -823,20 +814,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": [],
-        "主思考": ["yd_cot_light"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_light"]
       }
     },
     {
       id: "romance",
       label: "暧昧拉扯",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_sensual"],
         "节奏": ["yd_pace_slow"],
@@ -849,20 +834,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": ["yd_cot_knowledge"],
-        "主思考": ["yd_cot_heavy"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_heavy"]
       }
     },
     {
       id: "smut",
       label: "肉文",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_pulp_smut"],
         "节奏": ["yd_pace_slow"],
@@ -875,20 +854,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": [],
-        "主思考": ["yd_cot_light"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_light"]
       }
     },
     {
       id: "doujin",
       label: "本子风",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_fervor"],
         "节奏": ["yd_pace_slow"],
@@ -901,20 +874,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": [],
-        "主思考": ["yd_cot_light"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_light"]
       }
     },
     {
       id: "fanfic",
       label: "同人",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_natural"],
         "节奏": ["yd_pace_auto"],
@@ -927,20 +894,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": ["yd_cot_fanfic_check", "yd_cot_knowledge"],
-        "主思考": ["yd_cot_role_immersion"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_role_immersion"]
       }
     },
     {
       id: "web_novel",
       label: "爽文",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_web_brisk"],
         "节奏": ["yd_pace_fast"],
@@ -953,20 +914,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": [],
-        "主思考": ["yd_cot_light"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_light"]
       }
     },
     {
       id: "ensemble",
       label: "群像",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_natural"],
         "节奏": ["yd_pace_auto"],
@@ -979,20 +934,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": ["yd_cot_knowledge", "yd_cot_multi_char"],
-        "主思考": ["yd_cot_review"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_review"]
       }
     },
     {
       id: "classical",
       label: "古风",
       snapshot: {
-        "AI人设": [],
-        "核心规则": ["yd_core_rules_roleplay"],
-        "核心任务": ["yd_task_continue"],
         "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_classical"],
         "节奏": ["yd_pace_auto"],
@@ -1005,11 +954,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
         "剧情倾向": [],
         "性格倾向": [],
         "NSFW设定": [],
-        "输入处理": ["yd_input_continue"],
-        "代写边界": ["yd_player_control_extend"],
         "前置思考": ["yd_cot_knowledge"],
-        "主思考": ["yd_cot_role_immersion"],
-        "格式要求": ["yd_feat_output_draft", "yd_feat_action_options", "yd_feat_format_compat"]
+        "主思考": ["yd_cot_role_immersion"]
       }
     }
   ];
@@ -2075,7 +2021,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       return extractProfileSettings(raw);
     },
     buildExtraFields: function(settings) {
-      return { badge: settings.reasoning_effort };
+      return { badge: settings.reasoning_effort || "" };
     }
   });
   var FEATURE_PROFILE_OPS = createProfileOps({
@@ -2124,8 +2070,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
   function getDefaultGlobalProfilesState() {
     return {
       schemaVersion: PROFILES_SCHEMA_VERSION,
-      params: { list: getDefaultParamProfiles(), activeId: "" },
-      features: { list: getDefaultFeatureProfiles(), activeId: "" }
+      params: { list: getDefaultParamProfiles() },
+      features: { list: getDefaultFeatureProfiles() }
     };
   }
   function normalizeGlobalProfilesState(raw) {
@@ -2137,20 +2083,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const fRaw = src.features && typeof src.features === "object" && !Array.isArray(src.features) ? src.features : {};
     const hasParamsList = Array.isArray(pRaw.list);
     const pList = hasParamsList ? PARAM_PROFILE_OPS.normalizeList(pRaw.list) : getDefaultParamProfiles();
-    const pActiveRaw = typeof pRaw.activeId === "string" ? pRaw.activeId : "";
-    const pActive = pList.some(function(p) {
-      return p.id === pActiveRaw;
-    }) ? pActiveRaw : "";
     const hasFeaturesList = Array.isArray(fRaw.list);
     const fList = hasFeaturesList ? FEATURE_PROFILE_OPS.normalizeList(fRaw.list) : getDefaultFeatureProfiles();
-    const fActiveRaw = typeof fRaw.activeId === "string" ? fRaw.activeId : "";
-    const fActive = fList.some(function(p) {
-      return p.id === fActiveRaw;
-    }) ? fActiveRaw : "";
     return {
       schemaVersion: PROFILES_SCHEMA_VERSION,
-      params: { list: pList, activeId: pActive },
-      features: { list: fList, activeId: fActive }
+      params: { list: pList },
+      features: { list: fList }
     };
   }
   function resolveDomainSelectionState(domainList, activeId, matchFn) {
@@ -2732,9 +2670,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
     return readPresetSettings(preset);
   }
   function extractProfileSettings(rawSettings) {
-    const s = rawSettings && typeof rawSettings === "object" ? rawSettings : {};
+    const s = rawSettings && typeof rawSettings === "object" && !Array.isArray(rawSettings) ? rawSettings : {};
     const out = {};
     PROFILE_SETTING_KEYS.forEach(function(k) {
+      if (!Object.prototype.hasOwnProperty.call(s, k) || s[k] === void 0 || s[k] === null) return;
       out[k] = normalizeParamValue(k, s[k], DEFAULT_PARAM_SETTINGS[k]);
     });
     return out;
@@ -2811,26 +2750,33 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const spec = hasProfile ? prof.settings : {};
     const cur = curSettings && typeof curSettings === "object" ? curSettings : DEFAULT_PARAM_SETTINGS;
     return PROFILE_SETTING_KEYS.map(function(k) {
+      const controlled = hasProfile && Object.prototype.hasOwnProperty.call(spec, k) && spec[k] !== void 0 && spec[k] !== null;
       const curVal = cur[k];
-      const targetVal = hasProfile ? spec[k] : curVal;
-      const isDiff = hasProfile ? typeof targetVal === "number" ? Math.abs(Number(curVal) - targetVal) > 1e-4 : curVal !== targetVal : false;
+      const targetVal = controlled ? spec[k] : curVal;
+      const isDiff = controlled ? typeof targetVal === "number" ? Math.abs(Number(curVal) - targetVal) > 1e-4 : curVal !== targetVal : false;
       return {
         key: k,
         label: PARAM_DETAIL_LABELS[k] || k,
+        controlled,
         currentValue: formatParamDisplayValue(k, curVal),
-        schemeValue: hasProfile ? formatParamDisplayValue(k, targetVal) : "",
+        schemeValue: controlled ? formatParamDisplayValue(k, targetVal) : "保持预设设置",
         diff: isDiff
       };
     });
   }
   function formatParamProfileSummary(prof) {
     const s = prof && prof.settings || {};
-    const eff = s.reasoning_effort || DEFAULT_PARAM_SETTINGS.reasoning_effort;
-    const tokNum = Number(s.max_completion_tokens) || DEFAULT_PARAM_SETTINGS.max_completion_tokens;
-    const tokStr = tokNum >= 1024 && tokNum % 1024 === 0 ? tokNum / 1024 + "K" : String(tokNum);
-    const temp = typeof s.temperature === "number" ? s.temperature : DEFAULT_PARAM_SETTINGS.temperature;
-    const topP = typeof s.top_p === "number" ? s.top_p : DEFAULT_PARAM_SETTINGS.top_p;
-    return eff + " · " + tokStr + " · T" + temp + " · P" + topP;
+    const parts = [];
+    if (Object.prototype.hasOwnProperty.call(s, "reasoning_effort")) parts.push(s.reasoning_effort);
+    if (Object.prototype.hasOwnProperty.call(s, "max_completion_tokens")) {
+      const tokNum = Number(s.max_completion_tokens) || 0;
+      parts.push(tokNum >= 1024 && tokNum % 1024 === 0 ? tokNum / 1024 + "K" : String(tokNum));
+    }
+    if (Object.prototype.hasOwnProperty.call(s, "temperature")) parts.push("T" + s.temperature);
+    if (Object.prototype.hasOwnProperty.call(s, "top_p")) parts.push("P" + s.top_p);
+    if (parts.length) return parts.join(" · ");
+    const cnt = Object.keys(s).length;
+    return cnt > 0 ? "已控制 " + cnt + " 项" : "全部保持预设设置";
   }
   function zeroSamplingPenalties(preset) {
     return writePresetSettings(preset, {
@@ -3667,17 +3613,35 @@ var __YD_PANEL_BUNDLE__ = (() => {
       entries
     };
   }
+  function canonicalizeFeatureGroupId(groupKey, rawId) {
+    const s = String(rawId || "").trim();
+    if (groupKey === "主思考" && /_story$/.test(s)) {
+      return s.replace(/_story$/, "");
+    }
+    return s;
+  }
+  function resolveActiveModeName(prompts) {
+    const list = Array.isArray(prompts) ? prompts : [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p || !p.enabled) continue;
+      const pid = getPromptId(p);
+      if (pid === "yd_core_rules_story") return "story";
+      if (pid === "yd_core_rules_roleplay") return "roleplay";
+    }
+    return "";
+  }
   function normalizeFeatureSnapshot(rawSnapshot) {
     const src = rawSnapshot && typeof rawSnapshot === "object" && !Array.isArray(rawSnapshot) ? rawSnapshot : {};
     const out = {};
     Object.keys(src).forEach(function(rawKey) {
       const groupKey = String(rawKey || "").trim();
-      if (!groupKey) return;
-      const rawList = Array.isArray(src[rawKey]) ? src[rawKey] : [];
+      if (!groupKey || groupKey === MEMORY_MANAGED_GROUP_KEY) return;
+      if (!Array.isArray(src[rawKey])) return;
       const seen = {};
       const clean = [];
-      rawList.forEach(function(val) {
-        const s = String(val || "").trim();
+      src[rawKey].forEach(function(val) {
+        const s = canonicalizeFeatureGroupId(groupKey, val);
         if (!s || seen[s]) return;
         seen[s] = true;
         clean.push(s);
@@ -3696,9 +3660,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const seen = {};
       sec.items.forEach(function(item) {
         if (!item || !item.prompt || !item.prompt.enabled) return;
-        if (!item.id || seen[item.id]) return;
-        seen[item.id] = true;
-        picked.push(item.id);
+        const cid = canonicalizeFeatureGroupId(sec.key, item.id);
+        if (!cid || seen[cid]) return;
+        seen[cid] = true;
+        picked.push(cid);
       });
       out[sec.key] = picked;
     });
@@ -3717,21 +3682,16 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function featureSnapshotMatches(snapshot, prompts) {
     if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return false;
-    const snapKeys = Object.keys(snapshot);
-    if (!snapKeys.length) return false;
+    const cleanSnap = normalizeFeatureSnapshot(snapshot);
+    const snapKeys = Object.keys(cleanSnap);
+    if (!snapKeys.length) return true;
     const current = captureFeatureSnapshot(prompts);
-    const allKeys = {};
-    snapKeys.forEach(function(k) {
-      allKeys[k] = true;
-    });
-    Object.keys(current).forEach(function(k) {
-      allKeys[k] = true;
-    });
-    const keys = Object.keys(allKeys);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
+    const modeName = resolveActiveModeName(prompts);
+    for (let i = 0; i < snapKeys.length; i++) {
+      const k = snapKeys[i];
       if (k === MEMORY_MANAGED_GROUP_KEY) continue;
-      const targetVals = Array.isArray(snapshot[k]) ? snapshot[k] : [];
+      if (k === "代写边界" && modeName === "story") continue;
+      const targetVals = cleanSnap[k];
       const curVals = Array.isArray(current[k]) ? current[k] : [];
       if (!sameStringSet(targetVals, curVals)) return false;
     }
@@ -3754,10 +3714,33 @@ var __YD_PANEL_BUNDLE__ = (() => {
     sections.forEach(function(sec) {
       secByKey[sec.key] = sec;
     });
-    function applyGroup(groupKey) {
+    function resolveEffectiveItemIds(sec, wantList, modeName) {
+      const out = [];
+      const seen = {};
+      const wantMap = {};
+      wantList.forEach(function(id) {
+        wantMap[canonicalizeFeatureGroupId(sec.key, id)] = true;
+      });
+      sec.items.forEach(function(it) {
+        const cid = canonicalizeFeatureGroupId(sec.key, it.id);
+        if (!wantMap[cid]) return;
+        if (sec.key === "主思考") {
+          const isStoryItem = /_story$/.test(it.id);
+          if (modeName === "story" && !isStoryItem) return;
+          if (modeName !== "story" && isStoryItem) return;
+        }
+        if (!seen[it.id]) {
+          seen[it.id] = true;
+          out.push(it.id);
+        }
+      });
+      return out;
+    }
+    function applyGroup(groupKey, modeName) {
       if (groupKey === MEMORY_MANAGED_GROUP_KEY) return;
       const sec = secByKey[groupKey];
       if (!sec || !sec.items.length || !Object.prototype.hasOwnProperty.call(snapshot, groupKey)) return;
+      if (groupKey === "代写边界" && modeName === "story") return;
       const want = snapshot[groupKey];
       if (want.length === 0) {
         if (!REQUIRED_SINGLE_GROUPS[groupKey]) {
@@ -3770,15 +3753,18 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const isSingle = sec.items.some(function(it) {
         return it.selectType === "single";
       });
-      const wantMap = {};
-      want.forEach(function(id) {
-        wantMap[id] = true;
-      });
-      const matchedIds = sec.items.filter(function(it) {
-        return Boolean(wantMap[it.id]);
-      }).map(function(it) {
-        return it.id;
-      });
+      let matchedIds = resolveEffectiveItemIds(sec, want, modeName);
+      if (!matchedIds.length && sec.key === "主思考") {
+        const rawMap = {};
+        want.forEach(function(id) {
+          rawMap[id] = true;
+        });
+        matchedIds = sec.items.filter(function(it) {
+          return Boolean(rawMap[it.id]);
+        }).map(function(it) {
+          return it.id;
+        });
+      }
       if (!matchedIds.length) return;
       const enableSet = {};
       if (isSingle) {
@@ -3792,11 +3778,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
         it.prompt.enabled = Boolean(enableSet[it.id]);
       });
     }
-    applyGroup("核心规则");
-    applyGroup("核心任务");
+    applyGroup("核心规则", resolveActiveModeName(safePrompts));
+    applyGroup("核心任务", resolveActiveModeName(safePrompts));
+    const effMode = resolveActiveModeName(safePrompts);
     Object.keys(snapshot).forEach(function(groupKey) {
       if (groupKey === "核心规则" || groupKey === "核心任务") return;
-      applyGroup(groupKey);
+      applyGroup(groupKey, effMode);
     });
     syncBoundVisibility(safePrompts);
     syncCoreTaskRenderModules(safePrompts);
@@ -3806,26 +3793,28 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const labelById = {};
     buildPresetSections(Array.isArray(prompts) ? prompts : []).forEach(function(sec) {
       sec.items.forEach(function(it) {
-        labelById[it.id] = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+        const cleanLabel = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+        labelById[it.id] = cleanLabel;
+        const cid = canonicalizeFeatureGroupId(sec.key, it.id);
+        if (cid && !labelById[cid]) labelById[cid] = cleanLabel;
       });
     });
     return labelById;
   }
   function formatFeatureProfileSummary(prof, prompts) {
-    const snap = prof && prof.snapshot && typeof prof.snapshot === "object" ? prof.snapshot : {};
+    const snap = normalizeFeatureSnapshot(prof && prof.snapshot);
     const labelById = buildFeatureLabelMap(prompts);
     const parts = [];
-    ["核心规则", "文风", "篇幅", "节奏"].forEach(function(gKey) {
+    ["文风", "篇幅", "节奏"].forEach(function(gKey) {
+      if (!Object.prototype.hasOwnProperty.call(snap, gKey)) return;
       const firstId = (snap[gKey] || [])[0];
       if (firstId && labelById[firstId]) parts.push(labelById[firstId]);
     });
     if (parts.length) {
       return parts.slice(0, 3).join(" · ");
     }
-    const totalEnabled = Object.keys(snap).reduce(function(sum, k) {
-      return sum + (Array.isArray(snap[k]) ? snap[k].length : 0);
-    }, 0);
-    return totalEnabled > 0 ? "已启 " + totalEnabled + " 项" : "空白方案";
+    const controlledGroups = Object.keys(snap).length;
+    return controlledGroups > 0 ? "已控制 " + controlledGroups + " 组" : "全部保持预设设置";
   }
   function buildFeatureProfileDetails(prof, prompts) {
     const hasProfile = Boolean(prof && prof.snapshot && typeof prof.snapshot === "object");
@@ -3837,6 +3826,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     sections.forEach(function(sec) {
       secSet[sec.key] = true;
     });
+    const modeName = resolveActiveModeName(prompts);
     const orderedGroups = [];
     const seen = {};
     function pushGroup(gKey) {
@@ -3854,24 +3844,73 @@ var __YD_PANEL_BUNDLE__ = (() => {
       Object.keys(snap).forEach(pushGroup);
     }
     function idsToText(ids) {
-      if (!ids.length) return "关闭";
+      if (!ids.length) return "不启用";
       return ids.map(function(id) {
         return labelById[id] || id;
       }).join("、");
     }
     return orderedGroups.map(function(gKey) {
+      const controlled = hasProfile && Object.prototype.hasOwnProperty.call(snap, gKey);
       const curIds = Array.isArray(current[gKey]) ? current[gKey] : [];
-      const wantIds = hasProfile && Array.isArray(snap[gKey]) ? snap[gKey] : [];
-      const hasDiff = hasProfile ? !sameStringSet(curIds, wantIds) : false;
+      const wantIds = controlled ? snap[gKey] : [];
+      const hasDiff = controlled && !(gKey === "代写边界" && modeName === "story") ? !sameStringSet(curIds, wantIds) : false;
       return {
         group: gKey,
+        controlled,
         currentText: idsToText(curIds),
-        schemeText: hasProfile ? idsToText(wantIds) : "",
+        schemeText: controlled ? idsToText(wantIds) : "保持预设设置",
         hasDiff,
-        exists: Boolean(secSet[gKey] || curIds.length || wantIds.length)
+        exists: Boolean(secSet[gKey] || curIds.length || controlled)
       };
     }).filter(function(row) {
       return row.exists;
+    });
+  }
+  function buildFeatureEditorGroups(prompts) {
+    const sections = buildPresetSections(Array.isArray(prompts) ? prompts : []);
+    const secByKey = {};
+    sections.forEach(function(sec) {
+      secByKey[sec.key] = sec;
+    });
+    const orderedKeys = [];
+    const seen = {};
+    function pushKey(gKey) {
+      if (!gKey || gKey === MEMORY_MANAGED_GROUP_KEY || seen[gKey]) return;
+      if (!secByKey[gKey] || !secByKey[gKey].items.length) return;
+      seen[gKey] = true;
+      orderedKeys.push(gKey);
+    }
+    PRESET_CATEGORIES.forEach(function(cat) {
+      cat.groups.forEach(pushKey);
+    });
+    sections.forEach(function(sec) {
+      pushKey(sec.key);
+    });
+    return orderedKeys.map(function(gKey) {
+      const sec = secByKey[gKey];
+      const isSingle = sec.items.some(function(it) {
+        return it.selectType === "single";
+      });
+      const opts = [];
+      const optSeen = {};
+      sec.items.forEach(function(it) {
+        const cid = canonicalizeFeatureGroupId(gKey, it.id);
+        if (!cid || optSeen[cid]) return;
+        optSeen[cid] = true;
+        opts.push({
+          id: cid,
+          label: String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim()
+        });
+      });
+      const note = gKey === "代写边界" ? "仅角色扮演生效" : gKey === "主思考" ? "随模式自动匹配" : "";
+      return {
+        key: gKey,
+        title: sec.title || gKey,
+        isSingle,
+        required: Boolean(REQUIRED_SINGLE_GROUPS[gKey]),
+        note,
+        options: opts
+      };
     });
   }
   function resolveFeatureProfileTooltip(prof, prompts) {
@@ -5146,7 +5185,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
 
   // raw_data_cache/ui/panel/host/adapters.js
-  var PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #d46b94;\n  --yd-accent-fg: #ffffff;\n  --yd-accent-soft: rgba(212, 107, 148, 0.16);\n  --yd-accent-border: rgba(212, 107, 148, 0.46);\n  --yd-glow: rgba(212, 107, 148, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-fg: #16131a;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-canvas-bg: var(--yd-bg);\n  --yd-canvas-blur: blur(18px) saturate(140%);\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: var(--yd-bg);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: var(--yd-bg);\n  --yd-modal-blur: blur(18px) saturate(145%);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root.is-open { z-index: 10080; }\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-sphere-breathe {\n  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }\n  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.26), 0 6px 18px rgba(0,0,0,0.25), 0 0 15px var(--yd-accent-border); }\n}\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px var(--yd-accent); }\n  70% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 5px transparent; }\n  100% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px transparent; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  animation: yd-sphere-breathe 5.2s ease-in-out infinite;\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.is-task-warn { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill.is-tucked { opacity: 0.56; animation: none; }\n#yd-floating-root .yd-pill.is-tucked:hover { opacity: 0.88; }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left { transform: translateX(var(--yd-tuck-x, -58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right { transform: translateX(var(--yd-tuck-x, 58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left:hover { transform: translateX(calc(var(--yd-tuck-x, -58%) * 0.72)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right:hover { transform: translateX(calc(var(--yd-tuck-x, 58%) * 0.72)); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06); animation: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-canvas-blur); -webkit-backdrop-filter: var(--yd-canvas-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); animation: none; transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 14%, transparent), color-mix(in srgb, var(--yd-accent) 5%, transparent));\n  border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 500; padding: 0 2px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--yd-muted); opacity: 0.78; letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { opacity: 1; color: var(--yd-accent); }\n#yd-floating-root .yd-ver-badge.is-update { opacity: 1; font-weight: 600; padding: 1px 6px; background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 11%, transparent); background: var(--yd-surface); color: var(--yd-muted);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  white-space: nowrap; flex-shrink: 0;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn.is-unsaved { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-icon-btn.is-unsaved:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--yd-border); background: transparent; flex-shrink: 0; }\n#yd-floating-root .yd-tab { position: relative; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: transparent; color: var(--yd-muted); border-radius: 0; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-tab.is-active { color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-tab.is-active::after { content: \"\"; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--yd-accent); }\n#yd-floating-root .yd-preset-search-slot { position: relative; z-index: 2; flex-shrink: 0; padding: 6px 12px 7px; border-bottom: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 2%, transparent); }\n#yd-floating-root .yd-preset-search-slot .yd-search-bar { margin-bottom: 0; }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-layer {\n  position: absolute; inset: 0; z-index: 25; opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.24); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }\n#yd-floating-root .yd-scheme-sheet {\n  position: absolute; top: 50%; left: 50%; width: min(326px, calc(100% - 20px)); max-height: calc(100% - 20px);\n  display: flex; flex-direction: column; min-width: 0; overflow: hidden;\n  border-radius: var(--yd-radius-lg); background: var(--yd-glass-bg);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  color: var(--yd-fg); border: 1px solid var(--yd-glass-border); box-shadow: var(--yd-glass-shadow);\n  transform: translate(-50%, -50%) scale(0.96); transition: transform 180ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-layer.is-open .yd-scheme-sheet { transform: translate(-50%, -50%) scale(1); }\n#yd-floating-root .yd-scheme-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--yd-border); background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 10%, transparent), color-mix(in srgb, var(--yd-accent) 3%, transparent)); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-scheme-title { font-size: 12.5px; font-weight: 700; color: var(--yd-accent); white-space: nowrap; }\n#yd-floating-root .yd-scheme-controls { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-select { width: 100%; height: 30px; font-size: 12px; font-weight: 600; transition: border-color 150ms var(--yd-ease), background 150ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-select.is-dirty { border-color: var(--yd-warn); background: var(--yd-warn-soft); }\n#yd-floating-root .yd-scheme-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-scheme-icon-btn { height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); cursor: pointer; transition: background 150ms var(--yd-ease), border-color 150ms var(--yd-ease), color 150ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-icon-btn svg { width: 14px; height: 14px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-icon-btn:hover:not(:disabled) { border-color: var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:not(:disabled) { border-color: var(--yd-warn); background: var(--yd-warn-soft); color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:hover:not(:disabled) { background: var(--yd-warn); border-color: var(--yd-warn); color: var(--yd-warn-fg, #16131a); }\n#yd-floating-root .yd-scheme-icon-btn.is-danger:hover:not(:disabled) { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); }\n#yd-floating-root .yd-scheme-icon-btn:disabled { opacity: 0.34; cursor: not-allowed; }\n#yd-floating-root .yd-scheme-err { margin: 8px 12px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-empty { padding: 8px 12px 0; font-size: 11px; color: var(--yd-muted); text-align: center; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-config-box { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }\n#yd-floating-root .yd-scheme-config-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px 5px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-diff-count { font-size: 10px; font-weight: 600; color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-config-list { flex: 1 1 auto; min-height: 0; max-height: 250px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-scheme-kv-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: var(--yd-radius-sm); font-size: 11px; line-height: 1.38; border: 1px solid transparent; }\n#yd-floating-root .yd-scheme-kv-row.is-diff { background: var(--yd-warn-soft); border-color: color-mix(in srgb, var(--yd-warn) 38%, transparent); }\n#yd-floating-root .yd-scheme-kv-label { color: var(--yd-muted); flex-shrink: 0; white-space: nowrap; }\n#yd-floating-root .yd-scheme-kv-row.is-diff .yd-scheme-kv-label { color: var(--yd-warn); font-weight: 600; }\n#yd-floating-root .yd-scheme-kv-val-wrap { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; gap: 1px; }\n#yd-floating-root .yd-scheme-kv-val { color: var(--yd-fg); text-align: right; word-break: break-word; min-width: 0; }\n#yd-floating-root .yd-scheme-kv-row.is-diff .yd-scheme-kv-val { color: var(--yd-fg); font-weight: 600; }\n#yd-floating-root .yd-scheme-kv-orig { font-size: 10px; color: var(--yd-warn); opacity: 0.92; text-align: right; word-break: break-word; }\n#yd-floating-root .yd-notice-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--yd-fg); opacity: 0.94; }\n#yd-floating-root .yd-notice-import-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); }\n#yd-floating-root .yd-notice-import-text { font-size: 11.5px; line-height: 1.45; color: var(--yd-muted); min-width: 0; flex: 1; }\n#yd-floating-root .yd-notice-changelog-link { font-size: 11.5px; font-weight: 600; color: var(--yd-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }\n#yd-floating-root .yd-notice-changelog-link svg { width: 13px; height: 13px; flex-shrink: 0; display: block; pointer-events: none; }\n#yd-floating-root .yd-notice-changelog-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-pref-item-icon.is-right-chevron svg { transform: rotate(-90deg); }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-search-bar { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-width: 0; }\n#yd-floating-root .yd-search-input { flex: 1; min-width: 0; height: 28px; padding: 0 28px 0 9px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; outline: none; transition: border-color 160ms var(--yd-ease), background 160ms var(--yd-ease); }\n#yd-floating-root .yd-search-input::-webkit-search-decoration,\n#yd-floating-root .yd-search-input::-webkit-search-cancel-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-decoration { -webkit-appearance: none; appearance: none; display: none; }\n#yd-floating-root .yd-search-input::placeholder { color: var(--yd-muted); opacity: 0.78; }\n#yd-floating-root .yd-search-input:focus { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-fg) 6%, transparent); }\n#yd-floating-root .yd-search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 999px; background: transparent; color: var(--yd-muted); font-size: 14px; line-height: 1; cursor: pointer; font-family: inherit; }\n#yd-floating-root .yd-search-clear:hover { color: var(--yd-fg); background: color-mix(in srgb, var(--yd-fg) 10%, transparent); }\n#yd-floating-root .yd-search-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px; text-align: center; border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-muted); }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 9px 16px 12px; overflow-x: clip; overflow-y: auto; overflow-anchor: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-config-list.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button, #yd-floating-root .yd-scheme-config-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; min-width: 0; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); overflow: hidden; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 11px; margin: 0; border: none; border-radius: 0; background: transparent; cursor: pointer; user-select: none; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); }\n#yd-floating-root .yd-cat-group:not(.is-collapsed) > .yd-cat-head { border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-fg) 2.5%, transparent); }\n#yd-floating-root .yd-cat-group > .yd-sec { padding: 9px 11px; }\n#yd-floating-root .yd-cat-group > .yd-sec + .yd-sec { border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; white-space: nowrap; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover:not(:disabled) { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-mini-link.is-danger { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); opacity: 0.96; }\n#yd-floating-root .yd-mini-link.is-danger:hover:not(:disabled) { background: var(--yd-danger); border-color: var(--yd-danger); color: #fff; opacity: 1; }\n#yd-floating-root .yd-mini-link:disabled { opacity: 0.42; cursor: not-allowed; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-error-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-params-bar { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-rx-param-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-label { font-weight: 600; color: var(--yd-fg); opacity: 0.9; white-space: nowrap; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-toolbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-settings-pane { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-check { accent-color: var(--yd-accent); width: 15px; height: 15px; margin: 0; cursor: pointer; flex-shrink: 0; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; opacity: 0.86; }\n#yd-floating-root .yd-mem-card.is-archived { opacity: 0.68; }\n#yd-floating-root .yd-mem-card.is-archived .yd-mem-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-card.is-selectable { cursor: pointer; }\n#yd-floating-root .yd-mem-card.is-selected { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-accent) 8%, var(--yd-surface)); opacity: 1; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; flex: 1; }\n#yd-floating-root .yd-mem-card-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 56%, transparent); }\n#yd-floating-root .yd-mem-floor-title, #yd-floating-root .yd-mem-vol-title { font-size: 12px; font-weight: 700; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-empty { padding: 16px 12px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); }\n#yd-floating-root .yd-mem-mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); flex-shrink: 0; }\n#yd-floating-root .yd-mem-mode-btn { min-width: 0; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 6px; border-radius: var(--yd-radius-sm); cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }\n#yd-floating-root .yd-mem-mode-btn:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-mem-group-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--yd-muted); padding: 2px 2px 0; }\n#yd-floating-root .yd-mem-idx-pill { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-muted); border: 1px solid var(--yd-border); }\n#yd-floating-root .yd-mem-op-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--yd-fg); opacity: 0.92; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--yd-bg) 30%, transparent); }\n#yd-floating-root .yd-mem-op-tag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-op-tag.is-archive { background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-op-tag.is-blocked { background: var(--yd-danger-soft); color: var(--yd-danger); border-color: var(--yd-danger-border); }\n#yd-floating-root .yd-mem-op-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }\n#yd-floating-root .yd-mem-banner-muted { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--yd-radius-sm); border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-banner-link { flex-shrink: 0; border: none; background: transparent; padding: 0 2px; font-size: 11px; font-weight: 600; color: var(--yd-accent); cursor: pointer; font-family: inherit; white-space: nowrap; }\n#yd-floating-root .yd-mem-banner-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-mem-batch-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); flex-shrink: 0; }\n#yd-floating-root .yd-mem-batch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-mem-batch-count { font-size: 11px; font-weight: 600; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-batch-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-vol-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 2px; }\n#yd-floating-root .yd-mem-range-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n#yd-floating-root .yd-mem-warn-banner { padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-fg); font-size: 11px; line-height: 1.45; }\n#yd-floating-root .yd-icon-action.is-locked { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10090; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10095; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: var(--yd-modal-blur); -webkit-backdrop-filter: var(--yd-modal-blur); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-btn-sm.is-disabled { opacity: 0.52; cursor: not-allowed; }\n#yd-floating-root .yd-btn-sm.is-disabled:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: fixed; left: 50vw; top: calc(100vh - 20px); top: calc(100dvh - 20px); z-index: 10099; width: max-content; max-width: calc(100vw - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, calc(-100% + 8px)) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -100%) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-mem-mode-btn:focus-visible,\n#yd-floating-root .yd-mem-banner-link:focus-visible,\n#yd-floating-root .yd-mem-check:focus-visible,\n#yd-floating-root .yd-tag-del:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-select:focus-visible,\n#yd-floating-root .yd-scheme-icon-btn:focus-visible,\n#yd-floating-root .yd-search-input:focus-visible,\n#yd-floating-root .yd-search-clear:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { top: calc(100vh - 14px); top: calc(100dvh - 14px); max-width: calc(100vw - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-card-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 7px 2px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-search-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }\n  #yd-floating-root .yd-mem-mode-btn { min-height: 30px; }\n  #yd-floating-root .yd-mem-banner-link { min-height: 28px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-mem-check { width: 17px; height: 17px; }\n  #yd-floating-root .yd-mini-link { min-height: 28px; padding: 3px 9px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-ver-badge { min-height: 24px; padding: 2px 4px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-select { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-icon-btn { height: 32px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n  #yd-floating-root .yd-tag-del { padding: 2px 6px; font-size: 15px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill, #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-tab:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-sheet { transform: translate(-50%, -50%); }\n  #yd-floating-root .yd-toast { transform: translate(-50%, -100%) !important; }\n}";
+  var PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #d46b94;\n  --yd-accent-fg: #ffffff;\n  --yd-accent-soft: rgba(212, 107, 148, 0.16);\n  --yd-accent-border: rgba(212, 107, 148, 0.46);\n  --yd-glow: rgba(212, 107, 148, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-fg: #16131a;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-canvas-bg: var(--yd-bg);\n  --yd-canvas-blur: blur(18px) saturate(140%);\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: var(--yd-bg);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: var(--yd-bg);\n  --yd-modal-blur: blur(18px) saturate(145%);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root.is-open { z-index: 10080; }\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-sphere-breathe {\n  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow); }\n  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.26), 0 6px 18px rgba(0,0,0,0.25), 0 0 15px var(--yd-accent-border); }\n}\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px var(--yd-accent); }\n  70% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 5px transparent; }\n  100% { box-shadow: 0 0 0 2px var(--yd-bg), 0 0 0 2px transparent; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  animation: yd-sphere-breathe 5.2s ease-in-out infinite;\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.is-task-warn { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill.is-tucked { opacity: 0.56; animation: none; }\n#yd-floating-root .yd-pill.is-tucked:hover { opacity: 0.88; }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left { transform: translateX(var(--yd-tuck-x, -58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right { transform: translateX(var(--yd-tuck-x, 58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left:hover { transform: translateX(calc(var(--yd-tuck-x, -58%) * 0.72)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right:hover { transform: translateX(calc(var(--yd-tuck-x, 58%) * 0.72)); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06); animation: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-canvas-blur); -webkit-backdrop-filter: var(--yd-canvas-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); animation: none; transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 14%, transparent), color-mix(in srgb, var(--yd-accent) 5%, transparent));\n  border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 500; padding: 0 2px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--yd-muted); opacity: 0.78; letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { opacity: 1; color: var(--yd-accent); }\n#yd-floating-root .yd-ver-badge.is-update { opacity: 1; font-weight: 600; padding: 1px 6px; background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 11%, transparent); background: var(--yd-surface); color: var(--yd-muted);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  white-space: nowrap; flex-shrink: 0;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn.is-unsaved { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-icon-btn.is-unsaved:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--yd-border); background: transparent; flex-shrink: 0; }\n#yd-floating-root .yd-tab { position: relative; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: transparent; color: var(--yd-muted); border-radius: 0; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-tab.is-active { color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-tab.is-active::after { content: \"\"; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--yd-accent); }\n#yd-floating-root .yd-preset-search-slot { position: relative; z-index: 2; flex-shrink: 0; padding: 6px 12px 7px; border-bottom: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 2%, transparent); }\n#yd-floating-root .yd-preset-search-slot .yd-search-bar { margin-bottom: 0; }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-layer {\n  position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10088;\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 180ms var(--yd-ease), visibility 0s linear 180ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 180ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-modal { width: min(500px, 100%); max-height: min(88dvh, 720px); }\n#yd-floating-root .yd-scheme-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-scheme-title-wrap .yd-modal-title { flex: 0 1 auto; }\n#yd-floating-root .yd-scheme-controls { display: flex; flex-direction: column; gap: 8px; padding: 10px 13px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-select-row { display: flex; align-items: center; gap: 8px; min-width: 0; }\n#yd-floating-root .yd-scheme-select { flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 600; }\n#yd-floating-root .yd-scheme-actions-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-scheme-status-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 13px; border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent); background: color-mix(in srgb, var(--yd-fg) 2%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-err { margin: 10px 13px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-empty { margin: 12px 13px; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-editor-body { gap: 8px; }\n#yd-floating-root .yd-scheme-single-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-scheme-single-row.is-keep, #yd-floating-root .yd-scheme-multi-box.is-keep, #yd-floating-root .yd-scheme-param-row.is-keep { opacity: 0.72; border-style: dashed; }\n#yd-floating-root .yd-scheme-field-meta { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; flex-wrap: wrap; }\n#yd-floating-root .yd-scheme-field-label { font-size: 12px; font-weight: 600; color: var(--yd-fg); white-space: nowrap; }\n#yd-floating-root .yd-scheme-field-note { font-size: 10.5px; color: var(--yd-muted); }\n#yd-floating-root .yd-scheme-field-select { width: min(195px, 52%); flex: 0 0 auto; height: 28px; font-size: 11.5px; }\n#yd-floating-root .yd-scheme-multi-box { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-scheme-multi-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n#yd-floating-root .yd-scheme-multi-grid { padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 58%, transparent); }\n#yd-floating-root .yd-scheme-param-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-param-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; }\n#yd-floating-root .yd-scheme-param-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; cursor: pointer; }\n#yd-floating-root .yd-scheme-param-right { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-keep-tag { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-scheme-param-select { width: 108px; height: 26px; font-size: 11.5px; }\n#yd-floating-root .yd-scheme-param-num { width: 82px; height: 26px; }\n#yd-floating-root .yd-notice-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--yd-fg); opacity: 0.94; }\n#yd-floating-root .yd-notice-import-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); }\n#yd-floating-root .yd-notice-import-text { font-size: 11.5px; line-height: 1.45; color: var(--yd-muted); min-width: 0; flex: 1; }\n#yd-floating-root .yd-notice-changelog-link { font-size: 11.5px; font-weight: 600; color: var(--yd-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }\n#yd-floating-root .yd-notice-changelog-link svg { width: 13px; height: 13px; flex-shrink: 0; display: block; pointer-events: none; }\n#yd-floating-root .yd-notice-changelog-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-pref-item-icon.is-right-chevron svg { transform: rotate(-90deg); }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-search-bar { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-width: 0; }\n#yd-floating-root .yd-search-input { flex: 1; min-width: 0; height: 28px; padding: 0 28px 0 9px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; outline: none; transition: border-color 160ms var(--yd-ease), background 160ms var(--yd-ease); }\n#yd-floating-root .yd-search-input::-webkit-search-decoration,\n#yd-floating-root .yd-search-input::-webkit-search-cancel-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-button,\n#yd-floating-root .yd-search-input::-webkit-search-results-decoration { -webkit-appearance: none; appearance: none; display: none; }\n#yd-floating-root .yd-search-input::placeholder { color: var(--yd-muted); opacity: 0.78; }\n#yd-floating-root .yd-search-input:focus { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-fg) 6%, transparent); }\n#yd-floating-root .yd-search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 999px; background: transparent; color: var(--yd-muted); font-size: 14px; line-height: 1; cursor: pointer; font-family: inherit; }\n#yd-floating-root .yd-search-clear:hover { color: var(--yd-fg); background: color-mix(in srgb, var(--yd-fg) 10%, transparent); }\n#yd-floating-root .yd-search-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px; text-align: center; border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-muted); }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 9px 16px 12px; overflow-x: clip; overflow-y: auto; overflow-anchor: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; min-width: 0; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); overflow: hidden; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 11px; margin: 0; border: none; border-radius: 0; background: transparent; cursor: pointer; user-select: none; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); }\n#yd-floating-root .yd-cat-group:not(.is-collapsed) > .yd-cat-head { border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-fg) 2.5%, transparent); }\n#yd-floating-root .yd-cat-group > .yd-sec { padding: 9px 11px; }\n#yd-floating-root .yd-cat-group > .yd-sec + .yd-sec { border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; white-space: nowrap; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover:not(:disabled) { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-mini-link.is-danger { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); opacity: 0.96; }\n#yd-floating-root .yd-mini-link.is-danger:hover:not(:disabled) { background: var(--yd-danger); border-color: var(--yd-danger); color: #fff; opacity: 1; }\n#yd-floating-root .yd-mini-link:disabled { opacity: 0.42; cursor: not-allowed; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-error-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-params-bar { display: flex; flex-direction: column; gap: 6px; }\n#yd-floating-root .yd-rx-param-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-label { font-weight: 600; color: var(--yd-fg); opacity: 0.9; white-space: nowrap; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-toolbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-settings-pane { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-check { accent-color: var(--yd-accent); width: 15px; height: 15px; margin: 0; cursor: pointer; flex-shrink: 0; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; opacity: 0.86; }\n#yd-floating-root .yd-mem-card.is-archived { opacity: 0.68; }\n#yd-floating-root .yd-mem-card.is-archived .yd-mem-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-card.is-selectable { cursor: pointer; }\n#yd-floating-root .yd-mem-card.is-selected { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-accent) 8%, var(--yd-surface)); opacity: 1; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; flex: 1; }\n#yd-floating-root .yd-mem-card-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 56%, transparent); }\n#yd-floating-root .yd-mem-floor-title, #yd-floating-root .yd-mem-vol-title { font-size: 12px; font-weight: 700; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-empty { padding: 16px 12px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); }\n#yd-floating-root .yd-mem-mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); flex-shrink: 0; }\n#yd-floating-root .yd-mem-mode-btn { min-width: 0; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 6px; border-radius: var(--yd-radius-sm); cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }\n#yd-floating-root .yd-mem-mode-btn:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-mem-group-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--yd-muted); padding: 2px 2px 0; }\n#yd-floating-root .yd-mem-idx-pill { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-muted); border: 1px solid var(--yd-border); }\n#yd-floating-root .yd-mem-op-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--yd-fg); opacity: 0.92; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--yd-bg) 30%, transparent); }\n#yd-floating-root .yd-mem-op-tag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-op-tag.is-archive { background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-op-tag.is-blocked { background: var(--yd-danger-soft); color: var(--yd-danger); border-color: var(--yd-danger-border); }\n#yd-floating-root .yd-mem-op-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }\n#yd-floating-root .yd-mem-banner-muted { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--yd-radius-sm); border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-banner-link { flex-shrink: 0; border: none; background: transparent; padding: 0 2px; font-size: 11px; font-weight: 600; color: var(--yd-accent); cursor: pointer; font-family: inherit; white-space: nowrap; }\n#yd-floating-root .yd-mem-banner-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-mem-batch-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); flex-shrink: 0; }\n#yd-floating-root .yd-mem-batch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-mem-batch-count { font-size: 11px; font-weight: 600; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-batch-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-vol-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 2px; }\n#yd-floating-root .yd-mem-range-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n#yd-floating-root .yd-mem-warn-banner { padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-fg); font-size: 11px; line-height: 1.45; }\n#yd-floating-root .yd-icon-action.is-locked { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10090; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10095; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); backdrop-filter: var(--yd-modal-blur); -webkit-backdrop-filter: var(--yd-modal-blur); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-btn-sm.is-disabled { opacity: 0.52; cursor: not-allowed; }\n#yd-floating-root .yd-btn-sm.is-disabled:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: fixed; left: 50vw; top: calc(100vh - 20px); top: calc(100dvh - 20px); z-index: 10099; width: max-content; max-width: calc(100vw - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, calc(-100% + 8px)) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -100%) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-mem-mode-btn:focus-visible,\n#yd-floating-root .yd-mem-banner-link:focus-visible,\n#yd-floating-root .yd-mem-check:focus-visible,\n#yd-floating-root .yd-tag-del:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-select:focus-visible,\n#yd-floating-root .yd-scheme-field-select:focus-visible,\n#yd-floating-root .yd-scheme-param-select:focus-visible,\n#yd-floating-root .yd-search-input:focus-visible,\n#yd-floating-root .yd-search-clear:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { top: calc(100vh - 14px); top: calc(100dvh - 14px); max-width: calc(100vw - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-card-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 7px 2px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-search-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }\n  #yd-floating-root .yd-mem-mode-btn { min-height: 30px; }\n  #yd-floating-root .yd-mem-banner-link { min-height: 28px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-mem-check { width: 17px; height: 17px; }\n  #yd-floating-root .yd-mini-link { min-height: 28px; padding: 3px 9px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-ver-badge { min-height: 24px; padding: 2px 4px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-select { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-field-select { height: 32px; font-size: 16px; width: 54%; }\n  #yd-floating-root .yd-scheme-param-select { height: 32px; font-size: 16px; width: 118px; }\n  #yd-floating-root .yd-scheme-param-num { height: 30px; width: 92px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-single-row { flex-wrap: wrap; gap: 6px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n  #yd-floating-root .yd-tag-del { padding: 2px 6px; font-size: 15px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill, #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-tab:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-modal { animation: none !important; }\n  #yd-floating-root .yd-toast { transform: translate(-50%, -100%) !important; }\n}";
   var CARD_CSS_TEXT = ".yd-card,\n.custom-yd-card {\n  margin: 0.65em 0 0.85em 0;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  color: var(--yd-card-fg, #eee9f2);\n  overflow: hidden;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 0.92em;\n  line-height: 1.7;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n}\n.yd-card *,\n\n.custom-yd-card * {\n  box-sizing: border-box;\n}\n.yd-card ::selection,\n\n.custom-yd-card ::selection {\n  background: var(--yd-card-accent, #d46b94);\n  color: var(--yd-card-accent-fg, #ffffff);\n}\n\n@keyframes yd-card-reveal {\n  from { opacity: 0; transform: translateY(-3px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n\n.yd-think-box,\n\n\n.custom-yd-think-box { margin: 0.65em 0 0.95em 0; }\n.yd-notes-box,\n\n.custom-yd-notes-box { margin: 0.75em 0 0.7em 0; }\n.yd-summary-box,\n\n.custom-yd-summary-box { margin: 0.8em 0 0.7em 0; }\n.yd-recap-box,\n\n.custom-yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }\n\n.yd-think-bar,\n\n\n.custom-yd-think-bar,\n\n\n.yd-notes-bar,\n\n\n.custom-yd-notes-bar,\n\n\n.yd-summary-bar,\n\n\n.custom-yd-summary-bar,\n\n\n.yd-recap-bar,\n\n\n.custom-yd-recap-bar {\n  list-style: none;\n  cursor: pointer;\n  padding: 9px 13px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: linear-gradient(180deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n  user-select: none;\n  transition: background 0.2s ease;\n}\n.yd-think-bar::-webkit-details-marker,\n\n.custom-yd-think-bar::-webkit-details-marker,\n\n.yd-notes-bar::-webkit-details-marker,\n\n.custom-yd-notes-bar::-webkit-details-marker,\n\n.yd-summary-bar::-webkit-details-marker,\n\n.custom-yd-summary-bar::-webkit-details-marker,\n\n.yd-recap-bar::-webkit-details-marker,\n\n.custom-yd-recap-bar::-webkit-details-marker,\n\n.yd-think-bar::marker,\n\n.custom-yd-think-bar::marker,\n\n.yd-notes-bar::marker,\n\n.custom-yd-notes-bar::marker,\n\n.yd-summary-bar::marker,\n\n.custom-yd-summary-bar::marker,\n\n.yd-recap-bar::marker,\n\n.custom-yd-recap-bar::marker {\n  display: none;\n  content: \"\";\n}\n.yd-think-bar:hover,\n\n.custom-yd-think-bar:hover,\n\n.yd-notes-bar:hover,\n\n.custom-yd-notes-bar:hover,\n\n.yd-summary-bar:hover,\n\n.custom-yd-summary-bar:hover,\n\n.yd-recap-bar:hover,\n\n.custom-yd-recap-bar:hover {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-card-accent, #d46b94) 22%, transparent), var(--yd-card-surface, rgba(255, 255, 255, 0.045)));\n}\n\n.yd-think-dot,\n\n\n.custom-yd-think-dot,\n\n\n.yd-notes-dot,\n\n\n.custom-yd-notes-dot,\n\n\n.yd-summary-dot,\n\n\n.custom-yd-summary-dot,\n\n\n.yd-recap-dot,\n\n\n.custom-yd-recap-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  flex-shrink: 0;\n  background: var(--yd-card-accent, #d46b94);\n}\n\n.yd-think-title,\n\n\n.custom-yd-think-title,\n\n\n.yd-notes-title,\n\n\n.custom-yd-notes-title,\n\n\n.yd-summary-title,\n\n\n.custom-yd-summary-title,\n\n\n.yd-recap-title,\n\n\n.custom-yd-recap-title {\n  font-weight: 600;\n  color: var(--yd-card-accent, #d46b94);\n  letter-spacing: 0.03em;\n  font-size: 0.93em;\n}\n.yd-recap-title,\n\n.custom-yd-recap-title {\n  font-size: 0.94em;\n}\n\n.yd-think-arrow,\n\n\n.custom-yd-think-arrow,\n\n\n.yd-notes-arrow,\n\n\n.custom-yd-notes-arrow,\n\n\n.yd-summary-arrow,\n\n\n.custom-yd-summary-arrow,\n\n\n.yd-recap-arrow,\n\n\n.custom-yd-recap-arrow {\n  margin-left: auto;\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  color: var(--yd-card-muted, #a89fb2);\n  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;\n}\n.yd-think-box[open] .yd-think-arrow,\n\n.custom-yd-think-box[open] .custom-yd-think-arrow,\n\n.yd-notes-box[open] .yd-notes-arrow,\n\n.custom-yd-notes-box[open] .custom-yd-notes-arrow,\n\n.yd-summary-box[open] .yd-summary-arrow,\n\n.custom-yd-summary-box[open] .custom-yd-summary-arrow,\n\n.yd-recap-box[open] .yd-recap-arrow,\n\n.custom-yd-recap-box[open] .custom-yd-recap-arrow {\n  transform: rotate(180deg);\n  color: var(--yd-card-accent, #d46b94);\n}\n.yd-think-box[open] .yd-think-body,\n\n.custom-yd-think-box[open] .custom-yd-think-body,\n\n.yd-notes-box[open] .yd-notes-body,\n\n.custom-yd-notes-box[open] .custom-yd-notes-body,\n\n.yd-summary-box[open] .yd-summary-body,\n\n.custom-yd-summary-box[open] .custom-yd-summary-body,\n\n.yd-recap-box[open] .yd-recap-body,\n\n.custom-yd-recap-box[open] .custom-yd-recap-body {\n  animation: yd-card-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.yd-think-body,\n\n\n.custom-yd-think-body,\n\n\n.yd-notes-body,\n\n\n.custom-yd-notes-body,\n\n\n.yd-summary-body,\n\n\n.custom-yd-summary-body,\n\n\n.yd-recap-body,\n\n\n.custom-yd-recap-body {\n  padding: 11px 14px 13px 14px;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  white-space: normal;\n  word-break: break-word;\n  line-height: 1.72;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body,\n\n.custom-yd-think-body {\n  padding: 12px 14px 13px 14px;\n  max-height: 360px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-recap-body,\n\n.custom-yd-recap-body {\n  padding: 12px 14px 14px 14px;\n  max-height: 520px;\n  overflow-y: auto;\n  -webkit-overflow-scrolling: touch;\n  overscroll-behavior: contain;\n}\n.yd-think-body::-webkit-scrollbar,\n\n.custom-yd-think-body::-webkit-scrollbar,\n\n.yd-recap-body::-webkit-scrollbar,\n\n.custom-yd-recap-body::-webkit-scrollbar {\n  width: 3px;\n}\n.yd-think-body::-webkit-scrollbar-track,\n\n.custom-yd-think-body::-webkit-scrollbar-track,\n\n.yd-recap-body::-webkit-scrollbar-track,\n\n.custom-yd-recap-body::-webkit-scrollbar-track {\n  background: transparent;\n  margin: 5px 0;\n}\n.yd-think-body::-webkit-scrollbar-thumb,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb,\n\n.yd-recap-body::-webkit-scrollbar-thumb,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 999px;\n}\n.yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.custom-yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.yd-recap-body.is-scrolling::-webkit-scrollbar-thumb,\n\n.custom-yd-recap-body.is-scrolling::-webkit-scrollbar-thumb {\n  background: color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n}\n.yd-think-body::-webkit-scrollbar-thumb:hover,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb:hover,\n\n.yd-recap-body::-webkit-scrollbar-thumb:hover,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb:hover,\n\n.yd-think-body::-webkit-scrollbar-thumb:active,\n\n.custom-yd-think-body::-webkit-scrollbar-thumb:active,\n\n.yd-recap-body::-webkit-scrollbar-thumb:active,\n\n.custom-yd-recap-body::-webkit-scrollbar-thumb:active {\n  background: var(--yd-card-accent, #d46b94);\n}\n.yd-think-body::-webkit-scrollbar-button,\n\n.custom-yd-think-body::-webkit-scrollbar-button,\n\n.yd-recap-body::-webkit-scrollbar-button,\n\n.custom-yd-recap-body::-webkit-scrollbar-button {\n  display: none;\n  height: 0;\n  width: 0;\n}\n\n.yd-think-body p,\n\n\n.custom-yd-think-body p,\n\n\n.yd-notes-body p,\n\n\n.custom-yd-notes-body p,\n\n\n.yd-summary-body p,\n\n\n.custom-yd-summary-body p,\n\n\n.yd-recap-body p,\n\n\n.custom-yd-recap-body p {\n  margin: 0.34em 0;\n}\n.yd-think-body p:empty,\n\n.custom-yd-think-body p:empty,\n\n.yd-think-body br + br,\n\n.custom-yd-think-body br + br,\n\n.yd-think-body > br:first-child,\n\n.custom-yd-think-body > br:first-child,\n\n.yd-think-body > br:last-child,\n\n.custom-yd-think-body > br:last-child,\n\n.yd-notes-body p:empty,\n\n.custom-yd-notes-body p:empty,\n\n.yd-notes-body br + br,\n\n.custom-yd-notes-body br + br,\n\n.yd-notes-body > br:first-child,\n\n.custom-yd-notes-body > br:first-child,\n\n.yd-notes-body > br:last-child,\n\n.custom-yd-notes-body > br:last-child,\n\n.yd-summary-body p:empty,\n\n.custom-yd-summary-body p:empty,\n\n.yd-summary-body br + br,\n\n.custom-yd-summary-body br + br,\n\n.yd-summary-body > br:first-child,\n\n.custom-yd-summary-body > br:first-child,\n\n.yd-summary-body > br:last-child,\n\n.custom-yd-summary-body > br:last-child,\n\n.yd-recap-body p:empty,\n\n.custom-yd-recap-body p:empty,\n\n.yd-recap-body br + br,\n\n.custom-yd-recap-body br + br,\n\n.yd-recap-body > br:first-child,\n\n.custom-yd-recap-body > br:first-child,\n\n.yd-recap-body > br:last-child,\n\n.custom-yd-recap-body > br:last-child {\n  display: none;\n}\n.yd-think-body ul,\n\n.custom-yd-think-body ul,\n\n.yd-think-body ol,\n\n.custom-yd-think-body ol,\n\n.yd-notes-body ul,\n\n.custom-yd-notes-body ul,\n\n.yd-notes-body ol,\n\n.custom-yd-notes-body ol,\n\n.yd-summary-body ul,\n\n.custom-yd-summary-body ul,\n\n.yd-summary-body ol,\n\n.custom-yd-summary-body ol,\n\n.yd-recap-body ul,\n\n.custom-yd-recap-body ul,\n\n.yd-recap-body ol,\n\n.custom-yd-recap-body ol {\n  margin: 0.3em 0;\n  padding-left: 1.35em;\n}\n.yd-think-body li,\n\n.custom-yd-think-body li,\n\n.yd-notes-body li,\n\n.custom-yd-notes-body li,\n\n.yd-summary-body li,\n\n.custom-yd-summary-body li,\n\n.yd-recap-body li,\n\n.custom-yd-recap-body li {\n  margin: 0.17em 0;\n}\n.yd-think-body li p,\n\n.custom-yd-think-body li p,\n\n.yd-notes-body li p,\n\n.custom-yd-notes-body li p,\n\n.yd-summary-body li p,\n\n.custom-yd-summary-body li p,\n\n.yd-recap-body li p,\n\n.custom-yd-recap-body li p {\n  margin: 0;\n}\n.yd-think-body h1,\n\n.custom-yd-think-body h1,\n\n.yd-think-body h2,\n\n.custom-yd-think-body h2,\n\n.yd-think-body h3,\n\n.custom-yd-think-body h3,\n\n.yd-think-body h4,\n\n.custom-yd-think-body h4,\n\n.yd-recap-body h1,\n\n.custom-yd-recap-body h1,\n\n.yd-recap-body h2,\n\n.custom-yd-recap-body h2,\n\n.yd-recap-body h3,\n\n.custom-yd-recap-body h3,\n\n.yd-recap-body h4,\n\n.custom-yd-recap-body h4 {\n  margin: 0.45em 0 0.22em 0;\n  font-size: 0.98em;\n  font-weight: 600;\n  line-height: 1.45;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-think-body blockquote,\n\n.custom-yd-think-body blockquote {\n  margin: 0.35em 0;\n  padding-left: 0.75em;\n  border-left: 2px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 48%, transparent);\n  color: var(--yd-card-muted, #a89fb2);\n}\n.yd-think-body hr,\n\n.custom-yd-think-body hr {\n  margin: 0.5em 0;\n  border: none;\n  border-top: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n}\n.yd-think-body > :first-child,\n\n.custom-yd-think-body > :first-child,\n\n.yd-notes-body > :first-child,\n\n.custom-yd-notes-body > :first-child,\n\n.yd-summary-body > :first-child,\n\n.custom-yd-summary-body > :first-child,\n\n.yd-recap-body > :first-child,\n\n.custom-yd-recap-body > :first-child {\n  margin-top: 0;\n}\n.yd-think-body > :last-child,\n\n.custom-yd-think-body > :last-child,\n\n.yd-notes-body > :last-child,\n\n.custom-yd-notes-body > :last-child,\n\n.yd-summary-body > :last-child,\n\n.custom-yd-summary-body > :last-child,\n\n.yd-recap-body > :last-child,\n\n.custom-yd-recap-body > :last-child {\n  margin-bottom: 0;\n}\n\n.yd-scene-card,\n\n\n.custom-yd-scene-card {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  margin: 0.45em 0 0.85em 0;\n  padding: 7px 12px;\n  border: 1px solid var(--yd-card-border, rgba(238, 233, 242, 0.14));\n  border-radius: 12px;\n  background: linear-gradient(90deg, var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14)), transparent 70%), var(--yd-card-bg, rgba(23, 23, 28, 0.95));\n  font-size: 0.86em;\n  line-height: 1.5;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-badge,\n\n.custom-yd-scene-badge {\n  flex-shrink: 0;\n  font-size: 0.78em;\n  font-weight: 600;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft, rgba(212, 107, 148, 0.14));\n  color: var(--yd-card-accent, #d46b94);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent, #d46b94) 34%, transparent);\n  letter-spacing: 0.03em;\n}\n.yd-scene-text,\n\n.custom-yd-scene-text {\n  min-width: 0;\n  word-break: break-word;\n  color: var(--yd-card-fg, #eee9f2);\n}\n.yd-scene-text.is-segmented,\n\n.custom-yd-scene-text.is-segmented {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 7px;\n}\n.yd-scene-seg,\n\n.custom-yd-scene-seg {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-sep,\n\n.custom-yd-scene-sep {\n  display: inline-block;\n  width: 1px;\n  height: 0.85em;\n  background: var(--yd-card-border, rgba(238, 233, 242, 0.24));\n  flex-shrink: 0;\n}\n\n@media (max-width: 600px) {\n  .yd-think-bar,\n\n  .custom-yd-think-bar,\n\n  .yd-notes-bar,\n\n  .custom-yd-notes-bar,\n\n  .yd-summary-bar,\n\n  .custom-yd-summary-bar,\n\n  .yd-recap-bar,\n\n  .custom-yd-recap-bar {\n    padding: 8px 11px;\n    gap: 7px;\n  }\n  .yd-think-body,\n\n  .custom-yd-think-body,\n\n  .yd-notes-body,\n\n  .custom-yd-notes-body,\n\n  .yd-summary-body,\n\n  .custom-yd-summary-body,\n\n  .yd-recap-body,\n\n  .custom-yd-recap-body {\n    padding: 10px 12px 11px 12px;\n  }\n  .yd-think-body,\n\n  .custom-yd-think-body { max-height: 280px; }\n  .yd-recap-body,\n\n  .custom-yd-recap-body { max-height: 360px; }\n  .yd-scene-card,\n\n  .custom-yd-scene-card {\n    padding: 6px 10px;\n    gap: 7px;\n    font-size: 0.84em;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .yd-think-box[open] .yd-think-body,\n\n  .custom-yd-think-box[open] .custom-yd-think-body,\n\n  .yd-notes-box[open] .yd-notes-body,\n\n  .custom-yd-notes-box[open] .custom-yd-notes-body,\n\n  .yd-summary-box[open] .yd-summary-body,\n\n  .custom-yd-summary-box[open] .custom-yd-summary-body,\n\n  .yd-recap-box[open] .yd-recap-body,\n\n  .custom-yd-recap-box[open] .custom-yd-recap-body {\n    animation: none;\n  }\n  .yd-think-arrow,\n\n  .custom-yd-think-arrow,\n\n  .yd-notes-arrow,\n\n  .custom-yd-notes-arrow,\n\n  .yd-summary-arrow,\n\n  .custom-yd-summary-arrow,\n\n  .yd-recap-arrow,\n\n  .custom-yd-recap-arrow,\n\n  .yd-think-bar,\n\n  .custom-yd-think-bar,\n\n  .yd-notes-bar,\n\n  .custom-yd-notes-bar,\n\n  .yd-summary-bar,\n\n  .custom-yd-summary-bar,\n\n  .yd-recap-bar,\n\n  .custom-yd-recap-bar {\n    transition: none;\n  }\n}\n\n.yd-note-op-tag,\n\n\n.custom-yd-note-op-tag {\n  display: inline-block;\n  margin-right: 0.4em;\n  padding: 0.05em 0.42em;\n  border-radius: 4px;\n  font-size: 0.8em;\n  font-weight: 700;\n  line-height: 1.4;\n  vertical-align: baseline;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid var(--yd-card-accent);\n}\n\n.yd-note-op-tag.is-archive,\n\n\n.custom-yd-note-op-tag.is-archive {\n  background: transparent;\n  color: var(--yd-card-muted);\n  border-color: var(--yd-card-border);\n}\n\n.yd-note-op-text,\n\n\n.custom-yd-note-op-text {\n  word-break: break-word;\n}";
   function getHostWin() {
     try {
@@ -9722,78 +9761,105 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
 
   // raw_data_cache/ui/panel/ui/scheme_drawer.js
+  var KEEP_VALUE = "__yd_keep__";
+  var NONE_VALUE = "__yd_none__";
+  var PARAM_EDITOR_GROUPS = [
+    {
+      title: "推理参数",
+      fields: [
+        { key: "reasoning_effort", label: "思考深度", kind: "select", options: REASONING_EFFORT_OPTIONS },
+        { key: "max_completion_tokens", label: "最大回复长度", kind: "number" },
+        { key: "max_context", label: "最大上下文", kind: "number" },
+        { key: "request_thoughts", label: "返回思考内容", kind: "bool" },
+        { key: "should_stream", label: "流式输出", kind: "bool" }
+      ]
+    },
+    {
+      title: "核心采样",
+      fields: [
+        { key: "temperature", label: "温度", kind: "number" },
+        { key: "top_p", label: "Top-P", kind: "number" }
+      ]
+    },
+    {
+      title: "高级采样与惩罚",
+      fields: [
+        { key: "top_k", label: "Top-K", kind: "number" },
+        { key: "min_p", label: "Min-P", kind: "number" },
+        { key: "top_a", label: "Top-A", kind: "number" },
+        { key: "frequency_penalty", label: "频率惩罚", kind: "number" },
+        { key: "presence_penalty", label: "存在惩罚", kind: "number" },
+        { key: "repetition_penalty", label: "重复惩罚", kind: "number" }
+      ]
+    }
+  ];
+  var ALL_PARAM_KEYS_COUNT = PARAM_EDITOR_GROUPS.reduce(function(sum, g) {
+    return sum + g.fields.length;
+  }, 0);
   function getSchemeDomainNoun(domain) {
     return domain === "feature" ? "功能方案" : "参数方案";
   }
-  function confirmDeleteSchemeProfile(ctx, domain, prof) {
-    const noun = getSchemeDomainNoun(domain);
-    ctx.ui.openConfirmModal({
-      title: "确认删除" + noun,
-      message: "确认删除" + noun + "「" + prof.label + "」？当前已开启的设置会保留。",
-      confirmLabel: "确认删除",
-      cancelLabel: "取消",
-      danger: true,
-      onConfirm: async function() {
-        const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
-        await ctx.profileStore.mutateDomain(domain, function(profiles, curActiveId) {
-          const res = ops.remove(profiles, prof.id);
-          if (!res.ok) throw new Error("未找到目标" + noun);
-          return {
-            profiles: res.profiles,
-            activeId: curActiveId === prof.id ? "" : curActiveId
-          };
-        });
-        if (ctx.isCleaned()) return;
-        await ctx.renderFromPreset({ preserveScroll: true, reposition: false });
-        ctx.ui.showToast("已删除" + noun + "「" + prof.label + "」");
-      }
-    });
+  function cloneDomainData(domain, raw) {
+    if (domain === "feature") {
+      return normalizeFeatureSnapshot(raw);
+    }
+    return extractProfileSettings(raw);
   }
-  function confirmRestoreSchemeProfile(ctx, domain, prof) {
-    const noun = getSchemeDomainNoun(domain);
-    ctx.ui.openConfirmModal({
-      title: "确认还原方案",
-      message: "确认将当前配置还原为" + noun + "「" + prof.label + "」？",
-      confirmLabel: "确认还原",
-      cancelLabel: "取消",
-      onConfirm: async function() {
-        await ctx.applySchemeProfile(domain, prof);
+  function isDomainDataEqual(domain, a, b) {
+    const cleanA = cloneDomainData(domain, a);
+    const cleanB = cloneDomainData(domain, b);
+    const keysA = Object.keys(cleanA).sort();
+    const keysB = Object.keys(cleanB).sort();
+    if (keysA.length !== keysB.length) return false;
+    for (let i = 0; i < keysA.length; i++) {
+      const k = keysA[i];
+      if (k !== keysB[i]) return false;
+      if (domain === "feature") {
+        const va = cleanA[k].slice().sort();
+        const vb = cleanB[k].slice().sort();
+        if (va.length !== vb.length) return false;
+        for (let j = 0; j < va.length; j++) {
+          if (va[j] !== vb[j]) return false;
+        }
+      } else if (typeof cleanA[k] === "number" && typeof cleanB[k] === "number") {
+        if (Math.abs(cleanA[k] - cleanB[k]) > 1e-4) return false;
+      } else if (cleanA[k] !== cleanB[k]) {
+        return false;
       }
-    });
+    }
+    return true;
   }
-  function buildSchemeToolboxDom(hd, ui) {
+  function buildSchemeEditorDom(hd, ui) {
     const handleBtn = hd.createElement("button");
     handleBtn.type = "button";
     handleBtn.className = "yd-scheme-handle";
     handleBtn.setAttribute("data-yd-action", "toggle-scheme-drawer");
     handleBtn.setAttribute("data-yd-scheme-side", "right");
     handleBtn.setAttribute("aria-expanded", "false");
-    handleBtn.setAttribute("aria-label", "展开方案工具箱");
-    handleBtn.title = "方案工具箱（点击展开，按住可上下或左右拖动）";
+    handleBtn.setAttribute("aria-label", "展开方案管理");
+    handleBtn.title = "方案管理（点击展开，按住可上下或左右拖动）";
     const handleIcon = ui.createStrokeIcon(ui.ICON_SPECS.layers);
     handleIcon.classList.add("yd-scheme-handle-icon");
     handleBtn.appendChild(handleIcon);
     const layerEl = hd.createElement("div");
-    layerEl.className = "yd-scheme-layer";
+    layerEl.className = "yd-modal-backdrop yd-scheme-layer";
     layerEl.setAttribute("data-yd-scheme-drawer", "true");
+    layerEl.setAttribute("data-yd-modal", "scheme-editor");
     layerEl.setAttribute("data-yd-scheme-side", "right");
     layerEl.ariaHidden = "true";
     layerEl.setAttribute("aria-hidden", "true");
-    const maskEl = hd.createElement("div");
-    maskEl.className = "yd-scheme-mask";
-    maskEl.setAttribute("data-yd-scheme-mask", "true");
     const sheetEl = hd.createElement("div");
-    sheetEl.className = "yd-scheme-sheet";
+    sheetEl.className = "yd-modal yd-scheme-modal";
     sheetEl.setAttribute("role", "dialog");
     sheetEl.setAttribute("aria-modal", "true");
-    sheetEl.setAttribute("aria-label", "方案工具箱");
+    sheetEl.setAttribute("aria-label", "方案管理");
     sheetEl.tabIndex = -1;
-    const sheetHead = hd.createElement("div");
-    sheetHead.className = "yd-scheme-head";
+    const headEl = hd.createElement("div");
+    headEl.className = "yd-modal-head";
     const titleWrap = hd.createElement("div");
     titleWrap.className = "yd-scheme-title-wrap";
     const titleEl = hd.createElement("span");
-    titleEl.className = "yd-scheme-title";
+    titleEl.className = "yd-modal-title";
     titleEl.setAttribute("data-yd-scheme-title", "true");
     const countEl = hd.createElement("span");
     countEl.className = "yd-sec-count";
@@ -9808,163 +9874,548 @@ var __YD_PANEL_BUNDLE__ = (() => {
     titleWrap.appendChild(titleEl);
     titleWrap.appendChild(countEl);
     titleWrap.appendChild(helpBtn);
-    const sheetCloseBtn = hd.createElement("button");
-    sheetCloseBtn.type = "button";
-    sheetCloseBtn.className = "yd-icon-btn is-icon-only";
-    sheetCloseBtn.setAttribute("data-yd-action", "close-scheme-drawer");
-    sheetCloseBtn.title = "收起方案工具箱";
-    sheetCloseBtn.setAttribute("aria-label", "收起方案工具箱");
-    sheetCloseBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.close));
-    sheetHead.appendChild(titleWrap);
-    sheetHead.appendChild(sheetCloseBtn);
+    const closeBtn = hd.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "yd-icon-btn is-icon-only";
+    closeBtn.setAttribute("data-yd-action", "close-scheme-drawer");
+    closeBtn.title = "关闭";
+    closeBtn.setAttribute("aria-label", "关闭方案管理");
+    closeBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.close));
+    headEl.appendChild(titleWrap);
+    headEl.appendChild(closeBtn);
     const controlsEl = hd.createElement("div");
     controlsEl.className = "yd-scheme-controls";
+    const selectRow = hd.createElement("div");
+    selectRow.className = "yd-scheme-select-row";
     const selectEl = hd.createElement("select");
     selectEl.className = "yd-select yd-scheme-select";
     selectEl.setAttribute("data-yd-scheme-select", "true");
     selectEl.setAttribute("aria-label", "选择方案");
+    const applyBtn = hd.createElement("button");
+    applyBtn.type = "button";
+    applyBtn.className = "yd-btn-primary";
+    applyBtn.setAttribute("data-yd-action", "apply-scheme");
+    applyBtn.textContent = "应用";
+    selectRow.appendChild(selectEl);
+    selectRow.appendChild(applyBtn);
     const toolbarEl = hd.createElement("div");
-    toolbarEl.className = "yd-scheme-toolbar";
-    function makeIconBtn(action, iconSpec, label, extraCls) {
-      const btn = hd.createElement("button");
-      btn.type = "button";
-      btn.className = "yd-scheme-icon-btn" + (extraCls ? " " + extraCls : "");
-      btn.setAttribute("data-yd-action", action);
-      btn.setAttribute("aria-label", label);
-      btn.title = label;
-      btn.appendChild(ui.createStrokeIcon(iconSpec));
-      return btn;
-    }
-    const saveBtn = makeIconBtn("save-scheme", ui.ICON_SPECS.save, "保存当前配置到所选方案", "is-primary");
-    const saveAsBtn = makeIconBtn("add-custom-profile", ui.ICON_SPECS.plus, "另存为新方案", "");
-    const renameBtn = makeIconBtn("rename-profile", ui.ICON_SPECS.pencil, "重命名所选方案", "");
-    const restoreBtn = makeIconBtn("restore-scheme", ui.ICON_SPECS.rotateCcw, "还原为所选方案", "");
-    const deleteBtn = makeIconBtn("delete-profile", ui.ICON_SPECS.trash, "删除所选方案", "is-danger");
-    toolbarEl.appendChild(saveBtn);
-    toolbarEl.appendChild(saveAsBtn);
+    toolbarEl.className = "yd-scheme-actions-row";
+    const newBtn = hd.createElement("button");
+    newBtn.type = "button";
+    newBtn.className = "yd-btn-sm";
+    newBtn.setAttribute("data-yd-action", "add-custom-profile");
+    newBtn.textContent = "新增";
+    const renameBtn = hd.createElement("button");
+    renameBtn.type = "button";
+    renameBtn.className = "yd-mini-link";
+    renameBtn.setAttribute("data-yd-action", "rename-profile");
+    renameBtn.textContent = "重命名";
+    const deleteBtn = hd.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "yd-mini-link is-danger";
+    deleteBtn.setAttribute("data-yd-action", "delete-profile");
+    deleteBtn.textContent = "删除";
+    const captureBtn = hd.createElement("button");
+    captureBtn.type = "button";
+    captureBtn.className = "yd-mini-link";
+    captureBtn.setAttribute("data-yd-action", "capture-from-preset");
+    captureBtn.textContent = "从当前读取";
+    toolbarEl.appendChild(newBtn);
     toolbarEl.appendChild(renameBtn);
-    toolbarEl.appendChild(restoreBtn);
     toolbarEl.appendChild(deleteBtn);
-    controlsEl.appendChild(selectEl);
+    toolbarEl.appendChild(captureBtn);
+    controlsEl.appendChild(selectRow);
     controlsEl.appendChild(toolbarEl);
+    const statusBar = hd.createElement("div");
+    statusBar.className = "yd-scheme-status-bar";
+    const statusTextEl = hd.createElement("span");
+    statusTextEl.className = "yd-muted";
+    statusTextEl.setAttribute("data-yd-scheme-status", "true");
+    const dirtyPill = hd.createElement("span");
+    dirtyPill.className = "yd-pref-badge is-update";
+    dirtyPill.setAttribute("data-yd-scheme-dirty-badge", "true");
+    dirtyPill.textContent = "未保存修改";
+    dirtyPill.style.display = "none";
+    statusBar.appendChild(statusTextEl);
+    statusBar.appendChild(dirtyPill);
     const storeErrEl = hd.createElement("div");
     storeErrEl.className = "yd-error-banner yd-scheme-err";
     storeErrEl.setAttribute("data-yd-global-store-error", "true");
     storeErrEl.style.display = "none";
     const emptyEl = hd.createElement("div");
-    emptyEl.className = "yd-scheme-empty";
+    emptyEl.className = "yd-mem-empty yd-scheme-empty";
     emptyEl.setAttribute("data-yd-scheme-empty", "true");
     emptyEl.style.display = "none";
-    const configBox = hd.createElement("div");
-    configBox.className = "yd-scheme-config-box";
-    const configHead = hd.createElement("div");
-    configHead.className = "yd-scheme-config-head";
-    const configTitle = hd.createElement("span");
-    configTitle.textContent = "当前配置";
-    const diffCountEl = hd.createElement("span");
-    diffCountEl.className = "yd-scheme-diff-count";
-    diffCountEl.setAttribute("data-yd-scheme-diff-count", "true");
-    configHead.appendChild(configTitle);
-    configHead.appendChild(diffCountEl);
-    const configList = hd.createElement("div");
-    configList.className = "yd-scheme-config-list";
-    configList.setAttribute("data-yd-scheme-config-list", "true");
-    configBox.appendChild(configHead);
-    configBox.appendChild(configList);
-    sheetEl.appendChild(sheetHead);
+    const editorBody = hd.createElement("div");
+    editorBody.className = "yd-modal-body yd-scheme-editor-body";
+    editorBody.setAttribute("data-yd-scheme-editor-body", "true");
+    const footEl = hd.createElement("div");
+    footEl.className = "yd-modal-foot";
+    const discardBtn = hd.createElement("button");
+    discardBtn.type = "button";
+    discardBtn.className = "yd-mini-link";
+    discardBtn.setAttribute("data-yd-action", "discard-scheme-draft");
+    discardBtn.textContent = "放弃改动";
+    const footRight = hd.createElement("div");
+    footRight.className = "yd-modal-foot-right";
+    const footCloseBtn = hd.createElement("button");
+    footCloseBtn.type = "button";
+    footCloseBtn.className = "yd-chip";
+    footCloseBtn.textContent = "关闭";
+    const saveBtn = hd.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "yd-btn-primary";
+    saveBtn.setAttribute("data-yd-action", "save-scheme");
+    saveBtn.textContent = "保存方案";
+    footRight.appendChild(footCloseBtn);
+    footRight.appendChild(saveBtn);
+    footEl.appendChild(discardBtn);
+    footEl.appendChild(footRight);
+    sheetEl.appendChild(headEl);
     sheetEl.appendChild(controlsEl);
+    sheetEl.appendChild(statusBar);
     sheetEl.appendChild(storeErrEl);
     sheetEl.appendChild(emptyEl);
-    sheetEl.appendChild(configBox);
-    layerEl.appendChild(maskEl);
+    sheetEl.appendChild(editorBody);
+    sheetEl.appendChild(footEl);
     layerEl.appendChild(sheetEl);
     return {
       handleBtn,
       layerEl,
-      maskEl,
       sheetEl,
       titleEl,
       countEl,
       helpBtn,
-      sheetCloseBtn,
+      closeBtn,
+      footCloseBtn,
       selectEl,
-      saveBtn,
-      saveAsBtn,
+      applyBtn,
+      newBtn,
       renameBtn,
-      restoreBtn,
       deleteBtn,
+      captureBtn,
+      statusBar,
+      statusTextEl,
+      dirtyPill,
       storeErrEl,
       emptyEl,
-      configTitle,
-      diffCountEl,
-      configList
+      editorBody,
+      discardBtn,
+      saveBtn
     };
-  }
-  function renderSchemeConfigList(hd, container, diffCountEl, domain, activeProfile, prompts, settings) {
-    container.innerHTML = "";
-    let diffTotal = 0;
-    function appendRow(label, curText, schemeText, isDiff) {
-      if (isDiff) diffTotal += 1;
-      const row = hd.createElement("div");
-      row.className = "yd-scheme-kv-row" + (isDiff ? " is-diff" : "");
-      row.setAttribute("data-yd-scheme-cfg-row", label);
-      const lbl = hd.createElement("span");
-      lbl.className = "yd-scheme-kv-label";
-      lbl.textContent = label;
-      const valWrap = hd.createElement("div");
-      valWrap.className = "yd-scheme-kv-val-wrap";
-      const curEl = hd.createElement("span");
-      curEl.className = "yd-scheme-kv-val";
-      curEl.textContent = curText;
-      valWrap.appendChild(curEl);
-      if (isDiff) {
-        const wantEl = hd.createElement("span");
-        wantEl.className = "yd-scheme-kv-orig";
-        wantEl.textContent = "方案：" + schemeText;
-        valWrap.appendChild(wantEl);
-      }
-      row.appendChild(lbl);
-      row.appendChild(valWrap);
-      container.appendChild(row);
-    }
-    if (domain === "feature") {
-      const rows = buildFeatureProfileDetails(activeProfile, prompts);
-      rows.forEach(function(r) {
-        appendRow(r.group, r.currentText, r.schemeText, r.hasDiff);
-      });
-    } else {
-      const rows = buildParamProfileDetails(activeProfile, settings);
-      rows.forEach(function(r) {
-        appendRow(r.label, r.currentValue, r.schemeValue, r.diff);
-      });
-    }
-    if (diffTotal > 0) {
-      diffCountEl.textContent = diffTotal + " 项不同";
-      diffCountEl.style.display = "";
-    } else {
-      diffCountEl.textContent = "";
-      diffCountEl.style.display = "none";
-    }
   }
   function createSchemeDrawer(ctx) {
     const { hd, state, drawer, contentStage } = ctx;
-    const { closeHelpPopover, openHelpPopover, showToast, openProfileNameModal } = ctx.ui;
+    const { closeHelpPopover, openHelpPopover, showToast, openProfileNameModal, openConfirmModal } = ctx.ui;
     const { isCleaned, profileStore, applySchemeProfile, updateSchemeProfile } = ctx;
-    const dom = buildSchemeToolboxDom(hd, ctx.ui);
+    const dom = buildSchemeEditorDom(hd, ctx.ui);
     let isOpen = false;
     let activeDomain = "feature";
     let lastPrompts = [];
     let lastSettings = DEFAULT_PARAM_SETTINGS;
-    let lastSnapshotState = {
-      feature: { store: null, activeProfile: null, isDirty: false },
-      param: { store: null, activeProfile: null, isDirty: false }
+    let lastStoreByDomain = {
+      feature: { ok: false, error: "", profiles: [] },
+      param: { ok: false, error: "", profiles: [] }
     };
-    let isApplying = false;
+    let selectedIdByDomain = { feature: "", param: "" };
+    let draftData = null;
+    let draftDirty = false;
+    let isBusy = false;
     let lastStageMetrics = { w: 360, h: 400 };
     let lastHandleMetrics = { w: 30, h: 30 };
     const HANDLE_MARGIN = 4;
     function resolveTabDomain() {
       return state.activeTab === "params" ? "param" : "feature";
+    }
+    function getSelectedProfile(domain) {
+      const store = lastStoreByDomain[domain];
+      if (!store || !store.ok || !Array.isArray(store.profiles) || !store.profiles.length) return null;
+      const sid = selectedIdByDomain[domain];
+      const found = store.profiles.find(function(p) {
+        return p.id === sid;
+      });
+      if (found) return found;
+      selectedIdByDomain[domain] = store.profiles[0].id;
+      return store.profiles[0];
+    }
+    function getProfileData(domain, prof) {
+      if (!prof) return {};
+      return cloneDomainData(domain, domain === "feature" ? prof.snapshot : prof.settings);
+    }
+    function loadDraftFromSelected() {
+      const prof = getSelectedProfile(activeDomain);
+      draftData = prof ? getProfileData(activeDomain, prof) : null;
+      draftDirty = false;
+    }
+    function updateDraftDirtyState() {
+      const prof = getSelectedProfile(activeDomain);
+      if (!prof || !draftData) {
+        draftDirty = false;
+      } else {
+        draftDirty = !isDomainDataEqual(activeDomain, draftData, getProfileData(activeDomain, prof));
+      }
+      dom.dirtyPill.style.display = draftDirty ? "" : "none";
+      dom.saveBtn.disabled = !prof || !draftDirty || isBusy;
+      dom.discardBtn.disabled = !prof || !draftDirty || isBusy;
+      const totalCount = activeDomain === "feature" ? buildFeatureEditorGroups(lastPrompts).length : ALL_PARAM_KEYS_COUNT;
+      const controlledCount = draftData ? Object.keys(draftData).length : 0;
+      dom.statusTextEl.textContent = prof ? "已控制 " + controlledCount + " / " + totalCount + " 项（其余保持预设设置）" : "";
+    }
+    function readLivePresetSnapshot() {
+      let livePrompts = lastPrompts;
+      let liveSettings = lastSettings;
+      try {
+        const api = resolvePresetApi();
+        const livePreset = api && api.getPreset("in_use");
+        if (livePreset) {
+          if (Array.isArray(livePreset.prompts)) livePrompts = livePreset.prompts;
+          liveSettings = readPresetSettings(livePreset);
+        }
+      } catch (e) {
+      }
+      return { prompts: livePrompts, settings: liveSettings };
+    }
+    function renderFeatureEditor(prof) {
+      dom.editorBody.innerHTML = "";
+      if (!prof || !draftData) return;
+      const groups = buildFeatureEditorGroups(lastPrompts);
+      groups.forEach(function(grp) {
+        const controlled = Object.prototype.hasOwnProperty.call(draftData, grp.key);
+        const selectedIds = controlled ? draftData[grp.key] : [];
+        if (grp.isSingle) {
+          const row = hd.createElement("div");
+          row.className = "yd-scheme-single-row" + (controlled ? "" : " is-keep");
+          row.setAttribute("data-yd-scheme-group", grp.key);
+          const meta2 = hd.createElement("div");
+          meta2.className = "yd-scheme-field-meta";
+          const lbl2 = hd.createElement("span");
+          lbl2.className = "yd-scheme-field-label";
+          lbl2.textContent = grp.title;
+          meta2.appendChild(lbl2);
+          if (grp.note) {
+            const noteEl = hd.createElement("span");
+            noteEl.className = "yd-scheme-field-note";
+            noteEl.textContent = grp.note;
+            meta2.appendChild(noteEl);
+          }
+          const sel = hd.createElement("select");
+          sel.className = "yd-select yd-scheme-field-select";
+          sel.setAttribute("data-yd-scheme-group-select", grp.key);
+          sel.setAttribute("aria-label", grp.title);
+          const keepOpt = hd.createElement("option");
+          keepOpt.value = KEEP_VALUE;
+          keepOpt.textContent = "保持预设设置";
+          sel.appendChild(keepOpt);
+          if (!grp.required) {
+            const noneOpt = hd.createElement("option");
+            noneOpt.value = NONE_VALUE;
+            noneOpt.textContent = "不启用";
+            sel.appendChild(noneOpt);
+          }
+          grp.options.forEach(function(opt) {
+            const o = hd.createElement("option");
+            o.value = opt.id;
+            o.textContent = opt.label;
+            sel.appendChild(o);
+          });
+          sel.value = !controlled ? KEEP_VALUE : selectedIds.length ? selectedIds[0] : grp.required ? KEEP_VALUE : NONE_VALUE;
+          sel.addEventListener("change", function() {
+            const v = sel.value;
+            if (v === KEEP_VALUE) {
+              delete draftData[grp.key];
+            } else if (v === NONE_VALUE) {
+              draftData[grp.key] = [];
+            } else {
+              draftData[grp.key] = [v];
+            }
+            row.classList.toggle("is-keep", v === KEEP_VALUE);
+            updateDraftDirtyState();
+          });
+          row.appendChild(meta2);
+          row.appendChild(sel);
+          dom.editorBody.appendChild(row);
+          return;
+        }
+        const box = hd.createElement("div");
+        box.className = "yd-scheme-multi-box" + (controlled ? "" : " is-keep");
+        box.setAttribute("data-yd-scheme-group", grp.key);
+        const head = hd.createElement("div");
+        head.className = "yd-scheme-multi-head";
+        const meta = hd.createElement("div");
+        meta.className = "yd-scheme-field-meta";
+        const lbl = hd.createElement("span");
+        lbl.className = "yd-scheme-field-label";
+        lbl.textContent = grp.title;
+        const hintEl = hd.createElement("span");
+        hintEl.className = "yd-scheme-field-note";
+        meta.appendChild(lbl);
+        meta.appendChild(hintEl);
+        const sw = hd.createElement("button");
+        sw.type = "button";
+        sw.className = "yd-switch" + (controlled ? " is-checked" : "");
+        sw.setAttribute("role", "switch");
+        sw.setAttribute("aria-checked", String(controlled));
+        sw.setAttribute("aria-label", "控制" + grp.title);
+        sw.setAttribute("data-yd-scheme-group-toggle", grp.key);
+        sw.title = controlled ? "设为「保持预设设置」" : "开启控制并勾选具体项";
+        const thumb = hd.createElement("span");
+        thumb.className = "yd-switch-thumb";
+        sw.appendChild(thumb);
+        const grid = hd.createElement("div");
+        grid.className = "yd-check-grid yd-scheme-multi-grid";
+        function syncMultiState() {
+          const isCtrl = Object.prototype.hasOwnProperty.call(draftData, grp.key);
+          const curList = isCtrl ? draftData[grp.key] : [];
+          box.classList.toggle("is-keep", !isCtrl);
+          sw.classList.toggle("is-checked", isCtrl);
+          sw.setAttribute("aria-checked", String(isCtrl));
+          hintEl.textContent = isCtrl ? curList.length ? "已选 " + curList.length + " 项" : "全部不启用" : "保持预设设置";
+          grid.style.display = isCtrl ? "" : "none";
+        }
+        grp.options.forEach(function(opt) {
+          const lblWrap = hd.createElement("label");
+          lblWrap.className = "yd-check-item";
+          const chk = hd.createElement("input");
+          chk.type = "checkbox";
+          chk.checked = selectedIds.indexOf(opt.id) !== -1;
+          chk.setAttribute("data-yd-scheme-group-opt", grp.key + ":" + opt.id);
+          chk.addEventListener("change", function() {
+            if (!Object.prototype.hasOwnProperty.call(draftData, grp.key)) draftData[grp.key] = [];
+            const nextSet = draftData[grp.key].filter(function(id) {
+              return id !== opt.id;
+            });
+            if (chk.checked) nextSet.push(opt.id);
+            draftData[grp.key] = nextSet;
+            syncMultiState();
+            updateDraftDirtyState();
+          });
+          lblWrap.appendChild(chk);
+          lblWrap.appendChild(hd.createTextNode(opt.label));
+          grid.appendChild(lblWrap);
+        });
+        sw.addEventListener("click", function() {
+          if (Object.prototype.hasOwnProperty.call(draftData, grp.key)) {
+            delete draftData[grp.key];
+          } else {
+            const live = captureFeatureSnapshot(readLivePresetSnapshot().prompts);
+            draftData[grp.key] = Array.isArray(live[grp.key]) ? live[grp.key].slice() : [];
+            grid.querySelectorAll("input[type='checkbox']").forEach(function(c) {
+              const attr = c.getAttribute("data-yd-scheme-group-opt") || "";
+              const optId = attr.slice(grp.key.length + 1);
+              c.checked = draftData[grp.key].indexOf(optId) !== -1;
+            });
+          }
+          syncMultiState();
+          updateDraftDirtyState();
+        });
+        head.appendChild(meta);
+        head.appendChild(sw);
+        box.appendChild(head);
+        box.appendChild(grid);
+        syncMultiState();
+        dom.editorBody.appendChild(box);
+      });
+    }
+    function renderParamEditor(prof) {
+      dom.editorBody.innerHTML = "";
+      if (!prof || !draftData) return;
+      const liveSettings = readLivePresetSnapshot().settings;
+      PARAM_EDITOR_GROUPS.forEach(function(grp) {
+        const sec = hd.createElement("div");
+        sec.className = "yd-scheme-param-sec";
+        const secTitle = hd.createElement("div");
+        secTitle.className = "yd-sec-title";
+        secTitle.textContent = grp.title;
+        sec.appendChild(secTitle);
+        const list = hd.createElement("div");
+        list.className = "yd-pref-list";
+        grp.fields.forEach(function(field) {
+          const key = field.key;
+          const row = hd.createElement("div");
+          row.className = "yd-pref-row yd-scheme-param-row";
+          row.setAttribute("data-yd-scheme-param-row", key);
+          const left = hd.createElement("label");
+          left.className = "yd-scheme-param-left";
+          const ctrlChk = hd.createElement("input");
+          ctrlChk.type = "checkbox";
+          ctrlChk.className = "yd-mem-check";
+          ctrlChk.checked = Object.prototype.hasOwnProperty.call(draftData, key);
+          ctrlChk.setAttribute("data-yd-scheme-param-ctrl", key);
+          ctrlChk.setAttribute("aria-label", "控制 " + field.label);
+          const lbl = hd.createElement("span");
+          lbl.className = "yd-scheme-field-label";
+          lbl.textContent = field.label;
+          left.appendChild(ctrlChk);
+          left.appendChild(lbl);
+          const right = hd.createElement("div");
+          right.className = "yd-scheme-param-right";
+          const keepTag = hd.createElement("span");
+          keepTag.className = "yd-scheme-keep-tag";
+          keepTag.textContent = "保持预设设置";
+          let ctrlEl = null;
+          if (field.kind === "select") {
+            ctrlEl = hd.createElement("select");
+            ctrlEl.className = "yd-select yd-scheme-param-select";
+            ctrlEl.setAttribute("data-yd-scheme-param-val", key);
+            field.options.forEach(function(opt) {
+              const o = hd.createElement("option");
+              o.value = opt.value;
+              o.textContent = opt.label;
+              ctrlEl.appendChild(o);
+            });
+            ctrlEl.addEventListener("change", function() {
+              if (!Object.prototype.hasOwnProperty.call(draftData, key)) return;
+              draftData[key] = normalizeParamValue(key, ctrlEl.value, DEFAULT_PARAM_SETTINGS[key]);
+              updateDraftDirtyState();
+            });
+          } else if (field.kind === "bool") {
+            ctrlEl = hd.createElement("button");
+            ctrlEl.type = "button";
+            ctrlEl.className = "yd-switch";
+            ctrlEl.setAttribute("role", "switch");
+            ctrlEl.setAttribute("data-yd-scheme-param-val", key);
+            const thumb = hd.createElement("span");
+            thumb.className = "yd-switch-thumb";
+            ctrlEl.appendChild(thumb);
+            ctrlEl.addEventListener("click", function() {
+              if (!Object.prototype.hasOwnProperty.call(draftData, key)) return;
+              draftData[key] = !draftData[key];
+              syncParamRow();
+              updateDraftDirtyState();
+            });
+          } else {
+            const b = PARAM_BOUNDS[key];
+            ctrlEl = hd.createElement("input");
+            ctrlEl.type = "number";
+            ctrlEl.className = "yd-num-input yd-scheme-param-num";
+            ctrlEl.min = String(b.min);
+            ctrlEl.max = String(b.max);
+            ctrlEl.step = String(b.step);
+            ctrlEl.setAttribute("data-yd-scheme-param-val", key);
+            ctrlEl.addEventListener("change", function() {
+              if (!Object.prototype.hasOwnProperty.call(draftData, key)) return;
+              const nextVal = normalizeParamValue(key, ctrlEl.value, draftData[key]);
+              draftData[key] = nextVal;
+              ctrlEl.value = String(nextVal);
+              updateDraftDirtyState();
+            });
+          }
+          function syncParamRow() {
+            const isCtrl = Object.prototype.hasOwnProperty.call(draftData, key);
+            row.classList.toggle("is-keep", !isCtrl);
+            ctrlChk.checked = isCtrl;
+            keepTag.style.display = isCtrl ? "none" : "";
+            ctrlEl.style.display = isCtrl ? "" : "none";
+            if (isCtrl) {
+              if (field.kind === "bool") {
+                const on = Boolean(draftData[key]);
+                ctrlEl.classList.toggle("is-checked", on);
+                ctrlEl.setAttribute("aria-checked", String(on));
+              } else {
+                ctrlEl.value = String(draftData[key]);
+              }
+            }
+          }
+          ctrlChk.addEventListener("change", function() {
+            if (ctrlChk.checked) {
+              draftData[key] = normalizeParamValue(key, liveSettings[key], DEFAULT_PARAM_SETTINGS[key]);
+            } else {
+              delete draftData[key];
+            }
+            syncParamRow();
+            updateDraftDirtyState();
+          });
+          right.appendChild(keepTag);
+          right.appendChild(ctrlEl);
+          row.appendChild(left);
+          row.appendChild(right);
+          syncParamRow();
+          list.appendChild(row);
+        });
+        sec.appendChild(list);
+        dom.editorBody.appendChild(sec);
+      });
+    }
+    function syncSelectOptions(profiles, selectedId, storeOk, noun) {
+      const desiredSig = JSON.stringify({
+        ok: storeOk,
+        ids: profiles.map(function(p) {
+          return [p.id, p.label];
+        })
+      });
+      if (dom.selectEl.__ydSig !== desiredSig) {
+        dom.selectEl.__ydSig = desiredSig;
+        dom.selectEl.innerHTML = "";
+        if (!storeOk || !profiles.length) {
+          const placeholder = hd.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = storeOk ? "暂无" + noun : "方案存储未就绪";
+          dom.selectEl.appendChild(placeholder);
+        } else {
+          profiles.forEach(function(prof) {
+            const op = hd.createElement("option");
+            op.value = prof.id;
+            op.textContent = prof.label;
+            dom.selectEl.appendChild(op);
+          });
+        }
+      }
+      const targetVal = storeOk && selectedId ? selectedId : "";
+      if (dom.selectEl.value !== targetVal) {
+        dom.selectEl.value = targetVal;
+      }
+    }
+    function renderModal() {
+      activeDomain = resolveTabDomain();
+      const store = lastStoreByDomain[activeDomain] || { ok: false, error: "", profiles: [] };
+      const storeReady = Boolean(store.ok);
+      const noun = getSchemeDomainNoun(activeDomain);
+      const selectedProf = storeReady ? getSelectedProfile(activeDomain) : null;
+      if (selectedProf && draftData === null) {
+        draftData = getProfileData(activeDomain, selectedProf);
+        draftDirty = false;
+      }
+      dom.titleEl.textContent = noun;
+      dom.sheetEl.setAttribute("aria-label", noun);
+      dom.helpBtn.setAttribute("data-yd-help-toggle", activeDomain === "feature" ? "feature_profiles" : "profiles");
+      dom.helpBtn.title = "查看" + noun + "说明";
+      dom.countEl.textContent = storeReady ? store.profiles.length + " / " + MAX_PARAM_PROFILES : "未就绪";
+      syncSelectOptions(store.profiles, selectedProf ? selectedProf.id : "", storeReady, noun);
+      dom.selectEl.disabled = !storeReady || !store.profiles.length || isBusy;
+      dom.applyBtn.disabled = !storeReady || !selectedProf || isBusy;
+      dom.newBtn.disabled = !storeReady || store.profiles.length >= MAX_PARAM_PROFILES || isBusy;
+      dom.renameBtn.disabled = !storeReady || !selectedProf || isBusy;
+      dom.deleteBtn.disabled = !storeReady || !selectedProf || isBusy;
+      dom.captureBtn.disabled = !storeReady || !selectedProf || isBusy;
+      if (!storeReady) {
+        dom.storeErrEl.textContent = store.error;
+        dom.storeErrEl.style.display = "";
+      } else {
+        dom.storeErrEl.style.display = "none";
+      }
+      if (storeReady && !store.profiles.length) {
+        dom.emptyEl.style.display = "";
+        dom.emptyEl.textContent = "暂无" + noun + "，可点击上方「新增」将当前预设保存为新方案。";
+        dom.statusBar.style.display = "none";
+        dom.editorBody.style.display = "none";
+      } else if (!storeReady) {
+        dom.emptyEl.style.display = "none";
+        dom.statusBar.style.display = "none";
+        dom.editorBody.style.display = "none";
+      } else {
+        dom.emptyEl.style.display = "none";
+        dom.statusBar.style.display = "";
+        dom.editorBody.style.display = "";
+        if (activeDomain === "feature") {
+          renderFeatureEditor(selectedProf);
+        } else {
+          renderParamEditor(selectedProf);
+        }
+      }
+      updateDraftDirtyState();
+    }
+    function refreshDomainStore(domain) {
+      lastStoreByDomain[domain] = profileStore.readDomain(domain);
     }
     function getStageMetrics() {
       const cw = contentStage && contentStage.clientWidth;
@@ -10026,124 +10477,42 @@ var __YD_PANEL_BUNDLE__ = (() => {
       dom.handleBtn.title = (isOpen ? "收起" : "展开") + noun + "（按住可上下或左右拖动）";
       applyHandlePosition();
     }
-    function syncSelectOptions(profiles, activeId, storeOk, noun) {
-      const desiredSig = JSON.stringify({
-        ok: storeOk,
-        ids: profiles.map(function(p) {
-          return [p.id, p.label];
-        })
-      });
-      if (dom.selectEl.__ydSig !== desiredSig) {
-        dom.selectEl.__ydSig = desiredSig;
-        dom.selectEl.innerHTML = "";
-        const placeholder = hd.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = storeOk ? profiles.length ? "未选定方案" : "暂无" + noun : "方案存储未就绪";
-        dom.selectEl.appendChild(placeholder);
-        profiles.forEach(function(prof) {
-          const op = hd.createElement("option");
-          op.value = prof.id;
-          op.textContent = prof.label;
-          dom.selectEl.appendChild(op);
-        });
-      }
-      const targetVal = storeOk && activeId ? activeId : "";
-      if (dom.selectEl.value !== targetVal) {
-        dom.selectEl.value = targetVal;
-      }
-    }
-    function renderSheet() {
-      activeDomain = resolveTabDomain();
-      const snap = lastSnapshotState[activeDomain] || {};
-      const store = snap.store || { ok: false, error: "", profiles: [], activeId: "" };
-      const activeProfile = snap.activeProfile || null;
-      const activeDirty = Boolean(activeProfile && snap.isDirty);
-      const noun = getSchemeDomainNoun(activeDomain);
-      const storeReady = Boolean(store.ok);
-      dom.titleEl.textContent = noun;
-      dom.sheetEl.setAttribute("aria-label", noun);
-      dom.helpBtn.setAttribute("data-yd-help-toggle", activeDomain === "feature" ? "feature_profiles" : "profiles");
-      dom.helpBtn.title = "查看" + noun + "说明";
-      dom.countEl.textContent = storeReady ? store.profiles.length + " / " + MAX_PARAM_PROFILES : "未就绪";
-      syncSelectOptions(store.profiles, activeProfile ? activeProfile.id : "", storeReady, noun);
-      dom.selectEl.disabled = !storeReady || store.profiles.length === 0;
-      dom.selectEl.classList.toggle("is-dirty", activeDirty);
-      dom.selectEl.title = activeDirty ? "当前配置与所选方案不同" : "选择" + noun + "后立即切换";
-      dom.saveBtn.disabled = !storeReady || !activeProfile || !activeDirty;
-      dom.saveAsBtn.disabled = !storeReady || store.profiles.length >= MAX_PARAM_PROFILES;
-      dom.renameBtn.disabled = !storeReady || !activeProfile;
-      dom.restoreBtn.disabled = !storeReady || !activeProfile || !activeDirty;
-      dom.deleteBtn.disabled = !storeReady || !activeProfile;
-      dom.saveBtn.title = activeProfile ? activeDirty ? "用当前配置覆盖「" + activeProfile.label + "」" : "与当前配置一致" : "请先选中方案";
-      dom.restoreBtn.title = activeProfile ? activeDirty ? "还原为「" + activeProfile.label + "」" : "与当前配置一致" : "请先选中方案";
-      dom.renameBtn.title = activeProfile ? "重命名「" + activeProfile.label + "」" : "请先选中方案";
-      dom.deleteBtn.title = activeProfile ? "删除「" + activeProfile.label + "」" : "请先选中方案";
-      if (!storeReady) {
-        dom.storeErrEl.textContent = store.error;
-        dom.storeErrEl.style.display = "";
-      } else {
-        dom.storeErrEl.style.display = "none";
-      }
-      if (storeReady && store.profiles.length === 0) {
-        dom.emptyEl.style.display = "";
-        dom.emptyEl.textContent = "暂无" + noun + "，可点击「+」另存当前配置。";
-      } else {
-        dom.emptyEl.style.display = "none";
-      }
-      dom.configTitle.textContent = activeDomain === "feature" ? "当前配置" : "当前参数";
-      renderSchemeConfigList(hd, dom.configList, dom.diffCountEl, activeDomain, activeProfile, lastPrompts, lastSettings);
-    }
-    function refreshDomainSnapshot(domain) {
-      const store = profileStore.readDomain(domain);
-      const sel = !store.ok ? { activeProfile: null, isDirty: false } : resolveDomainSelectionState(store.profiles, store.activeId, function(prof) {
-        return domain === "feature" ? featureSnapshotMatches(prof.snapshot, lastPrompts) : profileMatchesSettings(prof, lastSettings);
-      });
-      lastSnapshotState[domain] = { store, activeProfile: sel.activeProfile, isDirty: sel.isDirty };
-    }
     function sync(data) {
       if (data) {
         if (Array.isArray(data.prompts)) lastPrompts = data.prompts;
         if (data.settings) lastSettings = data.settings;
-        if (data.feature) lastSnapshotState.feature = data.feature;
-        if (data.param) lastSnapshotState.param = data.param;
+        if (data.feature && data.feature.store) lastStoreByDomain.feature = data.feature.store;
+        if (data.param && data.param.store) lastStoreByDomain.param = data.param.store;
       }
       const tabKey = state.activeTab;
       if (isOpen && tabKey !== "preset" && tabKey !== "params") {
-        isOpen = false;
-        dom.layerEl.classList.remove("is-open");
-        dom.layerEl.setAttribute("aria-hidden", "true");
+        closeNow({ restoreFocus: false });
       }
       activeDomain = resolveTabDomain();
       renderHandle();
-      if (isOpen) renderSheet();
+      if (isOpen && !draftDirty) {
+        loadDraftFromSelected();
+        renderModal();
+      }
     }
     function open() {
       if (isCleaned()) return;
       closeHelpPopover();
       activeDomain = resolveTabDomain();
-      refreshDomainSnapshot(activeDomain);
+      refreshDomainStore(activeDomain);
+      loadDraftFromSelected();
       isOpen = true;
       dom.layerEl.classList.add("is-open");
       dom.layerEl.setAttribute("aria-hidden", "false");
       renderHandle();
-      renderSheet();
-      setTimeout(function() {
-        if (!isCleaned() && isOpen && typeof dom.selectEl.focus === "function" && !dom.selectEl.disabled) {
-          try {
-            dom.selectEl.focus({ preventScroll: true });
-          } catch (e) {
-            try {
-              dom.selectEl.focus();
-            } catch (_) {
-            }
-          }
-        }
-      }, 0);
+      renderModal();
     }
-    function close(opts) {
+    function closeNow(opts) {
       if (!isOpen) return false;
       closeHelpPopover();
       isOpen = false;
+      draftDirty = false;
+      draftData = null;
       dom.layerEl.classList.remove("is-open");
       dom.layerEl.setAttribute("aria-hidden", "true");
       renderHandle();
@@ -10159,6 +10528,23 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
       return true;
     }
+    function requestClose(opts) {
+      if (!isOpen) return false;
+      if (draftDirty && !(opts && opts.force)) {
+        openConfirmModal({
+          title: "放弃未保存修改",
+          message: "当前方案有尚未保存的修改，确定放弃并关闭？",
+          confirmLabel: "放弃并关闭",
+          cancelLabel: "继续编辑",
+          danger: true,
+          onConfirm: function() {
+            closeNow(opts);
+          }
+        });
+        return true;
+      }
+      return closeNow(opts);
+    }
     let isHandleDragging = false;
     let handleDragStartX = 0;
     let handleDragStartY = 0;
@@ -10167,7 +10553,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     let handleMoved = false;
     let suppressHandleClickUntil = 0;
     function toggleFromHandle() {
-      if (isOpen) close({ restoreFocus: true });
+      if (isOpen) requestClose({ restoreFocus: true });
       else open();
     }
     dom.handleBtn.addEventListener("pointerdown", function(ev) {
@@ -10256,127 +10642,165 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (Date.now() < suppressHandleClickUntil) return;
       toggleFromHandle();
     });
-    dom.maskEl.addEventListener("click", function() {
-      close({ restoreFocus: false });
+    dom.layerEl.addEventListener("click", function(ev) {
+      if (ev.target === dom.layerEl) requestClose({ restoreFocus: false });
     });
-    dom.sheetCloseBtn.addEventListener("click", function() {
-      close({ restoreFocus: true });
+    dom.closeBtn.addEventListener("click", function() {
+      requestClose({ restoreFocus: true });
     });
-    dom.selectEl.addEventListener("change", async function() {
-      if (isCleaned() || isApplying) return;
-      const snap = lastSnapshotState[activeDomain] || {};
-      const store = snap.store;
+    dom.footCloseBtn.addEventListener("click", function() {
+      requestClose({ restoreFocus: true });
+    });
+    dom.selectEl.addEventListener("change", function() {
+      const nextId = dom.selectEl.value;
+      const prevId = selectedIdByDomain[activeDomain];
+      if (!nextId || nextId === prevId) return;
+      if (draftDirty) {
+        dom.selectEl.value = prevId;
+        openConfirmModal({
+          title: "切换方案",
+          message: "当前方案有未保存修改，确定放弃并切换？",
+          confirmLabel: "放弃并切换",
+          cancelLabel: "继续编辑",
+          danger: true,
+          onConfirm: function() {
+            selectedIdByDomain[activeDomain] = nextId;
+            loadDraftFromSelected();
+            renderModal();
+          }
+        });
+        return;
+      }
+      selectedIdByDomain[activeDomain] = nextId;
+      loadDraftFromSelected();
+      renderModal();
+    });
+    dom.applyBtn.addEventListener("click", async function() {
+      if (isCleaned() || isBusy) return;
+      const prof = getSelectedProfile(activeDomain);
+      if (!prof || !draftData) return;
+      isBusy = true;
+      dom.applyBtn.disabled = true;
+      try {
+        const payload = { id: prof.id, label: prof.label };
+        if (activeDomain === "feature") payload.snapshot = cloneDomainData("feature", draftData);
+        else payload.settings = cloneDomainData("param", draftData);
+        await applySchemeProfile(activeDomain, payload);
+      } finally {
+        isBusy = false;
+        if (!isCleaned() && isOpen) updateDraftDirtyState();
+        if (!isCleaned() && isOpen) dom.applyBtn.disabled = false;
+      }
+    });
+    dom.saveBtn.addEventListener("click", async function() {
+      if (isCleaned() || isBusy || !draftDirty) return;
+      const prof = getSelectedProfile(activeDomain);
+      if (!prof || !draftData) return;
+      isBusy = true;
+      updateDraftDirtyState();
+      try {
+        const ok = await updateSchemeProfile(activeDomain, prof, cloneDomainData(activeDomain, draftData));
+        if (ok) {
+          refreshDomainStore(activeDomain);
+          loadDraftFromSelected();
+          if (!isCleaned() && isOpen) renderModal();
+        }
+      } finally {
+        isBusy = false;
+        if (!isCleaned() && isOpen) updateDraftDirtyState();
+      }
+    });
+    dom.discardBtn.addEventListener("click", function() {
+      if (!draftDirty) return;
+      loadDraftFromSelected();
+      renderModal();
+    });
+    dom.captureBtn.addEventListener("click", function() {
+      const prof = getSelectedProfile(activeDomain);
+      if (!prof) return;
+      const live = readLivePresetSnapshot();
+      draftData = activeDomain === "feature" ? cloneDomainData("feature", captureFeatureSnapshot(live.prompts)) : cloneDomainData("param", live.settings);
+      renderModal();
+      showToast("已读取当前预设到编辑草稿，可按需修改后保存");
+    });
+    dom.newBtn.addEventListener("click", function() {
+      const store = lastStoreByDomain[activeDomain];
       if (!store || !store.ok) {
         showToast(store && store.error || "方案存储未就绪", true);
         return;
       }
-      const chosenId = dom.selectEl.value;
-      if (!chosenId) {
-        dom.selectEl.value = snap.activeProfile ? snap.activeProfile.id : "";
+      if (store.profiles.length >= MAX_PARAM_PROFILES) {
+        showToast(getSchemeDomainNoun(activeDomain) + "最多支持 " + MAX_PARAM_PROFILES + " 个", true);
         return;
       }
-      const targetProf = store.profiles.find(function(p) {
-        return p.id === chosenId;
+      const live = readLivePresetSnapshot();
+      openProfileNameModal({
+        domain: activeDomain,
+        mode: "create",
+        snapshot: activeDomain === "feature" ? captureFeatureSnapshot(live.prompts) : void 0,
+        settings: activeDomain === "param" ? live.settings : void 0,
+        prompts: live.prompts,
+        onSaved: function(createdProf) {
+          if (createdProf && createdProf.id) {
+            selectedIdByDomain[activeDomain] = createdProf.id;
+            refreshDomainStore(activeDomain);
+            loadDraftFromSelected();
+            if (isOpen) renderModal();
+          }
+        }
       });
-      if (!targetProf) return;
-      isApplying = true;
-      dom.selectEl.disabled = true;
-      try {
-        await applySchemeProfile(activeDomain, targetProf);
-      } finally {
-        isApplying = false;
-        if (!isCleaned() && isOpen) renderSheet();
-      }
+    });
+    dom.renameBtn.addEventListener("click", function() {
+      const prof = getSelectedProfile(activeDomain);
+      if (!prof) return;
+      openProfileNameModal({
+        domain: activeDomain,
+        mode: "rename",
+        profile: prof,
+        onSaved: function() {
+          refreshDomainStore(activeDomain);
+          if (isOpen) renderModal();
+        }
+      });
+    });
+    dom.deleteBtn.addEventListener("click", function() {
+      const prof = getSelectedProfile(activeDomain);
+      if (!prof) return;
+      const noun = getSchemeDomainNoun(activeDomain);
+      openConfirmModal({
+        title: "确认删除" + noun,
+        message: "确认删除" + noun + "「" + prof.label + "」？当前预设设置不会改变。",
+        confirmLabel: "确认删除",
+        cancelLabel: "取消",
+        danger: true,
+        onConfirm: async function() {
+          const ops = activeDomain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
+          await profileStore.mutateDomain(activeDomain, function(profiles) {
+            const res = ops.remove(profiles, prof.id);
+            if (!res.ok) throw new Error("未找到目标" + noun);
+            return { profiles: res.profiles };
+          });
+          if (isCleaned()) return;
+          selectedIdByDomain[activeDomain] = "";
+          refreshDomainStore(activeDomain);
+          loadDraftFromSelected();
+          if (isOpen) renderModal();
+          showToast("已删除" + noun + "「" + prof.label + "」");
+        }
+      });
     });
     dom.helpBtn.addEventListener("click", function(ev) {
       ev.stopPropagation();
-      const snap = lastSnapshotState[activeDomain] || {};
       const topicKey = activeDomain === "feature" ? "feature_profiles" : "profiles";
       const noun = getSchemeDomainNoun(activeDomain);
       openHelpPopover(topicKey, dom.helpBtn, function() {
         return {
           kind: topicKey,
           title: noun,
-          store: snap.store,
-          activeProfile: snap.activeProfile,
+          store: lastStoreByDomain[activeDomain],
           prompts: lastPrompts
         };
       }, noun);
-    });
-    dom.saveBtn.addEventListener("click", async function() {
-      if (isCleaned() || isApplying || dom.saveBtn.disabled) return;
-      const snap = lastSnapshotState[activeDomain] || {};
-      if (!snap.activeProfile || !snap.isDirty) return;
-      isApplying = true;
-      dom.saveBtn.disabled = true;
-      try {
-        await updateSchemeProfile(activeDomain, snap.activeProfile);
-      } finally {
-        isApplying = false;
-        if (!isCleaned() && isOpen) renderSheet();
-      }
-    });
-    dom.restoreBtn.addEventListener("click", function() {
-      if (isCleaned() || isApplying || dom.restoreBtn.disabled) return;
-      const snap = lastSnapshotState[activeDomain] || {};
-      if (!snap.activeProfile || !snap.isDirty) return;
-      confirmRestoreSchemeProfile(ctx, activeDomain, snap.activeProfile);
-    });
-    dom.renameBtn.addEventListener("click", function() {
-      if (isCleaned() || isApplying || dom.renameBtn.disabled) return;
-      const snap = lastSnapshotState[activeDomain] || {};
-      if (!snap.store || !snap.store.ok) {
-        showToast(snap.store && snap.store.error || "方案存储未就绪", true);
-        return;
-      }
-      if (!snap.activeProfile) return;
-      openProfileNameModal({ domain: activeDomain, mode: "rename", profile: snap.activeProfile });
-    });
-    dom.deleteBtn.addEventListener("click", function() {
-      if (isCleaned() || isApplying || dom.deleteBtn.disabled) return;
-      const snap = lastSnapshotState[activeDomain] || {};
-      if (!snap.store || !snap.store.ok) {
-        showToast(snap.store && snap.store.error || "方案存储未就绪", true);
-        return;
-      }
-      if (!snap.activeProfile) return;
-      confirmDeleteSchemeProfile(ctx, activeDomain, snap.activeProfile);
-    });
-    dom.saveAsBtn.addEventListener("click", function() {
-      const snap = lastSnapshotState[activeDomain] || {};
-      if (!snap.store || !snap.store.ok) {
-        showToast(snap.store && snap.store.error || "方案存储未就绪", true);
-        return;
-      }
-      if (snap.store.profiles.length >= MAX_PARAM_PROFILES) {
-        showToast(getSchemeDomainNoun(activeDomain) + "最多支持 " + MAX_PARAM_PROFILES + " 个", true);
-        return;
-      }
-      let livePrompts = lastPrompts;
-      let liveSettings = lastSettings;
-      try {
-        const api = resolvePresetApi();
-        const livePreset = api && api.getPreset("in_use");
-        if (livePreset) {
-          if (Array.isArray(livePreset.prompts)) livePrompts = livePreset.prompts;
-          liveSettings = readPresetSettings(livePreset);
-        }
-      } catch (e) {
-      }
-      if (activeDomain === "feature") {
-        openProfileNameModal({
-          domain: "feature",
-          mode: "create",
-          snapshot: captureFeatureSnapshot(livePrompts),
-          prompts: livePrompts
-        });
-      } else {
-        openProfileNameModal({
-          domain: "param",
-          mode: "create",
-          settings: liveSettings
-        });
-      }
     });
     return {
       handleBtn: dom.handleBtn,
@@ -10389,10 +10813,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
       },
       applyHandlePosition,
       open,
-      close,
+      close: closeNow,
+      requestClose,
       sync,
       resetView: function() {
         isOpen = false;
+        draftDirty = false;
+        draftData = null;
         isHandleDragging = false;
         handleMoved = false;
         dom.handleBtn.classList.remove("is-dragging");
@@ -12371,19 +12798,21 @@ var __YD_PANEL_BUNDLE__ = (() => {
           }
           const ops = domain === "feature" ? FEATURE_PROFILE_OPS : PARAM_PROFILE_OPS;
           const rawData = domain === "feature" ? curSnapshot : curSettings;
-          const out = await profileStore.mutateDomain(domain, function(profiles, curActive) {
+          const out = await profileStore.mutateDomain(domain, function(profiles) {
             const res = isRename ? ops.update(profiles, targetProf.id, { label: nameInput.value }) : ops.create(profiles, nameInput.value, rawData);
             if (!res.ok) {
               throw new Error(res.error || "保存失败");
             }
             return {
               profile: res.profile,
-              profiles: res.profiles,
-              activeId: isRename ? curActive : res.profile.id
+              profiles: res.profiles
             };
           });
           shell.close();
           if (isCleaned()) return;
+          if (typeof options.onSaved === "function" && out && out.profile) {
+            options.onSaved(out.profile);
+          }
           await renderFromPreset({ preserveScroll: true, reposition: false });
           const savedLabel = out && out.profile ? out.profile.label : nameInput.value.trim();
           showToast(isRename ? "已重命名为「" + savedLabel + "」" : "已保存" + noun + "「" + savedLabel + "」");
@@ -12843,8 +13272,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         return {
           ok: all.ok,
           error: all.error,
-          profiles: slice.list,
-          activeId: slice.activeId
+          profiles: slice.list
         };
       }
       function mutateAll(transformFn) {
@@ -12876,15 +13304,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
         let sliceOutcome = null;
         return mutateAll(function(curAll, safeVars) {
           const slice = curAll[key];
-          const res = transformFn(slice.list, slice.activeId, safeVars) || {};
+          const res = transformFn(slice.list, safeVars) || {};
           const nextProfiles = Array.isArray(res.profiles) ? ops.normalizeList(res.profiles) : slice.list;
-          const candidateActive = typeof res.activeId === "string" ? res.activeId : slice.activeId;
-          const nextActive = nextProfiles.some(function(p) {
-            return p.id === candidateActive;
-          }) ? candidateActive : "";
           const nextAll = Object.assign({}, curAll, { schemaVersion: PROFILES_SCHEMA_VERSION });
-          nextAll[key] = { list: nextProfiles, activeId: nextActive };
-          sliceOutcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
+          nextAll[key] = { list: nextProfiles };
+          sliceOutcome = Object.assign({}, res, { profiles: nextProfiles });
           return nextAll;
         }).then(function() {
           return sliceOutcome;
@@ -13354,68 +13778,59 @@ var __YD_PANEL_BUNDLE__ = (() => {
         return false;
       }
       const noun = domain === "feature" ? "功能方案" : "参数方案";
+      const controlledCount = domain === "feature" ? Object.keys(prof.snapshot && typeof prof.snapshot === "object" ? prof.snapshot : {}).length : Object.keys(prof.settings && typeof prof.settings === "object" ? prof.settings : {}).length;
       beginSelfUpdate();
       let presetUpdated = false;
       try {
-        const latestStore = profileStore.readDomain(domain);
-        const liveList = latestStore.ok && latestStore.profiles.length ? latestStore.profiles : [prof];
-        const liveTarget = liveList.find(function(p) {
-          return p.id === prof.id;
-        }) || prof;
         await api.updatePresetWith("in_use", function(p) {
           if (domain === "feature") {
-            applyFeatureProfile(p.prompts || [], liveTarget);
+            applyFeatureProfile(p.prompts || [], prof);
           } else {
-            applyParamProfile(p, liveTarget.id, liveList);
+            applyParamProfile(p, prof.id, [prof]);
           }
           return p;
         }, { render: "debounced" });
         presetUpdated = true;
         if (store.isCleaned()) return false;
-        try {
-          await profileStore.mutateDomain(domain, function(profiles) {
-            return { profiles, activeId: liveTarget.id };
-          });
-        } catch (storeErr) {
-          ui.showToast("方案激活状态写入失败：" + (storeErr && storeErr.message ? storeErr.message : String(storeErr)), true);
-        }
-        if (store.isCleaned()) return false;
         await renderFromPreset({ preserveScroll: true, reposition: false });
-        ui.showToast("已应用「" + liveTarget.label + "」" + noun);
+        ui.showToast(controlledCount > 0 ? "已应用「" + prof.label + "」（控制 " + controlledCount + " 项，其余保持预设设置）" : "「" + prof.label + "」未设置任何控制项，当前预设保持不变");
         return true;
       } catch (err) {
         if (!presetUpdated) {
-          ui.showToast("更新失败：" + (err && err.message ? err.message : String(err)));
+          ui.showToast("应用" + noun + "失败：" + (err && err.message ? err.message : String(err)), true);
         }
         return false;
       } finally {
         endSelfUpdate();
       }
     }
-    async function updateSchemeProfile(domain, prof) {
+    async function updateSchemeProfile(domain, prof, nextDataOverride) {
       if (store.isCleaned() || !prof) return false;
-      const api = resolvePresetApi();
-      if (!api) {
-        ui.showToast("未检测到预设接口");
-        return false;
-      }
       const noun = domain === "feature" ? "功能方案" : "参数方案";
-      let preset;
-      try {
-        preset = api.getPreset("in_use");
-      } catch (err) {
-        ui.showToast("读取当前预设失败：" + (err && err.message ? err.message : String(err)), true);
-        return false;
+      let nextData = nextDataOverride;
+      if (nextData === void 0) {
+        const api = resolvePresetApi();
+        if (!api) {
+          ui.showToast("未检测到预设接口");
+          return false;
+        }
+        let preset;
+        try {
+          preset = api.getPreset("in_use");
+        } catch (err) {
+          ui.showToast("读取当前预设失败：" + (err && err.message ? err.message : String(err)), true);
+          return false;
+        }
+        nextData = domain === "feature" ? captureFeatureSnapshot(preset && preset.prompts || []) : readPresetSettings(preset);
       }
-      const nextData = domain === "feature" ? captureFeatureSnapshot(preset && preset.prompts || []) : readPresetSettings(preset);
       try {
         const out = await profileStore.mutateDomain(domain, function(profiles) {
           const res = domain === "feature" ? FEATURE_PROFILE_OPS.update(profiles, prof.id, { snapshot: nextData }) : PARAM_PROFILE_OPS.update(profiles, prof.id, { settings: nextData });
           return {
             ok: res.ok,
             error: res.error,
-            profiles: res.ok ? res.profiles : profiles,
-            activeId: res.ok ? prof.id : ""
+            profile: res.profile,
+            profiles: res.ok ? res.profiles : profiles
           };
         });
         if (!out || !out.ok) {
@@ -13450,8 +13865,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
         addedParams = paramRes.added;
         return {
           schemaVersion: PROFILES_SCHEMA_VERSION,
-          params: { list: paramRes.profiles, activeId: curAll.params.activeId },
-          features: { list: featRes.profiles, activeId: curAll.features.activeId }
+          params: { list: paramRes.profiles },
+          features: { list: featRes.profiles }
         };
       });
       if (store.isCleaned()) return { addedFeatures: 0, addedParams: 0 };
@@ -13633,25 +14048,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
         const curSettings = readPresetSettings(preset);
         const pStore = profileStore.readDomain("param");
         const fStore = profileStore.readDomain("feature");
-        const pSel = pStore.ok ? resolveDomainSelectionState(pStore.profiles, pStore.activeId, function(prof) {
-          return profileMatchesSettings(prof, curSettings);
-        }) : { activeProfile: null, isDirty: false };
-        const fSel = fStore.ok ? resolveDomainSelectionState(fStore.profiles, fStore.activeId, function(prof) {
-          return featureSnapshotMatches(prof.snapshot, prompts);
-        }) : { activeProfile: null, isDirty: false };
         schemeDrawer.sync({
           prompts,
           settings: curSettings,
-          param: {
-            store: pStore,
-            activeProfile: pSel.activeProfile,
-            isDirty: pSel.isDirty
-          },
-          feature: {
-            store: fStore,
-            activeProfile: fSel.activeProfile,
-            isDirty: fSel.isDirty
-          }
+          param: { store: pStore },
+          feature: { store: fStore }
         });
       }
       if (!preserveScroll) {
@@ -13691,7 +14092,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
       },
       closeSchemeDrawerOnEsc: function() {
-        return Boolean(schemeDrawer && schemeDrawer.close({ restoreFocus: true }));
+        return Boolean(schemeDrawer && schemeDrawer.requestClose({ restoreFocus: true }));
       },
       syncRegexChange,
       switchBackToContinue,
@@ -13725,7 +14126,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     ui = createUiShared(ctx);
     ctx.ui = ui;
     schemeDrawer = createSchemeDrawer(ctx);
-    contentStage.appendChild(schemeDrawer.layerEl);
+    rootEl.appendChild(schemeDrawer.layerEl);
     contentStage.appendChild(schemeDrawer.handleBtn);
     schemeDrawer.applyHandlePosition();
     const orbitSvg = ui.createSvgIcon("0 0 56 56", [

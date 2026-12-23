@@ -124,7 +124,7 @@ const PARAM_PROFILE_OPS = createProfileOps({
   idPrefix: "prof_",
   dataKey: "settings",
   normalizeData: function (raw) { return extractProfileSettings(raw); },
-  buildExtraFields: function (settings) { return { badge: settings.reasoning_effort }; },
+  buildExtraFields: function (settings) { return { badge: settings.reasoning_effort || "" }; },
 });
 
 const FEATURE_PROFILE_OPS = createProfileOps({
@@ -177,8 +177,8 @@ function mergeMissingDefaultProfiles(existingList, defaultList, ops) {
 function getDefaultGlobalProfilesState() {
   return {
     schemaVersion: PROFILES_SCHEMA_VERSION,
-    params: { list: getDefaultParamProfiles(), activeId: "" },
-    features: { list: getDefaultFeatureProfiles(), activeId: "" },
+    params: { list: getDefaultParamProfiles() },
+    features: { list: getDefaultFeatureProfiles() },
   };
 }
 
@@ -192,18 +192,14 @@ function normalizeGlobalProfilesState(raw) {
 
   const hasParamsList = Array.isArray(pRaw.list);
   const pList = hasParamsList ? PARAM_PROFILE_OPS.normalizeList(pRaw.list) : getDefaultParamProfiles();
-  const pActiveRaw = typeof pRaw.activeId === "string" ? pRaw.activeId : "";
-  const pActive = pList.some(function (p) { return p.id === pActiveRaw; }) ? pActiveRaw : "";
 
   const hasFeaturesList = Array.isArray(fRaw.list);
   const fList = hasFeaturesList ? FEATURE_PROFILE_OPS.normalizeList(fRaw.list) : getDefaultFeatureProfiles();
-  const fActiveRaw = typeof fRaw.activeId === "string" ? fRaw.activeId : "";
-  const fActive = fList.some(function (p) { return p.id === fActiveRaw; }) ? fActiveRaw : "";
 
   return {
     schemaVersion: PROFILES_SCHEMA_VERSION,
-    params: { list: pList, activeId: pActive },
-    features: { list: fList, activeId: fActive },
+    params: { list: pList },
+    features: { list: fList },
   };
 }
 

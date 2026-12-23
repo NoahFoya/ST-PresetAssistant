@@ -485,17 +485,37 @@ function buildHelpPopoverModel(topicKey, context) {
   };
 }
 
+function canonicalizeFeatureGroupId(groupKey, rawId) {
+  const s = String(rawId || "").trim();
+  if (groupKey === "主思考" && /_story$/.test(s)) {
+    return s.replace(/_story$/, "");
+  }
+  return s;
+}
+
+function resolveActiveModeName(prompts) {
+  const list = Array.isArray(prompts) ? prompts : [];
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    if (!p || !p.enabled) continue;
+    const pid = getPromptId(p);
+    if (pid === "yd_core_rules_story") return "story";
+    if (pid === "yd_core_rules_roleplay") return "roleplay";
+  }
+  return "";
+}
+
 function normalizeFeatureSnapshot(rawSnapshot) {
   const src = rawSnapshot && typeof rawSnapshot === "object" && !Array.isArray(rawSnapshot) ? rawSnapshot : {};
   const out = {};
   Object.keys(src).forEach(function (rawKey) {
     const groupKey = String(rawKey || "").trim();
-    if (!groupKey) return;
-    const rawList = Array.isArray(src[rawKey]) ? src[rawKey] : [];
+    if (!groupKey || groupKey === MEMORY_MANAGED_GROUP_KEY) return;
+    if (!Array.isArray(src[rawKey])) return;
     const seen = {};
     const clean = [];
-    rawList.forEach(function (val) {
-      const s = String(val || "").trim();
+    src[rawKey].forEach(function (val) {
+      const s = canonicalizeFeatureGroupId(groupKey, val);
       if (!s || seen[s]) return;
       seen[s] = true;
       clean.push(s);
@@ -515,9 +535,10 @@ function captureFeatureSnapshot(prompts) {
     const seen = {};
     sec.items.forEach(function (item) {
       if (!item || !item.prompt || !item.prompt.enabled) return;
-      if (!item.id || seen[item.id]) return;
-      seen[item.id] = true;
-      picked.push(item.id);
+      const cid = canonicalizeFeatureGroupId(sec.key, item.id);
+      if (!cid || seen[cid]) return;
+      seen[cid] = true;
+      picked.push(cid);
     });
     out[sec.key] = picked;
   });
@@ -538,17 +559,16 @@ function sameStringSet(aList, bList) {
 
 function featureSnapshotMatches(snapshot, prompts) {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return false;
-  const snapKeys = Object.keys(snapshot);
-  if (!snapKeys.length) return false;
+  const cleanSnap = normalizeFeatureSnapshot(snapshot);
+  const snapKeys = Object.keys(cleanSnap);
+  if (!snapKeys.length) return true;
   const current = captureFeatureSnapshot(prompts);
-  const allKeys = {};
-  snapKeys.forEach(function (k) { allKeys[k] = true; });
-  Object.keys(current).forEach(function (k) { allKeys[k] = true; });
-  const keys = Object.keys(allKeys);
-  for (let i = 0; i < keys.length; i++) {
-    const k = keys[i];
+  const modeName = resolveActiveModeName(prompts);
+  for (let i = 0; i < snapKeys.length; i++) {
+    const k = snapKeys[i];
     if (k === MEMORY_MANAGED_GROUP_KEY) continue;
-    const targetVals = Array.isArray(snapshot[k]) ? snapshot[k] : [];
+    if (k === "代写边界" && modeName === "story") continue;
+    const targetVals = cleanSnap[k];
     const curVals = Array.isArray(current[k]) ? current[k] : [];
     if (!sameStringSet(targetVals, curVals)) return false;
   }
@@ -572,10 +592,32 @@ function applyFeatureProfile(prompts, profileOrId, profileList) {
     secByKey[sec.key] = sec;
   });
 
-  function applyGroup(groupKey) {
+  function resolveEffectiveItemIds(sec, wantList, modeName) {
+    const out = [];
+    const seen = {};
+    const wantMap = {};
+    wantList.forEach(function (id) { wantMap[canonicalizeFeatureGroupId(sec.key, id)] = true; });
+    sec.items.forEach(function (it) {
+      const cid = canonicalizeFeatureGroupId(sec.key, it.id);
+      if (!wantMap[cid]) return;
+      if (sec.key === "主思考") {
+        const isStoryItem = /_story$/.test(it.id);
+        if (modeName === "story" && !isStoryItem) return;
+        if (modeName !== "story" && isStoryItem) return;
+      }
+      if (!seen[it.id]) {
+        seen[it.id] = true;
+        out.push(it.id);
+      }
+    });
+    return out;
+  }
+
+  function applyGroup(groupKey, modeName) {
     if (groupKey === MEMORY_MANAGED_GROUP_KEY) return;
     const sec = secByKey[groupKey];
     if (!sec || !sec.items.length || !Object.prototype.hasOwnProperty.call(snapshot, groupKey)) return;
+    if (groupKey === "代写边界" && modeName === "story") return;
     const want = snapshot[groupKey];
     if (want.length === 0) {
       if (!REQUIRED_SINGLE_GROUPS[groupKey]) {
@@ -584,9 +626,13 @@ function applyFeatureProfile(prompts, profileOrId, profileList) {
       return;
     }
     const isSingle = sec.items.some(function (it) { return it.selectType === "single"; });
-    const wantMap = {};
-    want.forEach(function (id) { wantMap[id] = true; });
-    const matchedIds = sec.items.filter(function (it) { return Boolean(wantMap[it.id]); }).map(function (it) { return it.id; });
+    let matchedIds = resolveEffectiveItemIds(sec, want, modeName);
+    if (!matchedIds.length && sec.key === "主思考") {
+      // Fallback: direct ID match if preset only has one variant
+      const rawMap = {};
+      want.forEach(function (id) { rawMap[id] = true; });
+      matchedIds = sec.items.filter(function (it) { return Boolean(rawMap[it.id]); }).map(function (it) { return it.id; });
+    }
     if (!matchedIds.length) return;
     const enableSet = {};
     if (isSingle) {
@@ -599,12 +645,13 @@ function applyFeatureProfile(prompts, profileOrId, profileList) {
     });
   }
 
-  // Apply mode/task groups first so bound visibility matches exact IDs.
-  applyGroup("核心规则");
-  applyGroup("核心任务");
+  // Apply mode/task groups first so bound visibility and 主思考 mode resolution match effective mode.
+  applyGroup("核心规则", resolveActiveModeName(safePrompts));
+  applyGroup("核心任务", resolveActiveModeName(safePrompts));
+  const effMode = resolveActiveModeName(safePrompts);
   Object.keys(snapshot).forEach(function (groupKey) {
     if (groupKey === "核心规则" || groupKey === "核心任务") return;
-    applyGroup(groupKey);
+    applyGroup(groupKey, effMode);
   });
 
   syncBoundVisibility(safePrompts);
@@ -616,27 +663,29 @@ function buildFeatureLabelMap(prompts) {
   const labelById = {};
   buildPresetSections(Array.isArray(prompts) ? prompts : []).forEach(function (sec) {
     sec.items.forEach(function (it) {
-      labelById[it.id] = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const cleanLabel = String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      labelById[it.id] = cleanLabel;
+      const cid = canonicalizeFeatureGroupId(sec.key, it.id);
+      if (cid && !labelById[cid]) labelById[cid] = cleanLabel;
     });
   });
   return labelById;
 }
 
 function formatFeatureProfileSummary(prof, prompts) {
-  const snap = (prof && prof.snapshot && typeof prof.snapshot === "object") ? prof.snapshot : {};
+  const snap = normalizeFeatureSnapshot(prof && prof.snapshot);
   const labelById = buildFeatureLabelMap(prompts);
   const parts = [];
-  ["核心规则", "文风", "篇幅", "节奏"].forEach(function (gKey) {
+  ["文风", "篇幅", "节奏"].forEach(function (gKey) {
+    if (!Object.prototype.hasOwnProperty.call(snap, gKey)) return;
     const firstId = (snap[gKey] || [])[0];
     if (firstId && labelById[firstId]) parts.push(labelById[firstId]);
   });
   if (parts.length) {
     return parts.slice(0, 3).join(" · ");
   }
-  const totalEnabled = Object.keys(snap).reduce(function (sum, k) {
-    return sum + (Array.isArray(snap[k]) ? snap[k].length : 0);
-  }, 0);
-  return totalEnabled > 0 ? ("已启 " + totalEnabled + " 项") : "空白方案";
+  const controlledGroups = Object.keys(snap).length;
+  return controlledGroups > 0 ? ("已控制 " + controlledGroups + " 组") : "全部保持预设设置";
 }
 
 function buildFeatureProfileDetails(prof, prompts) {
@@ -647,6 +696,7 @@ function buildFeatureProfileDetails(prof, prompts) {
   const sections = buildPresetSections(Array.isArray(prompts) ? prompts : []);
   const secSet = {};
   sections.forEach(function (sec) { secSet[sec.key] = true; });
+  const modeName = resolveActiveModeName(prompts);
 
   const orderedGroups = [];
   const seen = {};
@@ -664,22 +714,70 @@ function buildFeatureProfileDetails(prof, prompts) {
   }
 
   function idsToText(ids) {
-    if (!ids.length) return "关闭";
+    if (!ids.length) return "不启用";
     return ids.map(function (id) { return labelById[id] || id; }).join("、");
   }
 
   return orderedGroups.map(function (gKey) {
+    const controlled = hasProfile && Object.prototype.hasOwnProperty.call(snap, gKey);
     const curIds = Array.isArray(current[gKey]) ? current[gKey] : [];
-    const wantIds = (hasProfile && Array.isArray(snap[gKey])) ? snap[gKey] : [];
-    const hasDiff = hasProfile ? !sameStringSet(curIds, wantIds) : false;
+    const wantIds = controlled ? snap[gKey] : [];
+    const hasDiff = controlled && !(gKey === "代写边界" && modeName === "story")
+      ? !sameStringSet(curIds, wantIds)
+      : false;
     return {
       group: gKey,
+      controlled: controlled,
       currentText: idsToText(curIds),
-      schemeText: hasProfile ? idsToText(wantIds) : "",
+      schemeText: controlled ? idsToText(wantIds) : "保持预设设置",
       hasDiff: hasDiff,
-      exists: Boolean(secSet[gKey] || curIds.length || wantIds.length),
+      exists: Boolean(secSet[gKey] || curIds.length || controlled),
     };
   }).filter(function (row) { return row.exists; });
+}
+
+function buildFeatureEditorGroups(prompts) {
+  const sections = buildPresetSections(Array.isArray(prompts) ? prompts : []);
+  const secByKey = {};
+  sections.forEach(function (sec) { secByKey[sec.key] = sec; });
+
+  const orderedKeys = [];
+  const seen = {};
+  function pushKey(gKey) {
+    if (!gKey || gKey === MEMORY_MANAGED_GROUP_KEY || seen[gKey]) return;
+    if (!secByKey[gKey] || !secByKey[gKey].items.length) return;
+    seen[gKey] = true;
+    orderedKeys.push(gKey);
+  }
+  PRESET_CATEGORIES.forEach(function (cat) { cat.groups.forEach(pushKey); });
+  sections.forEach(function (sec) { pushKey(sec.key); });
+
+  return orderedKeys.map(function (gKey) {
+    const sec = secByKey[gKey];
+    const isSingle = sec.items.some(function (it) { return it.selectType === "single"; });
+    const opts = [];
+    const optSeen = {};
+    sec.items.forEach(function (it) {
+      const cid = canonicalizeFeatureGroupId(gKey, it.id);
+      if (!cid || optSeen[cid]) return;
+      optSeen[cid] = true;
+      opts.push({
+        id: cid,
+        label: String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(),
+      });
+    });
+    const note = gKey === "代写边界"
+      ? "仅角色扮演生效"
+      : (gKey === "主思考" ? "随模式自动匹配" : "");
+    return {
+      key: gKey,
+      title: sec.title || gKey,
+      isSingle: isSingle,
+      required: Boolean(REQUIRED_SINGLE_GROUPS[gKey]),
+      note: note,
+      options: opts,
+    };
+  });
 }
 
 function resolveFeatureProfileTooltip(prof, prompts) {
@@ -687,4 +785,4 @@ function resolveFeatureProfileTooltip(prof, prompts) {
   return "功能方案「" + prof.label + "」：" + formatFeatureProfileSummary(prof, prompts) + "。";
 }
 
-export { applyDynamicToggle, applyFeatureProfile, buildFeatureProfileDetails, buildHelpPopoverModel, buildPresetSections, buildVisiblePresetSections, captureFeatureSnapshot, categorizePresetSections, createDefaultCollapsedSections, featureSnapshotMatches, formatFeatureProfileSummary, getCoreTaskSpec, getPromptId, isPromptVisible, normalizeFeatureSnapshot, parsePromptEntry, resolveActiveCoreTask, resolveFeatureProfileTooltip, resolveItemTooltip, resolvePresetSectionRule, setRenderModulesEnabled, switchCoreTask, syncBoundVisibility, syncCoreTaskRenderModules, toggleCollapsedSection };
+export { applyDynamicToggle, applyFeatureProfile, buildFeatureEditorGroups, buildFeatureProfileDetails, buildHelpPopoverModel, buildPresetSections, buildVisiblePresetSections, captureFeatureSnapshot, categorizePresetSections, createDefaultCollapsedSections, featureSnapshotMatches, formatFeatureProfileSummary, getCoreTaskSpec, getPromptId, isPromptVisible, normalizeFeatureSnapshot, parsePromptEntry, resolveActiveCoreTask, resolveFeatureProfileTooltip, resolveItemTooltip, resolvePresetSectionRule, setRenderModulesEnabled, switchCoreTask, syncBoundVisibility, syncCoreTaskRenderModules, toggleCollapsedSection };

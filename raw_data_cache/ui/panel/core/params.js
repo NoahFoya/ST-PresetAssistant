@@ -101,9 +101,10 @@ function writePresetSettings(preset, patch) {
 }
 
 function extractProfileSettings(rawSettings) {
-  const s = rawSettings && typeof rawSettings === "object" ? rawSettings : {};
+  const s = rawSettings && typeof rawSettings === "object" && !Array.isArray(rawSettings) ? rawSettings : {};
   const out = {};
   PROFILE_SETTING_KEYS.forEach(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(s, k) || s[k] === undefined || s[k] === null) return;
     out[k] = normalizeParamValue(k, s[k], DEFAULT_PARAM_SETTINGS[k]);
   });
   return out;
@@ -185,16 +186,18 @@ function buildParamProfileDetails(prof, curSettings) {
   const spec = hasProfile ? prof.settings : {};
   const cur = curSettings && typeof curSettings === "object" ? curSettings : DEFAULT_PARAM_SETTINGS;
   return PROFILE_SETTING_KEYS.map(function (k) {
+    const controlled = hasProfile && Object.prototype.hasOwnProperty.call(spec, k) && spec[k] !== undefined && spec[k] !== null;
     const curVal = cur[k];
-    const targetVal = hasProfile ? spec[k] : curVal;
-    const isDiff = hasProfile
+    const targetVal = controlled ? spec[k] : curVal;
+    const isDiff = controlled
       ? (typeof targetVal === "number" ? Math.abs(Number(curVal) - targetVal) > 1e-4 : curVal !== targetVal)
       : false;
     return {
       key: k,
       label: PARAM_DETAIL_LABELS[k] || k,
+      controlled: controlled,
       currentValue: formatParamDisplayValue(k, curVal),
-      schemeValue: hasProfile ? formatParamDisplayValue(k, targetVal) : "",
+      schemeValue: controlled ? formatParamDisplayValue(k, targetVal) : "保持预设设置",
       diff: isDiff,
     };
   });
@@ -202,12 +205,17 @@ function buildParamProfileDetails(prof, curSettings) {
 
 function formatParamProfileSummary(prof) {
   const s = (prof && prof.settings) || {};
-  const eff = s.reasoning_effort || DEFAULT_PARAM_SETTINGS.reasoning_effort;
-  const tokNum = Number(s.max_completion_tokens) || DEFAULT_PARAM_SETTINGS.max_completion_tokens;
-  const tokStr = tokNum >= 1024 && tokNum % 1024 === 0 ? (tokNum / 1024) + "K" : String(tokNum);
-  const temp = typeof s.temperature === "number" ? s.temperature : DEFAULT_PARAM_SETTINGS.temperature;
-  const topP = typeof s.top_p === "number" ? s.top_p : DEFAULT_PARAM_SETTINGS.top_p;
-  return eff + " · " + tokStr + " · T" + temp + " · P" + topP;
+  const parts = [];
+  if (Object.prototype.hasOwnProperty.call(s, "reasoning_effort")) parts.push(s.reasoning_effort);
+  if (Object.prototype.hasOwnProperty.call(s, "max_completion_tokens")) {
+    const tokNum = Number(s.max_completion_tokens) || 0;
+    parts.push(tokNum >= 1024 && tokNum % 1024 === 0 ? (tokNum / 1024) + "K" : String(tokNum));
+  }
+  if (Object.prototype.hasOwnProperty.call(s, "temperature")) parts.push("T" + s.temperature);
+  if (Object.prototype.hasOwnProperty.call(s, "top_p")) parts.push("P" + s.top_p);
+  if (parts.length) return parts.join(" · ");
+  const cnt = Object.keys(s).length;
+  return cnt > 0 ? ("已控制 " + cnt + " 项") : "全部保持预设设置";
 }
 
 function zeroSamplingPenalties(preset) {

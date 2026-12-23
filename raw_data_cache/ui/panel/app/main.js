@@ -272,7 +272,6 @@ function mountPanel() {
         ok: all.ok,
         error: all.error,
         profiles: slice.list,
-        activeId: slice.activeId,
       };
     }
     function mutateAll(transformFn) {
@@ -303,13 +302,11 @@ function mountPanel() {
       let sliceOutcome = null;
       return mutateAll(function (curAll, safeVars) {
         const slice = curAll[key];
-        const res = transformFn(slice.list, slice.activeId, safeVars) || {};
+        const res = transformFn(slice.list, safeVars) || {};
         const nextProfiles = Array.isArray(res.profiles) ? ops.normalizeList(res.profiles) : slice.list;
-        const candidateActive = typeof res.activeId === "string" ? res.activeId : slice.activeId;
-        const nextActive = nextProfiles.some(function (p) { return p.id === candidateActive; }) ? candidateActive : "";
         const nextAll = Object.assign({}, curAll, { schemaVersion: PROFILES_SCHEMA_VERSION });
-        nextAll[key] = { list: nextProfiles, activeId: nextActive };
-        sliceOutcome = Object.assign({}, res, { profiles: nextProfiles, activeId: nextActive });
+        nextAll[key] = { list: nextProfiles };
+        sliceOutcome = Object.assign({}, res, { profiles: nextProfiles });
         return nextAll;
       }).then(function () {
         return sliceOutcome;
@@ -804,36 +801,30 @@ function mountPanel() {
       return false;
     }
     const noun = domain === "feature" ? "功能方案" : "参数方案";
+    const controlledCount = domain === "feature"
+      ? Object.keys((prof.snapshot && typeof prof.snapshot === "object") ? prof.snapshot : {}).length
+      : Object.keys((prof.settings && typeof prof.settings === "object") ? prof.settings : {}).length;
     beginSelfUpdate();
     let presetUpdated = false;
     try {
-      const latestStore = profileStore.readDomain(domain);
-      const liveList = latestStore.ok && latestStore.profiles.length ? latestStore.profiles : [prof];
-      const liveTarget = liveList.find(function (p) { return p.id === prof.id; }) || prof;
       await api.updatePresetWith("in_use", function (p) {
         if (domain === "feature") {
-          applyFeatureProfile(p.prompts || [], liveTarget);
+          applyFeatureProfile(p.prompts || [], prof);
         } else {
-          applyParamProfile(p, liveTarget.id, liveList);
+          applyParamProfile(p, prof.id, [prof]);
         }
         return p;
       }, { render: "debounced" });
       presetUpdated = true;
       if (store.isCleaned()) return false;
-      try {
-        await profileStore.mutateDomain(domain, function (profiles) {
-          return { profiles: profiles, activeId: liveTarget.id };
-        });
-      } catch (storeErr) {
-        ui.showToast("方案激活状态写入失败：" + (storeErr && storeErr.message ? storeErr.message : String(storeErr)), true);
-      }
-      if (store.isCleaned()) return false;
       await renderFromPreset({ preserveScroll: true, reposition: false });
-      ui.showToast("已应用「" + liveTarget.label + "」" + noun);
+      ui.showToast(controlledCount > 0
+        ? ("已应用「" + prof.label + "」（控制 " + controlledCount + " 项，其余保持预设设置）")
+        : ("「" + prof.label + "」未设置任何控制项，当前预设保持不变"));
       return true;
     } catch (err) {
       if (!presetUpdated) {
-        ui.showToast("更新失败：" + (err && err.message ? err.message : String(err)));
+        ui.showToast("应用" + noun + "失败：" + (err && err.message ? err.message : String(err)), true);
       }
       return false;
     } finally {
@@ -841,24 +832,27 @@ function mountPanel() {
     }
   }
 
-  async function updateSchemeProfile(domain, prof) {
+  async function updateSchemeProfile(domain, prof, nextDataOverride) {
     if (store.isCleaned() || !prof) return false;
-    const api = resolvePresetApi();
-    if (!api) {
-      ui.showToast("未检测到预设接口");
-      return false;
-    }
     const noun = domain === "feature" ? "功能方案" : "参数方案";
-    let preset;
-    try {
-      preset = api.getPreset("in_use");
-    } catch (err) {
-      ui.showToast("读取当前预设失败：" + (err && err.message ? err.message : String(err)), true);
-      return false;
+    let nextData = nextDataOverride;
+    if (nextData === undefined) {
+      const api = resolvePresetApi();
+      if (!api) {
+        ui.showToast("未检测到预设接口");
+        return false;
+      }
+      let preset;
+      try {
+        preset = api.getPreset("in_use");
+      } catch (err) {
+        ui.showToast("读取当前预设失败：" + (err && err.message ? err.message : String(err)), true);
+        return false;
+      }
+      nextData = domain === "feature"
+        ? captureFeatureSnapshot((preset && preset.prompts) || [])
+        : readPresetSettings(preset);
     }
-    const nextData = domain === "feature"
-      ? captureFeatureSnapshot((preset && preset.prompts) || [])
-      : readPresetSettings(preset);
     try {
       const out = await profileStore.mutateDomain(domain, function (profiles) {
         const res = domain === "feature"
@@ -867,8 +861,8 @@ function mountPanel() {
         return {
           ok: res.ok,
           error: res.error,
+          profile: res.profile,
           profiles: res.ok ? res.profiles : profiles,
-          activeId: res.ok ? prof.id : "",
         };
       });
       if (!out || !out.ok) {
@@ -905,8 +899,8 @@ function mountPanel() {
       addedParams = paramRes.added;
       return {
         schemaVersion: PROFILES_SCHEMA_VERSION,
-        params: { list: paramRes.profiles, activeId: curAll.params.activeId },
-        features: { list: featRes.profiles, activeId: curAll.features.activeId },
+        params: { list: paramRes.profiles },
+        features: { list: featRes.profiles },
       };
     });
     if (store.isCleaned()) return { addedFeatures: 0, addedParams: 0 };
@@ -1104,29 +1098,11 @@ function mountPanel() {
       const curSettings = readPresetSettings(preset);
       const pStore = profileStore.readDomain("param");
       const fStore = profileStore.readDomain("feature");
-      const pSel = pStore.ok
-        ? resolveDomainSelectionState(pStore.profiles, pStore.activeId, function (prof) {
-            return profileMatchesSettings(prof, curSettings);
-          })
-        : { activeProfile: null, isDirty: false };
-      const fSel = fStore.ok
-        ? resolveDomainSelectionState(fStore.profiles, fStore.activeId, function (prof) {
-            return featureSnapshotMatches(prof.snapshot, prompts);
-          })
-        : { activeProfile: null, isDirty: false };
       schemeDrawer.sync({
         prompts: prompts,
         settings: curSettings,
-        param: {
-          store: pStore,
-          activeProfile: pSel.activeProfile,
-          isDirty: pSel.isDirty,
-        },
-        feature: {
-          store: fStore,
-          activeProfile: fSel.activeProfile,
-          isDirty: fSel.isDirty,
-        },
+        param: { store: pStore },
+        feature: { store: fStore },
       });
     }
 
@@ -1166,7 +1142,7 @@ function mountPanel() {
       if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
     },
     closeSchemeDrawerOnEsc: function () {
-      return Boolean(schemeDrawer && schemeDrawer.close({ restoreFocus: true }));
+      return Boolean(schemeDrawer && schemeDrawer.requestClose({ restoreFocus: true }));
     },
     syncRegexChange: syncRegexChange,
     switchBackToContinue: switchBackToContinue,
@@ -1202,7 +1178,7 @@ function mountPanel() {
   ctx.ui = ui;
 
   schemeDrawer = createSchemeDrawer(ctx);
-  contentStage.appendChild(schemeDrawer.layerEl);
+  rootEl.appendChild(schemeDrawer.layerEl);
   contentStage.appendChild(schemeDrawer.handleBtn);
   schemeDrawer.applyHandlePosition();
 
