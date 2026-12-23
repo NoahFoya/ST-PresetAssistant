@@ -1,7 +1,7 @@
 {
   "name": "st-preset-assistant",
-  "version": "1.8.0",
-  "presetFile": "presets/ST-PresetAssistant_V1.8.0.json",
+  "version": "2.0.0",
+  "presetFile": "presets/ST-PresetAssistant_V2.0.0.json",
   "description": "ST-PresetAssistant (Starlight-PresetAssistant / 星光预设): SillyTavern Multi-Persona Interactive Fiction Preset & TavernHelper Control Suite",
   "scripts": {
     "build": "python scripts/sync_ui.py && python scripts/build_preset.py",

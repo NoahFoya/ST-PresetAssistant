@@ -209,7 +209,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
 
   // raw_data_cache/ui/panel/core/constants.js
-  var PRESET_VERSION = "1.8.0";
+  var PRESET_VERSION = "2.0.0";
   var GITHUB_REPO = "NoahFoya/ST-PresetAssistant";
   var GITHUB_REPO_URL = "https://github.com/" + GITHUB_REPO;
   var GITHUB_CHANGELOG_URL = "https://github.com/" + GITHUB_REPO + "/blob/main/CHANGELOG.md";
@@ -231,9 +231,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
     version: PRESET_VERSION,
     title: "更新说明 · v" + PRESET_VERSION,
     highlights: [
-      "右上角「保存预设」保存整个酒馆预设；边缘方案图标里的「保存方案」只保存常用搭配，两边分开不容易点错。",
-      "内置了多套常用功能方案，点开边缘的方案图标就能一键切换，也能展开查看当前开了哪些功能。",
-      "「AI人设」默认关闭，只是可选的搭档语气，不开也不影响写故事。"
+      "三层记忆系统重构：「记忆」页签拆分为笔记 / 摘要 / 总结 / 设置四子页签，笔记改为无分类编号楼层（#1/#2…），总结改为独立楼层并支持「生成总结」与自动总结。",
+      "方案管理重构：切换下拉框仅加载草稿，点击「应用」才写入预设；功能方案按预设分组排序，支持「保持预设设置 / 不启用 / 使用勾选项」；参数方案统一为简洁表单行并全量保存 13 项参数。",
+      "面板与正则精简：移除高频套话禁词清洗、「美化渲染楼层」开关与旧全文总结任务，内置正则精简至 19 条（默认启用 16 条），升级前请重新导入 V2.0.0 预设。"
     ]
   };
   var CARD_TOKEN_NAMES = [
