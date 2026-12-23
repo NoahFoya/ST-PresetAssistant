@@ -1,21 +1,48 @@
-import { VOLUMES_MODULE_ID } from "../../core/constants.js";
 import { isVolumesModuleToggleOn, scanChatVolumes } from "../../core/memory/index.js";
 import { loadMemoryPrefs } from "../../host/adapters.js";
 import { resolveActiveCoreTask } from "../../core/prompts_tasks.js";
 
 function createVolumesViewRenderer(deps) {
-  const { hd, ICON_SPECS, createSvgIcon, showToast, openConfirmModal, loadAllChatMessagesSafe, openGenerateVolumeDialog, toggleSingleVolumeHidden, toggleCoveredFloorsHidden, deleteVolumeFloor, syncSectionVisibility, observeChatId } = deps;
+  const {
+    hd,
+    ICON_SPECS,
+    createSvgIcon,
+    openConfirmModal,
+    loadAllChatMessagesSafe,
+    openGenerateVolumeDialog,
+    toggleSingleVolumeHidden,
+    toggleCoveredFloorsHidden,
+    deleteVolumeFloor,
+    batchToggleVolumesHidden,
+    batchToggleCoveredFloorsHidden,
+    batchDeleteVolumeFloors,
+    syncSectionVisibility,
+    observeChatId,
+    setBannerWithLink,
+    renderBatchBar,
+    selection,
+    createSelectCheckbox,
+  } = deps;
+
   function renderVolumesSection(view, preset, keepRawFloors) {
     syncSectionVisibility(view, "volumes");
     const prompts = preset && preset.prompts;
     const toggleOn = isVolumesModuleToggleOn(prompts);
     const activeTask = resolveActiveCoreTask(prompts);
     const isIdle = Boolean(activeTask && activeTask.id === "yd_task_idle");
-    view.catDescEl.textContent = "每卷以独立总结楼层（<recap>）插入区间之后并隐藏原楼层；生成时参考全部已有总结。";
-    view.volumesDisabledBanner.textContent = !toggleOn
-      ? "当前已关闭「启用总结」，已暂停自动总结与新插入操作；已有总结楼层维持原样。"
-      : "当前处于「空载模式」，已暂停自动总结；已有总结楼层维持原样。";
-    view.volumesDisabledBanner.style.display = (!toggleOn || isIdle) ? "" : "none";
+
+    if (!toggleOn || isIdle) {
+      setBannerWithLink(
+        view.volumesDisabledBanner,
+        !toggleOn
+          ? "当前已关闭「启用总结」，已暂停自动总结与新增操作；已有总结楼层维持原样。"
+          : "当前处于「空载模式」，已暂停自动总结；已有总结楼层维持原样。",
+        !toggleOn
+      );
+      view.volumesDisabledBanner.style.display = "";
+    } else {
+      view.volumesDisabledBanner.style.display = "none";
+    }
 
     const loaded = loadAllChatMessagesSafe(false);
     observeChatId(loaded.chatId);
@@ -32,7 +59,8 @@ function createVolumesViewRenderer(deps) {
       view.errEl.textContent = loaded.error;
       view.errEl.style.display = "";
       view.volumesStatsEl.textContent = "无法读取聊天楼层";
-      if (view.headCountEl) view.headCountEl.textContent = "";
+      view.volumesSelectBtn.style.display = "none";
+      view.batchBar.style.display = "none";
       view.feed.innerHTML = "";
       return;
     }
@@ -40,7 +68,8 @@ function createVolumesViewRenderer(deps) {
 
     if (!loaded.sessionOpen) {
       view.volumesStatsEl.textContent = "未打开聊天会话";
-      if (view.headCountEl) view.headCountEl.textContent = "0 卷";
+      view.volumesSelectBtn.style.display = "none";
+      view.batchBar.style.display = "none";
       view.feed.innerHTML = "";
       const noChatEl = hd.createElement("div");
       noChatEl.className = "yd-mem-empty";
@@ -54,21 +83,96 @@ function createVolumesViewRenderer(deps) {
     const vols = scan.volumes;
     const eligible = Math.max(0, scan.unrolledFloors.length - Math.max(0, keepRawFloors || 0));
     const memPrefs = loadMemoryPrefs();
-    view.volumesStatsEl.textContent = "已归 " + vols.length + " 卷 · 待归卷 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼";
-    if (view.headCountEl) view.headCountEl.textContent = vols.length + " 卷";
+    view.volumesStatsEl.textContent = "已归 " + vols.length + " 卷 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼";
+
+    const selectableIds = vols.map(function (v) { return v.id; });
+    selection.pruneToKeys(selectableIds);
+    const selectMode = selectableIds.length > 0 && selection.isActive();
+    if (selectableIds.length === 0) selection.exit();
+
+    view.volumesSelectBtn.style.display = selectableIds.length > 0 ? "" : "none";
+    view.volumesSelectBtn.textContent = selectMode ? "完成" : "多选";
+    view.volumesSelectBtn.classList.toggle("is-active", selectMode);
+    view.addVolBtn.style.display = selectMode ? "none" : "";
+
+    if (selectMode) {
+      const volById = {};
+      vols.forEach(function (v) { volById[v.id] = v; });
+      const pick = function (ids) { return ids.map(function (id) { return volById[id]; }).filter(Boolean); };
+      renderBatchBar(view.batchBar, selectableIds, [
+        {
+          label: "启用",
+          key: "enable",
+          onClick: function (ids) {
+            selection.exit();
+            return batchToggleVolumesHidden(pick(ids), false, view.latestChatId);
+          },
+        },
+        {
+          label: "停用",
+          key: "disable",
+          onClick: function (ids) {
+            selection.exit();
+            return batchToggleVolumesHidden(pick(ids), true, view.latestChatId);
+          },
+        },
+        {
+          label: "隐藏原楼层",
+          key: "hide-orig",
+          onClick: function (ids) {
+            selection.exit();
+            return batchToggleCoveredFloorsHidden(pick(ids), true, view.latestChatId);
+          },
+        },
+        {
+          label: "恢复原楼层",
+          key: "show-orig",
+          onClick: function (ids) {
+            selection.exit();
+            return batchToggleCoveredFloorsHidden(pick(ids), false, view.latestChatId);
+          },
+        },
+        {
+          label: "删除",
+          key: "delete",
+          danger: true,
+          onClick: function (ids) {
+            const targets = pick(ids);
+            if (!targets.length) return;
+            const totalHidden = targets.reduce(function (sum, v) { return sum + (v.hiddenCoveredCount || 0); }, 0);
+            const snapChatId = view.latestChatId;
+            openConfirmModal({
+              title: "批量删除总结楼层",
+              message: "确认删除选中的 " + targets.length + " 卷总结？" + (totalHidden > 0 ? ("删除后将一并恢复这些卷隐藏的 " + totalHidden + " 条原楼层。") : "关联的原聊天存档不受影响。"),
+              confirmLabel: "确认删除",
+              cancelLabel: "取消",
+              danger: true,
+              isMemoryConfirm: true,
+              onConfirm: function () {
+                selection.exit();
+                return batchDeleteVolumeFloors(targets, snapChatId);
+              },
+            });
+          },
+        },
+      ]);
+    } else {
+      view.batchBar.style.display = "none";
+    }
 
     view.feed.innerHTML = "";
     if (!vols.length) {
       const emptyEl = hd.createElement("div");
       emptyEl.className = "yd-mem-empty";
-      emptyEl.textContent = "当前暂无独立总结楼层。点击上方「+ 生成总结」或输入栏快捷按钮即可生成并插入。";
+      emptyEl.textContent = "当前暂无总结楼层。点击上方「新增」或输入栏快捷按钮「生成总结」即可生成并插入。";
       view.feed.appendChild(emptyEl);
       return;
     }
 
     vols.forEach(function (vol) {
+      const isSelected = selectMode && selection.has(vol.id);
       const card = hd.createElement("div");
-      card.className = "yd-mem-card" + (vol.isHidden ? " is-far" : "");
+      card.className = "yd-mem-card" + (vol.isHidden ? " is-far" : "") + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
       card.setAttribute("data-yd-volume-id", vol.id);
       card.setAttribute("data-yd-volume-floor", String(vol.messageId));
 
@@ -76,18 +180,40 @@ function createVolumesViewRenderer(deps) {
       cardHead.className = "yd-mem-card-head";
       const metaLeft = hd.createElement("div");
       metaLeft.className = "yd-mem-card-meta";
-      const badge = hd.createElement("span");
-      badge.className = "yd-mem-badge is-recap";
-      badge.textContent = vol.title;
+
+      if (selectMode) {
+        metaLeft.appendChild(createSelectCheckbox(vol.id, isSelected));
+        card.addEventListener("click", function (ev) {
+          if (ev.target && ev.target.closest && ev.target.closest("input, button")) return;
+          selection.toggle(vol.id);
+        });
+      } else {
+        const sw = hd.createElement("button");
+        sw.type = "button";
+        sw.className = "yd-switch" + (vol.isHidden ? "" : " is-checked");
+        sw.setAttribute("role", "switch");
+        sw.setAttribute("aria-checked", String(!vol.isHidden));
+        sw.setAttribute("aria-label", "启用 " + vol.title);
+        sw.title = vol.isHidden ? "启用本卷（发给 AI）" : "停用本卷（保留楼层，不发给 AI）";
+        sw.setAttribute("data-yd-vol-toggle", vol.id);
+        const thumb = hd.createElement("span");
+        thumb.className = "yd-switch-thumb";
+        sw.appendChild(thumb);
+        sw.addEventListener("click", function () {
+          toggleSingleVolumeHidden(vol, !vol.isHidden, view.latestChatId);
+        });
+        metaLeft.appendChild(sw);
+      }
+
+      const titleEl = hd.createElement("span");
+      titleEl.className = "yd-mem-vol-title";
+      titleEl.textContent = vol.title;
       const floorSpan = hd.createElement("span");
       floorSpan.className = "yd-mem-floor";
       floorSpan.textContent = "#" + vol.messageId;
-      const statusPill = hd.createElement("span");
-      statusPill.className = vol.isHidden ? "yd-mem-arch-pill" : "yd-mem-cat-pill";
-      statusPill.textContent = vol.isHidden ? "已停用" : "发送中";
-      metaLeft.appendChild(badge);
+      metaLeft.appendChild(titleEl);
       metaLeft.appendChild(floorSpan);
-      metaLeft.appendChild(statusPill);
+
       if (vol.coveredCount > 0) {
         const hidePill = hd.createElement("span");
         hidePill.className = "yd-mem-arch-pill";
@@ -96,32 +222,52 @@ function createVolumesViewRenderer(deps) {
           : (vol.hiddenCoveredCount > 0 ? ("部分隐藏(" + vol.hiddenCoveredCount + "/" + vol.coveredCount + ")") : ("原楼层可见(" + vol.coveredCount + ")"));
         metaLeft.appendChild(hidePill);
       }
-
-      const delBtn = hd.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "yd-icon-action is-danger";
-      delBtn.title = "删除该总结楼层";
-      delBtn.setAttribute("data-yd-vol-del", vol.id);
-      delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
-        fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
-      }));
-      delBtn.addEventListener("click", function () {
-        const snapChatId = view.latestChatId;
-        openConfirmModal({
-          title: "删除总结楼层",
-          message: "确认删除「" + vol.title + "」（#" + vol.messageId + "）？" + (vol.hiddenCoveredCount > 0 ? ("删除后将一并恢复该卷隐藏的 " + vol.hiddenCoveredCount + " 条原楼层。") : "关联的原聊天存档不受影响。"),
-          confirmLabel: "确认删除",
-          cancelLabel: "取消",
-          danger: true,
-          isMemoryConfirm: true,
-          onConfirm: function () {
-            return deleteVolumeFloor(vol, snapChatId);
-          },
-        });
-      });
-
       cardHead.appendChild(metaLeft);
-      cardHead.appendChild(delBtn);
+
+      if (!selectMode) {
+        const acts = hd.createElement("div");
+        acts.className = "yd-mem-card-actions";
+
+        const editBtn = hd.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "yd-icon-action";
+        editBtn.title = "编辑";
+        editBtn.setAttribute("data-yd-vol-edit", vol.id);
+        editBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
+          fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+        }));
+        editBtn.addEventListener("click", function () {
+          openGenerateVolumeDialog(vol);
+        });
+
+        const delBtn = hd.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "yd-icon-action is-danger";
+        delBtn.title = "删除";
+        delBtn.setAttribute("data-yd-vol-del", vol.id);
+        delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
+          fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+        }));
+        delBtn.addEventListener("click", function () {
+          const snapChatId = view.latestChatId;
+          openConfirmModal({
+            title: "删除总结楼层",
+            message: "确认删除「" + vol.title + "」（#" + vol.messageId + "）？" + (vol.hiddenCoveredCount > 0 ? ("删除后将一并恢复该卷隐藏的 " + vol.hiddenCoveredCount + " 条原楼层。") : "关联的原聊天存档不受影响。"),
+            confirmLabel: "确认删除",
+            cancelLabel: "取消",
+            danger: true,
+            isMemoryConfirm: true,
+            onConfirm: function () {
+              return deleteVolumeFloor(vol, snapChatId);
+            },
+          });
+        });
+
+        acts.appendChild(editBtn);
+        acts.appendChild(delBtn);
+        cardHead.appendChild(acts);
+      }
+
       card.appendChild(cardHead);
 
       const textDiv = hd.createElement("div");
@@ -129,20 +275,9 @@ function createVolumesViewRenderer(deps) {
       textDiv.textContent = vol.text || "（空内容）";
       card.appendChild(textDiv);
 
-      const actRow = hd.createElement("div");
-      actRow.className = "yd-mem-vol-actions";
-
-      const enBtn = hd.createElement("button");
-      enBtn.type = "button";
-      enBtn.className = "yd-mini-link" + (vol.isHidden ? "" : " is-active");
-      enBtn.setAttribute("data-yd-vol-toggle", vol.id);
-      enBtn.textContent = vol.isHidden ? "启用本卷" : "停用本卷";
-      enBtn.addEventListener("click", function () {
-        toggleSingleVolumeHidden(vol, !vol.isHidden, view.latestChatId);
-      });
-      actRow.appendChild(enBtn);
-
-      if (vol.coveredCount > 0) {
+      if (!selectMode && vol.coveredCount > 0) {
+        const foot = hd.createElement("div");
+        foot.className = "yd-mem-card-foot";
         const allHidden = vol.hiddenCoveredCount === vol.coveredCount;
         const hideBtn = hd.createElement("button");
         hideBtn.type = "button";
@@ -152,20 +287,10 @@ function createVolumesViewRenderer(deps) {
         hideBtn.addEventListener("click", function () {
           toggleCoveredFloorsHidden(vol, !allHidden, view.latestChatId);
         });
-        actRow.appendChild(hideBtn);
+        foot.appendChild(hideBtn);
+        card.appendChild(foot);
       }
 
-      const editBtn = hd.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "yd-mini-link";
-      editBtn.setAttribute("data-yd-vol-edit", vol.id);
-      editBtn.textContent = "编辑";
-      editBtn.addEventListener("click", function () {
-        openGenerateVolumeDialog(vol);
-      });
-      actRow.appendChild(editBtn);
-
-      card.appendChild(actRow);
       view.feed.appendChild(card);
     });
   }

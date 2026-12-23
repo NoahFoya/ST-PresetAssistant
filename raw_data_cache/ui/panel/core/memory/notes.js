@@ -467,6 +467,27 @@ function toggleManualNoteLocked(rawStore, noteId) {
   return { store: store, ok: true, locked: ref.item.locked };
 }
 
+function setManualNotesLockedBatch(rawStore, noteIds, lockedFlag) {
+  const store = normalizeNotesStore(rawStore);
+  const targetSet = {};
+  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
+    const clean = String(id || "").trim();
+    if (clean) targetSet[clean] = true;
+  });
+  const nextLocked = Boolean(lockedFlag);
+  let count = 0;
+  ["pending", "direction"].forEach(function (lk) {
+    store.active[lk].forEach(function (it) {
+      if (!targetSet[it.id]) return;
+      if (it.locked !== nextLocked) {
+        it.locked = nextLocked;
+        count += 1;
+      }
+    });
+  });
+  return { store: store, ok: count > 0, count: count };
+}
+
 function archiveManualNote(rawStore, noteId, rawReason, nowMs) {
   const store = normalizeNotesStore(rawStore);
   const ref = findActiveNoteRefById(store.active, String(noteId || ""));
@@ -483,6 +504,36 @@ function archiveManualNote(rawStore, noteId, rawReason, nowMs) {
   });
   pushNotesHistoryEntry(store, beforeActive, [{ op: "archive", list: ref.list, id: ref.item.id, before: ref.item.text, reason: reason }], "manual", nowMs);
   return { store: store, ok: true };
+}
+
+function archiveManualNotesBatch(rawStore, noteIds, rawReason, nowMs) {
+  const store = normalizeNotesStore(rawStore);
+  const targetSet = {};
+  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
+    const clean = String(id || "").trim();
+    if (clean) targetSet[clean] = true;
+  });
+  const reason = normalizeNoteSingleLineText(rawReason) || "手动归档";
+  const ts = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
+  const beforeActive = cloneNotesActive(store.active);
+  const ops = [];
+  ["pending", "direction"].forEach(function (lk) {
+    store.active[lk] = store.active[lk].filter(function (it) {
+      if (!targetSet[it.id]) return true;
+      store.archived.unshift({
+        id: it.id,
+        list: lk,
+        text: it.text,
+        reason: reason,
+        archivedAt: ts,
+      });
+      ops.push({ op: "archive", list: lk, id: it.id, before: it.text, reason: reason });
+      return false;
+    });
+  });
+  if (!ops.length) return { store: store, ok: false, error: "未选中可归档条目", count: 0 };
+  pushNotesHistoryEntry(store, beforeActive, ops, "manual", ts);
+  return { store: store, ok: true, count: ops.length };
 }
 
 function restoreArchivedNote(rawStore, noteId, nowMs) {
@@ -502,10 +553,52 @@ function restoreArchivedNote(rawStore, noteId, nowMs) {
   return { store: store, ok: true };
 }
 
+function restoreArchivedNotesBatch(rawStore, noteIds, nowMs) {
+  const store = normalizeNotesStore(rawStore);
+  const targetSet = {};
+  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
+    const clean = String(id || "").trim();
+    if (clean) targetSet[clean] = true;
+  });
+  const ts = typeof nowMs === "number" && isFinite(nowMs) ? nowMs : Date.now();
+  const beforeActive = cloneNotesActive(store.active);
+  const ops = [];
+  let removed = 0;
+  store.archived = store.archived.filter(function (arch) {
+    if (!targetSet[arch.id]) return true;
+    removed += 1;
+    const lk = arch.list === "direction" ? "direction" : "pending";
+    const dk = normalizeNoteDedupKey(arch.text);
+    if (!store.active[lk].some(function (it) { return normalizeNoteDedupKey(it.text) === dk; })) {
+      const newId = findActiveNoteRefById(store.active, arch.id) ? nextNoteId(store, lk) : arch.id;
+      store.active[lk].push({ id: newId, text: arch.text, locked: false });
+      ops.push({ op: "add", list: lk, id: newId, after: arch.text });
+    }
+    return false;
+  });
+  if (!removed) return { store: store, ok: false, error: "未选中可恢复条目", count: 0 };
+  if (ops.length > 0) {
+    pushNotesHistoryEntry(store, beforeActive, ops, "restore", ts);
+  }
+  return { store: store, ok: true, count: removed, addedCount: ops.length };
+}
+
 function deleteArchivedNote(rawStore, noteId) {
   const store = normalizeNotesStore(rawStore);
   store.archived = store.archived.filter(function (it) { return it.id !== String(noteId || ""); });
   return store;
+}
+
+function deleteArchivedNotesBatch(rawStore, noteIds) {
+  const store = normalizeNotesStore(rawStore);
+  const targetSet = {};
+  (Array.isArray(noteIds) ? noteIds : []).forEach(function (id) {
+    const clean = String(id || "").trim();
+    if (clean) targetSet[clean] = true;
+  });
+  const prevLen = store.archived.length;
+  store.archived = store.archived.filter(function (it) { return !targetSet[it.id]; });
+  return { store: store, count: prevLen - store.archived.length };
 }
 
 function clearArchivedNotes(rawStore) {
@@ -534,7 +627,7 @@ export {
   cloneNotesActive, createEmptyNotesStore, normalizeNoteDedupKey,
   normalizeNoteSingleLineText, normalizeNotesStore, isNotesModuleEnabled,
   renderNotesModuleBlock, parseUpdateNotesOps, applyUpdateNotesToStore,
-  addManualNote, updateManualNote, toggleManualNoteLocked,
-  archiveManualNote, restoreArchivedNote, deleteArchivedNote,
-  clearArchivedNotes, restoreNotesToBeforeHistory,
+  addManualNote, updateManualNote, toggleManualNoteLocked, setManualNotesLockedBatch,
+  archiveManualNote, archiveManualNotesBatch, restoreArchivedNote, restoreArchivedNotesBatch,
+  deleteArchivedNote, deleteArchivedNotesBatch, clearArchivedNotes, restoreNotesToBeforeHistory,
 };

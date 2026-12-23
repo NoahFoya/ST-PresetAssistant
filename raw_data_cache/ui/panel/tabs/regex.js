@@ -47,7 +47,7 @@ function createRegexTab(ctx) {
     newBtn.type = "button";
     newBtn.className = "yd-btn-sm";
     newBtn.setAttribute("data-yd-action", "new-regex");
-    newBtn.textContent = "+ 新建正则";
+    newBtn.textContent = "新增";
     newBtn.addEventListener("click", function () {
       openRegexModal(null);
     });
@@ -207,7 +207,7 @@ function createRegexTab(ctx) {
     const merged = mergePresetRegexes(liveList, presetScripts);
     const groups = classifyRegexSections(merged);
 
-    view.totalMuted.textContent = "共 " + merged.length + " 条预设正则";
+    view.totalMuted.textContent = "共 " + merged.length + " 条";
     if (regexLoadError) {
       view.loadErrEl.textContent = regexLoadError;
       view.loadErrEl.style.display = "";

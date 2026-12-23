@@ -297,9 +297,12 @@
 #yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }
 #yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }
 #yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }
-#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }
-#yd-floating-root .yd-mini-link:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }
+#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; white-space: nowrap; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }
+#yd-floating-root .yd-mini-link:hover:not(:disabled) { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }
 #yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }
+#yd-floating-root .yd-mini-link.is-danger { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); opacity: 0.96; }
+#yd-floating-root .yd-mini-link.is-danger:hover:not(:disabled) { background: var(--yd-danger); border-color: var(--yd-danger); color: #fff; opacity: 1; }
+#yd-floating-root .yd-mini-link:disabled { opacity: 0.42; cursor: not-allowed; }
 #yd-floating-root .yd-help-popover {
   position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;
   padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);
@@ -344,56 +347,53 @@
 #yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }
 #yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }
-#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }
+#yd-floating-root .yd-mem-toolbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+#yd-floating-root .yd-mem-settings-pane { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; min-width: 0; }
+#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }
 #yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }
 #yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }
-#yd-floating-root .yd-mem-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--yd-muted); }
-#yd-floating-root .yd-mem-arch-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--yd-fg); opacity: 0.86; cursor: pointer; user-select: none; }
-#yd-floating-root .yd-mem-arch-toggle input, #yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }
+#yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }
+#yd-floating-root .yd-mem-check { accent-color: var(--yd-accent); width: 15px; height: 15px; margin: 0; cursor: pointer; flex-shrink: 0; }
 #yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }
 #yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: ""; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }
-#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease; }
-#yd-floating-root .yd-mem-card.is-far { border-style: dashed; }
-#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
+#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }
+#yd-floating-root .yd-mem-card.is-far { border-style: dashed; opacity: 0.86; }
+#yd-floating-root .yd-mem-card.is-archived { opacity: 0.68; }
+#yd-floating-root .yd-mem-card.is-archived .yd-mem-text { text-decoration: line-through; }
+#yd-floating-root .yd-mem-card.is-selectable { cursor: pointer; }
+#yd-floating-root .yd-mem-card.is-selected { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-accent) 8%, var(--yd-surface)); opacity: 1; }
+#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; flex: 1; }
+#yd-floating-root .yd-mem-card-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+#yd-floating-root .yd-mem-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 56%, transparent); }
+#yd-floating-root .yd-mem-floor-title, #yd-floating-root .yd-mem-vol-title { font-size: 12px; font-weight: 700; color: var(--yd-fg); font-variant-numeric: tabular-nums; }
 #yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }
 #yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }
 #yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }
 #yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }
-#yd-floating-root .yd-mem-note-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: 6px; background: color-mix(in srgb, var(--yd-bg) 38%, transparent); border: 1px solid color-mix(in srgb, var(--yd-border) 70%, transparent); }
-#yd-floating-root .yd-mem-note-row.is-archived { opacity: 0.62; }
-#yd-floating-root .yd-mem-note-row.is-archived .yd-mem-note-text { text-decoration: line-through; }
-#yd-floating-root .yd-mem-note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-#yd-floating-root .yd-mem-note-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 #yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }
 #yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }
-#yd-floating-root .yd-mem-note-text, #yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }
-#yd-floating-root .yd-mem-note-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
-#yd-floating-root .yd-mem-empty { padding: 14px 10px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: 8px; }
-#yd-floating-root .yd-mem-mode-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 35%, transparent); }
-#yd-floating-root .yd-mem-mode-btn { flex: 1; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }
-#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); }
-#yd-floating-root .yd-mem-group-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--yd-muted); padding: 2px 2px 0 2px; }
+#yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }
+#yd-floating-root .yd-mem-empty { padding: 16px 12px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); }
+#yd-floating-root .yd-mem-mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); flex-shrink: 0; }
+#yd-floating-root .yd-mem-mode-btn { min-width: 0; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 6px; border-radius: var(--yd-radius-sm); cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }
+#yd-floating-root .yd-mem-mode-btn:hover { color: var(--yd-fg); }
+#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 700; }
+#yd-floating-root .yd-mem-group-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--yd-muted); padding: 2px 2px 0; }
 #yd-floating-root .yd-mem-idx-pill { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-muted); border: 1px solid var(--yd-border); }
 #yd-floating-root .yd-mem-op-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--yd-fg); opacity: 0.92; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--yd-bg) 30%, transparent); }
 #yd-floating-root .yd-mem-op-tag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }
 #yd-floating-root .yd-mem-op-tag.is-archive { background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border-color: var(--yd-border); }
 #yd-floating-root .yd-mem-op-tag.is-blocked { background: var(--yd-danger-soft); color: var(--yd-danger); border-color: var(--yd-danger-border); }
 #yd-floating-root .yd-mem-op-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
-#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }
-#yd-floating-root .yd-mem-banner-muted { padding: 7px 9px; border-radius: 7px; border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }
-#yd-floating-root .yd-mem-settings-box { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 9px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 24%, transparent); }
-#yd-floating-root .yd-mem-switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-#yd-floating-root .yd-mem-param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-#yd-floating-root .yd-mem-param-grid .yd-rx-param-item { padding: 6px 8px; gap: 4px; }
-#yd-floating-root .yd-mem-param-grid .yd-rx-param-label { font-size: 11px; }
-#yd-floating-root .yd-mem-param-grid .yd-rx-param-ctrl { gap: 3px; }
-#yd-floating-root .yd-mem-param-grid .yd-rx-param-input { width: 42px; padding: 1px 3px; }
-#yd-floating-root .yd-mem-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--yd-border); background: var(--yd-surface); font-size: 11.5px; color: var(--yd-fg); min-width: 0; }
-#yd-floating-root .yd-mem-switch-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-#yd-floating-root .yd-mem-switch-title { font-weight: 600; color: var(--yd-fg); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#yd-floating-root .yd-mem-switch-sub { font-size: 10.5px; color: var(--yd-muted); line-height: 1.3; }
-#yd-floating-root .yd-mem-desc { font-size: 11px; line-height: 1.45; color: var(--yd-muted); padding: 1px 2px 0; }
+#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }
+#yd-floating-root .yd-mem-banner-muted { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--yd-radius-sm); border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }
+#yd-floating-root .yd-mem-banner-link { flex-shrink: 0; border: none; background: transparent; padding: 0 2px; font-size: 11px; font-weight: 600; color: var(--yd-accent); cursor: pointer; font-family: inherit; white-space: nowrap; }
+#yd-floating-root .yd-mem-banner-link:hover { text-decoration: underline; }
+#yd-floating-root .yd-mem-batch-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); flex-shrink: 0; }
+#yd-floating-root .yd-mem-batch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#yd-floating-root .yd-mem-batch-count { font-size: 11px; font-weight: 600; color: var(--yd-fg); font-variant-numeric: tabular-nums; }
+#yd-floating-root .yd-mem-batch-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 #yd-floating-root .yd-mem-vol-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 2px; }
 #yd-floating-root .yd-mem-range-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #yd-floating-root .yd-mem-warn-banner { padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-fg); font-size: 11px; line-height: 1.45; }
@@ -520,6 +520,9 @@
 #yd-floating-root .yd-swatch:focus-visible,
 #yd-floating-root .yd-color-wrap:focus-within,
 #yd-floating-root .yd-mem-filter-btn:focus-visible,
+#yd-floating-root .yd-mem-mode-btn:focus-visible,
+#yd-floating-root .yd-mem-banner-link:focus-visible,
+#yd-floating-root .yd-mem-check:focus-visible,
 #yd-floating-root .yd-tag-del:focus-visible,
 #yd-floating-root .yd-toast-action:focus-visible,
 #yd-floating-root .yd-floor-trigger:focus-visible,
@@ -536,7 +539,7 @@
   #yd-floating-root .yd-modal-backdrop { padding: 10px; }
   #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }
   #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }
-  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-note-actions { gap: 6px; }
+  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-card-actions { gap: 6px; }
   #yd-floating-root .yd-switch { width: 36px; height: 22px; }
   #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }
   #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }
@@ -556,13 +559,10 @@
   #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }
   #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }
   #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }
-  #yd-floating-root .yd-mem-param-grid { grid-template-columns: 1fr; }
-  #yd-floating-root .yd-mem-param-grid .yd-rx-param-item { padding: 7px 10px; gap: 8px; }
-  #yd-floating-root .yd-mem-param-grid .yd-rx-param-label { font-size: 12px; }
-  #yd-floating-root .yd-mem-param-grid .yd-rx-param-ctrl { gap: 5px; }
-  #yd-floating-root .yd-mem-param-grid .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }
   #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }
   #yd-floating-root .yd-mem-mode-btn { min-height: 30px; }
+  #yd-floating-root .yd-mem-banner-link { min-height: 28px; display: inline-flex; align-items: center; }
+  #yd-floating-root .yd-mem-check { width: 17px; height: 17px; }
   #yd-floating-root .yd-mini-link { min-height: 28px; padding: 3px 9px; display: inline-flex; align-items: center; }
   #yd-floating-root .yd-ver-badge { min-height: 24px; padding: 2px 4px; }
   #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }

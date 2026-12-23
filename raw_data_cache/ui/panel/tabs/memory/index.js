@@ -1,14 +1,15 @@
-import { DEFAULT_MEMORY_DEPTH, DEFAULT_VOLUME_BATCH_SIZE, MAX_NOTES_HISTORY, MAX_VOLUME_BATCH_SIZE, MIN_VOLUME_BATCH_SIZE, NOTES_MODULE_ID, SUMMARY_MODULE_ID, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../../core/constants.js";
-import { archiveManualNote, buildMemoryTimeline, buildSwipeExtraUpdatePayload, clearArchivedNotes, createEmptyNotesStore, deleteArchivedNote, deleteMemoryBlockInText, formatVolumeRecapMessage, getMessageVolumeCoverId, getMsgFloorId, getMsgRawText, getVolumeMeta, isMessageHiddenFlag, isVolumeMessage, isVolumesModuleToggleOn, renderNotesModuleBlock, restoreArchivedNote, restoreNotesToBeforeHistory, scanChatVolumes, toggleManualNoteLocked } from "../../core/memory/index.js";
-import { getPromptId, resolveActiveCoreTask } from "../../core/prompts_tasks.js";
-import { applyMemoryDepthToPreset, applyMemoryDepthToTavernList, mergePresetRegexes, parseDepthInt, resolveSummaryDepthConfig } from "../../core/regex.js";
-import { loadMemoryPrefs, readChatNotesStoreSafe, resolveActiveChatId, resolveChatMessagesApi, resolvePresetApi, resolveRegexApi, saveMemoryPrefs } from "../../host/adapters.js";
+import { VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../../core/constants.js";
+import { buildSwipeExtraUpdatePayload, createEmptyNotesStore, deleteMemoryBlockInText, formatVolumeRecapMessage, getMessageVolumeCoverId, getMsgFloorId, getMsgRawText, getVolumeMeta, isVolumeMessage, isVolumesModuleToggleOn, renderNotesModuleBlock } from "../../core/memory/index.js";
+import { getPromptId } from "../../core/prompts_tasks.js";
+import { applyMemoryDepthToPreset, applyMemoryDepthToTavernList, mergePresetRegexes, resolveSummaryDepthConfig } from "../../core/regex.js";
+import { loadMemoryPrefs, readChatNotesStoreSafe, resolveActiveChatId, resolveChatMessagesApi, resolvePresetApi, resolveRegexApi } from "../../host/adapters.js";
 
 import { createNotesViewRenderer } from "./notes_view.js";
 import { createSummaryViewRenderer } from "./summary_view.js";
 import { createVolumesViewRenderer } from "./volumes_view.js";
+import { createMemorySettingsPane } from "./settings_view.js";
 
-// Memory tab controller: unified 记忆管理 settings header with 笔记 / 摘要 / 总结 category views.
+// Memory tab controller: 4-way sub-tabs (笔记 / 摘要 / 总结 / 设置), flat layout, and on-demand multi-select batch ops.
 function createMemoryTab(ctx) {
   const { hd, body } = ctx;
 
@@ -25,6 +26,7 @@ function createMemoryTab(ctx) {
     openMemoryModal,
     openNoteItemModal,
     openVolumeModal,
+    copyTextToClipboard,
   } = ctx.ui;
 
   const {
@@ -40,11 +42,49 @@ function createMemoryTab(ctx) {
   } = ctx;
 
   let memoryView = null;
-  let memoryMode = "notes";      // "notes" | "summary" | "volumes"
+  let memoryMode = "notes";      // "notes" | "summary" | "volumes" | "settings"
   let notesSubView = "active";   // "active" | "history" | "archived" | "preview"
+  let selectMode = false;
+  let selectedKeys = {};
   let memoryQueue = Promise.resolve();
   let lastUndoRecord = null;
   let lastObservedChatId = null;
+
+  const selection = {
+    isActive: function () { return selectMode; },
+    has: function (key) { return Boolean(selectedKeys[key]); },
+    toggle: function (key) {
+      if (selectedKeys[key]) delete selectedKeys[key];
+      else selectedKeys[key] = true;
+      renderMemoryTab(resolveCurrentPresetSafe());
+    },
+    toggleMode: function () {
+      selectMode = !selectMode;
+      selectedKeys = {};
+      renderMemoryTab(resolveCurrentPresetSafe());
+    },
+    exit: function () {
+      selectMode = false;
+      selectedKeys = {};
+    },
+    pruneToKeys: function (validKeys) {
+      const allowed = {};
+      (validKeys || []).forEach(function (k) { allowed[k] = true; });
+      Object.keys(selectedKeys).forEach(function (k) {
+        if (!allowed[k]) delete selectedKeys[k];
+      });
+    },
+    selectedList: function (orderedKeys) {
+      return (orderedKeys || []).filter(function (k) { return Boolean(selectedKeys[k]); });
+    },
+    setAll: function (orderedKeys, checked) {
+      selectedKeys = {};
+      if (checked) {
+        (orderedKeys || []).forEach(function (k) { selectedKeys[k] = true; });
+      }
+      renderMemoryTab(resolveCurrentPresetSafe());
+    },
+  };
 
   function readLiveMemoryDepth(preset) {
     const regexApi = resolveRegexApi();
@@ -111,27 +151,81 @@ function createMemoryTab(ctx) {
     if (ariaLabel) btn.setAttribute("aria-label", ariaLabel);
   }
 
-  function createCompactSwitchRow(titleText, attrKey, onToggle) {
-    const row = hd.createElement("div");
-    row.className = "yd-mem-switch-row";
-    row.setAttribute("data-yd-mem-setting-row", attrKey);
-    const titleEl = hd.createElement("span");
-    titleEl.className = "yd-mem-switch-title";
-    titleEl.textContent = titleText;
+  function createSelectCheckbox(itemKey, checked) {
+    const chk = hd.createElement("input");
+    chk.type = "checkbox";
+    chk.className = "yd-mem-check";
+    chk.checked = Boolean(checked);
+    chk.setAttribute("aria-label", "选中条目");
+    chk.setAttribute("data-yd-mem-select-item", itemKey);
+    chk.addEventListener("change", function (ev) {
+      ev.stopPropagation();
+      selection.toggle(itemKey);
+    });
+    return chk;
+  }
 
-    const sw = hd.createElement("button");
-    sw.type = "button";
-    sw.className = "yd-switch";
-    sw.setAttribute("role", "switch");
-    sw.setAttribute("data-yd-mem-toggle", attrKey);
-    const thumb = hd.createElement("span");
-    thumb.className = "yd-switch-thumb";
-    sw.appendChild(thumb);
-    sw.addEventListener("click", onToggle);
+  function setBannerWithLink(bannerEl, messageText, showSettingsLink) {
+    bannerEl.innerHTML = "";
+    const txt = hd.createElement("span");
+    txt.textContent = messageText;
+    bannerEl.appendChild(txt);
+    if (showSettingsLink) {
+      const linkBtn = hd.createElement("button");
+      linkBtn.type = "button";
+      linkBtn.className = "yd-mem-banner-link";
+      linkBtn.setAttribute("data-yd-action", "mem-goto-settings");
+      linkBtn.textContent = "前往设置";
+      linkBtn.addEventListener("click", function () {
+        selection.exit();
+        memoryMode = "settings";
+        renderMemoryTab(resolveCurrentPresetSafe());
+      });
+      bannerEl.appendChild(linkBtn);
+    }
+  }
 
-    row.appendChild(titleEl);
-    row.appendChild(sw);
-    return { row: row, sw: sw };
+  function renderBatchBar(barEl, orderedKeys, actions) {
+    const picked = selection.selectedList(orderedKeys);
+    const allSelected = orderedKeys.length > 0 && picked.length === orderedKeys.length;
+    barEl.innerHTML = "";
+    barEl.style.display = "";
+
+    const topRow = hd.createElement("div");
+    topRow.className = "yd-mem-batch-top";
+    const toggleAllBtn = hd.createElement("button");
+    toggleAllBtn.type = "button";
+    toggleAllBtn.className = "yd-mini-link";
+    toggleAllBtn.setAttribute("data-yd-action", "mem-batch-toggle-all");
+    toggleAllBtn.textContent = allSelected ? "取消全选" : "全选";
+    toggleAllBtn.addEventListener("click", function () {
+      selection.setAll(orderedKeys, !allSelected);
+    });
+
+    const countEl = hd.createElement("span");
+    countEl.className = "yd-mem-batch-count";
+    countEl.textContent = "已选 " + picked.length + " / " + orderedKeys.length + " 项";
+    topRow.appendChild(toggleAllBtn);
+    topRow.appendChild(countEl);
+
+    const actRow = hd.createElement("div");
+    actRow.className = "yd-mem-batch-actions";
+    (actions || []).forEach(function (act) {
+      const btn = hd.createElement("button");
+      btn.type = "button";
+      btn.className = act.danger ? "yd-mini-link is-danger" : "yd-mini-link";
+      btn.setAttribute("data-yd-mem-batch-action", act.key);
+      btn.textContent = act.label;
+      btn.disabled = picked.length === 0;
+      btn.addEventListener("click", function () {
+        if (!picked.length) return;
+        act.onClick(picked);
+      });
+      actRow.appendChild(btn);
+    });
+
+    barEl.appendChild(topRow);
+    barEl.appendChild(actRow);
   }
 
   function loadAllChatMessagesSafe(includeSwipes) {
@@ -214,6 +308,7 @@ function createMemoryTab(ctx) {
 
   function handleChatChanged() {
     lastUndoRecord = null;
+    selection.exit();
     if (typeof closeMemoryConfirmModal === "function") closeMemoryConfirmModal();
     if (typeof closeMemoryModal === "function") closeMemoryModal();
     if (typeof isMemoryUndoToastActive === "function" && isMemoryUndoToastActive() && typeof hideToast === "function") {
@@ -284,7 +379,15 @@ function createMemoryTab(ctx) {
   }
 
   async function toggleSingleVolumeHidden(volume, hiddenFlag, expectedChatId) {
+    return batchToggleVolumesHidden([volume], hiddenFlag, expectedChatId,
+      hiddenFlag ? ("已停用「" + volume.title + "」（保留楼层，不发给 AI）") : ("已启用「" + volume.title + "」")
+    );
+  }
+
+  async function batchToggleVolumesHidden(volumes, hiddenFlag, expectedChatId, customToast) {
     return commitVolumeOperation(async function () {
+      const list = Array.isArray(volumes) ? volumes.filter(Boolean) : [];
+      if (!list.length) return { ok: false, error: "未选中总结楼层" };
       const chatApi = resolveChatMessagesApi();
       if (!chatApi || !chatApi.setChatMessages) {
         return { ok: false, error: "未检测到酒馆消息写入接口" };
@@ -296,26 +399,45 @@ function createMemoryTab(ctx) {
       if (isChatMismatch(expectedChatId, loaded.chatId)) {
         return { ok: false, error: "聊天会话已切换，操作已取消" };
       }
+      const payload = list.map(function (v) {
+        return { message_id: v.messageId, is_hidden: Boolean(hiddenFlag) };
+      });
       beginSelfUpdate();
       try {
-        await Promise.resolve(chatApi.setChatMessages([{ message_id: volume.messageId, is_hidden: Boolean(hiddenFlag) }], { refresh: "affected" }));
+        await Promise.resolve(chatApi.setChatMessages(payload, { refresh: "affected" }));
       } finally {
         endSelfUpdate();
       }
       if (!isCleaned() && memoryView) renderMemoryTab(resolveCurrentPresetSafe());
-      if (!isCleaned()) showToast(hiddenFlag ? ("已停用「" + volume.title + "」（保留楼层，不发给 AI）") : ("已启用「" + volume.title + "」"));
+      if (!isCleaned()) {
+        showToast(customToast || ((hiddenFlag ? "已停用 " : "已启用 ") + payload.length + " 卷总结"));
+      }
       return { ok: true };
     });
   }
 
   async function toggleCoveredFloorsHidden(volume, hiddenFlag, expectedChatId) {
+    return batchToggleCoveredFloorsHidden([volume], hiddenFlag, expectedChatId);
+  }
+
+  async function batchToggleCoveredFloorsHidden(volumes, hiddenFlag, expectedChatId) {
     return commitVolumeOperation(async function () {
       const chatApi = resolveChatMessagesApi();
       if (!chatApi || !chatApi.setChatMessages) {
         return { ok: false, error: "未检测到酒馆消息写入接口" };
       }
-      if (!volume || !Array.isArray(volume.coveredMessageIds) || !volume.coveredMessageIds.length) {
-        return { ok: false, error: "该总结未关联原楼层" };
+      const seen = {};
+      const ids = [];
+      (Array.isArray(volumes) ? volumes : []).forEach(function (v) {
+        if (!v || !Array.isArray(v.coveredMessageIds)) return;
+        v.coveredMessageIds.forEach(function (mid) {
+          if (seen[mid]) return;
+          seen[mid] = true;
+          ids.push(mid);
+        });
+      });
+      if (!ids.length) {
+        return { ok: false, error: "所选总结未关联原楼层" };
       }
       const loaded = loadAllChatMessagesSafe(false);
       if (!loaded.ok || !loaded.sessionOpen) {
@@ -324,7 +446,7 @@ function createMemoryTab(ctx) {
       if (isChatMismatch(expectedChatId, loaded.chatId)) {
         return { ok: false, error: "聊天会话已切换，操作已取消" };
       }
-      const payload = volume.coveredMessageIds.map(function (mid) {
+      const payload = ids.map(function (mid) {
         return { message_id: mid, is_hidden: Boolean(hiddenFlag) };
       });
       beginSelfUpdate();
@@ -342,7 +464,13 @@ function createMemoryTab(ctx) {
   }
 
   async function deleteVolumeFloor(volume, expectedChatId) {
+    return batchDeleteVolumeFloors([volume], expectedChatId, true);
+  }
+
+  async function batchDeleteVolumeFloors(volumes, expectedChatId, singleMode) {
     return commitVolumeOperation(async function () {
+      const targets = Array.isArray(volumes) ? volumes.filter(Boolean) : [];
+      if (!targets.length) return { ok: false, error: "未选中总结楼层" };
       const chatApi = resolveChatMessagesApi();
       if (!chatApi || !chatApi.deleteChatMessages) {
         return { ok: false, error: "未检测到酒馆助手 deleteChatMessages 接口，请确认版本" };
@@ -365,22 +493,32 @@ function createMemoryTab(ctx) {
       loadedPlain.messages.forEach(function (pm, idx) {
         plainById[getMsgFloorId(pm, idx)] = pm;
       });
-      const volMsgId = volume.messageId;
-      const liveVolMsg = plainById[volMsgId];
-      if (!liveVolMsg || !isVolumeMessage(liveVolMsg)) {
-        return { ok: false, error: "未找到对应总结楼层，可能已被删除或移动" };
+
+      const validVolIds = {};
+      const deleteMsgIds = [];
+      for (let i = 0; i < targets.length; i++) {
+        const vol = targets[i];
+        const liveVolMsg = plainById[vol.messageId];
+        if (!liveVolMsg || !isVolumeMessage(liveVolMsg)) {
+          return { ok: false, error: "未找到对应总结楼层，可能已被删除或移动" };
+        }
+        const liveVolMeta = getVolumeMeta(liveVolMsg);
+        const liveVolId = String((liveVolMeta && liveVolMeta.id) || vol.id || "").trim();
+        if (liveVolId !== String(vol.id || "").trim()) {
+          return { ok: false, error: "总结楼层索引已变化，请刷新列表后重试" };
+        }
+        validVolIds[liveVolId] = true;
+        deleteMsgIds.push(vol.messageId);
       }
-      const liveVolMeta = getVolumeMeta(liveVolMsg);
-      const liveVolId = String((liveVolMeta && liveVolMeta.id) || volume.id || "").trim();
-      if (liveVolId !== String(volume.id || "").trim()) {
-        return { ok: false, error: "总结楼层索引已变化，请刷新列表后重试" };
-      }
+      deleteMsgIds.sort(function (a, b) { return a - b; });
+
       const restoreUpdates = [];
       loadedPlain.messages.forEach(function (pm, idx) {
         if (!pm || isVolumeMessage(pm)) return;
         const cid = getMsgFloorId(pm, idx);
         const src = swipeById[cid] || pm;
-        if (getMessageVolumeCoverId(src) !== liveVolId && getMessageVolumeCoverId(pm) !== liveVolId) return;
+        const coverId = getMessageVolumeCoverId(src) || getMessageVolumeCoverId(pm);
+        if (!coverId || !validVolIds[coverId]) return;
         const upd = buildSwipeExtraUpdatePayload(src, function (info) {
           delete info[VOLUME_COVER_EXTRA_KEY];
         }, false);
@@ -392,23 +530,91 @@ function createMemoryTab(ctx) {
         if (restoreUpdates.length > 0) {
           await Promise.resolve(chatApi.setChatMessages(restoreUpdates, { refresh: "none" }));
         }
-        await Promise.resolve(chatApi.deleteChatMessages([volume.messageId], { refresh: "all" }));
+        await Promise.resolve(chatApi.deleteChatMessages(deleteMsgIds, { refresh: "all" }));
       } finally {
         endSelfUpdate();
       }
       if (!isCleaned() && memoryView) renderMemoryTab(resolveCurrentPresetSafe());
       if (!isCleaned()) {
-        showToast("已删除「" + volume.title + "」" + (restoreUpdates.length > 0 ? ("，并恢复 " + restoreUpdates.length + " 条原楼层") : ""));
+        const headText = singleMode
+          ? ("已删除「" + targets[0].title + "」")
+          : ("已删除 " + targets.length + " 卷总结");
+        showToast(headText + (restoreUpdates.length > 0 ? ("，并恢复 " + restoreUpdates.length + " 条原楼层") : ""));
       }
       return { ok: true };
     });
+  }
+
+  function batchDeleteSummaryBlocks(targets, expectedChatId) {
+    memoryQueue = memoryQueue.then(async function () {
+      if (isCleaned()) return;
+      const list = Array.isArray(targets) ? targets.filter(Boolean) : [];
+      if (!list.length) return;
+      const chatApi = resolveChatMessagesApi();
+      if (!chatApi || !chatApi.setChatMessages) {
+        showToast("未检测到酒馆消息写入接口", true);
+        return;
+      }
+      const loaded = loadAllChatMessagesSafe(false);
+      if (!loaded.ok || !loaded.sessionOpen) {
+        showToast(loaded.error || "当前未打开聊天会话，操作已取消", true);
+        return;
+      }
+      if (isChatMismatch(expectedChatId, loaded.chatId)) {
+        showToast("聊天会话已切换，操作已取消", true);
+        return;
+      }
+      const grouped = {};
+      list.forEach(function (t) {
+        const key = String(t.messageId);
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(t);
+      });
+      const updates = [];
+      let removedCount = 0;
+      Object.keys(grouped).forEach(function (midStr) {
+        const messageId = Number(midStr);
+        const targetMsg = loaded.messages.find(function (m, idx) {
+          return getMsgFloorId(m, idx) === messageId;
+        });
+        if (!targetMsg) return;
+        const rawText = getMsgRawText(targetMsg);
+        let nextText = rawText;
+        grouped[midStr]
+          .slice()
+          .sort(function (a, b) { return b.blockIndex - a.blockIndex; })
+          .forEach(function (item) {
+            const updated = deleteMemoryBlockInText(nextText, item.kind, item.blockIndex);
+            if (updated !== nextText) {
+              nextText = updated;
+              removedCount += 1;
+            }
+          });
+        if (nextText !== rawText) {
+          updates.push({ message_id: messageId, message: nextText });
+        }
+      });
+      if (!updates.length) return;
+      beginSelfUpdate();
+      try {
+        await Promise.resolve(chatApi.setChatMessages(updates, { refresh: "affected" }));
+        if (isCleaned()) return;
+        if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+        showToast("已删除 " + removedCount + " 条摘要");
+      } catch (err) {
+        if (!isCleaned()) showToast("批量删除摘要失败：" + (err && err.message ? err.message : String(err)), true);
+      } finally {
+        endSelfUpdate();
+      }
+    });
+    return memoryQueue;
   }
 
   function openGenerateVolumeDialog(existingVolume) {
     if (isCleaned()) return;
     const preset = resolveCurrentPresetSafe();
     if (!existingVolume && !isVolumesModuleToggleOn(preset && preset.prompts)) {
-      showToast("请先开启「启用总结」后再生成总结", true);
+      showToast("请先在「记忆 → 设置」开启「启用总结」后再新增总结", true);
       return;
     }
     const loadedMsgs = loadAllChatMessagesSafe(false);
@@ -417,11 +623,11 @@ function createMemoryTab(ctx) {
       return;
     }
     if (!loadedMsgs.sessionOpen) {
-      showToast("当前未打开聊天会话，请先打开一个对话后再生成总结", true);
+      showToast("当前未打开聊天会话，请先打开一个对话后再新增总结", true);
       return;
     }
     if (!loadedMsgs.messages.length) {
-      showToast("当前会话暂无消息，无法生成总结", true);
+      showToast("当前会话暂无消息，无法新增总结", true);
       return;
     }
     const depthCfg = readLiveMemoryDepth(preset);
@@ -572,102 +778,7 @@ function createMemoryTab(ctx) {
   }
 
   function createMemoryView() {
-    const wrap = hd.createElement("div");
-    wrap.className = "yd-sec";
-    wrap.setAttribute("data-yd-section", "memory-manager");
-
-    const head = buildHelpHead(wrap, "记忆管理", "memory_panel", "", null, {
-      getContext: function () {
-        return { kind: "memory", title: "记忆管理" };
-      },
-    });
-    const headCountEl = head ? head.querySelector(".yd-sec-count") : null;
-
-    const settingsBox = hd.createElement("div");
-    settingsBox.className = "yd-mem-settings-box";
-    settingsBox.setAttribute("data-yd-mem-settings-box", "true");
-
-    const switchGrid = hd.createElement("div");
-    switchGrid.className = "yd-mem-switch-grid";
-    const notesToggleRow = createCompactSwitchRow("启用笔记", "notes", function () {
-      togglePresetMemoryModule(NOTES_MODULE_ID, "启用笔记");
-    });
-    const summaryToggleRow = createCompactSwitchRow("启用摘要", "summary", function () {
-      togglePresetMemoryModule(SUMMARY_MODULE_ID, "启用摘要");
-    });
-    const volumesToggleRow = createCompactSwitchRow("启用总结", "volumes", function () {
-      togglePresetMemoryModule(VOLUMES_MODULE_ID, "启用总结");
-    });
-    const autoVolToggleRow = createCompactSwitchRow("启用自动总结", "auto-volume", function () {
-      const cur = loadMemoryPrefs();
-      const nextFlag = !cur.autoVolumeEnabled;
-      saveMemoryPrefs({ autoVolumeEnabled: nextFlag });
-      renderMemoryTab(resolveCurrentPresetSafe());
-      showToast(nextFlag ? "已开启「启用自动总结」" : "已关闭「启用自动总结」");
-    });
-    switchGrid.appendChild(notesToggleRow.row);
-    switchGrid.appendChild(summaryToggleRow.row);
-    switchGrid.appendChild(volumesToggleRow.row);
-    switchGrid.appendChild(autoVolToggleRow.row);
-    settingsBox.appendChild(switchGrid);
-
-    const paramGrid = hd.createElement("div");
-    paramGrid.className = "yd-mem-param-grid";
-
-    const layerItem = hd.createElement("label");
-    layerItem.className = "yd-rx-param-item";
-    layerItem.setAttribute("data-yd-mem-param-row", "memory-depth");
-    layerItem.title = "最近 N 楼发送完整原文（不发 <summary>），自动总结也会留出这 N 楼";
-    const layerLbl = hd.createElement("span");
-    layerLbl.className = "yd-rx-param-label";
-    layerLbl.textContent = "记忆分层楼层";
-    const layerCtrl = hd.createElement("span");
-    layerCtrl.className = "yd-rx-param-ctrl";
-    const rawFloorsInput = hd.createElement("input");
-    rawFloorsInput.type = "number";
-    rawFloorsInput.min = "0";
-    rawFloorsInput.max = "999";
-    rawFloorsInput.step = "1";
-    rawFloorsInput.className = "yd-rx-param-input";
-    rawFloorsInput.setAttribute("data-yd-mem-param", "memory-depth");
-    rawFloorsInput.setAttribute("aria-label", "记忆分层楼层（层数）");
-    const layerUnit = hd.createElement("span");
-    layerUnit.className = "yd-rx-param-unit";
-    layerUnit.textContent = "层";
-    layerCtrl.appendChild(rawFloorsInput);
-    layerCtrl.appendChild(layerUnit);
-    layerItem.appendChild(layerLbl);
-    layerItem.appendChild(layerCtrl);
-
-    const batchItem = hd.createElement("label");
-    batchItem.className = "yd-rx-param-item";
-    batchItem.setAttribute("data-yd-mem-param-row", "volume-batch-size");
-    batchItem.title = "未总结可见楼层减去「记忆分层楼层」达到此值时，自动总结最前一批";
-    const batchLbl = hd.createElement("span");
-    batchLbl.className = "yd-rx-param-label";
-    batchLbl.textContent = "自动总结间隔";
-    const batchCtrl = hd.createElement("span");
-    batchCtrl.className = "yd-rx-param-ctrl";
-    const batchInput = hd.createElement("input");
-    batchInput.type = "number";
-    batchInput.min = String(MIN_VOLUME_BATCH_SIZE);
-    batchInput.max = String(MAX_VOLUME_BATCH_SIZE);
-    batchInput.step = "1";
-    batchInput.className = "yd-rx-param-input";
-    batchInput.setAttribute("data-yd-mem-param", "volume-batch-size");
-    batchInput.setAttribute("aria-label", "自动总结间隔（楼数）");
-    const batchUnit = hd.createElement("span");
-    batchUnit.className = "yd-rx-param-unit";
-    batchUnit.textContent = "楼";
-    batchCtrl.appendChild(batchInput);
-    batchCtrl.appendChild(batchUnit);
-    batchItem.appendChild(batchLbl);
-    batchItem.appendChild(batchCtrl);
-
-    paramGrid.appendChild(layerItem);
-    paramGrid.appendChild(batchItem);
-    settingsBox.appendChild(paramGrid);
-
+    // 1. 4-way sub-tabs: 笔记 | 摘要 | 总结 | 设置
     const modeTabs = hd.createElement("div");
     modeTabs.className = "yd-mem-mode-tabs";
     const modeBtns = {};
@@ -675,6 +786,7 @@ function createMemoryTab(ctx) {
       { key: "notes", label: "笔记" },
       { key: "summary", label: "摘要" },
       { key: "volumes", label: "总结" },
+      { key: "settings", label: "设置" },
     ].forEach(function (md) {
       const mBtn = hd.createElement("button");
       mBtn.type = "button";
@@ -682,6 +794,8 @@ function createMemoryTab(ctx) {
       mBtn.setAttribute("data-yd-mem-mode", md.key);
       mBtn.textContent = md.label;
       mBtn.addEventListener("click", function () {
+        if (memoryMode === md.key) return;
+        selection.exit();
         memoryMode = md.key;
         renderMemoryTab(resolveCurrentPresetSafe());
       });
@@ -689,13 +803,25 @@ function createMemoryTab(ctx) {
       modeTabs.appendChild(mBtn);
     });
 
-    const catDescEl = hd.createElement("div");
-    catDescEl.className = "yd-mem-desc";
-    catDescEl.setAttribute("data-yd-mem-desc", "true");
+    // 2. Settings sub-tab pane (kept mounted so DOM hooks stay live & input focus never resets)
+    const settingsController = createMemorySettingsPane({
+      hd,
+      buildHelpHead,
+      showToast,
+      isCleaned,
+      syncRegexChange,
+      applyMemoryDepthToTavernList,
+      applyMemoryDepthToPreset,
+      renderFromPreset,
+      togglePresetMemoryModule,
+      resolveCurrentPresetSafe,
+      renderMemoryTab,
+      setSwitchVisual,
+      isPresetPromptEnabled,
+      readLiveMemoryDepth,
+    });
 
-    // 笔记区块
-    const notesToolbar = hd.createElement("div");
-    notesToolbar.className = "yd-mem-toolbar";
+    // 3. Notes sub-tab filters + toolbar + disabled banner
     const notesSubWrap = hd.createElement("div");
     notesSubWrap.className = "yd-mem-filters";
     const notesSubBtns = {};
@@ -711,6 +837,8 @@ function createMemoryTab(ctx) {
       btn.setAttribute("data-yd-notes-view", sv.key);
       btn.textContent = sv.label;
       btn.addEventListener("click", function () {
+        if (notesSubView === sv.key) return;
+        selection.exit();
         notesSubView = sv.key;
         renderMemoryTab(resolveCurrentPresetSafe());
       });
@@ -718,59 +846,97 @@ function createMemoryTab(ctx) {
       notesSubWrap.appendChild(btn);
     });
 
-    const addNoteBtn = hd.createElement("button");
-    addNoteBtn.type = "button";
-    addNoteBtn.className = "yd-btn-sm";
-    addNoteBtn.setAttribute("data-yd-action", "new-note");
-    addNoteBtn.textContent = "+ 新增";
-    notesToolbar.appendChild(notesSubWrap);
-    notesToolbar.appendChild(addNoteBtn);
-
-    const notesSubbar = hd.createElement("div");
-    notesSubbar.className = "yd-mem-subbar";
+    const notesToolbar = hd.createElement("div");
+    notesToolbar.className = "yd-rx-toolbar yd-mem-toolbar";
     const notesStatsEl = hd.createElement("span");
+    notesStatsEl.className = "yd-muted";
+    const notesToolBtns = hd.createElement("div");
+    notesToolBtns.className = "yd-mem-toolbar-actions";
     const notesExtraBtn = hd.createElement("button");
     notesExtraBtn.type = "button";
     notesExtraBtn.className = "yd-mini-link";
     notesExtraBtn.style.display = "none";
-    notesSubbar.appendChild(notesStatsEl);
-    notesSubbar.appendChild(notesExtraBtn);
+    const notesSelectBtn = hd.createElement("button");
+    notesSelectBtn.type = "button";
+    notesSelectBtn.className = "yd-mini-link";
+    notesSelectBtn.setAttribute("data-yd-action", "mem-select-toggle");
+    notesSelectBtn.textContent = "多选";
+    notesSelectBtn.style.display = "none";
+    notesSelectBtn.addEventListener("click", function () { selection.toggleMode(); });
+    const addNoteBtn = hd.createElement("button");
+    addNoteBtn.type = "button";
+    addNoteBtn.className = "yd-btn-sm";
+    addNoteBtn.setAttribute("data-yd-action", "new-note");
+    addNoteBtn.textContent = "新增";
+    notesToolBtns.appendChild(notesExtraBtn);
+    notesToolBtns.appendChild(notesSelectBtn);
+    notesToolBtns.appendChild(addNoteBtn);
+    notesToolbar.appendChild(notesStatsEl);
+    notesToolbar.appendChild(notesToolBtns);
 
     const notesDisabledBanner = hd.createElement("div");
     notesDisabledBanner.className = "yd-mem-banner-muted";
     notesDisabledBanner.setAttribute("data-yd-notes-disabled-banner", "true");
     notesDisabledBanner.style.display = "none";
 
-    // 摘要区块
+    // 4. Summary toolbar
     const summaryToolbar = hd.createElement("div");
-    summaryToolbar.className = "yd-mem-toolbar";
+    summaryToolbar.className = "yd-rx-toolbar yd-mem-toolbar";
     const summaryStatsEl = hd.createElement("span");
     summaryStatsEl.className = "yd-muted";
+    const summaryToolBtns = hd.createElement("div");
+    summaryToolBtns.className = "yd-mem-toolbar-actions";
+    const summarySelectBtn = hd.createElement("button");
+    summarySelectBtn.type = "button";
+    summarySelectBtn.className = "yd-mini-link";
+    summarySelectBtn.setAttribute("data-yd-action", "mem-select-toggle");
+    summarySelectBtn.textContent = "多选";
+    summarySelectBtn.style.display = "none";
+    summarySelectBtn.addEventListener("click", function () { selection.toggleMode(); });
     const addMemBtn = hd.createElement("button");
     addMemBtn.type = "button";
     addMemBtn.className = "yd-btn-sm";
     addMemBtn.setAttribute("data-yd-action", "new-memory");
-    addMemBtn.textContent = "+ 新增摘要";
+    addMemBtn.textContent = "新增";
+    summaryToolBtns.appendChild(summarySelectBtn);
+    summaryToolBtns.appendChild(addMemBtn);
     summaryToolbar.appendChild(summaryStatsEl);
-    summaryToolbar.appendChild(addMemBtn);
+    summaryToolbar.appendChild(summaryToolBtns);
 
-    // 总结区块
+    // 5. Volumes disabled banner + toolbar
     const volumesDisabledBanner = hd.createElement("div");
     volumesDisabledBanner.className = "yd-mem-banner-muted";
     volumesDisabledBanner.setAttribute("data-yd-volumes-disabled-banner", "true");
     volumesDisabledBanner.style.display = "none";
 
     const volumesToolbar = hd.createElement("div");
-    volumesToolbar.className = "yd-mem-toolbar";
+    volumesToolbar.className = "yd-rx-toolbar yd-mem-toolbar";
     const volumesStatsEl = hd.createElement("span");
     volumesStatsEl.className = "yd-muted";
+    const volumesToolBtns = hd.createElement("div");
+    volumesToolBtns.className = "yd-mem-toolbar-actions";
+    const volumesSelectBtn = hd.createElement("button");
+    volumesSelectBtn.type = "button";
+    volumesSelectBtn.className = "yd-mini-link";
+    volumesSelectBtn.setAttribute("data-yd-action", "mem-select-toggle");
+    volumesSelectBtn.textContent = "多选";
+    volumesSelectBtn.style.display = "none";
+    volumesSelectBtn.addEventListener("click", function () { selection.toggleMode(); });
     const addVolBtn = hd.createElement("button");
     addVolBtn.type = "button";
     addVolBtn.className = "yd-btn-sm";
     addVolBtn.setAttribute("data-yd-action", "new-volume");
-    addVolBtn.textContent = "+ 生成总结";
+    addVolBtn.textContent = "新增";
+    volumesToolBtns.appendChild(volumesSelectBtn);
+    volumesToolBtns.appendChild(addVolBtn);
     volumesToolbar.appendChild(volumesStatsEl);
-    volumesToolbar.appendChild(addVolBtn);
+    volumesToolbar.appendChild(volumesToolBtns);
+
+    // 6. Shared batch bar, load error banner, and feed list
+    const batchBar = hd.createElement("div");
+    batchBar.className = "yd-mem-batch-bar";
+    batchBar.setAttribute("data-yd-mem-batch-bar", "true");
+    batchBar.style.display = "none";
 
     const errEl = hd.createElement("div");
     errEl.className = "yd-error-banner";
@@ -781,46 +947,39 @@ function createMemoryTab(ctx) {
     feed.className = "yd-mem-feed";
     feed.setAttribute("data-yd-mem-feed", "true");
 
-    wrap.appendChild(settingsBox);
-    wrap.appendChild(modeTabs);
-    wrap.appendChild(catDescEl);
-    wrap.appendChild(notesToolbar);
-    wrap.appendChild(notesSubbar);
-    wrap.appendChild(notesDisabledBanner);
-    wrap.appendChild(summaryToolbar);
-    wrap.appendChild(volumesDisabledBanner);
-    wrap.appendChild(volumesToolbar);
-    wrap.appendChild(errEl);
-    wrap.appendChild(feed);
-    body.appendChild(wrap);
+    body.appendChild(modeTabs);
+    body.appendChild(settingsController.pane);
+    body.appendChild(notesSubWrap);
+    body.appendChild(notesDisabledBanner);
+    body.appendChild(notesToolbar);
+    body.appendChild(summaryToolbar);
+    body.appendChild(volumesDisabledBanner);
+    body.appendChild(volumesToolbar);
+    body.appendChild(batchBar);
+    body.appendChild(errEl);
+    body.appendChild(feed);
 
     const viewObj = {
-      wrap: wrap,
-      headCountEl: headCountEl,
-      notesToggleBtn: notesToggleRow.sw,
-      summaryToggleBtn: summaryToggleRow.sw,
-      volumesToggleBtn: volumesToggleRow.sw,
-      autoVolToggleBtn: autoVolToggleRow.sw,
-      rawFloorsInput: rawFloorsInput,
-      batchInput: batchInput,
-      prevMemoryDepth: DEFAULT_MEMORY_DEPTH,
-      prevBatchSize: DEFAULT_VOLUME_BATCH_SIZE,
       modeBtns: modeBtns,
-      catDescEl: catDescEl,
-      notesToolbar: notesToolbar,
+      settingsController: settingsController,
+      notesSubWrap: notesSubWrap,
       notesSubBtns: notesSubBtns,
-      addNoteBtn: addNoteBtn,
-      notesSubbar: notesSubbar,
+      notesToolbar: notesToolbar,
       notesStatsEl: notesStatsEl,
       notesExtraBtn: notesExtraBtn,
+      notesSelectBtn: notesSelectBtn,
+      addNoteBtn: addNoteBtn,
       notesDisabledBanner: notesDisabledBanner,
       summaryToolbar: summaryToolbar,
       summaryStatsEl: summaryStatsEl,
+      summarySelectBtn: summarySelectBtn,
       addMemBtn: addMemBtn,
       volumesDisabledBanner: volumesDisabledBanner,
       volumesToolbar: volumesToolbar,
       volumesStatsEl: volumesStatsEl,
+      volumesSelectBtn: volumesSelectBtn,
       addVolBtn: addVolBtn,
+      batchBar: batchBar,
       errEl: errEl,
       feed: feed,
       latestMessages: [],
@@ -828,74 +987,6 @@ function createMemoryTab(ctx) {
       latestSessionOpen: false,
       latestNotesStore: createEmptyNotesStore(),
     };
-
-    async function commitMemoryDepthChange(rawStr) {
-      if (isCleaned()) return;
-      const fallbackDepth = typeof viewObj.prevMemoryDepth === "number" ? viewObj.prevMemoryDepth : DEFAULT_MEMORY_DEPTH;
-      let nextDepth;
-      try {
-        nextDepth = parseDepthInt(rawStr, "记忆分层楼层");
-      } catch (err) {
-        rawFloorsInput.value = String(fallbackDepth);
-        showToast(err && err.message ? err.message : String(err), true);
-        return;
-      }
-      if (nextDepth === fallbackDepth) return;
-      try {
-        await syncRegexChange({
-          tavernUpdater: function (list) {
-            return applyMemoryDepthToTavernList(list, nextDepth);
-          },
-          presetUpdater: function (p) {
-            applyMemoryDepthToPreset(p, nextDepth);
-          },
-        });
-        if (isCleaned()) return;
-        await renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast(nextDepth === 0
-          ? "已关闭记忆分层楼层"
-          : ("已设记忆分层楼层为最近 " + nextDepth + " 层"));
-      } catch (err) {
-        rawFloorsInput.value = String(fallbackDepth);
-        showToast("更新记忆分层楼层失败：" + (err && err.message ? err.message : String(err)), true);
-      }
-    }
-
-    function commitBatchSizeChange(rawStr) {
-      if (isCleaned()) return;
-      const fallback = viewObj.prevBatchSize || DEFAULT_VOLUME_BATCH_SIZE;
-      const n = Number(String(rawStr || "").trim());
-      if (!isFinite(n) || Math.floor(n) !== n || n < MIN_VOLUME_BATCH_SIZE || n > MAX_VOLUME_BATCH_SIZE) {
-        batchInput.value = String(fallback);
-        showToast("自动总结间隔需为 " + MIN_VOLUME_BATCH_SIZE + "–" + MAX_VOLUME_BATCH_SIZE + " 的整数", true);
-        return;
-      }
-      if (n === fallback) return;
-      saveMemoryPrefs({ volumeBatchSize: n });
-      viewObj.prevBatchSize = n;
-      showToast("已设自动总结间隔为 " + n + " 楼");
-      renderMemoryTab(resolveCurrentPresetSafe());
-    }
-
-    rawFloorsInput.addEventListener("change", function () {
-      commitMemoryDepthChange(rawFloorsInput.value);
-    });
-    rawFloorsInput.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        rawFloorsInput.blur();
-      }
-    });
-
-    batchInput.addEventListener("change", function () {
-      commitBatchSizeChange(batchInput.value);
-    });
-    batchInput.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        batchInput.blur();
-      }
-    });
 
     addNoteBtn.addEventListener("click", function () {
       const live = readChatNotesStoreSafe();
@@ -913,22 +1004,7 @@ function createMemoryTab(ctx) {
     });
 
     notesExtraBtn.addEventListener("click", function () {
-      if (notesSubView === "archived") {
-        const snapChatId = viewObj.latestChatId;
-        openConfirmModal({
-          title: "清空已归档笔记",
-          message: "确认永久清空当前会话的所有已归档笔记？此操作不可撤销。",
-          confirmLabel: "确认清空",
-          cancelLabel: "取消",
-          danger: true,
-          isMemoryConfirm: true,
-          onConfirm: function () {
-            return mutateSessionNotes(function (store) {
-              return { store: clearArchivedNotes(store), ok: true };
-            }, { expectedChatId: snapChatId, okToast: "已清空已归档笔记" });
-          },
-        });
-      } else if (notesSubView === "preview") {
+      if (notesSubView === "preview") {
         const text = renderNotesModuleBlock(viewObj.latestNotesStore.active).text;
         copyTextToClipboard(text).then(function (ok) {
           showToast(ok ? "已复制实际发送内容" : "复制失败", !ok);
@@ -950,7 +1026,7 @@ function createMemoryTab(ctx) {
         return;
       }
       if (!viewObj.latestMessages.length) {
-        showToast("当前会话暂无消息，无法写入摘要", true);
+        showToast("当前会话暂无消息，无法新增摘要", true);
         return;
       }
       openMemoryModal({
@@ -968,37 +1044,23 @@ function createMemoryTab(ctx) {
     return viewObj;
   }
 
-  function syncTopSettings(view, preset) {
-    const prompts = preset && preset.prompts;
-    setSwitchVisual(view.notesToggleBtn, isPresetPromptEnabled(prompts, NOTES_MODULE_ID, false), "启用笔记");
-    setSwitchVisual(view.summaryToggleBtn, isPresetPromptEnabled(prompts, SUMMARY_MODULE_ID, false), "启用摘要");
-    setSwitchVisual(view.volumesToggleBtn, isPresetPromptEnabled(prompts, VOLUMES_MODULE_ID, true), "启用总结");
-    const memPrefs = loadMemoryPrefs();
-    setSwitchVisual(view.autoVolToggleBtn, memPrefs.autoVolumeEnabled, "启用自动总结");
-
-    const depthCfg = readLiveMemoryDepth(preset);
-    view.prevMemoryDepth = depthCfg.memoryDepth;
-    view.rawFloorsInput.disabled = !(depthCfg.nearPresent || depthCfg.farPresent);
-    if (hd.activeElement !== view.rawFloorsInput && view.rawFloorsInput.value !== String(depthCfg.memoryDepth)) {
-      view.rawFloorsInput.value = String(depthCfg.memoryDepth);
-    }
-
-    view.prevBatchSize = memPrefs.volumeBatchSize;
-    if (hd.activeElement !== view.batchInput && view.batchInput.value !== String(memPrefs.volumeBatchSize)) {
-      view.batchInput.value = String(memPrefs.volumeBatchSize);
-    }
-    return depthCfg.memoryDepth;
-  }
-
   function syncSectionVisibility(view, activeKey) {
+    const isSettings = activeKey === "settings";
+    view.settingsController.pane.style.display = isSettings ? "" : "none";
+    view.notesSubWrap.style.display = activeKey === "notes" ? "" : "none";
     view.notesToolbar.style.display = activeKey === "notes" ? "" : "none";
-    view.notesSubbar.style.display = activeKey === "notes" ? "" : "none";
     if (activeKey !== "notes") view.notesDisabledBanner.style.display = "none";
     view.summaryToolbar.style.display = activeKey === "summary" ? "" : "none";
     view.volumesToolbar.style.display = activeKey === "volumes" ? "" : "none";
     if (activeKey !== "volumes") view.volumesDisabledBanner.style.display = "none";
+    if (isSettings) {
+      view.batchBar.style.display = "none";
+      view.errEl.style.display = "none";
+      view.feed.style.display = "none";
+    } else {
+      view.feed.style.display = "";
+    }
   }
-
 
   function observeChatId(chatId) {
     if (lastObservedChatId !== null && chatId !== lastObservedChatId) {
@@ -1008,26 +1070,56 @@ function createMemoryTab(ctx) {
   }
 
   const renderNotesSection = createNotesViewRenderer({
-    hd, ICON_SPECS, createSvgIcon, showToast, openConfirmModal, openNoteItemModal,
-    mutateSessionNotes, formatHistoryTime, isPresetPromptEnabled,
+    hd,
+    ICON_SPECS,
+    createSvgIcon,
+    openConfirmModal,
+    openNoteItemModal,
+    mutateSessionNotes,
+    formatHistoryTime,
+    isPresetPromptEnabled,
     syncSectionVisibility: syncSectionVisibility,
     getSubView: function () { return notesSubView; },
-    setSubView: function (next) { notesSubView = next; },
     observeChatId: observeChatId,
-    renderMemoryTab, resolveCurrentPresetSafe,
+    setBannerWithLink: setBannerWithLink,
+    renderBatchBar: renderBatchBar,
+    selection: selection,
+    createSelectCheckbox: createSelectCheckbox,
   });
   const renderSummarySection = createSummaryViewRenderer({
-    hd, ICON_SPECS, createSvgIcon, showToast, openConfirmModal, openMemoryModal,
-    loadAllChatMessagesSafe, applyChatMemoryUpdate, isPresetPromptEnabled,
+    hd,
+    ICON_SPECS,
+    createSvgIcon,
+    openConfirmModal,
+    openMemoryModal,
+    loadAllChatMessagesSafe,
+    applyChatMemoryUpdate,
+    batchDeleteSummaryBlocks: batchDeleteSummaryBlocks,
     syncSectionVisibility: syncSectionVisibility,
     observeChatId: observeChatId,
-    resolveCurrentPresetSafe, renderMemoryTab,
+    renderBatchBar: renderBatchBar,
+    selection: selection,
+    createSelectCheckbox: createSelectCheckbox,
   });
   const renderVolumesSection = createVolumesViewRenderer({
-    hd, ICON_SPECS, createSvgIcon, showToast, openConfirmModal, loadAllChatMessagesSafe,
-    openGenerateVolumeDialog, toggleSingleVolumeHidden, toggleCoveredFloorsHidden, deleteVolumeFloor,
+    hd,
+    ICON_SPECS,
+    createSvgIcon,
+    openConfirmModal,
+    loadAllChatMessagesSafe,
+    openGenerateVolumeDialog,
+    toggleSingleVolumeHidden,
+    toggleCoveredFloorsHidden,
+    deleteVolumeFloor,
+    batchToggleVolumesHidden: batchToggleVolumesHidden,
+    batchToggleCoveredFloorsHidden: batchToggleCoveredFloorsHidden,
+    batchDeleteVolumeFloors: batchDeleteVolumeFloors,
     syncSectionVisibility: syncSectionVisibility,
     observeChatId: observeChatId,
+    setBannerWithLink: setBannerWithLink,
+    renderBatchBar: renderBatchBar,
+    selection: selection,
+    createSelectCheckbox: createSelectCheckbox,
   });
 
   function renderMemoryTab(preset) {
@@ -1036,11 +1128,13 @@ function createMemoryTab(ctx) {
     }
     const view = memoryView;
     const savedScrollTop = body.scrollTop;
-    const keepRawFloors = syncTopSettings(view, preset);
+    const keepRawFloors = view.settingsController.syncSettings(preset);
     Object.keys(view.modeBtns).forEach(function (k) {
       view.modeBtns[k].classList.toggle("is-active", memoryMode === k);
     });
-    if (memoryMode === "summary") {
+    if (memoryMode === "settings") {
+      syncSectionVisibility(view, "settings");
+    } else if (memoryMode === "summary") {
       renderSummarySection(view, keepRawFloors);
     } else if (memoryMode === "volumes") {
       renderVolumesSection(view, preset, keepRawFloors);
@@ -1059,7 +1153,10 @@ function createMemoryTab(ctx) {
     openGenerateVolumeDialog: openGenerateVolumeDialog,
     handleChatChanged: handleChatChanged,
     applyChatMemoryUpdate: applyChatMemoryUpdate,
-    resetView: function () { memoryView = null; },
+    resetView: function () {
+      memoryView = null;
+      selection.exit();
+    },
   };
 }
 
