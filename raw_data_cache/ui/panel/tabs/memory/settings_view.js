@@ -1,5 +1,5 @@
 import { DEFAULT_MEMORY_DEPTH, DEFAULT_VOLUME_BATCH_SIZE, MAX_VOLUME_BATCH_SIZE, MIN_VOLUME_BATCH_SIZE, NOTES_MODULE_ID, SUMMARY_MODULE_ID, VOLUMES_MODULE_ID } from "../../core/constants.js";
-import { VOLUME_API_SOURCES, normalizeVolumeApiConfig, normalizeVolumeContextConfig } from "../../core/memory/index.js";
+import { DEFAULT_VOLUME_SUMMARY_PROMPT, VOLUME_API_SOURCES, normalizeVolumeApiConfig, normalizeVolumeContextConfig, normalizeVolumeSummaryPrompt } from "../../core/memory/index.js";
 import { loadMemoryPrefs, resolveVolumeGenHelpers, saveMemoryPrefs } from "../../host/adapters.js";
 import { parseDepthInt } from "../../core/regex.js";
 
@@ -433,10 +433,49 @@ function createMemorySettingsPane(deps) {
   });
   const ctxHint = hd.createElement("div");
   ctxHint.className = "yd-pref-desc";
-  ctxHint.textContent = "世界书与深度条目仅按本卷目标楼层扫描，避免近期闲聊干扰。";
+  ctxHint.textContent = "基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时。";
   ctxRow.appendChild(ctxGrid);
   ctxRow.appendChild(ctxHint);
   ctxList.appendChild(ctxRow);
+
+  const promptRow = hd.createElement("div");
+  promptRow.className = "yd-pref-row";
+  const promptHead = hd.createElement("div");
+  promptHead.className = "yd-pref-row-inline";
+  const promptTitle = hd.createElement("span");
+  promptTitle.className = "yd-pref-title";
+  promptTitle.textContent = "自定义总结提示词";
+  const promptBtns = hd.createElement("div");
+  promptBtns.className = "yd-mem-vol-actions";
+  const fillDefaultPromptBtn = hd.createElement("button");
+  fillDefaultPromptBtn.type = "button";
+  fillDefaultPromptBtn.className = "yd-mini-link";
+  fillDefaultPromptBtn.setAttribute("data-yd-action", "mem-fill-default-summary-prompt");
+  fillDefaultPromptBtn.textContent = "填入默认模板";
+  const resetPromptBtn = hd.createElement("button");
+  resetPromptBtn.type = "button";
+  resetPromptBtn.className = "yd-mini-link";
+  resetPromptBtn.setAttribute("data-yd-action", "mem-reset-summary-prompt");
+  resetPromptBtn.textContent = "恢复默认";
+  promptBtns.appendChild(fillDefaultPromptBtn);
+  promptBtns.appendChild(resetPromptBtn);
+  promptHead.appendChild(promptTitle);
+  promptHead.appendChild(promptBtns);
+
+  const summaryPromptArea = hd.createElement("textarea");
+  summaryPromptArea.className = "yd-textarea";
+  summaryPromptArea.rows = 5;
+  summaryPromptArea.placeholder = "留空则沿用内置默认总结提示词…";
+  summaryPromptArea.setAttribute("data-yd-mem-summary-prompt", "true");
+  summaryPromptArea.setAttribute("aria-label", "自定义总结提示词");
+  const promptDesc = hd.createElement("div");
+  promptDesc.className = "yd-pref-desc";
+  promptDesc.textContent = "留空时自动沿用内置默认指令；自定义内容仅保存在当前浏览器本地。";
+
+  promptRow.appendChild(promptHead);
+  promptRow.appendChild(summaryPromptArea);
+  promptRow.appendChild(promptDesc);
+  ctxList.appendChild(promptRow);
   ctxSec.appendChild(ctxList);
 
   pane.appendChild(switchSec);
@@ -650,6 +689,22 @@ function createMemorySettingsPane(deps) {
     }
   });
 
+  summaryPromptArea.addEventListener("change", function () {
+    const next = normalizeVolumeSummaryPrompt(summaryPromptArea.value);
+    saveMemoryPrefs({ summaryPrompt: next });
+    summaryPromptArea.value = next;
+  });
+  fillDefaultPromptBtn.addEventListener("click", function () {
+    summaryPromptArea.value = DEFAULT_VOLUME_SUMMARY_PROMPT;
+    saveMemoryPrefs({ summaryPrompt: DEFAULT_VOLUME_SUMMARY_PROMPT });
+    showToast("已填入默认总结提示词模板，可直接修改");
+  });
+  resetPromptBtn.addEventListener("click", function () {
+    summaryPromptArea.value = "";
+    saveMemoryPrefs({ summaryPrompt: "" });
+    showToast("已恢复默认总结提示词");
+  });
+
   function syncSettings(preset) {
     const prompts = preset && preset.prompts;
     setSwitchVisual(notesRow.sw, isPresetPromptEnabled(prompts, NOTES_MODULE_ID, false), "启用笔记");
@@ -685,6 +740,9 @@ function createMemorySettingsPane(deps) {
     Object.keys(ctxCheckboxes).forEach(function (k) {
       ctxCheckboxes[k].checked = Boolean(ctxCfg[k]);
     });
+    if (hd.activeElement !== summaryPromptArea) {
+      summaryPromptArea.value = normalizeVolumeSummaryPrompt(memPrefs.summaryPrompt);
+    }
     return depthCfg.memoryDepth;
   }
 

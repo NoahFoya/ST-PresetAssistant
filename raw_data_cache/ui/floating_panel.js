@@ -34,6 +34,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       selfUpdateCount: 0,
       autoVolumeRunning: false,
       pendingNotesGen: null,
+      pendingAutoVolumeAfterGen: false,
       lastSettledNoteMsgKey: ""
     };
     const ui = initialState && typeof initialState === "object" ? initialState : {};
@@ -909,6 +910,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var VOLUME_MSG_NAME = "总结";
   var VOLUME_EXTRA_KEY = "yd_volume";
   var VOLUME_COVER_EXTRA_KEY = "yd_volume_id";
+  var DEFAULT_VOLUME_SUMMARY_PROMPT = [
+    "请依据下方提供的本卷剧情原文，整理一份连贯自然的前情概要。",
+    "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
+    "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
+    "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
+    "- 可在开头另起一行附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件，便于检索），下一行直接写连贯概要正文。",
+    "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释。"
+  ].join("\n");
   var MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
   var DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
   var REGEX_PLACEMENT_OPTIONS = [
@@ -2980,6 +2989,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
     VOLUME_API_SOURCES,
     DEFAULT_VOLUME_API_CONFIG,
     DEFAULT_VOLUME_CONTEXT_CONFIG,
+    DEFAULT_VOLUME_SUMMARY_PROMPT,
+    normalizeVolumeSummaryPrompt,
+    resolveEffectiveVolumeSummaryPrompt,
+    formatVolumePromptPreview,
     normalizeVolumeApiConfig,
     normalizeVolumeContextConfig,
     buildVolumeCustomApiConfig,
@@ -5226,6 +5239,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
     authorNote: false,
     historyVolumes: true
   };
+  function normalizeVolumeSummaryPrompt(raw) {
+    if (typeof raw !== "string") return "";
+    return raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/^\n+|\n+$/g, "");
+  }
+  function resolveEffectiveVolumeSummaryPrompt(customPrompt) {
+    const norm = normalizeVolumeSummaryPrompt(customPrompt);
+    return norm.trim() ? norm : DEFAULT_VOLUME_SUMMARY_PROMPT;
+  }
   function normalizeOptionalParamStr(rawVal, minVal, maxVal, isInt) {
     if (rawVal === null || rawVal === void 0) return "";
     const s = String(rawVal).trim();
@@ -5301,6 +5322,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
     }
     return cfg.model ? "当前酒馆 · " + cfg.model : "当前酒馆连接";
   }
+  function joinContextLines(raw) {
+    if (typeof raw === "string") return raw.trim();
+    if (!Array.isArray(raw)) return "";
+    return raw.map(function(it) {
+      return String(it || "").trim();
+    }).filter(Boolean).join("\n\n");
+  }
   function buildVolumeSummaryPrompt(sourceMessages, options) {
     const list = Array.isArray(sourceMessages) ? sourceMessages.filter(function(m) {
       return m && typeof m === "object" && String(m.text || "").trim().length > 0;
@@ -5317,6 +5345,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       authorNote: false,
       historyVolumes: true
     };
+    const hc = opts.hostContext && typeof opts.hostContext === "object" ? opts.hostContext : {};
     const historyList = [];
     if (ctxCfg.historyVolumes && Array.isArray(opts.historyVolumes)) {
       opts.historyVolumes.forEach(function(hv) {
@@ -5330,116 +5359,108 @@ var __YD_PANEL_BUNDLE__ = (() => {
         });
       });
     }
-    const instruction = [
-      "请依据下方提供的本卷剧情原文，整理一份连贯自然的前情概要。",
-      "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
-      "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
-      "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
-      "- 可在开头另起一行附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件，便于检索），下一行直接写连贯概要正文。",
-      "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释。"
-    ].join("\n");
+    const instruction = resolveEffectiveVolumeSummaryPrompt(opts.summaryPrompt);
     const histBlockText = historyList.length > 0 ? "【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + historyList.map(function(hv, idx) {
       const head = hv.title ? "【" + hv.title + "】" : "【历史前情 " + (idx + 1) + "】";
       const kwLine = formatKeywordsHeader(hv.keywords);
       return head + "\n" + (kwLine ? kwLine + "\n" : "") + hv.text;
     }).join("\n\n") : "";
-    const settingSlots = [];
-    if (ctxCfg.worldInfo) settingSlots.push("world_info_before");
-    if (ctxCfg.persona) settingSlots.push("persona_description");
+    const settingBlocks = [];
+    if (ctxCfg.worldInfo) {
+      const wiBefore = joinContextLines(hc.worldInfoBefore);
+      if (wiBefore) settingBlocks.push(wiBefore);
+    }
     if (ctxCfg.charInfo) {
-      settingSlots.push("char_description");
-      settingSlots.push("char_personality");
-      settingSlots.push("scenario");
+      const cDesc = joinContextLines(hc.charDescription);
+      const cPers = joinContextLines(hc.charPersonality);
+      const cScen = joinContextLines(hc.scenario);
+      if (cDesc) settingBlocks.push("【角色描述】\n" + cDesc);
+      if (cPers) settingBlocks.push("【角色性格】\n" + cPers);
+      if (cScen) settingBlocks.push("【场景设定】\n" + cScen);
     }
-    if (ctxCfg.worldInfo) settingSlots.push("world_info_after");
-    if (ctxCfg.examples) settingSlots.push("dialogue_examples");
-    const disabledOverrides = {};
-    if (!ctxCfg.worldInfo) {
-      disabledOverrides.world_info_before = "";
-      disabledOverrides.world_info_after = "";
+    if (ctxCfg.persona) {
+      const persona = joinContextLines(hc.persona);
+      if (persona) settingBlocks.push("【用户设定】\n" + persona);
     }
-    if (!ctxCfg.persona) disabledOverrides.persona_description = "";
-    if (!ctxCfg.charInfo) {
-      disabledOverrides.char_description = "";
-      disabledOverrides.char_personality = "";
-      disabledOverrides.scenario = "";
+    if (ctxCfg.worldInfo) {
+      const wiAfter = joinContextLines(hc.worldInfoAfter);
+      const wiDepth = joinContextLines(hc.worldInfoDepth);
+      const wiAnBefore = joinContextLines(hc.worldInfoAnBefore);
+      const wiAnAfter = joinContextLines(hc.worldInfoAnAfter);
+      if (wiAfter) settingBlocks.push(wiAfter);
+      if (wiDepth) settingBlocks.push(wiDepth);
+      if (wiAnBefore) settingBlocks.push(wiAnBefore);
+      if (wiAnAfter) settingBlocks.push(wiAnAfter);
     }
-    if (!ctxCfg.examples) disabledOverrides.dialogue_examples = "";
-    const customApi = opts.apiConfig !== void 0 ? buildVolumeCustomApiConfig(opts.apiConfig) : void 0;
-    let payload;
-    if (ctxCfg.worldInfo || ctxCfg.authorNote) {
-      const orderedPrompts = [{ role: "system", content: instruction }];
-      if (settingSlots.length > 0) {
-        orderedPrompts.push({ role: "system", content: "<story_setting>" });
-        settingSlots.forEach(function(slot) {
-          orderedPrompts.push(slot);
-        });
-        orderedPrompts.push({ role: "system", content: "</story_setting>" });
-      }
-      if (histBlockText) {
-        orderedPrompts.push({ role: "system", content: histBlockText });
-      }
-      orderedPrompts.push("chat_history");
-      orderedPrompts.push("user_input");
-      const chatHistoryOverride = {
-        with_depth_entries: Boolean(ctxCfg.worldInfo),
-        prompts: list.map(function(m) {
-          return {
-            role: m.isUser ? "user" : "assistant",
-            content: "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text
-          };
-        })
-      };
-      if (!ctxCfg.authorNote) {
-        chatHistoryOverride.author_note = "";
-      }
-      const overrides = Object.assign({}, disabledOverrides, {
-        chat_history: chatHistoryOverride
+    if (ctxCfg.examples) {
+      const examples = joinContextLines(hc.examples);
+      if (examples) settingBlocks.push("【对话示例】\n" + examples);
+    }
+    if (ctxCfg.authorNote) {
+      const anText = joinContextLines(hc.authorNote);
+      if (anText) settingBlocks.push("【作者注释】\n" + anText);
+    }
+    const transcript = list.map(function(m) {
+      return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
+    }).join("\n\n");
+    const orderedPrompts = [{ role: "system", content: instruction }];
+    if (settingBlocks.length > 0) {
+      orderedPrompts.push({
+        role: "system",
+        content: "<story_setting>\n" + settingBlocks.join("\n\n") + "\n</story_setting>"
       });
-      payload = {
-        ordered_prompts: orderedPrompts,
-        overrides,
-        user_input: "请根据上方本卷待整理对话原文，按要求直接输出连贯准确的前情概要正文。",
-        should_stream: false
-      };
-    } else {
-      const userParts = [];
-      if (histBlockText) userParts.push(histBlockText);
-      const transcript = list.map(function(m) {
-        return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
-      }).join("\n\n");
-      userParts.push("【本卷待整理原文】\n" + transcript);
-      if (settingSlots.length > 0) {
-        const orderedPrompts = [
-          { role: "system", content: instruction },
-          { role: "system", content: "<story_setting>" }
-        ];
-        settingSlots.forEach(function(slot) {
-          orderedPrompts.push(slot);
-        });
-        orderedPrompts.push({ role: "system", content: "</story_setting>" });
-        payload = {
-          ordered_prompts: orderedPrompts,
-          overrides: Object.assign({}, disabledOverrides, {
-            chat_history: { with_depth_entries: false, author_note: "", prompts: [] }
-          }),
-          user_input: userParts.join("\n\n"),
-          should_stream: false
-        };
-      } else {
-        payload = {
-          ordered_prompts: [
-            { role: "system", content: instruction }
-          ],
-          user_input: userParts.join("\n\n"),
-          should_stream: false
-        };
-      }
     }
+    if (histBlockText) {
+      orderedPrompts.push({ role: "system", content: histBlockText });
+    }
+    orderedPrompts.push({
+      role: "user",
+      content: "【本卷待整理原文】\n" + transcript
+    });
+    const payload = {
+      ordered_prompts: orderedPrompts,
+      overrides: {
+        world_info_before: "",
+        world_info_after: "",
+        persona_description: "",
+        char_description: "",
+        char_personality: "",
+        scenario: "",
+        dialogue_examples: "",
+        chat_history: { with_depth_entries: false, author_note: "", prompts: [] }
+      },
+      user_input: "请根据上方本卷待整理原文，按要求直接输出连贯准确的前情概要正文。",
+      should_stream: false
+    };
+    const customApi = opts.apiConfig !== void 0 ? buildVolumeCustomApiConfig(opts.apiConfig) : void 0;
     if (customApi) {
       payload.custom_api = customApi;
     }
     return payload;
+  }
+  function formatVolumePromptPreview(reqPayload) {
+    const payload = reqPayload && typeof reqPayload === "object" ? reqPayload : {};
+    const messages = [];
+    if (Array.isArray(payload.ordered_prompts)) {
+      payload.ordered_prompts.forEach(function(item) {
+        if (!item || typeof item !== "object") return;
+        const role = String(item.role || "system");
+        const content = String(item.content || "");
+        if (!content.trim()) return;
+        messages.push({ role, content });
+      });
+    }
+    if (typeof payload.user_input === "string" && payload.user_input.trim()) {
+      messages.push({ role: "user", content: payload.user_input.trim() });
+    }
+    const text = messages.map(function(m, idx) {
+      return "[#" + (idx + 1) + " · " + m.role + "]\n" + m.content;
+    }).join("\n\n");
+    return {
+      text,
+      messageCount: messages.length,
+      charCount: text.length
+    };
   }
 
   // raw_data_cache/ui/panel/app/scene_enhancers.js
@@ -6147,7 +6168,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       autoVolumeEnabled: typeof src.autoVolumeEnabled === "boolean" ? src.autoVolumeEnabled : DEFAULT_AUTO_VOLUME_ENABLED,
       volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
       summaryApi: normalizeVolumeApiConfig(src.summaryApi),
-      summaryContext: normalizeVolumeContextConfig(src.summaryContext)
+      summaryContext: normalizeVolumeContextConfig(src.summaryContext),
+      summaryPrompt: normalizeVolumeSummaryPrompt(src.summaryPrompt)
     };
   }
   function normalizePrefsObject(raw) {
@@ -6178,7 +6200,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       lastSeenVersion: p.lastSeenVersion,
       memory: Object.assign({}, p.memory, {
         summaryApi: Object.assign({}, p.memory.summaryApi),
-        summaryContext: Object.assign({}, p.memory.summaryContext)
+        summaryContext: Object.assign({}, p.memory.summaryContext),
+        summaryPrompt: p.memory.summaryPrompt || ""
       })
     };
   }
@@ -6293,6 +6316,103 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function loadMemoryPrefs() {
     return loadAssistantPrefs().memory;
+  }
+  function flattenWiEntryList(raw) {
+    if (typeof raw === "string") {
+      const s = raw.trim();
+      return s ? [s] : [];
+    }
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach(function(entry) {
+      if (typeof entry === "string") {
+        const s = entry.trim();
+        if (s) out.push(s);
+      } else if (entry && typeof entry === "object") {
+        if (Array.isArray(entry.entries)) {
+          const joined = entry.entries.map(function(x) {
+            return String(x || "").trim();
+          }).filter(Boolean).join("\n");
+          if (joined) out.push(joined);
+        } else if (typeof entry.content === "string" && entry.content.trim()) {
+          out.push(entry.content.trim());
+        }
+      }
+    });
+    return out;
+  }
+  async function collectVolumeHostContext(sourceMessages, contextConfig) {
+    const st = resolveHostGlobal("SillyTavern");
+    const stCtx = st && typeof st.getContext === "function" ? st.getContext() : null;
+    if (!stCtx || typeof stCtx !== "object") {
+      throw new Error("未检测到 SillyTavern.getContext() 接口，无法采集总结上下文");
+    }
+    const ctxCfg = normalizeVolumeContextConfig(contextConfig);
+    const out = {
+      charDescription: "",
+      charPersonality: "",
+      scenario: "",
+      persona: "",
+      examples: "",
+      worldInfoBefore: "",
+      worldInfoAfter: "",
+      worldInfoDepth: [],
+      worldInfoAnBefore: [],
+      worldInfoAnAfter: [],
+      authorNote: ""
+    };
+    let rawFields = null;
+    if ((ctxCfg.charInfo || ctxCfg.persona || ctxCfg.examples || ctxCfg.worldInfo) && typeof stCtx.getCharacterCardFields === "function") {
+      try {
+        rawFields = stCtx.getCharacterCardFields() || {};
+      } catch (e) {
+        rawFields = {};
+      }
+    }
+    const safeFields = rawFields || {};
+    if (ctxCfg.charInfo) {
+      out.charDescription = String(safeFields.description || "").trim();
+      out.charPersonality = String(safeFields.personality || "").trim();
+      out.scenario = String(safeFields.scenario || "").trim();
+    }
+    if (ctxCfg.persona) {
+      out.persona = String(safeFields.persona || "").trim();
+    }
+    if (ctxCfg.examples) {
+      out.examples = String(safeFields.mesExamples || "").trim();
+    }
+    if (ctxCfg.authorNote) {
+      const rawAn = stCtx.chatMetadata && typeof stCtx.chatMetadata.note_prompt === "string" ? stCtx.chatMetadata.note_prompt : "";
+      const expandedAn = rawAn && typeof stCtx.substituteParams === "function" ? stCtx.substituteParams(rawAn) : rawAn;
+      out.authorNote = String(expandedAn || "").trim();
+    }
+    if (ctxCfg.worldInfo && typeof stCtx.getWorldInfoPrompt === "function") {
+      const fullTranscript = (Array.isArray(sourceMessages) ? sourceMessages : []).filter(function(m) {
+        return m && String(m.text || "").trim();
+      }).map(function(m) {
+        return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]: " + String(m.text || "").trim();
+      }).join("\n\n");
+      const chatForWI = fullTranscript ? [fullTranscript] : [];
+      const rawMaxCtx = Number(stCtx.maxContext || stCtx.chatCompletionSettings && stCtx.chatCompletionSettings.openai_max_context || 0);
+      const maxContext = isFinite(rawMaxCtx) && rawMaxCtx > 0 ? Math.floor(rawMaxCtx) : 32768;
+      const globalScanData = {
+        personaDescription: ctxCfg.persona ? out.persona : "",
+        characterDescription: ctxCfg.charInfo ? out.charDescription : "",
+        characterPersonality: ctxCfg.charInfo ? out.charPersonality : "",
+        characterDepthPrompt: "",
+        scenario: ctxCfg.charInfo ? out.scenario : "",
+        creatorNotes: ""
+      };
+      const wiRes = await Promise.resolve(stCtx.getWorldInfoPrompt(chatForWI, maxContext, true, globalScanData));
+      if (wiRes && typeof wiRes === "object") {
+        out.worldInfoBefore = String(wiRes.worldInfoBefore || "").trim();
+        out.worldInfoAfter = String(wiRes.worldInfoAfter || "").trim();
+        out.worldInfoDepth = flattenWiEntryList(wiRes.worldInfoDepth);
+        out.worldInfoAnBefore = flattenWiEntryList(wiRes.anBefore);
+        out.worldInfoAnAfter = flattenWiEntryList(wiRes.anAfter);
+      }
+    }
+    return out;
   }
   function saveMemoryPrefs(patch) {
     const prefs = loadAssistantPrefs();
@@ -6675,9 +6795,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
         if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
         try {
           if (isHostGenerating()) return;
+          const hostContext = await collectVolumeHostContext(srcMsgs, memPrefs.summaryContext);
+          if (store.isCleaned() || isHostGenerating()) return;
           const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, {
             historyVolumes: plan.historyVolumes,
             contextConfig: memPrefs.summaryContext,
+            hostContext,
+            summaryPrompt: memPrefs.summaryPrompt,
             apiConfig: memPrefs.summaryApi
           }), {
             should_silence: true
@@ -8834,10 +8958,46 @@ var __YD_PANEL_BUNDLE__ = (() => {
     });
     const ctxHint = hd.createElement("div");
     ctxHint.className = "yd-pref-desc";
-    ctxHint.textContent = "世界书与深度条目仅按本卷目标楼层扫描，避免近期闲聊干扰。";
+    ctxHint.textContent = "基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时。";
     ctxRow.appendChild(ctxGrid);
     ctxRow.appendChild(ctxHint);
     ctxList.appendChild(ctxRow);
+    const promptRow = hd.createElement("div");
+    promptRow.className = "yd-pref-row";
+    const promptHead = hd.createElement("div");
+    promptHead.className = "yd-pref-row-inline";
+    const promptTitle = hd.createElement("span");
+    promptTitle.className = "yd-pref-title";
+    promptTitle.textContent = "自定义总结提示词";
+    const promptBtns = hd.createElement("div");
+    promptBtns.className = "yd-mem-vol-actions";
+    const fillDefaultPromptBtn = hd.createElement("button");
+    fillDefaultPromptBtn.type = "button";
+    fillDefaultPromptBtn.className = "yd-mini-link";
+    fillDefaultPromptBtn.setAttribute("data-yd-action", "mem-fill-default-summary-prompt");
+    fillDefaultPromptBtn.textContent = "填入默认模板";
+    const resetPromptBtn = hd.createElement("button");
+    resetPromptBtn.type = "button";
+    resetPromptBtn.className = "yd-mini-link";
+    resetPromptBtn.setAttribute("data-yd-action", "mem-reset-summary-prompt");
+    resetPromptBtn.textContent = "恢复默认";
+    promptBtns.appendChild(fillDefaultPromptBtn);
+    promptBtns.appendChild(resetPromptBtn);
+    promptHead.appendChild(promptTitle);
+    promptHead.appendChild(promptBtns);
+    const summaryPromptArea = hd.createElement("textarea");
+    summaryPromptArea.className = "yd-textarea";
+    summaryPromptArea.rows = 5;
+    summaryPromptArea.placeholder = "留空则沿用内置默认总结提示词…";
+    summaryPromptArea.setAttribute("data-yd-mem-summary-prompt", "true");
+    summaryPromptArea.setAttribute("aria-label", "自定义总结提示词");
+    const promptDesc = hd.createElement("div");
+    promptDesc.className = "yd-pref-desc";
+    promptDesc.textContent = "留空时自动沿用内置默认指令；自定义内容仅保存在当前浏览器本地。";
+    promptRow.appendChild(promptHead);
+    promptRow.appendChild(summaryPromptArea);
+    promptRow.appendChild(promptDesc);
+    ctxList.appendChild(promptRow);
     ctxSec.appendChild(ctxList);
     pane.appendChild(switchSec);
     pane.appendChild(paramSec);
@@ -9040,6 +9200,21 @@ var __YD_PANEL_BUNDLE__ = (() => {
         fetchModelsBtn.textContent = "拉取模型";
       }
     });
+    summaryPromptArea.addEventListener("change", function() {
+      const next = normalizeVolumeSummaryPrompt(summaryPromptArea.value);
+      saveMemoryPrefs({ summaryPrompt: next });
+      summaryPromptArea.value = next;
+    });
+    fillDefaultPromptBtn.addEventListener("click", function() {
+      summaryPromptArea.value = DEFAULT_VOLUME_SUMMARY_PROMPT;
+      saveMemoryPrefs({ summaryPrompt: DEFAULT_VOLUME_SUMMARY_PROMPT });
+      showToast("已填入默认总结提示词模板，可直接修改");
+    });
+    resetPromptBtn.addEventListener("click", function() {
+      summaryPromptArea.value = "";
+      saveMemoryPrefs({ summaryPrompt: "" });
+      showToast("已恢复默认总结提示词");
+    });
     function syncSettings(preset) {
       const prompts = preset && preset.prompts;
       setSwitchVisual(notesRow.sw, isPresetPromptEnabled(prompts, NOTES_MODULE_ID, false), "启用笔记");
@@ -9071,6 +9246,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
       Object.keys(ctxCheckboxes).forEach(function(k) {
         ctxCheckboxes[k].checked = Boolean(ctxCfg[k]);
       });
+      if (hd.activeElement !== summaryPromptArea) {
+        summaryPromptArea.value = normalizeVolumeSummaryPrompt(memPrefs.summaryPrompt);
+      }
       return depthCfg.memoryDepth;
     }
     return {
@@ -13012,7 +13190,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
 
   // raw_data_cache/ui/panel/modals/memory/volume.js
   function createVolumeModalOpener(deps) {
-    const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField: createKeywordsField2, trackModal, clearModal } = deps;
+    const { hd, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField: createKeywordsField2, copyTextToClipboard, trackModal, clearModal } = deps;
     function openVolumeModal(opts) {
       closeMemoryModal();
       const o = opts && typeof opts === "object" ? opts : {};
@@ -13127,6 +13305,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
       genBtn.className = "yd-btn-sm";
       genBtn.setAttribute("data-yd-action", "volume-generate");
       genBtn.textContent = isCreate ? "生成总结" : "重新生成总结";
+      const previewBtn = hd.createElement("button");
+      previewBtn.type = "button";
+      previewBtn.className = "yd-chip";
+      previewBtn.setAttribute("data-yd-action", "volume-preview-prompt");
+      previewBtn.textContent = "发包预览";
       const cancelGenBtn = hd.createElement("button");
       cancelGenBtn.type = "button";
       cancelGenBtn.className = "yd-btn-danger";
@@ -13138,9 +13321,44 @@ var __YD_PANEL_BUNDLE__ = (() => {
       genStatus.setAttribute("data-yd-vol-status", "true");
       genStatus.textContent = "当前接口：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
       genRow.appendChild(genBtn);
+      genRow.appendChild(previewBtn);
       genRow.appendChild(cancelGenBtn);
       genRow.appendChild(genStatus);
       card.appendChild(genRow);
+      const previewBox = hd.createElement("div");
+      previewBox.setAttribute("data-yd-vol-preview-box", "true");
+      previewBox.style.display = "none";
+      const previewHead = hd.createElement("div");
+      previewHead.className = "yd-pref-row-inline";
+      previewHead.style.marginBottom = "5px";
+      const previewMeta = hd.createElement("span");
+      previewMeta.className = "yd-field-hint";
+      previewMeta.setAttribute("data-yd-vol-preview-meta", "true");
+      const previewBtns = hd.createElement("div");
+      previewBtns.className = "yd-mem-vol-actions";
+      const previewCopyBtn = hd.createElement("button");
+      previewCopyBtn.type = "button";
+      previewCopyBtn.className = "yd-mini-link";
+      previewCopyBtn.setAttribute("data-yd-action", "volume-preview-copy");
+      previewCopyBtn.textContent = "复制";
+      const previewCloseBtn = hd.createElement("button");
+      previewCloseBtn.type = "button";
+      previewCloseBtn.className = "yd-mini-link";
+      previewCloseBtn.setAttribute("data-yd-action", "volume-preview-close");
+      previewCloseBtn.textContent = "收起";
+      previewBtns.appendChild(previewCopyBtn);
+      previewBtns.appendChild(previewCloseBtn);
+      previewHead.appendChild(previewMeta);
+      previewHead.appendChild(previewBtns);
+      const previewPre = hd.createElement("pre");
+      previewPre.className = "yd-mem-preview-pre";
+      previewPre.style.maxHeight = "220px";
+      previewPre.style.overflowY = "auto";
+      previewPre.setAttribute("data-yd-vol-preview-pre", "true");
+      previewBox.appendChild(previewHead);
+      previewBox.appendChild(previewPre);
+      card.appendChild(previewBox);
+      let lastPreviewText = "";
       const kwCtrl = createKeywordsField2(hd, {
         initialKeywords: initVol && Array.isArray(initVol.keywords) ? initVol.keywords : [],
         existingKeywords: Array.isArray(o.existingKeywords) ? o.existingKeywords : [],
@@ -13201,13 +13419,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
         }
         genStatus.textContent = "已取消生成";
       });
-      genBtn.addEventListener("click", async function() {
-        if (generating || saving) return;
-        const genApi = resolveGenerateRawApi();
-        if (!genApi) {
-          setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
-          return;
-        }
+      async function prepareVolumeRequest(opts2) {
+        const pOpts = opts2 && typeof opts2 === "object" ? opts2 : {};
         let srcMsgs = [];
         let refLimit = Number.MAX_SAFE_INTEGER;
         if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
@@ -13226,40 +13439,92 @@ var __YD_PANEL_BUNDLE__ = (() => {
         } else {
           const range = parseCurrentRange();
           if (!range.ok) {
-            setErr(range.error);
-            return;
+            throw new Error(range.error);
           }
           srcMsgs = extractVolumeSourceMessages(messages, range.startFloor, range.endFloor);
           refLimit = range.startFloor;
         }
         if (!srcMsgs.length) {
-          setErr("所选范围内没有可用于总结的对话正文");
-          return;
+          throw new Error("所选范围内没有可用于总结的对话正文");
         }
         const memPrefs = loadMemoryPrefs();
+        const effectiveCtxCfg = Object.assign({}, memPrefs.summaryContext, {
+          historyVolumes: Boolean(prevRefChk.checked)
+        });
         const historyVolumes = prevRefChk.checked ? scan.allRecapTexts.filter(function(r) {
           if (initVol && r.messageId === initVol.messageId) return false;
           return r.messageId < refLimit;
         }) : [];
-        let reqPayload;
+        const hostContext = await collectVolumeHostContext(srcMsgs, effectiveCtxCfg);
+        const buildOpts = {
+          historyVolumes,
+          contextConfig: effectiveCtxCfg,
+          hostContext,
+          summaryPrompt: memPrefs.summaryPrompt
+        };
+        if (!pOpts.forPreview) {
+          buildOpts.apiConfig = memPrefs.summaryApi;
+        }
+        const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, buildOpts));
+        return {
+          reqPayload,
+          srcMsgs,
+          historyVolumes,
+          memPrefs
+        };
+      }
+      previewCloseBtn.addEventListener("click", function() {
+        previewBox.style.display = "none";
+      });
+      previewCopyBtn.addEventListener("click", async function() {
+        if (!lastPreviewText || typeof copyTextToClipboard !== "function") return;
+        const ok = await copyTextToClipboard(lastPreviewText);
+        showToast(ok ? "已复制实际发包预览" : "复制失败", !ok);
+      });
+      previewBtn.addEventListener("click", async function() {
+        if (generating || previewBtn.disabled) return;
+        previewBtn.disabled = true;
+        setErr("");
         try {
-          reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, {
-            historyVolumes,
-            contextConfig: Object.assign({}, memPrefs.summaryContext, {
-              historyVolumes: Boolean(prevRefChk.checked)
-            }),
-            apiConfig: memPrefs.summaryApi
-          }));
+          const prepared = await prepareVolumeRequest({ forPreview: true });
+          if (modalClosed) return;
+          const formatted = formatVolumePromptPreview(prepared.reqPayload);
+          lastPreviewText = formatted.text;
+          previewMeta.textContent = "实际发包预览 · " + formatted.messageCount + " 条消息 · " + formatted.charCount + " 字";
+          previewPre.textContent = formatted.text;
+          previewBox.style.display = "";
+        } catch (err) {
+          if (!modalClosed) setErr(err && err.message ? err.message : String(err));
+        } finally {
+          previewBtn.disabled = false;
+        }
+      });
+      genBtn.addEventListener("click", async function() {
+        if (generating || saving) return;
+        const genApi = resolveGenerateRawApi();
+        if (!genApi) {
+          setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
+          return;
+        }
+        let prepared;
+        try {
+          prepared = await prepareVolumeRequest({ forPreview: false });
         } catch (cfgErr) {
           setErr(cfgErr && cfgErr.message ? cfgErr.message : String(cfgErr));
           return;
         }
+        if (modalClosed) return;
+        const reqPayload = prepared.reqPayload;
+        const srcMsgs = prepared.srcMsgs;
+        const historyVolumes = prepared.historyVolumes;
+        const memPrefs = prepared.memPrefs;
         activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 1e5);
         reqPayload.generation_id = activeGenId;
         cancelledByUser = false;
         setErr("");
         generating = true;
         genBtn.disabled = true;
+        previewBtn.disabled = true;
         cancelGenBtn.disabled = false;
         cancelGenBtn.style.display = "";
         genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · 参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
@@ -13302,6 +13567,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           generating = false;
           activeGenId = "";
           genBtn.disabled = false;
+          previewBtn.disabled = false;
           cancelGenBtn.style.display = "none";
           cancelGenBtn.disabled = false;
         }
@@ -13510,6 +13776,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       createEditorField,
       createModalShell,
       createKeywordsField,
+      copyTextToClipboard,
       trackModal,
       clearModal
     });
@@ -16625,7 +16892,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
           }
           if (!store.isCleaned() && !isIgnoredMsgReceived && evName === "MESSAGE_RECEIVED") {
             queueNotesSettlement(numericId);
-            queueAutoVolumeCheck();
+            if (isHostGenerating()) {
+              store.runtime.pendingAutoVolumeAfterGen = true;
+            } else {
+              store.runtime.pendingAutoVolumeAfterGen = false;
+              queueAutoVolumeCheck();
+            }
           }
           if (evName === "CHAT_CHANGED" && !store.isCleaned()) {
             const curChat = resolveActiveChatId();
@@ -16637,6 +16909,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
             }
             if (!isSameChat) {
               store.runtime.pendingNotesGen = null;
+              store.runtime.pendingAutoVolumeAfterGen = false;
               store.runtime.lastSettledNoteMsgKey = "";
               syncNotesPromptForActiveChat();
               if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
@@ -16652,6 +16925,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
             memoryTab.refreshMemoryTab();
           }
         });
+      });
+    }
+    if (hwEvents && tev && tev.GENERATION_ENDED) {
+      registerHostEvent(tev.GENERATION_ENDED, function() {
+        if (store.isCleaned() || !store.runtime.pendingAutoVolumeAfterGen) return;
+        store.runtime.pendingAutoVolumeAfterGen = false;
+        queueAutoVolumeCheck();
       });
     }
     if (hwEvents && tev && tev.GENERATION_STARTED) {

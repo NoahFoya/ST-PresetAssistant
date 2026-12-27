@@ -12,7 +12,7 @@ import { applyFeatureProfile, captureFeatureSnapshot, getPromptId, resolveActive
 import { normalizeRegexEntry, restoreFactoryRegexesInTavernList } from "../core/regex.js";
 import { normalizeHex, parseRgbaColor, resolveCardThemeTokens, resolveHostPanelPalette } from "../core/theme.js";
 import { checkRemoteUpdateOnce, downloadRemotePresetOnce, formatVerTag, resolveRemotePresetImportName, resolveVersionLabel } from "../core/updater.js";
-import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, resetAssistantPrefs, resolveActiveChatId, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, savePanelAccent, savePanelState, savePillEdgeTuckPref } from "../host/adapters.js";
+import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, resetAssistantPrefs, resolveActiveChatId, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, savePanelAccent, savePanelState, savePillEdgeTuckPref } from "../host/adapters.js";
 import { createAssistantTab } from "../tabs/assistant.js";
 import { createMemoryTab } from "../tabs/memory/index.js";
 import { createParamsTab } from "../tabs/params.js";
@@ -1830,7 +1830,12 @@ function mountPanel() {
         }
         if (!store.isCleaned() && !isIgnoredMsgReceived && evName === "MESSAGE_RECEIVED") {
           queueNotesSettlement(numericId);
-          queueAutoVolumeCheck();
+          if (isHostGenerating()) {
+            store.runtime.pendingAutoVolumeAfterGen = true;
+          } else {
+            store.runtime.pendingAutoVolumeAfterGen = false;
+            queueAutoVolumeCheck();
+          }
         }
         if (evName === "CHAT_CHANGED" && !store.isCleaned()) {
           const curChat = resolveActiveChatId();
@@ -1842,6 +1847,7 @@ function mountPanel() {
           }
           if (!isSameChat) {
             store.runtime.pendingNotesGen = null;
+            store.runtime.pendingAutoVolumeAfterGen = false;
             store.runtime.lastSettledNoteMsgKey = "";
             syncNotesPromptForActiveChat();
             if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
@@ -1857,6 +1863,13 @@ function mountPanel() {
           memoryTab.refreshMemoryTab();
         }
       });
+    });
+  }
+  if (hwEvents && tev && tev.GENERATION_ENDED) {
+    registerHostEvent(tev.GENERATION_ENDED, function () {
+      if (store.isCleaned() || !store.runtime.pendingAutoVolumeAfterGen) return;
+      store.runtime.pendingAutoVolumeAfterGen = false;
+      queueAutoVolumeCheck();
     });
   }
   if (hwEvents && tev && tev.GENERATION_STARTED) {

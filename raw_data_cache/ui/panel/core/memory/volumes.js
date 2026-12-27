@@ -1,4 +1,4 @@
-import { DEFAULT_VOLUME_BATCH_SIZE, MAX_VOLUME_BATCH_SIZE, MIN_VOLUME_BATCH_SIZE, SUMMARY_MODULE_ID, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../constants.js";
+import { DEFAULT_VOLUME_BATCH_SIZE, DEFAULT_VOLUME_SUMMARY_PROMPT, MAX_VOLUME_BATCH_SIZE, MIN_VOLUME_BATCH_SIZE, SUMMARY_MODULE_ID, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../constants.js";
 import { getPromptId, resolveActiveCoreTask } from "../prompts_tasks.js";
 import { composeTextWithKeywords, formatKeywordsHeader, normalizeKeywordsList, parseKeywordsHeader, parseMessageMemoryBlocks, stripMaskedTagBlocks } from "./blocks.js";
 
@@ -400,6 +400,19 @@ const DEFAULT_VOLUME_CONTEXT_CONFIG = {
   historyVolumes: true,
 };
 
+function normalizeVolumeSummaryPrompt(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/^\n+|\n+$/g, "");
+}
+
+function resolveEffectiveVolumeSummaryPrompt(customPrompt) {
+  const norm = normalizeVolumeSummaryPrompt(customPrompt);
+  return norm.trim() ? norm : DEFAULT_VOLUME_SUMMARY_PROMPT;
+}
+
 function normalizeOptionalParamStr(rawVal, minVal, maxVal, isInt) {
   if (rawVal === null || rawVal === undefined) return "";
   const s = String(rawVal).trim();
@@ -480,6 +493,15 @@ function formatVolumeApiSummary(apiCfg) {
   return cfg.model ? ("当前酒馆 · " + cfg.model) : "当前酒馆连接";
 }
 
+function joinContextLines(raw) {
+  if (typeof raw === "string") return raw.trim();
+  if (!Array.isArray(raw)) return "";
+  return raw
+    .map(function (it) { return String(it || "").trim(); })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 function buildVolumeSummaryPrompt(sourceMessages, options) {
   const list = Array.isArray(sourceMessages) ? sourceMessages.filter(function (m) {
     return m && typeof m === "object" && String(m.text || "").trim().length > 0;
@@ -498,6 +520,7 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
         authorNote: false,
         historyVolumes: true,
       };
+  const hc = opts.hostContext && typeof opts.hostContext === "object" ? opts.hostContext : {};
 
   const historyList = [];
   if (ctxCfg.historyVolumes && Array.isArray(opts.historyVolumes)) {
@@ -513,14 +536,7 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
     });
   }
 
-  const instruction = [
-    "请依据下方提供的本卷剧情原文，整理一份连贯自然的前情概要。",
-    "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
-    "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
-    "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
-    "- 可在开头另起一行附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件，便于检索），下一行直接写连贯概要正文。",
-    "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释。",
-  ].join("\n");
+  const instruction = resolveEffectiveVolumeSummaryPrompt(opts.summaryPrompt);
 
   const histBlockText = historyList.length > 0
     ? ("【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + historyList.map(function (hv, idx) {
@@ -530,110 +546,113 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
     }).join("\n\n"))
     : "";
 
-  const settingSlots = [];
-  if (ctxCfg.worldInfo) settingSlots.push("world_info_before");
-  if (ctxCfg.persona) settingSlots.push("persona_description");
+  const settingBlocks = [];
+  if (ctxCfg.worldInfo) {
+    const wiBefore = joinContextLines(hc.worldInfoBefore);
+    if (wiBefore) settingBlocks.push(wiBefore);
+  }
   if (ctxCfg.charInfo) {
-    settingSlots.push("char_description");
-    settingSlots.push("char_personality");
-    settingSlots.push("scenario");
+    const cDesc = joinContextLines(hc.charDescription);
+    const cPers = joinContextLines(hc.charPersonality);
+    const cScen = joinContextLines(hc.scenario);
+    if (cDesc) settingBlocks.push("【角色描述】\n" + cDesc);
+    if (cPers) settingBlocks.push("【角色性格】\n" + cPers);
+    if (cScen) settingBlocks.push("【场景设定】\n" + cScen);
   }
-  if (ctxCfg.worldInfo) settingSlots.push("world_info_after");
-  if (ctxCfg.examples) settingSlots.push("dialogue_examples");
+  if (ctxCfg.persona) {
+    const persona = joinContextLines(hc.persona);
+    if (persona) settingBlocks.push("【用户设定】\n" + persona);
+  }
+  if (ctxCfg.worldInfo) {
+    const wiAfter = joinContextLines(hc.worldInfoAfter);
+    const wiDepth = joinContextLines(hc.worldInfoDepth);
+    const wiAnBefore = joinContextLines(hc.worldInfoAnBefore);
+    const wiAnAfter = joinContextLines(hc.worldInfoAnAfter);
+    if (wiAfter) settingBlocks.push(wiAfter);
+    if (wiDepth) settingBlocks.push(wiDepth);
+    if (wiAnBefore) settingBlocks.push(wiAnBefore);
+    if (wiAnAfter) settingBlocks.push(wiAnAfter);
+  }
+  if (ctxCfg.examples) {
+    const examples = joinContextLines(hc.examples);
+    if (examples) settingBlocks.push("【对话示例】\n" + examples);
+  }
+  if (ctxCfg.authorNote) {
+    const anText = joinContextLines(hc.authorNote);
+    if (anText) settingBlocks.push("【作者注释】\n" + anText);
+  }
 
-  const disabledOverrides = {};
-  if (!ctxCfg.worldInfo) {
-    disabledOverrides.world_info_before = "";
-    disabledOverrides.world_info_after = "";
+  const transcript = list.map(function (m) {
+    return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
+  }).join("\n\n");
+
+  const orderedPrompts = [{ role: "system", content: instruction }];
+  if (settingBlocks.length > 0) {
+    orderedPrompts.push({
+      role: "system",
+      content: "<story_setting>\n" + settingBlocks.join("\n\n") + "\n</story_setting>",
+    });
   }
-  if (!ctxCfg.persona) disabledOverrides.persona_description = "";
-  if (!ctxCfg.charInfo) {
-    disabledOverrides.char_description = "";
-    disabledOverrides.char_personality = "";
-    disabledOverrides.scenario = "";
+  if (histBlockText) {
+    orderedPrompts.push({ role: "system", content: histBlockText });
   }
-  if (!ctxCfg.examples) disabledOverrides.dialogue_examples = "";
+  orderedPrompts.push({
+    role: "user",
+    content: "【本卷待整理原文】\n" + transcript,
+  });
+
+  const payload = {
+    ordered_prompts: orderedPrompts,
+    overrides: {
+      world_info_before: "",
+      world_info_after: "",
+      persona_description: "",
+      char_description: "",
+      char_personality: "",
+      scenario: "",
+      dialogue_examples: "",
+      chat_history: { with_depth_entries: false, author_note: "", prompts: [] },
+    },
+    user_input: "请根据上方本卷待整理原文，按要求直接输出连贯准确的前情概要正文。",
+    should_stream: false,
+  };
 
   const customApi = opts.apiConfig !== undefined ? buildVolumeCustomApiConfig(opts.apiConfig) : undefined;
-  let payload;
-
-  if (ctxCfg.worldInfo || ctxCfg.authorNote) {
-    const orderedPrompts = [{ role: "system", content: instruction }];
-    if (settingSlots.length > 0) {
-      orderedPrompts.push({ role: "system", content: "<story_setting>" });
-      settingSlots.forEach(function (slot) { orderedPrompts.push(slot); });
-      orderedPrompts.push({ role: "system", content: "</story_setting>" });
-    }
-    if (histBlockText) {
-      orderedPrompts.push({ role: "system", content: histBlockText });
-    }
-    orderedPrompts.push("chat_history");
-    orderedPrompts.push("user_input");
-
-    const chatHistoryOverride = {
-      with_depth_entries: Boolean(ctxCfg.worldInfo),
-      prompts: list.map(function (m) {
-        return {
-          role: m.isUser ? "user" : "assistant",
-          content: "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text,
-        };
-      }),
-    };
-    if (!ctxCfg.authorNote) {
-      chatHistoryOverride.author_note = "";
-    }
-    const overrides = Object.assign({}, disabledOverrides, {
-      chat_history: chatHistoryOverride,
-    });
-
-    payload = {
-      ordered_prompts: orderedPrompts,
-      overrides: overrides,
-      user_input: "请根据上方本卷待整理对话原文，按要求直接输出连贯准确的前情概要正文。",
-      should_stream: false,
-    };
-  } else {
-    const userParts = [];
-    if (histBlockText) userParts.push(histBlockText);
-    const transcript = list.map(function (m) {
-      return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
-    }).join("\n\n");
-    userParts.push("【本卷待整理原文】\n" + transcript);
-
-    if (settingSlots.length > 0) {
-      const orderedPrompts = [
-        { role: "system", content: instruction },
-        { role: "system", content: "<story_setting>" },
-      ];
-      settingSlots.forEach(function (slot) { orderedPrompts.push(slot); });
-      orderedPrompts.push({ role: "system", content: "</story_setting>" });
-      payload = {
-        ordered_prompts: orderedPrompts,
-        overrides: Object.assign({}, disabledOverrides, {
-          chat_history: { with_depth_entries: false, author_note: "", prompts: [] },
-        }),
-        user_input: userParts.join("\n\n"),
-        should_stream: false,
-      };
-    } else {
-      payload = {
-        ordered_prompts: [
-          { role: "system", content: instruction },
-        ],
-        user_input: userParts.join("\n\n"),
-        should_stream: false,
-      };
-    }
-  }
-
   if (customApi) {
     payload.custom_api = customApi;
   }
   return payload;
 }
 
+function formatVolumePromptPreview(reqPayload) {
+  const payload = reqPayload && typeof reqPayload === "object" ? reqPayload : {};
+  const messages = [];
+  if (Array.isArray(payload.ordered_prompts)) {
+    payload.ordered_prompts.forEach(function (item) {
+      if (!item || typeof item !== "object") return;
+      const role = String(item.role || "system");
+      const content = String(item.content || "");
+      if (!content.trim()) return;
+      messages.push({ role: role, content: content });
+    });
+  }
+  if (typeof payload.user_input === "string" && payload.user_input.trim()) {
+    messages.push({ role: "user", content: payload.user_input.trim() });
+  }
+  const text = messages.map(function (m, idx) {
+    return "[#" + (idx + 1) + " · " + m.role + "]\n" + m.content;
+  }).join("\n\n");
+  return {
+    text: text,
+    messageCount: messages.length,
+    charCount: text.length,
+  };
+}
+
 export {
   VOLUME_API_SOURCES, DEFAULT_VOLUME_API_CONFIG, DEFAULT_VOLUME_CONTEXT_CONFIG,
+  DEFAULT_VOLUME_SUMMARY_PROMPT, normalizeVolumeSummaryPrompt, resolveEffectiveVolumeSummaryPrompt,
+  formatVolumePromptPreview,
   normalizeVolumeApiConfig, normalizeVolumeContextConfig, buildVolumeCustomApiConfig, formatVolumeApiSummary,
   isVolumesModuleToggleOn, isVolumesModuleEnabled, isSummaryModuleToggleOn,
   parseNonNegFloorInt, normalizeVolumeBatchSize, getMsgFloorId, getMsgRawText,

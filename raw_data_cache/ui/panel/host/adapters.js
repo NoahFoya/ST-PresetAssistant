@@ -1,5 +1,5 @@
 import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
-import { createEmptyNotesStore, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, renderNotesModuleBlock } from "../core/memory/index.js";
+import { createEmptyNotesStore, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, normalizeVolumeSummaryPrompt, renderNotesModuleBlock } from "../core/memory/index.js";
 import { clampNumber } from "../core/params.js";
 import { createDefaultCollapsedSections } from "../core/prompts_tasks.js";
 import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
@@ -374,6 +374,7 @@ function normalizeMemoryPrefsSlice(raw) {
     volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
     summaryApi: normalizeVolumeApiConfig(src.summaryApi),
     summaryContext: normalizeVolumeContextConfig(src.summaryContext),
+    summaryPrompt: normalizeVolumeSummaryPrompt(src.summaryPrompt),
   };
 }
 
@@ -411,6 +412,7 @@ function clonePrefs(p) {
     memory: Object.assign({}, p.memory, {
       summaryApi: Object.assign({}, p.memory.summaryApi),
       summaryContext: Object.assign({}, p.memory.summaryContext),
+      summaryPrompt: p.memory.summaryPrompt || "",
     }),
   };
 }
@@ -546,6 +548,109 @@ function loadMemoryPrefs() {
   return loadAssistantPrefs().memory;
 }
 
+function flattenWiEntryList(raw) {
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    return s ? [s] : [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.forEach(function (entry) {
+    if (typeof entry === "string") {
+      const s = entry.trim();
+      if (s) out.push(s);
+    } else if (entry && typeof entry === "object") {
+      if (Array.isArray(entry.entries)) {
+        const joined = entry.entries.map(function (x) { return String(x || "").trim(); }).filter(Boolean).join("\n");
+        if (joined) out.push(joined);
+      } else if (typeof entry.content === "string" && entry.content.trim()) {
+        out.push(entry.content.trim());
+      }
+    }
+  });
+  return out;
+}
+
+async function collectVolumeHostContext(sourceMessages, contextConfig) {
+  const st = resolveHostGlobal("SillyTavern");
+  const stCtx = (st && typeof st.getContext === "function") ? st.getContext() : null;
+  if (!stCtx || typeof stCtx !== "object") {
+    throw new Error("未检测到 SillyTavern.getContext() 接口，无法采集总结上下文");
+  }
+  const ctxCfg = normalizeVolumeContextConfig(contextConfig);
+  const out = {
+    charDescription: "",
+    charPersonality: "",
+    scenario: "",
+    persona: "",
+    examples: "",
+    worldInfoBefore: "",
+    worldInfoAfter: "",
+    worldInfoDepth: [],
+    worldInfoAnBefore: [],
+    worldInfoAnAfter: [],
+    authorNote: "",
+  };
+
+  let rawFields = null;
+  if ((ctxCfg.charInfo || ctxCfg.persona || ctxCfg.examples || ctxCfg.worldInfo) && typeof stCtx.getCharacterCardFields === "function") {
+    try {
+      rawFields = stCtx.getCharacterCardFields() || {};
+    } catch (e) {
+      rawFields = {};
+    }
+  }
+  const safeFields = rawFields || {};
+  if (ctxCfg.charInfo) {
+    out.charDescription = String(safeFields.description || "").trim();
+    out.charPersonality = String(safeFields.personality || "").trim();
+    out.scenario = String(safeFields.scenario || "").trim();
+  }
+  if (ctxCfg.persona) {
+    out.persona = String(safeFields.persona || "").trim();
+  }
+  if (ctxCfg.examples) {
+    out.examples = String(safeFields.mesExamples || "").trim();
+  }
+  if (ctxCfg.authorNote) {
+    const rawAn = (stCtx.chatMetadata && typeof stCtx.chatMetadata.note_prompt === "string")
+      ? stCtx.chatMetadata.note_prompt
+      : "";
+    const expandedAn = (rawAn && typeof stCtx.substituteParams === "function")
+      ? stCtx.substituteParams(rawAn)
+      : rawAn;
+    out.authorNote = String(expandedAn || "").trim();
+  }
+  if (ctxCfg.worldInfo && typeof stCtx.getWorldInfoPrompt === "function") {
+    const fullTranscript = (Array.isArray(sourceMessages) ? sourceMessages : [])
+      .filter(function (m) { return m && String(m.text || "").trim(); })
+      .map(function (m) {
+        return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]: " + String(m.text || "").trim();
+      })
+      .join("\n\n");
+    const chatForWI = fullTranscript ? [fullTranscript] : [];
+    const rawMaxCtx = Number(stCtx.maxContext || (stCtx.chatCompletionSettings && stCtx.chatCompletionSettings.openai_max_context) || 0);
+    const maxContext = (isFinite(rawMaxCtx) && rawMaxCtx > 0) ? Math.floor(rawMaxCtx) : 32768;
+    const globalScanData = {
+      personaDescription: ctxCfg.persona ? out.persona : "",
+      characterDescription: ctxCfg.charInfo ? out.charDescription : "",
+      characterPersonality: ctxCfg.charInfo ? out.charPersonality : "",
+      characterDepthPrompt: "",
+      scenario: ctxCfg.charInfo ? out.scenario : "",
+      creatorNotes: "",
+    };
+    const wiRes = await Promise.resolve(stCtx.getWorldInfoPrompt(chatForWI, maxContext, true, globalScanData));
+    if (wiRes && typeof wiRes === "object") {
+      out.worldInfoBefore = String(wiRes.worldInfoBefore || "").trim();
+      out.worldInfoAfter = String(wiRes.worldInfoAfter || "").trim();
+      out.worldInfoDepth = flattenWiEntryList(wiRes.worldInfoDepth);
+      out.worldInfoAnBefore = flattenWiEntryList(wiRes.anBefore);
+      out.worldInfoAnAfter = flattenWiEntryList(wiRes.anAfter);
+    }
+  }
+  return out;
+}
+
 function saveMemoryPrefs(patch) {
   const prefs = loadAssistantPrefs();
   prefs.memory = normalizeMemoryPrefsSlice(Object.assign({}, prefs.memory, patch && typeof patch === "object" ? patch : {}));
@@ -570,4 +675,4 @@ function ensureCardStyles(hd) {
   injectStyleElement(hd, CARD_STYLE_EL_ID, CARD_CSS_TEXT);
 }
 
-export { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readHostVersions, readLatestAssistantMessage, readPresetRegexPermissionState, resetAssistantPrefs, resolveActiveChatId, resolveBuiltinCopyText, resolveChatMessagesApi, resolveFormatRegexStringApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, resolveVolumeGenHelpers, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };
+export { collectVolumeHostContext, ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readHostVersions, readLatestAssistantMessage, readPresetRegexPermissionState, resetAssistantPrefs, resolveActiveChatId, resolveBuiltinCopyText, resolveChatMessagesApi, resolveFormatRegexStringApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, resolveVolumeGenHelpers, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };

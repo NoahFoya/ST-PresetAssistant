@@ -1,7 +1,7 @@
 import { VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "../core/constants.js";
 import { buildSwipeExtraUpdatePayload, buildVolumeSummaryPrompt, computeAutoVolumeBatch, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeRecapMessage, generateVolumeId, getMessageVolumeCoverId, isMessageHiddenFlag, isVolumeMessage, isVolumesModuleEnabled, scanChatVolumes } from "../core/memory/index.js";
 import { normalizeRegexList, resolveSummaryDepthConfig } from "../core/regex.js";
-import { isHostGenerating, loadMemoryPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolvePresetApi, resolveRegexApi } from "../host/adapters.js";
+import { collectVolumeHostContext, isHostGenerating, loadMemoryPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolvePresetApi, resolveRegexApi } from "../host/adapters.js";
 
 // Volume summary insertion, swipe-safe hiding/rollback, and automatic batch trigger.
 function createVolumeOps(deps) {
@@ -210,9 +210,13 @@ function createVolumeOps(deps) {
       if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
       try {
         if (isHostGenerating()) return;
+        const hostContext = await collectVolumeHostContext(srcMsgs, memPrefs.summaryContext);
+        if (store.isCleaned() || isHostGenerating()) return;
         const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, {
           historyVolumes: plan.historyVolumes,
           contextConfig: memPrefs.summaryContext,
+          hostContext: hostContext,
+          summaryPrompt: memPrefs.summaryPrompt,
           apiConfig: memPrefs.summaryApi,
         }), {
           should_silence: true,

@@ -1,9 +1,9 @@
 import { DEFAULT_MEMORY_DEPTH } from "../../core/constants.js";
-import { buildVolumeSummaryPrompt, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeApiSummary, normalizeVolumeBatchSize, parseKeywordsHeader, scanChatVolumes, suggestNextVolumeRangeFromMessages } from "../../core/memory/index.js";
-import { loadMemoryPrefs, resolveActiveChatId, resolveGenerateRawApi, resolveVolumeGenHelpers } from "../../host/adapters.js";
+import { buildVolumeSummaryPrompt, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeApiSummary, formatVolumePromptPreview, normalizeVolumeBatchSize, parseKeywordsHeader, scanChatVolumes, suggestNextVolumeRangeFromMessages } from "../../core/memory/index.js";
+import { collectVolumeHostContext, loadMemoryPrefs, resolveActiveChatId, resolveGenerateRawApi, resolveVolumeGenHelpers } from "../../host/adapters.js";
 
 function createVolumeModalOpener(deps) {
-  const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, trackModal, clearModal } = deps;
+  const { hd, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, copyTextToClipboard, trackModal, clearModal } = deps;
   function openVolumeModal(opts) {
     closeMemoryModal();
     const o = opts && typeof opts === "object" ? opts : {};
@@ -131,6 +131,11 @@ function createVolumeModalOpener(deps) {
     genBtn.className = "yd-btn-sm";
     genBtn.setAttribute("data-yd-action", "volume-generate");
     genBtn.textContent = isCreate ? "生成总结" : "重新生成总结";
+    const previewBtn = hd.createElement("button");
+    previewBtn.type = "button";
+    previewBtn.className = "yd-chip";
+    previewBtn.setAttribute("data-yd-action", "volume-preview-prompt");
+    previewBtn.textContent = "发包预览";
     const cancelGenBtn = hd.createElement("button");
     cancelGenBtn.type = "button";
     cancelGenBtn.className = "yd-btn-danger";
@@ -142,9 +147,45 @@ function createVolumeModalOpener(deps) {
     genStatus.setAttribute("data-yd-vol-status", "true");
     genStatus.textContent = "当前接口：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
     genRow.appendChild(genBtn);
+    genRow.appendChild(previewBtn);
     genRow.appendChild(cancelGenBtn);
     genRow.appendChild(genStatus);
     card.appendChild(genRow);
+
+    const previewBox = hd.createElement("div");
+    previewBox.setAttribute("data-yd-vol-preview-box", "true");
+    previewBox.style.display = "none";
+    const previewHead = hd.createElement("div");
+    previewHead.className = "yd-pref-row-inline";
+    previewHead.style.marginBottom = "5px";
+    const previewMeta = hd.createElement("span");
+    previewMeta.className = "yd-field-hint";
+    previewMeta.setAttribute("data-yd-vol-preview-meta", "true");
+    const previewBtns = hd.createElement("div");
+    previewBtns.className = "yd-mem-vol-actions";
+    const previewCopyBtn = hd.createElement("button");
+    previewCopyBtn.type = "button";
+    previewCopyBtn.className = "yd-mini-link";
+    previewCopyBtn.setAttribute("data-yd-action", "volume-preview-copy");
+    previewCopyBtn.textContent = "复制";
+    const previewCloseBtn = hd.createElement("button");
+    previewCloseBtn.type = "button";
+    previewCloseBtn.className = "yd-mini-link";
+    previewCloseBtn.setAttribute("data-yd-action", "volume-preview-close");
+    previewCloseBtn.textContent = "收起";
+    previewBtns.appendChild(previewCopyBtn);
+    previewBtns.appendChild(previewCloseBtn);
+    previewHead.appendChild(previewMeta);
+    previewHead.appendChild(previewBtns);
+    const previewPre = hd.createElement("pre");
+    previewPre.className = "yd-mem-preview-pre";
+    previewPre.style.maxHeight = "220px";
+    previewPre.style.overflowY = "auto";
+    previewPre.setAttribute("data-yd-vol-preview-pre", "true");
+    previewBox.appendChild(previewHead);
+    previewBox.appendChild(previewPre);
+    card.appendChild(previewBox);
+    let lastPreviewText = "";
 
     const kwCtrl = createKeywordsField(hd, {
       initialKeywords: initVol && Array.isArray(initVol.keywords) ? initVol.keywords : [],
@@ -212,13 +253,8 @@ function createVolumeModalOpener(deps) {
       genStatus.textContent = "已取消生成";
     });
 
-    genBtn.addEventListener("click", async function () {
-      if (generating || saving) return;
-      const genApi = resolveGenerateRawApi();
-      if (!genApi) {
-        setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
-        return;
-      }
+    async function prepareVolumeRequest(opts) {
+      const pOpts = opts && typeof opts === "object" ? opts : {};
       let srcMsgs = [];
       let refLimit = Number.MAX_SAFE_INTEGER;
       if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
@@ -235,36 +271,89 @@ function createVolumeModalOpener(deps) {
       } else {
         const range = parseCurrentRange();
         if (!range.ok) {
-          setErr(range.error);
-          return;
+          throw new Error(range.error);
         }
         srcMsgs = extractVolumeSourceMessages(messages, range.startFloor, range.endFloor);
         refLimit = range.startFloor;
       }
       if (!srcMsgs.length) {
-        setErr("所选范围内没有可用于总结的对话正文");
-        return;
+        throw new Error("所选范围内没有可用于总结的对话正文");
       }
       const memPrefs = loadMemoryPrefs();
+      const effectiveCtxCfg = Object.assign({}, memPrefs.summaryContext, {
+        historyVolumes: Boolean(prevRefChk.checked),
+      });
       const historyVolumes = prevRefChk.checked
         ? scan.allRecapTexts.filter(function (r) {
           if (initVol && r.messageId === initVol.messageId) return false;
           return r.messageId < refLimit;
         })
         : [];
-      let reqPayload;
+      const hostContext = await collectVolumeHostContext(srcMsgs, effectiveCtxCfg);
+      const buildOpts = {
+        historyVolumes: historyVolumes,
+        contextConfig: effectiveCtxCfg,
+        hostContext: hostContext,
+        summaryPrompt: memPrefs.summaryPrompt,
+      };
+      if (!pOpts.forPreview) {
+        buildOpts.apiConfig = memPrefs.summaryApi;
+      }
+      const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, buildOpts));
+      return {
+        reqPayload: reqPayload,
+        srcMsgs: srcMsgs,
+        historyVolumes: historyVolumes,
+        memPrefs: memPrefs,
+      };
+    }
+
+    previewCloseBtn.addEventListener("click", function () {
+      previewBox.style.display = "none";
+    });
+    previewCopyBtn.addEventListener("click", async function () {
+      if (!lastPreviewText || typeof copyTextToClipboard !== "function") return;
+      const ok = await copyTextToClipboard(lastPreviewText);
+      showToast(ok ? "已复制实际发包预览" : "复制失败", !ok);
+    });
+    previewBtn.addEventListener("click", async function () {
+      if (generating || previewBtn.disabled) return;
+      previewBtn.disabled = true;
+      setErr("");
       try {
-        reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, {
-          historyVolumes: historyVolumes,
-          contextConfig: Object.assign({}, memPrefs.summaryContext, {
-            historyVolumes: Boolean(prevRefChk.checked),
-          }),
-          apiConfig: memPrefs.summaryApi,
-        }));
+        const prepared = await prepareVolumeRequest({ forPreview: true });
+        if (modalClosed) return;
+        const formatted = formatVolumePromptPreview(prepared.reqPayload);
+        lastPreviewText = formatted.text;
+        previewMeta.textContent = "实际发包预览 · " + formatted.messageCount + " 条消息 · " + formatted.charCount + " 字";
+        previewPre.textContent = formatted.text;
+        previewBox.style.display = "";
+      } catch (err) {
+        if (!modalClosed) setErr(err && err.message ? err.message : String(err));
+      } finally {
+        previewBtn.disabled = false;
+      }
+    });
+
+    genBtn.addEventListener("click", async function () {
+      if (generating || saving) return;
+      const genApi = resolveGenerateRawApi();
+      if (!genApi) {
+        setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
+        return;
+      }
+      let prepared;
+      try {
+        prepared = await prepareVolumeRequest({ forPreview: false });
       } catch (cfgErr) {
         setErr(cfgErr && cfgErr.message ? cfgErr.message : String(cfgErr));
         return;
       }
+      if (modalClosed) return;
+      const reqPayload = prepared.reqPayload;
+      const srcMsgs = prepared.srcMsgs;
+      const historyVolumes = prepared.historyVolumes;
+      const memPrefs = prepared.memPrefs;
       activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
       reqPayload.generation_id = activeGenId;
       cancelledByUser = false;
@@ -272,6 +361,7 @@ function createVolumeModalOpener(deps) {
       setErr("");
       generating = true;
       genBtn.disabled = true;
+      previewBtn.disabled = true;
       cancelGenBtn.disabled = false;
       cancelGenBtn.style.display = "";
       genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · 参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
@@ -314,6 +404,7 @@ function createVolumeModalOpener(deps) {
         generating = false;
         activeGenId = "";
         genBtn.disabled = false;
+        previewBtn.disabled = false;
         cancelGenBtn.style.display = "none";
         cancelGenBtn.disabled = false;
       }

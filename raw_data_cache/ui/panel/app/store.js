@@ -5,6 +5,7 @@ function createPanelStore(initialState) {
     selfUpdateCount: 0,
     autoVolumeRunning: false,
     pendingNotesGen: null,
+    pendingAutoVolumeAfterGen: false,
     lastSettledNoteMsgKey: "",
   };
   const ui = initialState && typeof initialState === "object" ? initialState : {};
