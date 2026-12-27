@@ -115,7 +115,7 @@ function createMemorySettingsPane(deps) {
 
   const notesRow = createPrefSwitchRow(
     "启用笔记",
-    "随预设保存；独立存会话变量，仅「续写故事」时发送",
+    "记录待续事项与创作方向，仅在「续写故事」时发给 AI",
     "notes",
     function () {
       togglePresetMemoryModule(NOTES_MODULE_ID, "启用笔记");
@@ -123,7 +123,7 @@ function createMemorySettingsPane(deps) {
   );
   const summaryRow = createPrefSwitchRow(
     "启用摘要",
-    "随预设保存；随回复写入楼层，与总结彼此独立",
+    "随 AI 回复记录当轮事件，超出保留层数后替代正文发送",
     "summary",
     function () {
       togglePresetMemoryModule(SUMMARY_MODULE_ID, "启用摘要");
@@ -131,7 +131,7 @@ function createMemorySettingsPane(deps) {
   );
   const volumesRow = createPrefSwitchRow(
     "启用总结",
-    "随预设保存；独立楼层插在区间后并隐藏原楼层",
+    "将多轮剧情整理为独立总结，并隐藏对应原楼层",
     "volumes",
     function () {
       togglePresetMemoryModule(VOLUMES_MODULE_ID, "启用总结");
@@ -139,7 +139,7 @@ function createMemorySettingsPane(deps) {
   );
   const autoVolRow = createPrefSwitchRow(
     "启用自动总结",
-    "仅存本机；待归卷达间隔时自动总结并隐藏原楼",
+    "待总结楼层达到间隔时自动生成总结，并隐藏原楼层",
     "auto-volume",
     function () {
       const cur = loadMemoryPrefs();
@@ -156,40 +156,73 @@ function createMemorySettingsPane(deps) {
   switchList.appendChild(autoVolRow.row);
   switchSec.appendChild(switchList);
 
-  // Section 2: 分层与阈值
+  // Section 2: 层数设置
   const paramSec = hd.createElement("div");
   paramSec.className = "yd-sec";
-  buildHelpHead(paramSec, "分层与阈值", null, "", null);
+  buildHelpHead(paramSec, "层数设置", null, "", null);
   const paramList = hd.createElement("div");
   paramList.className = "yd-pref-list yd-sec-body";
 
   const layerRow = createPrefNumberRow(
-    "记忆分层楼层",
-    "随预设保存；保留最近 N 层原文（0 表示全部有摘要楼层仅发摘要）",
+    "保留正文层数",
+    "最近 N 层仅发正文，更早的有摘要楼层改为仅发摘要",
     "memory-depth",
-    "记忆分层楼层（层数）",
+    "保留正文层数（层）",
     "层",
     0,
     999
   );
   const batchRow = createPrefNumberRow(
     "自动总结间隔",
-    "仅存本机；超出分层达此值时触发自动总结",
+    "待总结楼层达到此数量时自动触发",
     "volume-batch-size",
-    "自动总结间隔（楼数）",
-    "楼",
+    "自动总结间隔（层）",
+    "层",
     MIN_VOLUME_BATCH_SIZE,
     MAX_VOLUME_BATCH_SIZE
   );
 
+  const floorModeRow = hd.createElement("div");
+  floorModeRow.className = "yd-pref-row";
+  floorModeRow.setAttribute("data-yd-mem-display-row", "floor-mode");
+  const floorModeInline = hd.createElement("div");
+  floorModeInline.className = "yd-pref-row-inline";
+  const floorModeMeta = hd.createElement("div");
+  floorModeMeta.className = "yd-pref-meta";
+  const floorModeTitle = hd.createElement("span");
+  floorModeTitle.className = "yd-pref-title";
+  floorModeTitle.textContent = "楼层编号显示";
+  const floorModeDesc = hd.createElement("span");
+  floorModeDesc.className = "yd-pref-desc";
+  floorModeDesc.textContent = "切换记忆列表与楼层选择器中的编号方式，搜索框同时兼容两种写法";
+  floorModeMeta.appendChild(floorModeTitle);
+  floorModeMeta.appendChild(floorModeDesc);
+  const floorModeSelect = hd.createElement("select");
+  floorModeSelect.className = "yd-select";
+  floorModeSelect.setAttribute("data-yd-mem-display", "floor-mode");
+  floorModeSelect.setAttribute("aria-label", "楼层编号显示");
+  [
+    { value: "floor", label: "楼层号 (#x)" },
+    { value: "depth", label: "倒数深度 (Dx)" },
+  ].forEach(function (opt) {
+    const o = hd.createElement("option");
+    o.value = opt.value;
+    o.textContent = opt.label;
+    floorModeSelect.appendChild(o);
+  });
+  floorModeInline.appendChild(floorModeMeta);
+  floorModeInline.appendChild(floorModeSelect);
+  floorModeRow.appendChild(floorModeInline);
+
   paramList.appendChild(layerRow.row);
   paramList.appendChild(batchRow.row);
+  paramList.appendChild(floorModeRow);
   paramSec.appendChild(paramList);
 
-  // Section 3: 总结接口配置（仅存浏览器本地）
+  // Section 3: 总结 API 配置（仅存浏览器本地）
   const apiSec = hd.createElement("div");
   apiSec.className = "yd-sec";
-  buildHelpHead(apiSec, "总结接口配置", null, "", null, {
+  buildHelpHead(apiSec, "总结 API 配置", null, "", null, {
     ruleBadge: "仅存本机",
     ruleTone: "multi",
   });
@@ -202,15 +235,15 @@ function createMemorySettingsPane(deps) {
   modeHead.className = "yd-pref-row-head";
   const modeTitle = hd.createElement("span");
   modeTitle.className = "yd-pref-title";
-  modeTitle.textContent = "接口来源";
+  modeTitle.textContent = "API 来源";
   const modeSelect = hd.createElement("select");
   modeSelect.className = "yd-select";
   modeSelect.setAttribute("data-yd-mem-api", "mode");
-  modeSelect.setAttribute("aria-label", "总结接口来源");
+  modeSelect.setAttribute("aria-label", "总结 API 来源");
   [
-    { value: "current", label: "当前酒馆连接" },
-    { value: "proxy", label: "酒馆代理预设" },
-    { value: "custom", label: "独立自定义接口" },
+    { value: "current", label: "跟随酒馆主API" },
+    { value: "profile", label: "酒馆API预设" },
+    { value: "custom", label: "自定义" },
   ].forEach(function (opt) {
     const o = hd.createElement("option");
     o.value = opt.value;
@@ -221,40 +254,45 @@ function createMemorySettingsPane(deps) {
   modeRow.appendChild(modeHead);
   modeRow.appendChild(modeSelect);
 
-  const proxyRow = hd.createElement("div");
-  proxyRow.className = "yd-pref-row";
-  proxyRow.style.display = "none";
-  const proxyTitle = hd.createElement("span");
-  proxyTitle.className = "yd-pref-title";
-  proxyTitle.textContent = "代理预设";
-  const proxyCtrl = hd.createElement("div");
-  proxyCtrl.className = "yd-mem-api-row";
-  const proxySelect = hd.createElement("select");
-  proxySelect.className = "yd-select";
-  proxySelect.setAttribute("data-yd-mem-api", "proxyPreset");
-  proxySelect.setAttribute("aria-label", "酒馆代理预设");
-  const proxyRefreshBtn = hd.createElement("button");
-  proxyRefreshBtn.type = "button";
-  proxyRefreshBtn.className = "yd-mini-link";
-  proxyRefreshBtn.setAttribute("data-yd-action", "mem-refresh-proxies");
-  proxyRefreshBtn.textContent = "刷新";
-  proxyCtrl.appendChild(proxySelect);
-  proxyCtrl.appendChild(proxyRefreshBtn);
-  proxyRow.appendChild(proxyTitle);
-  proxyRow.appendChild(proxyCtrl);
+  const profileRow = hd.createElement("div");
+  profileRow.className = "yd-pref-row";
+  profileRow.style.display = "none";
+  const profileTitle = hd.createElement("span");
+  profileTitle.className = "yd-pref-title";
+  profileTitle.textContent = "API 预设";
+  const profileCtrl = hd.createElement("div");
+  profileCtrl.className = "yd-mem-api-row";
+  const profileSelect = hd.createElement("select");
+  profileSelect.className = "yd-select";
+  profileSelect.setAttribute("data-yd-mem-api", "profileId");
+  profileSelect.setAttribute("aria-label", "酒馆 API 预设");
+  const profileRefreshBtn = hd.createElement("button");
+  profileRefreshBtn.type = "button";
+  profileRefreshBtn.className = "yd-mini-link";
+  profileRefreshBtn.setAttribute("data-yd-action", "mem-refresh-profiles");
+  profileRefreshBtn.textContent = "刷新";
+  const legacyProxyHint = hd.createElement("div");
+  legacyProxyHint.className = "yd-pref-desc";
+  legacyProxyHint.style.display = "none";
+  profileCtrl.appendChild(profileSelect);
+  profileCtrl.appendChild(profileRefreshBtn);
+  profileRow.appendChild(profileTitle);
+  profileRow.appendChild(profileCtrl);
+  profileRow.appendChild(legacyProxyHint);
+  let profileNameById = {};
 
   const customUrlRow = hd.createElement("div");
   customUrlRow.className = "yd-pref-row";
   customUrlRow.style.display = "none";
   const customUrlTitle = hd.createElement("span");
   customUrlTitle.className = "yd-pref-title";
-  customUrlTitle.textContent = "接口地址 (API URL)";
+  customUrlTitle.textContent = "API URL";
   const apiUrlInput = hd.createElement("input");
   apiUrlInput.type = "url";
   apiUrlInput.className = "yd-input";
   apiUrlInput.placeholder = "https://api.example.com/v1";
   apiUrlInput.setAttribute("data-yd-mem-api", "apiurl");
-  apiUrlInput.setAttribute("aria-label", "自定义接口地址");
+  apiUrlInput.setAttribute("aria-label", "自定义 API URL");
   customUrlRow.appendChild(customUrlTitle);
   customUrlRow.appendChild(apiUrlInput);
 
@@ -263,14 +301,14 @@ function createMemorySettingsPane(deps) {
   customKeyRow.style.display = "none";
   const customKeyTitle = hd.createElement("span");
   customKeyTitle.className = "yd-pref-title";
-  customKeyTitle.textContent = "接口密钥 (API Key)";
+  customKeyTitle.textContent = "API Key";
   const apiKeyInput = hd.createElement("input");
   apiKeyInput.type = "password";
   apiKeyInput.autocomplete = "off";
   apiKeyInput.className = "yd-input";
-  apiKeyInput.placeholder = "留空表示无需密钥";
+  apiKeyInput.placeholder = "留空表示无需 Key";
   apiKeyInput.setAttribute("data-yd-mem-api", "key");
-  apiKeyInput.setAttribute("aria-label", "自定义接口密钥");
+  apiKeyInput.setAttribute("aria-label", "自定义 API Key");
   customKeyRow.appendChild(customKeyTitle);
   customKeyRow.appendChild(apiKeyInput);
 
@@ -279,11 +317,11 @@ function createMemorySettingsPane(deps) {
   customSourceRow.style.display = "none";
   const customSourceTitle = hd.createElement("span");
   customSourceTitle.className = "yd-pref-title";
-  customSourceTitle.textContent = "协议类型";
+  customSourceTitle.textContent = "API 类型";
   const sourceSelect = hd.createElement("select");
   sourceSelect.className = "yd-select";
   sourceSelect.setAttribute("data-yd-mem-api", "source");
-  sourceSelect.setAttribute("aria-label", "自定义接口协议类型");
+  sourceSelect.setAttribute("aria-label", "自定义 API 类型");
   VOLUME_API_SOURCES.forEach(function (src) {
     const o = hd.createElement("option");
     o.value = src;
@@ -363,7 +401,7 @@ function createMemorySettingsPane(deps) {
   sampleGrid.appendChild(maxTokWrap);
   const apiHint = hd.createElement("div");
   apiHint.className = "yd-pref-desc";
-  apiHint.textContent = "仅保存在当前浏览器本地，恢复出厂默认时会保留接口配置，不随预设或对话导出。";
+  apiHint.textContent = "API 与 Key 仅存本机浏览器，恢复出厂默认时保留。";
   sampleRow.appendChild(sampleGrid);
 
   const apiAdvBox = hd.createElement("details");
@@ -371,7 +409,7 @@ function createMemorySettingsPane(deps) {
   apiAdvBox.setAttribute("data-yd-mem-api-adv", "true");
   const apiAdvSummary = hd.createElement("summary");
   apiAdvSummary.className = "yd-mem-adv-summary";
-  apiAdvSummary.textContent = "覆盖模型与参数（可选）";
+  apiAdvSummary.textContent = "自定义模型与参数（可选）";
   const apiAdvBody = hd.createElement("div");
   apiAdvBody.className = "yd-mem-adv-body";
   apiAdvBox.appendChild(apiAdvSummary);
@@ -382,7 +420,7 @@ function createMemorySettingsPane(deps) {
   apiHintRow.appendChild(apiHint);
 
   apiList.appendChild(modeRow);
-  apiList.appendChild(proxyRow);
+  apiList.appendChild(profileRow);
   apiList.appendChild(customUrlRow);
   apiList.appendChild(customKeyRow);
   apiList.appendChild(customSourceRow);
@@ -433,7 +471,7 @@ function createMemorySettingsPane(deps) {
   });
   const ctxHint = hd.createElement("div");
   ctxHint.className = "yd-pref-desc";
-  ctxHint.textContent = "基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时。";
+  ctxHint.textContent = "生成总结时按所选范围单独附带，不影响当前对话进度。";
   ctxRow.appendChild(ctxGrid);
   ctxRow.appendChild(ctxHint);
   ctxList.appendChild(ctxRow);
@@ -468,13 +506,9 @@ function createMemorySettingsPane(deps) {
   summaryPromptArea.placeholder = "留空则沿用内置默认总结提示词…";
   summaryPromptArea.setAttribute("data-yd-mem-summary-prompt", "true");
   summaryPromptArea.setAttribute("aria-label", "自定义总结提示词");
-  const promptDesc = hd.createElement("div");
-  promptDesc.className = "yd-pref-desc";
-  promptDesc.textContent = "留空时自动沿用内置默认指令；自定义内容仅保存在当前浏览器本地。";
 
   promptRow.appendChild(promptHead);
   promptRow.appendChild(summaryPromptArea);
-  promptRow.appendChild(promptDesc);
   ctxList.appendChild(promptRow);
   ctxSec.appendChild(ctxList);
 
@@ -493,7 +527,7 @@ function createMemorySettingsPane(deps) {
     const fallbackDepth = typeof state.prevMemoryDepth === "number" ? state.prevMemoryDepth : DEFAULT_MEMORY_DEPTH;
     let nextDepth;
     try {
-      nextDepth = parseDepthInt(rawStr, "记忆分层楼层");
+      nextDepth = parseDepthInt(rawStr, "保留正文层数");
     } catch (err) {
       layerRow.input.value = String(fallbackDepth);
       showToast(err && err.message ? err.message : String(err), true);
@@ -509,11 +543,11 @@ function createMemorySettingsPane(deps) {
       if (isCleaned()) return;
       await renderFromPreset({ preserveScroll: true, reposition: false });
       showToast(nextDepth === 0
-        ? "已设为保留最近 0 层原文（有摘要楼层均仅发摘要）"
-        : ("已设记忆分层楼层为最近 " + nextDepth + " 层"));
+        ? "已设为 0 层（有摘要楼层均仅发摘要）"
+        : ("已设保留正文层数为最近 " + nextDepth + " 层"));
     } catch (err) {
       layerRow.input.value = String(fallbackDepth);
-      showToast("更新记忆分层楼层失败：" + (err && err.message ? err.message : String(err)), true);
+      showToast("更新保留正文层数失败：" + (err && err.message ? err.message : String(err)), true);
     }
   }
 
@@ -529,7 +563,7 @@ function createMemorySettingsPane(deps) {
     if (n === fallback) return;
     saveMemoryPrefs({ volumeBatchSize: n });
     state.prevBatchSize = n;
-    showToast("已设自动总结间隔为 " + n + " 楼");
+    showToast("已设自动总结间隔为 " + n + " 层");
     renderMemoryTab(resolveCurrentPresetSafe());
   }
 
@@ -552,9 +586,15 @@ function createMemorySettingsPane(deps) {
       batchRow.input.blur();
     }
   });
+  floorModeSelect.addEventListener("change", function () {
+    const nextMode = floorModeSelect.value === "depth" ? "depth" : "floor";
+    saveMemoryPrefs({ floorDisplayMode: nextMode });
+    renderMemoryTab(resolveCurrentPresetSafe());
+    showToast(nextMode === "depth" ? "已切换为倒数深度 (Dx)" : "已切换为楼层号 (#x)");
+  });
 
   function updateSummaryApiVisibility(mode, apiCfg) {
-    proxyRow.style.display = mode === "proxy" ? "" : "none";
+    profileRow.style.display = mode === "profile" ? "" : "none";
     const isCustom = mode === "custom";
     customUrlRow.style.display = isCustom ? "" : "none";
     customKeyRow.style.display = isCustom ? "" : "none";
@@ -563,8 +603,8 @@ function createMemorySettingsPane(deps) {
     modelTitle.textContent = isCustom ? "模型名称" : "模型名称（可选）";
     modelInput.placeholder = isCustom ? "填写目标模型名，或点击右侧拉取" : "留空沿用默认模型";
 
-    if (mode === "current") {
-      apiAdvSummary.textContent = "覆盖模型与参数（可选）";
+    if (mode === "current" || mode === "profile") {
+      apiAdvSummary.textContent = "自定义模型与参数（可选）";
       if (modelRow.parentNode !== apiAdvBody) {
         apiAdvBody.insertBefore(modelRow, sampleRow);
       }
@@ -572,7 +612,7 @@ function createMemorySettingsPane(deps) {
         apiAdvBox.open = true;
       }
     } else {
-      apiAdvSummary.textContent = "采样参数覆盖（可选）";
+      apiAdvSummary.textContent = "自定义采样参数（可选）";
       if (modelRow.parentNode !== apiList) {
         apiList.insertBefore(modelRow, apiAdvBox);
       }
@@ -580,39 +620,54 @@ function createMemorySettingsPane(deps) {
         apiAdvBox.open = true;
       }
     }
+    if (mode === "profile" && apiCfg && apiCfg.legacyProxyName && !apiCfg.profileId) {
+      legacyProxyHint.textContent = "原代理预设「" + apiCfg.legacyProxyName + "」已升级为酒馆 API 预设，请重新选择。";
+      legacyProxyHint.style.display = "";
+    } else {
+      legacyProxyHint.textContent = "";
+      legacyProxyHint.style.display = "none";
+    }
   }
 
-  function populateProxyOptions(selectedName) {
+  function populateProfileOptions(apiCfg) {
+    const cfg = normalizeVolumeApiConfig(apiCfg);
+    const selectedId = cfg.profileId;
     const helpers = resolveVolumeGenHelpers();
-    let names = [];
-    if (helpers.getProxyPresetNames) {
-      try {
-        const raw = helpers.getProxyPresetNames();
-        if (Array.isArray(raw)) {
-          names = raw
-            .map(function (n) { return String(n || "").trim(); })
-            .filter(function (n) { return n && n.toLowerCase() !== "none"; });
-        }
-      } catch (e) {}
-    }
-    proxySelect.innerHTML = "";
+    const res = helpers.getConnectionProfiles
+      ? helpers.getConnectionProfiles()
+      : { available: false, reason: "未检测到连接管理器", profiles: [] };
+    const list = Array.isArray(res.profiles) ? res.profiles : [];
+    profileNameById = {};
+    profileSelect.innerHTML = "";
     const emptyOpt = hd.createElement("option");
     emptyOpt.value = "";
-    emptyOpt.textContent = names.length ? "请选择代理预设" : "未检测到代理预设";
-    proxySelect.appendChild(emptyOpt);
-    names.forEach(function (nm) {
-      const o = hd.createElement("option");
-      o.value = nm;
-      o.textContent = nm;
-      proxySelect.appendChild(o);
-    });
-    if (selectedName && names.indexOf(selectedName) === -1) {
-      const extra = hd.createElement("option");
-      extra.value = selectedName;
-      extra.textContent = selectedName + "（当前列表未找到）";
-      proxySelect.appendChild(extra);
+    if (!res.available && !list.length) {
+      emptyOpt.textContent = (res.reason && res.reason.indexOf("禁用") !== -1) ? "连接管理器未启用" : "未检测到酒馆 API 预设";
+    } else {
+      emptyOpt.textContent = list.length ? "请选择酒馆 API 预设" : "未检测到酒馆 API 预设";
     }
-    proxySelect.value = selectedName || "";
+    profileSelect.appendChild(emptyOpt);
+    let found = false;
+    list.forEach(function (p) {
+      if (!p || !p.id) return;
+      profileNameById[p.id] = p.name;
+      if (p.id === selectedId) found = true;
+      const o = hd.createElement("option");
+      o.value = p.id;
+      o.textContent = p.model ? (p.name + " · " + p.model) : p.name;
+      o.setAttribute("data-profile-name", p.name);
+      profileSelect.appendChild(o);
+    });
+    if (selectedId && !found) {
+      const missingLabel = cfg.profileName || selectedId;
+      profileNameById[selectedId] = missingLabel;
+      const extra = hd.createElement("option");
+      extra.value = selectedId;
+      extra.textContent = missingLabel + "（当前列表未找到）";
+      extra.setAttribute("data-profile-name", missingLabel);
+      profileSelect.appendChild(extra);
+    }
+    profileSelect.value = selectedId || "";
   }
 
   function patchSummaryApi(patch) {
@@ -625,15 +680,22 @@ function createMemorySettingsPane(deps) {
   modeSelect.addEventListener("change", function () {
     const next = patchSummaryApi({ mode: modeSelect.value });
     updateSummaryApiVisibility(next.mode, next);
-    if (next.mode === "proxy") populateProxyOptions(next.proxyPreset);
+    if (next.mode === "profile") populateProfileOptions(next);
   });
-  proxySelect.addEventListener("change", function () {
-    patchSummaryApi({ proxyPreset: proxySelect.value });
+  profileSelect.addEventListener("change", function () {
+    const id = profileSelect.value;
+    const name = id ? (profileNameById[id] || "") : "";
+    const next = patchSummaryApi({
+      profileId: id,
+      profileName: name,
+      legacyProxyName: id ? "" : normalizeVolumeApiConfig(loadMemoryPrefs().summaryApi).legacyProxyName,
+    });
+    updateSummaryApiVisibility(next.mode, next);
   });
-  proxyRefreshBtn.addEventListener("click", function () {
+  profileRefreshBtn.addEventListener("click", function () {
     const cur = normalizeVolumeApiConfig(loadMemoryPrefs().summaryApi);
-    populateProxyOptions(cur.proxyPreset);
-    showToast("已刷新代理预设列表");
+    populateProfileOptions(cur);
+    showToast("已刷新酒馆 API 预设列表");
   });
   apiUrlInput.addEventListener("change", function () {
     const next = patchSummaryApi({ apiurl: apiUrlInput.value });
@@ -666,7 +728,7 @@ function createMemorySettingsPane(deps) {
     }
     const curUrl = String(apiUrlInput.value || "").trim();
     if (!curUrl) {
-      showToast("请先填写接口地址 (API URL)", true);
+      showToast("请先填写 API URL", true);
       return;
     }
     fetchModelsBtn.disabled = true;
@@ -680,7 +742,7 @@ function createMemorySettingsPane(deps) {
         opt.value = String(m);
         modelDatalist.appendChild(opt);
       });
-      showToast(list.length ? ("已拉取 " + list.length + " 个模型，可在输入框选择") : "接口未返回可用模型");
+      showToast(list.length ? ("已拉取 " + list.length + " 个模型，可在输入框选择") : "该 API 未返回可用模型");
     } catch (err) {
       showToast("拉取模型失败：" + (err && err.message ? err.message : String(err)), true);
     } finally {
@@ -724,11 +786,15 @@ function createMemorySettingsPane(deps) {
     if (hd.activeElement !== batchRow.input && batchRow.input.value !== String(memPrefs.volumeBatchSize)) {
       batchRow.input.value = String(memPrefs.volumeBatchSize);
     }
+    const nextFloorMode = memPrefs.floorDisplayMode === "depth" ? "depth" : "floor";
+    if (hd.activeElement !== floorModeSelect && floorModeSelect.value !== nextFloorMode) {
+      floorModeSelect.value = nextFloorMode;
+    }
 
     const apiCfg = normalizeVolumeApiConfig(memPrefs.summaryApi);
     if (hd.activeElement !== modeSelect) modeSelect.value = apiCfg.mode;
     updateSummaryApiVisibility(apiCfg.mode, apiCfg);
-    if (hd.activeElement !== proxySelect) populateProxyOptions(apiCfg.proxyPreset);
+    if (hd.activeElement !== profileSelect) populateProfileOptions(apiCfg);
     if (hd.activeElement !== apiUrlInput) apiUrlInput.value = apiCfg.apiurl;
     if (hd.activeElement !== apiKeyInput) apiKeyInput.value = apiCfg.key;
     if (hd.activeElement !== sourceSelect) sourceSelect.value = apiCfg.source;

@@ -4,9 +4,23 @@ import { parseKeywordsHeader } from "../core/memory/index.js";
 const SCENE_TEXT_SELECTOR = '.yd-scene-card .yd-scene-text:not([data-yd-scene-enhanced="1"]), .custom-yd-scene-card .custom-yd-scene-text:not([data-yd-scene-enhanced="1"])';
 const NOTES_BODY_SELECTOR = '.yd-notes-box .yd-notes-body:not([data-yd-note-op-enhanced="1"]), .custom-yd-notes-box .custom-yd-notes-body:not([data-yd-note-op-enhanced="1"])';
 const MEMORY_BODY_SELECTOR = '.yd-summary-box .yd-summary-body:not([data-yd-mem-kw-enhanced="1"]), .custom-yd-summary-box .custom-yd-summary-body:not([data-yd-mem-kw-enhanced="1"]), .yd-recap-box .yd-recap-body:not([data-yd-mem-kw-enhanced="1"]), .custom-yd-recap-box .custom-yd-recap-body:not([data-yd-mem-kw-enhanced="1"])';
+const FOLD_CARD_SPECS = [
+  { type: "think", label: "思考过程", selector: ".yd-think-box, .custom-yd-think-box" },
+  { type: "notes", label: "笔记更新", selector: ".yd-notes-box, .custom-yd-notes-box" },
+  { type: "summary", label: "摘要", selector: ".yd-summary-box, .custom-yd-summary-box" },
+  { type: "recap", label: "总结", selector: ".yd-recap-box, .custom-yd-recap-box" },
+  { type: "options", label: "剧情选项", selector: ".yd-opt-box, .custom-yd-opt-box" },
+];
+const FOLD_CARD_SELECTOR_ALL = FOLD_CARD_SPECS.map(function (s) { return s.selector; }).join(", ");
+const OPT_CARD_SELECTOR = '.yd-opt-box:not([data-yd-opt-enhanced="1"]), .custom-yd-opt-box:not([data-yd-opt-enhanced="1"])';
+const OPT_CARD_SELECTOR_ALL = ".yd-opt-box, .custom-yd-opt-box";
+const OPTION_PREFIX_RE = /^(?:([A-Za-z0-9]+)\s*[.、:：)\]]|[-*•·])\s*(.+)$/;
+const OPTION_TITLE_RE = /^(?:\[([^\]\n]+)\]|【([^】\n]+)】)\s*[：:.\-—]*\s*(.*)$/;
+const OPTION_COLON_TITLE_RE = /^([^：:\n，。！？“"‘']{1,16})(?:：\s*|:(?!\d|\/\/)\s*)(.+)$/;
 const NOTE_OP_HEADER_RE = /^(?:[-*•·]\s*)?\[(新增|修改|删除)(?:\s*[|｜]\s*(#?\d+))?\]\s*(.*)$/;
 const BLOCK_TAGS = { P: 1, DIV: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1 };
 const LIST_CONTAINER_TAGS = { UL: 1, OL: 1 };
+let lastOptionSendAt = 0;
 
 function resolveEnhanceScope(hd, rootEl) {
   if (rootEl) return rootEl;
@@ -384,4 +398,486 @@ function enhanceMemoryCards(hd, rootEl) {
   }
 }
 
-export { enhanceSceneCards, enhanceNotesCards, enhanceMemoryCards };
+function resolveFoldCardSpec(detailsEl) {
+  if (!detailsEl || !detailsEl.classList) return null;
+  for (let i = 0; i < FOLD_CARD_SPECS.length; i++) {
+    const spec = FOLD_CARD_SPECS[i];
+    const clsKey = spec.type === "options" ? "opt" : spec.type;
+    const clsA = "yd-" + clsKey + "-box";
+    const clsB = "custom-yd-" + clsKey + "-box";
+    if (detailsEl.classList.contains(clsA) || detailsEl.classList.contains(clsB)) {
+      return spec;
+    }
+  }
+  return null;
+}
+
+function findDirectFoldBar(detailsEl) {
+  const kids = detailsEl ? detailsEl.children : null;
+  if (kids && kids.length) {
+    for (let i = 0; i < kids.length; i++) {
+      const ch = kids[i];
+      if (ch && ch.classList && (ch.classList.contains("yd-fold-bar") || ch.classList.contains("custom-yd-fold-bar"))) {
+        return ch;
+      }
+    }
+  }
+  return detailsEl && detailsEl.querySelector ? detailsEl.querySelector(".yd-fold-bar, .custom-yd-fold-bar") : null;
+}
+
+function applyFoldDefaultBtnVisual(btn, label, isOpen) {
+  if (!btn) return;
+  const openFlag = Boolean(isOpen);
+  btn.textContent = openFlag ? "默认展开" : "默认折叠";
+  btn.classList.toggle("is-open", openFlag);
+  btn.setAttribute("aria-pressed", String(openFlag));
+  btn.title = "点击切换「" + label + "」默认展开或折叠（当前：" + (openFlag ? "默认展开" : "默认折叠") + "）";
+}
+
+function syncFoldableCardsState(hd, cardType, isOpen, rootEl) {
+  const scope = resolveEnhanceScope(hd, rootEl);
+  if (!scope || !scope.querySelectorAll) return;
+  const targetSpecs = cardType
+    ? FOLD_CARD_SPECS.filter(function (s) { return s.type === cardType; })
+    : FOLD_CARD_SPECS;
+  targetSpecs.forEach(function (spec) {
+    const nodes = scope.querySelectorAll(spec.selector);
+    const openFlag = Boolean(isOpen && typeof isOpen === "object" ? isOpen[spec.type] : isOpen);
+    for (let i = 0; i < nodes.length; i++) {
+      const detailsEl = nodes[i];
+      if (!detailsEl) continue;
+      detailsEl.open = openFlag;
+      if (openFlag) detailsEl.setAttribute("open", "");
+      else detailsEl.removeAttribute("open");
+      const btn = detailsEl.querySelector ? detailsEl.querySelector('[data-yd-fold-default-btn="' + spec.type + '"]') : null;
+      applyFoldDefaultBtnVisual(btn, spec.label, openFlag);
+    }
+  });
+}
+
+function enhanceFoldableCards(hd, rootEl, opts) {
+  const scope = resolveEnhanceScope(hd, rootEl);
+  if (!scope || !scope.querySelectorAll) return;
+  const o = opts && typeof opts === "object" ? opts : {};
+  const getFoldPrefs = typeof o.getFoldPrefs === "function" ? o.getFoldPrefs : function () { return {}; };
+  const onToggleFoldDefault = typeof o.onToggleFoldDefault === "function" ? o.onToggleFoldDefault : null;
+  const nodes = scope.querySelectorAll(FOLD_CARD_SELECTOR_ALL);
+  if (!nodes.length) return;
+  const prefs = getFoldPrefs() || {};
+
+  for (let i = 0; i < nodes.length; i++) {
+    const detailsEl = nodes[i];
+    if (!detailsEl || detailsEl.getAttribute("data-yd-fold-enhanced") === "1") continue;
+    const spec = resolveFoldCardSpec(detailsEl);
+    if (!spec) continue;
+    detailsEl.setAttribute("data-yd-fold-enhanced", "1");
+    detailsEl.setAttribute("data-yd-fold-type", spec.type);
+
+    const defaultOpen = typeof prefs[spec.type] === "boolean"
+      ? prefs[spec.type]
+      : (spec.type !== "think");
+    detailsEl.open = defaultOpen;
+    if (defaultOpen) detailsEl.setAttribute("open", "");
+    else detailsEl.removeAttribute("open");
+
+    const barEl = findDirectFoldBar(detailsEl);
+    if (!barEl) continue;
+    let btn = barEl.querySelector ? barEl.querySelector('[data-yd-fold-default-btn="' + spec.type + '"]') : null;
+    if (!btn) {
+      btn = hd.createElement("button");
+      btn.type = "button";
+      btn.className = "yd-fold-default-btn";
+      btn.setAttribute("data-yd-fold-default-btn", spec.type);
+      btn.addEventListener("click", function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === "function") ev.preventDefault();
+          if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+        }
+        const curPrefs = getFoldPrefs() || {};
+        const curOpen = typeof curPrefs[spec.type] === "boolean" ? curPrefs[spec.type] : (spec.type !== "think");
+        const nextOpen = !curOpen;
+        if (onToggleFoldDefault) {
+          onToggleFoldDefault(spec.type, nextOpen, spec.label);
+        } else {
+          syncFoldableCardsState(hd, spec.type, nextOpen, null);
+        }
+      });
+      const arrowEl = barEl.querySelector ? barEl.querySelector(".yd-fold-arrow, .custom-yd-fold-arrow") : null;
+      if (arrowEl && arrowEl.parentNode === barEl && typeof barEl.insertBefore === "function") {
+        barEl.insertBefore(btn, arrowEl);
+      } else {
+        barEl.appendChild(btn);
+      }
+    }
+    applyFoldDefaultBtnVisual(btn, spec.label, defaultOpen);
+  }
+}
+
+function parseOptionLines(text) {
+  const safeText = String(text || "").replace(/<br\s*\/?>/gi, "\n").trim();
+  if (!safeText) return [];
+  const rawLines = safeText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+  const items = [];
+  const stripTitleBold = function (s) {
+    return String(s || "").trim().replace(/^(?:\*\*|__)(.+?)(?:\*\*|__)$/, function (_, inner) { return inner; }).trim();
+  };
+
+  rawLines.forEach(function (line) {
+    const pm = line.match(OPTION_PREFIX_RE);
+    if (pm || items.length === 0) {
+      const badge = pm && pm[1] ? pm[1].toUpperCase() : String.fromCharCode(65 + items.length);
+      const body = pm ? pm[2].trim() : line;
+      let title = "";
+      let desc = body;
+      const tm = body.match(OPTION_TITLE_RE);
+      if (tm) {
+        title = stripTitleBold(tm[1] || tm[2] || "");
+        desc = (tm[3] || "").trim();
+      } else {
+        const cm = body.match(OPTION_COLON_TITLE_RE);
+        if (cm) {
+          const cleanCandidate = stripTitleBold(cm[1]);
+          if (cleanCandidate && !/^\d+$/.test(cleanCandidate)) {
+            title = cleanCandidate;
+            desc = cm[2].trim();
+          }
+        }
+      }
+      items.push({ badge: badge, title: title, desc: desc || title || body });
+    } else {
+      items[items.length - 1].desc += "\n" + line;
+    }
+  });
+  return items;
+}
+
+function extractOptionLinesFromBody(bodyEl) {
+  if (!bodyEl) return [];
+  const outLines = [];
+
+  function pushLines(lines) {
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = String(lines[i] || "").trim();
+      if (trimmed) outLines.push(trimmed);
+    }
+  }
+
+  function walkContainer(container) {
+    const kids = container.childNodes || [];
+    let inlineBuf = "";
+    function flushInline() {
+      if (inlineBuf) {
+        pushLines(inlineBuf.split(/\r?\n/));
+        inlineBuf = "";
+      }
+    }
+    for (let i = 0; i < kids.length; i++) {
+      const node = kids[i];
+      if (!node) continue;
+      if (node.nodeType === 3) {
+        inlineBuf += String(node.nodeValue || "");
+        continue;
+      }
+      if (node.nodeType !== 1) continue;
+      const tag = String(node.tagName || "").toUpperCase();
+      if (tag === "BR") {
+        inlineBuf += "\n";
+        continue;
+      }
+      if (LIST_CONTAINER_TAGS[tag]) {
+        flushInline();
+        const startAttr = tag === "OL" ? Number(node.getAttribute && node.getAttribute("start")) : NaN;
+        const startNum = isFinite(startAttr) && startAttr > 0 ? Math.floor(startAttr) : 1;
+        const liNodes = node.children || node.childNodes || [];
+        let liIdx = 0;
+        for (let j = 0; j < liNodes.length; j++) {
+          const ch = liNodes[j];
+          if (!ch || ch.nodeType !== 1 || String(ch.tagName || "").toUpperCase() !== "LI") continue;
+          const liLines = extractLogicalLines(ch).map(function (ln) { return ln.trim(); }).filter(Boolean);
+          if (liLines.length) {
+            if (!OPTION_PREFIX_RE.test(liLines[0])) {
+              liLines[0] = (tag === "OL" ? ((startNum + liIdx) + ". ") : "- ") + liLines[0];
+            }
+            pushLines(liLines);
+          }
+          liIdx += 1;
+        }
+        continue;
+      }
+      if (BLOCK_TAGS[tag]) {
+        flushInline();
+        const hasChildList = Boolean(node.querySelector && node.querySelector("ol, ul"));
+        if (hasChildList) {
+          walkContainer(node);
+        } else {
+          pushLines(extractLogicalLines(node));
+        }
+        continue;
+      }
+      inlineBuf += String(node.textContent || "");
+    }
+    flushInline();
+  }
+
+  walkContainer(bodyEl);
+  return outLines;
+}
+
+function findDirectOptionsBody(cardEl) {
+  const kids = cardEl ? cardEl.children : null;
+  if (kids && kids.length) {
+    for (let i = 0; i < kids.length; i++) {
+      const ch = kids[i];
+      if (ch && ch.classList && (ch.classList.contains("yd-opt-body") || ch.classList.contains("custom-yd-opt-body"))) {
+        return ch;
+      }
+    }
+  }
+  return cardEl && cardEl.querySelector ? cardEl.querySelector(".yd-opt-body, .custom-yd-opt-body") : null;
+}
+
+function applyModeButtonsInCard(cardEl, mode) {
+  const safeMode = mode === "send" ? "send" : "fill";
+  const btns = cardEl && cardEl.querySelectorAll ? cardEl.querySelectorAll(".yd-mode-btn") : [];
+  for (let i = 0; i < btns.length; i++) {
+    const b = btns[i];
+    const active = (b.getAttribute("data-mode") || "fill") === safeMode;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function syncOptionsModeState(hd, nextMode, rootEl) {
+  const scope = resolveEnhanceScope(hd, rootEl);
+  if (!scope || !scope.querySelectorAll) return;
+  const safeMode = nextMode === "send" ? "send" : "fill";
+  const cards = scope.querySelectorAll(OPT_CARD_SELECTOR_ALL);
+  for (let i = 0; i < cards.length; i++) {
+    applyModeButtonsInCard(cards[i], safeMode);
+  }
+}
+
+function isHistoricalOptionCard(cardEl, hd) {
+  if (!cardEl || !hd) return false;
+  const mesEl = typeof cardEl.closest === "function" ? cardEl.closest(".mes[mesid]") : null;
+  if (!mesEl) return false;
+  const chatEl = hd.getElementById ? hd.getElementById("chat") : (hd.querySelector ? hd.querySelector("#chat") : null);
+  if (!chatEl) return false;
+  let cur = chatEl.lastElementChild;
+  while (cur && !(cur.classList && cur.classList.contains("mes") && cur.hasAttribute && cur.hasAttribute("mesid"))) {
+    cur = cur.previousElementSibling;
+  }
+  return Boolean(cur && cur !== mesEl);
+}
+
+function writeComposer(hd, ta, value) {
+  const EventCtor = (hd && hd.defaultView && hd.defaultView.Event) || (typeof Event !== "undefined" ? Event : null);
+  ta.value = value;
+  if (EventCtor && typeof ta.dispatchEvent === "function") {
+    ta.dispatchEvent(new EventCtor("input", { bubbles: true }));
+    ta.dispatchEvent(new EventCtor("change", { bubbles: true }));
+  }
+  if (typeof ta.focus === "function") ta.focus();
+}
+
+function stopSummaryToggle(ev) {
+  if (!ev) return;
+  if (typeof ev.preventDefault === "function") ev.preventDefault();
+  if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+}
+
+function enhanceOptionsCards(hd, rootEl, opts) {
+  const scope = resolveEnhanceScope(hd, rootEl);
+  if (!scope || !scope.querySelectorAll) return;
+  const o = opts && typeof opts === "object" ? opts : {};
+  const getMode = typeof o.getMode === "function" ? o.getMode : function () { return "fill"; };
+  const onModeChange = typeof o.onModeChange === "function" ? o.onModeChange : null;
+  const cards = scope.querySelectorAll(OPT_CARD_SELECTOR);
+  if (!cards.length) return;
+
+  const initialMode = getMode() === "send" ? "send" : "fill";
+  const hostWin = (hd && hd.defaultView) || (typeof window !== "undefined" ? window : null);
+  const hostNav = (hostWin && hostWin.navigator) || (typeof navigator !== "undefined" ? navigator : null);
+
+  for (let i = 0; i < cards.length; i++) {
+    const cardEl = cards[i];
+    if (!cardEl || cardEl.getAttribute("data-yd-opt-enhanced") === "1") continue;
+    cardEl.setAttribute("data-yd-opt-enhanced", "1");
+
+    const bodyEl = findDirectOptionsBody(cardEl);
+    if (!bodyEl) continue;
+    const rawLines = extractOptionLinesFromBody(bodyEl);
+    const parsedItems = parseOptionLines(rawLines.join("\n"));
+
+    let toastTimer = null;
+    const toastEl = hd.createElement("div");
+    toastEl.className = "yd-opt-toast";
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("aria-live", "polite");
+    function showCardToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.classList.remove("show");
+      }, 2400);
+    }
+
+    const barEl = findDirectFoldBar(cardEl);
+    if (barEl) {
+      let countEl = barEl.querySelector ? barEl.querySelector(".yd-opt-count") : null;
+      if (!countEl) {
+        countEl = hd.createElement("span");
+        countEl.className = "yd-opt-count";
+        const titleEl = barEl.querySelector ? barEl.querySelector(".yd-fold-title, .custom-yd-fold-title") : null;
+        if (titleEl && titleEl.parentNode === barEl && typeof barEl.insertBefore === "function") {
+          barEl.insertBefore(countEl, titleEl.nextSibling);
+        } else {
+          barEl.appendChild(countEl);
+        }
+      }
+      countEl.textContent = parsedItems.length + " 项";
+
+      let modesEl = barEl.querySelector ? barEl.querySelector(".yd-opt-modes") : null;
+      if (!modesEl) {
+        modesEl = hd.createElement("div");
+        modesEl.className = "yd-opt-modes";
+        modesEl.setAttribute("role", "group");
+        modesEl.setAttribute("aria-label", "输入模式");
+        modesEl.addEventListener("click", stopSummaryToggle);
+
+        [
+          { mode: "fill", label: "填入", title: "填入输入框（已有草稿时换行追加）" },
+          { mode: "send", label: "发送", title: "清空输入框后立即填入并发送" },
+        ].forEach(function (spec) {
+          const mBtn = hd.createElement("button");
+          mBtn.type = "button";
+          mBtn.className = "yd-mode-btn";
+          mBtn.setAttribute("data-mode", spec.mode);
+          mBtn.title = spec.title;
+          mBtn.textContent = spec.label;
+          mBtn.addEventListener("click", function (ev) {
+            stopSummaryToggle(ev);
+            if (onModeChange) {
+              onModeChange(spec.mode);
+            } else {
+              syncOptionsModeState(hd, spec.mode, null);
+            }
+          });
+          modesEl.appendChild(mBtn);
+        });
+
+        let controlsEl = barEl.querySelector ? barEl.querySelector(".yd-opt-controls") : null;
+        if (!controlsEl) {
+          controlsEl = hd.createElement("span");
+          controlsEl.className = "yd-opt-controls";
+          barEl.appendChild(controlsEl);
+        }
+        controlsEl.appendChild(modesEl);
+        const foldDefaultEl = barEl.querySelector ? barEl.querySelector(".yd-fold-default-btn") : null;
+        if (foldDefaultEl) controlsEl.appendChild(foldDefaultEl);
+        const foldArrowEl = barEl.querySelector ? barEl.querySelector(".yd-fold-arrow, .custom-yd-fold-arrow") : null;
+        if (foldArrowEl) controlsEl.appendChild(foldArrowEl);
+      }
+      applyModeButtonsInCard(cardEl, initialMode);
+    }
+
+    const listEl = hd.createElement("div");
+    listEl.className = "yd-opt-list";
+    let pickedBtn = null;
+
+    if (parsedItems.length > 0) {
+      parsedItems.forEach(function (item) {
+        const fillText = item.desc;
+        const btn = hd.createElement("button");
+        btn.type = "button";
+        btn.className = "yd-opt-item";
+
+        const topRow = hd.createElement("div");
+        topRow.className = "yd-opt-item-top";
+
+        const badgeEl = hd.createElement("span");
+        badgeEl.className = "yd-opt-badge";
+        badgeEl.textContent = item.badge;
+        topRow.appendChild(badgeEl);
+
+        if (item.title) {
+          const labelEl = hd.createElement("span");
+          labelEl.className = "yd-opt-label";
+          labelEl.textContent = item.title;
+          topRow.appendChild(labelEl);
+        }
+
+        const descEl = hd.createElement("div");
+        descEl.className = "yd-opt-desc";
+        descEl.textContent = item.desc;
+
+        btn.appendChild(topRow);
+        btn.appendChild(descEl);
+
+        btn.addEventListener("click", function () {
+          if (pickedBtn && pickedBtn !== btn) pickedBtn.classList.remove("is-picked");
+          pickedBtn = btn;
+          btn.classList.add("is-picked");
+
+          const ta = hd.querySelector ? hd.querySelector("#send_textarea") : null;
+          const sendBtn = hd.querySelector ? hd.querySelector("#send_but") : null;
+          const curMode = getMode() === "send" ? "send" : "fill";
+
+          if (ta) {
+            const histBlocked = curMode === "send" && isHistoricalOptionCard(cardEl, hd);
+            if (curMode === "send" && !histBlocked) {
+              const now = Date.now();
+              if (now - lastOptionSendAt < 800) {
+                showCardToast("操作过快，请稍候再试");
+                return;
+              }
+              writeComposer(hd, ta, fillText);
+              const sendReady = sendBtn && !sendBtn.disabled && sendBtn.offsetParent !== null && sendBtn.getAttribute("aria-disabled") !== "true";
+              if (sendReady) {
+                lastOptionSendAt = now;
+                sendBtn.click();
+                showCardToast("已直接发送");
+              } else {
+                showCardToast("发送按钮不可用，已填入输入框");
+              }
+            } else {
+              const rawDraft = String(ta.value || "");
+              const existingDraft = rawDraft.trim();
+              const appended = existingDraft.length > 0;
+              if (appended && existingDraft.charAt(0) === "/") {
+                showCardToast("输入框内已有酒馆命令，请先处理后再填入");
+                return;
+              }
+              writeComposer(hd, ta, appended ? (rawDraft.replace(/\s+$/, "") + "\n" + fillText) : fillText);
+              showCardToast(histBlocked
+                ? (appended ? "历史楼层仅追加至输入框" : "历史楼层仅填入输入框")
+                : (appended ? "已追加至输入框" : "已填入输入框"));
+            }
+          } else if (hostNav && hostNav.clipboard && typeof hostNav.clipboard.writeText === "function") {
+            hostNav.clipboard.writeText(fillText).then(function () {
+              showCardToast("已复制选项内容");
+            }).catch(function () {
+              showCardToast("未找到酒馆输入框，请长按复制文本");
+            });
+          } else {
+            showCardToast("未找到酒馆输入框，请手动复制文本");
+          }
+        });
+
+        listEl.appendChild(btn);
+      });
+    } else {
+      const emptyEl = hd.createElement("div");
+      emptyEl.className = "yd-opt-empty";
+      emptyEl.textContent = "未识别到有效选项，请检查原始输出。";
+      listEl.appendChild(emptyEl);
+    }
+
+    bodyEl.innerHTML = "";
+    bodyEl.appendChild(listEl);
+    cardEl.appendChild(toastEl);
+  }
+}
+
+export { enhanceSceneCards, enhanceNotesCards, enhanceMemoryCards, enhanceFoldableCards, syncFoldableCardsState, parseOptionLines, enhanceOptionsCards, syncOptionsModeState };

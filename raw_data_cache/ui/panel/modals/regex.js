@@ -240,7 +240,7 @@ function createRegexModals(ctx, helpers) {
     triggerCard.appendChild(depthGrid);
     const depthHint = hd.createElement("div");
     depthHint.className = "yd-field-hint";
-    depthHint.textContent = "0 表示最新消息；例如起始深度填 8 代表倒数第 8 层及更早生效，填 -1 可匹配续写中的半截回复。";
+    depthHint.textContent = "0 为最新消息，数值越大越早；起始填 -1 可匹配续写中的回复。";
     triggerCard.appendChild(depthHint);
     modalBody.appendChild(triggerCard);
 
@@ -361,7 +361,9 @@ function createRegexModals(ctx, helpers) {
         const srcKey = pickPlacementSourceKey();
         try {
           const out = formatApi(sampleVal, srcKey, destVal, { depth: depthVal });
-          testMeta.textContent = "仅运行酒馆已保存规则（不含上方未保存草稿，受预设正则权限影响 · " + srcKey + " · " + (destVal === "display" ? "显示" : "提示词") + " · D" + depthVal + "）";
+          const srcLabels = { ai_output: "AI输出", user_input: "用户输入", slash_command: "斜杠命令", world_info: "世界书", reasoning: "思考内容" };
+          const srcLabel = srcLabels[srcKey] || srcKey;
+          testMeta.textContent = "已保存规则预览（不含上方草稿）· " + srcLabel + " · " + (destVal === "display" ? "显示" : "提示词") + " · D" + depthVal;
           testOutput.textContent = typeof out === "string" ? out : String(out === null || out === undefined ? "" : out);
         } catch (err) {
           testMeta.textContent = "调用酒馆正则失败";
@@ -405,7 +407,7 @@ function createRegexModals(ctx, helpers) {
 
     const cancelRxBtn = hd.createElement("button");
     cancelRxBtn.type = "button";
-    cancelRxBtn.className = "yd-chip";
+    cancelRxBtn.className = "yd-btn-secondary";
     cancelRxBtn.setAttribute("data-yd-action", "cancel-regex");
     cancelRxBtn.textContent = "取消";
     cancelRxBtn.addEventListener("click", shell.close);

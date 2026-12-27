@@ -1,5 +1,5 @@
-import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
-import { createEmptyNotesStore, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, normalizeVolumeSummaryPrompt, renderNotesModuleBlock } from "../core/memory/index.js";
+import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CARD_THEME_CONFIG, DEFAULT_FLOOR_DISPLAY_MODE, DEFAULT_PANEL_ACCENT, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
+import { buildVolumeProfileRequest, createEmptyNotesStore, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, normalizeVolumeSummaryPrompt, renderNotesModuleBlock } from "../core/memory/index.js";
 import { clampNumber } from "../core/params.js";
 import { createDefaultCollapsedSections } from "../core/prompts_tasks.js";
 import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
@@ -8,6 +8,7 @@ import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "
 const PANEL_CSS_TEXT = "__PANEL_CSS__";
 const CARD_CSS_TEXT = "__CARD_CSS__";
 const OPTIONS_MODE_STORAGE_KEY = "yd_assistant_options_mode_v1";
+const OPTIONS_FOLD_STORAGE_KEY = "yd_assistant_options_fold_v1";
 
 let cachedPrefsRaw = null;
 let cachedPrefsObj = null;
@@ -254,15 +255,154 @@ function resolvePresetImportApi() {
   };
 }
 
+function resolveConnectionManagerContext() {
+  try {
+    const hw = getHostWin();
+    const st = (hw && hw.SillyTavern) || window.SillyTavern || null;
+    const stCtx = st && typeof st.getContext === "function" ? st.getContext() : null;
+    if (!stCtx || typeof stCtx !== "object") {
+      return { stCtx: null, service: null, disabled: false, reason: "未检测到 SillyTavern 上下文" };
+    }
+    const ext = stCtx.extensionSettings && typeof stCtx.extensionSettings === "object" ? stCtx.extensionSettings : null;
+    const disabledList = ext && Array.isArray(ext.disabledExtensions) ? ext.disabledExtensions : [];
+    const disabled = disabledList.indexOf("connection-manager") !== -1;
+    const service = stCtx.ConnectionManagerRequestService || null;
+    if (disabled) {
+      return { stCtx: stCtx, service: null, disabled: true, reason: "连接管理器扩展已禁用" };
+    }
+    if (!service || typeof service !== "object") {
+      return { stCtx: stCtx, service: null, disabled: false, reason: "未检测到 ConnectionManagerRequestService" };
+    }
+    return { stCtx: stCtx, service: service, disabled: false, reason: "" };
+  } catch (e) {
+    return { stCtx: null, service: null, disabled: false, reason: e && e.message ? e.message : String(e) };
+  }
+}
+
 function resolveVolumeGenHelpers() {
-  const getProxyPresetNames = resolveHostGlobal("getProxyPresetNames");
   const getModelList = resolveHostGlobal("getModelList");
   const stopGenerationById = resolveHostGlobal("stopGenerationById");
   return {
-    getProxyPresetNames: typeof getProxyPresetNames === "function" ? getProxyPresetNames : null,
+    getConnectionProfiles: function () {
+      const cm = resolveConnectionManagerContext();
+      if (!cm.stCtx || cm.disabled) {
+        return { available: false, reason: cm.reason, profiles: [] };
+      }
+      let list = [];
+      let usedSupportedApi = false;
+      if (cm.service && typeof cm.service.getSupportedProfiles === "function") {
+        try {
+          const res = cm.service.getSupportedProfiles();
+          if (Array.isArray(res)) {
+            list = res;
+            usedSupportedApi = true;
+          }
+        } catch (e) {
+          usedSupportedApi = false;
+        }
+      }
+      if (!usedSupportedApi) {
+        try {
+          const ext = cm.stCtx.extensionSettings;
+          const rawProfiles = ext && ext.connectionManager && Array.isArray(ext.connectionManager.profiles)
+            ? ext.connectionManager.profiles
+            : [];
+          list = rawProfiles.filter(function (p) {
+            return p && typeof p === "object" && String(p.id || "").trim() && String(p.name || "").trim() && String(p.api || "").trim();
+          });
+        } catch (e) {}
+      }
+      const mapped = list
+        .map(function (p) {
+          return {
+            id: String((p && p.id) || "").trim(),
+            name: String((p && p.name) || "").trim(),
+            api: String((p && p.api) || "").trim(),
+            model: String((p && p.model) || "").trim(),
+            preset: String((p && p.preset) || "").trim(),
+          };
+        })
+        .filter(function (p) { return Boolean(p.id && p.name); })
+        .sort(function (a, b) { return a.name.localeCompare(b.name); });
+      const canSend = Boolean(cm.service && typeof cm.service.sendRequest === "function");
+      return {
+        available: canSend,
+        reason: canSend ? "" : (cm.reason || "未检测到 ConnectionManagerRequestService"),
+        profiles: mapped,
+      };
+    },
+    hasProfileService: function () {
+      const cm = resolveConnectionManagerContext();
+      return Boolean(cm.service && typeof cm.service.sendRequest === "function");
+    },
     getModelList: typeof getModelList === "function" ? getModelList : null,
     stopGenerationById: typeof stopGenerationById === "function" ? stopGenerationById : null,
   };
+}
+
+async function executeVolumeSummaryGeneration(reqPayload, apiCfg, options) {
+  const opts = options && typeof options === "object" ? options : {};
+  const cfg = normalizeVolumeApiConfig(apiCfg);
+  if (cfg.mode === "profile") {
+    const cm = resolveConnectionManagerContext();
+    if (!cm.service || typeof cm.service.sendRequest !== "function") {
+      throw new Error("当前环境未检测到酒馆连接管理器（ConnectionManagerRequestService），请确认已启用 Connection Manager 扩展");
+    }
+    const profReq = buildVolumeProfileRequest(cfg, reqPayload);
+    let effectiveMaxTokens = profReq.maxTokens;
+    if (effectiveMaxTokens === undefined) {
+      let profileObj = null;
+      if (typeof cm.service.getProfile === "function") {
+        try { profileObj = cm.service.getProfile(profReq.profileId); } catch (e) {}
+      }
+      if (!(profileObj && profileObj.preset)) {
+        const ccMax = cm.stCtx && cm.stCtx.chatCompletionSettings && Number(cm.stCtx.chatCompletionSettings.openai_max_tokens);
+        effectiveMaxTokens = (isFinite(ccMax) && ccMax >= 1) ? Math.floor(ccMax) : 4096;
+      }
+    }
+    const hw = getHostWin();
+    const AbortCtor = (typeof AbortController === "function") ? AbortController : (hw && hw.AbortController);
+    const abortCtrl = (typeof AbortCtor === "function") ? new AbortCtor() : null;
+    if (abortCtrl && typeof opts.onRegisterCancel === "function") {
+      opts.onRegisterCancel(function () {
+        try { abortCtrl.abort(); } catch (e) {}
+      });
+    }
+    const res = await cm.service.sendRequest(
+      profReq.profileId,
+      profReq.messages,
+      effectiveMaxTokens,
+      {
+        stream: false,
+        signal: abortCtrl ? abortCtrl.signal : null,
+        extractData: true,
+        includePreset: true,
+      },
+      profReq.overridePayload
+    );
+    const text = typeof res === "string"
+      ? res
+      : (res && typeof res.content === "string" ? res.content : "");
+    return String(text || "").trim();
+  }
+  const genApi = resolveGenerateRawApi();
+  if (!genApi) {
+    throw new Error("当前环境未检测到 TavernHelper.generateRaw API");
+  }
+  const payload = Object.assign({}, reqPayload);
+  if (opts.generationId) {
+    payload.generation_id = opts.generationId;
+    if (typeof opts.onRegisterCancel === "function") {
+      opts.onRegisterCancel(function () {
+        const helpers = resolveVolumeGenHelpers();
+        if (helpers.stopGenerationById) {
+          try { helpers.stopGenerationById(opts.generationId); } catch (e) {}
+        }
+      });
+    }
+  }
+  const rawRes = await Promise.resolve(genApi(payload));
+  return (typeof rawRes === "string" ? rawRes : String(rawRes || "")).trim();
 }
 
 function resolveChatMessagesApi() {
@@ -367,11 +507,23 @@ function normalizePanelStateSlice(raw) {
   };
 }
 
+function normalizeCardFoldSlice(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  return {
+    think: typeof src.think === "boolean" ? src.think : DEFAULT_CARD_FOLD_CONFIG.think,
+    notes: typeof src.notes === "boolean" ? src.notes : DEFAULT_CARD_FOLD_CONFIG.notes,
+    summary: typeof src.summary === "boolean" ? src.summary : DEFAULT_CARD_FOLD_CONFIG.summary,
+    recap: typeof src.recap === "boolean" ? src.recap : DEFAULT_CARD_FOLD_CONFIG.recap,
+    options: typeof src.options === "boolean" ? src.options : DEFAULT_CARD_FOLD_CONFIG.options,
+  };
+}
+
 function normalizeMemoryPrefsSlice(raw) {
   const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   return {
     autoVolumeEnabled: typeof src.autoVolumeEnabled === "boolean" ? src.autoVolumeEnabled : DEFAULT_AUTO_VOLUME_ENABLED,
     volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
+    floorDisplayMode: src.floorDisplayMode === "depth" ? "depth" : DEFAULT_FLOOR_DISPLAY_MODE,
     summaryApi: normalizeVolumeApiConfig(src.summaryApi),
     summaryContext: normalizeVolumeContextConfig(src.summaryContext),
     summaryPrompt: normalizeVolumeSummaryPrompt(src.summaryPrompt),
@@ -391,6 +543,7 @@ function normalizePrefsObject(raw) {
     panel: normalizePanelStateSlice(src.panel),
     panelAccent: panelAccent,
     cardTheme: cardTheme,
+    cardFold: normalizeCardFoldSlice(src.cardFold),
     autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
     pillEdgeTuck: typeof src.pillEdgeTuck === "boolean" ? src.pillEdgeTuck : false,
     lastSeenVersion: typeof src.lastSeenVersion === "string" ? src.lastSeenVersion.trim() : "",
@@ -406,6 +559,7 @@ function clonePrefs(p) {
     cardTheme: p.cardTheme.resolvedTokens
       ? Object.assign({}, p.cardTheme, { resolvedTokens: Object.assign({}, p.cardTheme.resolvedTokens) })
       : Object.assign({}, p.cardTheme),
+    cardFold: normalizeCardFoldSlice(p.cardFold),
     autoUpdate: p.autoUpdate,
     pillEdgeTuck: p.pillEdgeTuck,
     lastSeenVersion: p.lastSeenVersion,
@@ -462,6 +616,7 @@ function resetAssistantPrefs(keepOpenTab) {
     panel: basePanel,
     panelAccent: DEFAULT_PANEL_ACCENT,
     cardTheme: Object.assign({}, resolved.config, { resolvedTokens: resolved.tokens }),
+    cardFold: normalizeCardFoldSlice(DEFAULT_CARD_FOLD_CONFIG),
     autoUpdate: true,
     pillEdgeTuck: false,
     lastSeenVersion: (typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) ? PRESET_VERSION : "",
@@ -470,6 +625,7 @@ function resetAssistantPrefs(keepOpenTab) {
   saveAssistantPrefs(nextPrefs);
   try {
     getHostWin().localStorage.removeItem(OPTIONS_MODE_STORAGE_KEY);
+    getHostWin().localStorage.removeItem(OPTIONS_FOLD_STORAGE_KEY);
   } catch (e) {}
   return nextPrefs;
 }
@@ -512,6 +668,33 @@ function saveCardTheme(cfg, resolvedTokens) {
     ? Object.assign({}, norm, { resolvedTokens: resolvedTokens })
     : norm;
   saveAssistantPrefs(prefs);
+}
+
+function loadCardFoldPrefs() {
+  return normalizeCardFoldSlice(loadAssistantPrefs().cardFold);
+}
+
+function saveCardFoldPrefs(patch) {
+  const prefs = loadAssistantPrefs();
+  prefs.cardFold = normalizeCardFoldSlice(Object.assign({}, prefs.cardFold, patch && typeof patch === "object" ? patch : {}));
+  saveAssistantPrefs(prefs);
+  return prefs.cardFold;
+}
+
+function loadOptionsModePref() {
+  try {
+    const saved = getHostWin().localStorage.getItem(OPTIONS_MODE_STORAGE_KEY);
+    if (saved === "send" || saved === "fill") return saved;
+  } catch (e) {}
+  return "fill";
+}
+
+function saveOptionsModePref(mode) {
+  const next = mode === "send" ? "send" : "fill";
+  try {
+    getHostWin().localStorage.setItem(OPTIONS_MODE_STORAGE_KEY, next);
+  } catch (e) {}
+  return next;
 }
 
 function loadAutoUpdatePref() {
@@ -675,4 +858,4 @@ function ensureCardStyles(hd) {
   injectStyleElement(hd, CARD_STYLE_EL_ID, CARD_CSS_TEXT);
 }
 
-export { collectVolumeHostContext, ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readHostVersions, readLatestAssistantMessage, readPresetRegexPermissionState, resetAssistantPrefs, resolveActiveChatId, resolveBuiltinCopyText, resolveChatMessagesApi, resolveFormatRegexStringApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, resolveVolumeGenHelpers, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };
+export { collectVolumeHostContext, ensureCardStyles, ensureStyles, executeVolumeSummaryGeneration, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardFoldPrefs, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadOptionsModePref, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readHostVersions, readLatestAssistantMessage, readPresetRegexPermissionState, resetAssistantPrefs, resolveActiveChatId, resolveBuiltinCopyText, resolveChatMessagesApi, resolveFormatRegexStringApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, resolveVolumeGenHelpers, saveAutoUpdatePref, saveCardFoldPrefs, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, saveOptionsModePref, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };

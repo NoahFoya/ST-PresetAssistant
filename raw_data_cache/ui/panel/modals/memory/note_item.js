@@ -71,7 +71,7 @@ function createNoteItemModalOpener(deps) {
     rightBtns.className = "yd-modal-foot-right";
     const cancelBtn = hd.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.className = "yd-chip";
+    cancelBtn.className = "yd-btn-secondary";
     cancelBtn.textContent = "取消";
     cancelBtn.addEventListener("click", shell.close);
 

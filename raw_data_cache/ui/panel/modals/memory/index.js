@@ -95,6 +95,7 @@ function createMemoryModals(ctx, helpers) {
   });
   const openVolumeModal = createVolumeModalOpener({
     hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, copyTextToClipboard, trackModal, clearModal,
+    createFloorPickerControl: floorHelpers.createFloorPickerControl,
   });
   return {
     getActiveModal: function () { return activeMemoryModal; },

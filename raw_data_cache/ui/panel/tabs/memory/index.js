@@ -1,5 +1,5 @@
 import { SUMMARY_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../../core/constants.js";
-import { buildSwipeExtraUpdatePayload, createEmptyNotesStore, deleteMemoryBlockInText, formatVolumeRecapMessage, getMessageVolumeCoverId, getMsgFloorId, getMsgRawText, getVolumeMeta, isVolumeMessage, isVolumesModuleToggleOn, normalizeKeywordsList, parseKeywordsHeader, parseMessageMemoryBlocks, renderNotesModuleBlock, restoreNotesToBeforeHistory, scanChatVolumes } from "../../core/memory/index.js";
+import { buildSwipeExtraUpdatePayload, createEmptyNotesStore, deleteMemoryBlockInText, formatVolumeRecapMessage, getMessageVolumeCoverId, getMsgFloorId, getMsgRawText, getVolumeMeta, isVolumeMessage, isVolumesModuleToggleOn, normalizeKeywordsList, parseKeywordsHeader, parseMessageMemoryBlocks, renderNotesModuleBlock, resolveAnchoredMessageId, restoreNotesToBeforeHistory, scanChatVolumes } from "../../core/memory/index.js";
 import { getPromptId } from "../../core/prompts_tasks.js";
 import { applyMemoryDepthToTavernList, normalizeRegexList, resolveSummaryDepthConfig } from "../../core/regex.js";
 import { loadMemoryPrefs, readChatNotesStoreSafe, resolveActiveChatId, resolveChatMessagesApi, resolvePresetApi, resolveRegexApi } from "../../host/adapters.js";
@@ -57,7 +57,9 @@ function createMemoryTab(ctx) {
     ],
     summary: [
       { value: "visible", label: "未隐藏" },
-      { value: "sending", label: "发送中" },
+      { value: "has_summary", label: "仅有摘要" },
+      { value: "no_summary", label: "无摘要" },
+      { value: "sending", label: "摘要生效中" },
       { value: "hidden", label: "已隐藏" },
       { value: "all", label: "全部" },
     ],
@@ -742,6 +744,8 @@ function createMemoryTab(ctx) {
           title: payload.title,
           startFloor: payload.startFloor,
           endFloor: payload.endFloor,
+          targetMessageIds: payload.targetMessageIds,
+          targetFingerprints: payload.targetFingerprints,
           keywords: payload.keywords,
           text: payload.text,
           hideFloors: payload.hideFloors,
@@ -751,7 +755,7 @@ function createMemoryTab(ctx) {
     });
   }
 
-  function applyChatMemoryUpdate(messageId, updaterFn, okToast, expectedChatId) {
+  function applyChatMemoryUpdate(messageId, updaterFn, okToast, expectedChatId, expectedFingerprint) {
     memoryQueue = memoryQueue.then(async function () {
       if (isCleaned()) return;
       const chatApi = resolveChatMessagesApi();
@@ -772,11 +776,20 @@ function createMemoryTab(ctx) {
         showToast("聊天会话已切换，操作已取消", true);
         return;
       }
+      let targetMsgId = messageId;
+      if (expectedFingerprint && typeof expectedFingerprint === "object") {
+        targetMsgId = resolveAnchoredMessageId(loaded.messages, expectedFingerprint);
+        if (targetMsgId < 0) {
+          showToast("目标楼层内容已变动或被删除，操作已取消", true);
+          if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+          return;
+        }
+      }
       const targetMsg = loaded.messages.find(function (m, idx) {
-        return getMsgFloorId(m, idx) === messageId;
+        return getMsgFloorId(m, idx) === targetMsgId;
       });
       if (!targetMsg) {
-        showToast("未找到第 #" + messageId + " 楼消息，可能已被删除", true);
+        showToast("未找到 #" + messageId + " 层消息，可能已被删除", true);
         if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
         return;
       }
@@ -785,9 +798,9 @@ function createMemoryTab(ctx) {
       if (nextText === rawText) return;
       beginSelfUpdate();
       try {
-        await Promise.resolve(chatApi.setChatMessages([{ message_id: messageId, message: nextText }], { refresh: "affected" }));
+        await Promise.resolve(chatApi.setChatMessages([{ message_id: targetMsgId, message: nextText }], { refresh: "affected" }));
         if (isCleaned()) return;
-        const undoSnap = { chatId: loaded.chatId, messageId: messageId, prevText: rawText, nextText: nextText };
+        const undoSnap = { chatId: loaded.chatId, messageId: targetMsgId, prevText: rawText, nextText: nextText };
         lastUndoRecord = undoSnap;
         if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
         if (okToast) {

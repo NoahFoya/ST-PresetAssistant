@@ -1,4 +1,4 @@
-import { DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY } from "../constants.js";
+import { DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY, VOLUME_EXTRA_KEY } from "../constants.js";
 
 function maskProtectedRegions(rawText) {
   const src = String(rawText || "");
@@ -195,35 +195,183 @@ function extractFloorPreviewText(rawText, maxLen) {
     .slice(0, limit);
 }
 
-function buildFloorPickerEntries(messages) {
+function computeVisibleDepths(messages) {
   const list = Array.isArray(messages) ? messages : [];
+  const depths = new Array(list.length);
+  let visDepth = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    if (!m || typeof m !== "object" || m.is_hidden || m.is_system) {
+      depths[i] = -1;
+    } else {
+      depths[i] = visDepth++;
+    }
+  }
+  return depths;
+}
+
+function readVolumeLikeMeta(msg) {
+  if (!msg || typeof msg !== "object") return null;
+  const pick = function (obj) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return undefined;
+    if (obj[VOLUME_EXTRA_KEY] !== undefined) return obj[VOLUME_EXTRA_KEY];
+    if (obj.extra && typeof obj.extra === "object" && !Array.isArray(obj.extra) && obj.extra[VOLUME_EXTRA_KEY] !== undefined) {
+      return obj.extra[VOLUME_EXTRA_KEY];
+    }
+    return undefined;
+  };
+  let meta = pick(msg.extra);
+  if (meta === undefined) {
+    const infos = Array.isArray(msg.swipes_info)
+      ? msg.swipes_info
+      : (Array.isArray(msg.swipe_info) ? msg.swipe_info : null);
+    if (infos && infos.length > 0) {
+      const sid = (typeof msg.swipe_id === "number" && isFinite(msg.swipe_id))
+        ? Math.max(0, Math.min(infos.length - 1, Math.floor(msg.swipe_id)))
+        : 0;
+      meta = pick(infos[sid]);
+    }
+  }
+  return (meta && typeof meta === "object" && !Array.isArray(meta) && meta.isVolume === true) ? meta : null;
+}
+
+function isVolumeLikeMessage(msg) {
+  return Boolean(readVolumeLikeMeta(msg));
+}
+
+const FINGERPRINT_STRIP_TAGS = "draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking|scene|notes|update_notes|summary|recap|options";
+
+function fnv1aHex32(str) {
+  const s = String(str || "");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+function normalizeFingerprintText(rawText) {
+  const src = String(rawText || "");
+  if (!src) return "";
+  const stripped = stripMaskedTagBlocks(src, FINGERPRINT_STRIP_TAGS)
+    .replace(/<\/?ToBeContinue(?:\s*\/)?>/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (stripped) return stripped;
+  return src.replace(/\s+/g, " ").trim();
+}
+
+function buildMessageFingerprint(msg, fallbackIdx) {
+  const m = msg && typeof msg === "object" ? msg : {};
+  const rawContent = m.message !== undefined ? String(m.message || "") : (m.mes !== undefined ? String(m.mes || "") : "");
+  const messageId = (typeof m.message_id === "number" && isFinite(m.message_id))
+    ? Math.floor(m.message_id)
+    : (typeof fallbackIdx === "number" ? fallbackIdx : -1);
+  const isUser = Boolean(m.is_user) || String(m.role || "").toLowerCase() === "user";
+  return {
+    messageId: messageId,
+    isUser: isUser,
+    name: String(m.name || "").trim(),
+    sendDate: String(m.send_date || "").trim(),
+    preview: extractFloorPreviewText(rawContent, 28),
+    textHash: fnv1aHex32(normalizeFingerprintText(rawContent)),
+  };
+}
+
+function resolveAnchoredMessageId(liveMessages, fingerprint) {
+  if (!fingerprint || typeof fingerprint !== "object" || !fingerprint.textHash) return -1;
+  const list = Array.isArray(liveMessages) ? liveMessages : [];
+  const targetId = (typeof fingerprint.messageId === "number" && isFinite(fingerprint.messageId))
+    ? Math.floor(fingerprint.messageId)
+    : -1;
+  const targetIsUser = Boolean(fingerprint.isUser);
+  const targetName = String(fingerprint.name || "").trim();
+  const targetDate = String(fingerprint.sendDate || "").trim();
+  const targetHash = String(fingerprint.textHash);
+  const exactMatches = [];
+  for (let i = 0; i < list.length; i++) {
+    const msg = list[i];
+    if (!msg || typeof msg !== "object") continue;
+    const fp = buildMessageFingerprint(msg, i);
+    if (fp.isUser !== targetIsUser || fp.name !== targetName || fp.textHash !== targetHash) continue;
+    if (targetDate && fp.sendDate && fp.sendDate !== targetDate) continue;
+    if (fp.messageId === targetId) return fp.messageId;
+    exactMatches.push(fp);
+  }
+  if (!exactMatches.length) return -1;
+  const sameDate = targetDate ? exactMatches.filter(function (fp) { return fp.sendDate === targetDate; }) : [];
+  const pool = sameDate.length > 0 ? sameDate : exactMatches;
+  if (targetId < 0) return pool[0].messageId;
+  pool.sort(function (a, b) {
+    return Math.abs(a.messageId - targetId) - Math.abs(b.messageId - targetId);
+  });
+  return pool[0].messageId;
+}
+
+function formatFloorDisplayTag(floorNumber, depth, isHidden, displayMode, opts) {
+  const mode = displayMode === "depth" ? "depth" : "floor";
+  const o = opts && typeof opts === "object" ? opts : {};
+  const showLatest = Boolean(o.showLatest);
+  const hiddenLabel = o.hiddenLabel !== undefined ? String(o.hiddenLabel) : "已隐藏";
+  if (mode === "depth") {
+    if (isHidden || typeof depth !== "number" || !isFinite(depth) || depth < 0) {
+      return hiddenLabel;
+    }
+    return (depth === 0 && showLatest) ? "D0 最新" : ("D" + depth);
+  }
+  const base = "#" + floorNumber;
+  return (!isHidden && depth === 0 && showLatest) ? (base + " 最新") : base;
+}
+
+function buildFloorPickerEntries(messages, options) {
+  const list = Array.isArray(messages) ? messages : [];
+  const opts = options && typeof options === "object" ? options : {};
+  const includeVolumes = opts.includeVolumes === true;
+  const floorDisplayMode = opts.floorDisplayMode === "depth" ? "depth" : "floor";
+  const depthByIndex = computeVisibleDepths(list);
   const total = list.length;
   const entries = [];
   for (let i = total - 1; i >= 0; i--) {
     const msg = list[i];
     if (!msg || typeof msg !== "object") continue;
+    if (!includeVolumes && isVolumeLikeMessage(msg)) continue;
     const rawContent = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
-    const messageId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
-    const depth = total - 1 - i;
+    const messageId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? Math.floor(msg.message_id) : i;
+    const depth = depthByIndex[i];
+    const isHidden = depth < 0;
     const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
     const roleLabel = isUser ? "用户" : "AI";
-    const label = "#" + messageId + " (" + roleLabel + " · D" + depth + (depth === 0 ? " 最新" : "") + ")";
+    const senderName = String(msg.name || roleLabel).trim() || roleLabel;
+    const idTag = formatFloorDisplayTag(messageId, depth, isHidden, floorDisplayMode, {
+      showLatest: true,
+      hiddenLabel: "未计深度",
+    });
+    const label = isHidden
+      ? (floorDisplayMode === "depth" ? (roleLabel + " · 已隐藏") : ("#" + messageId + " (" + roleLabel + " · 已隐藏)"))
+      : (idTag + " (" + roleLabel + ")");
     const preview = extractFloorPreviewText(rawContent, 28);
     const searchBody = extractFloorPreviewText(rawContent, 200);
     const searchText = [
       "#" + messageId,
       String(messageId),
-      "d" + depth,
+      isHidden ? "已隐藏" : ("d" + depth),
       isUser ? "用户" : "ai",
-      depth === 0 ? "最新" : "",
+      senderName,
+      (!isHidden && depth === 0) ? "最新" : "",
       searchBody,
     ].filter(Boolean).join(" ").toLowerCase();
     entries.push({
       messageId: messageId,
       depth: depth,
+      isHidden: isHidden,
       isUser: isUser,
+      senderName: senderName,
       label: label,
+      badge: isHidden ? "已隐藏" : "",
+      badgeTone: "",
       preview: preview,
+      fingerprint: buildMessageFingerprint(msg, i),
       searchText: searchText,
     });
   }
@@ -331,40 +479,42 @@ function composeTextWithKeywords(keywords, bodyText) {
   return body;
 }
 
-function buildMemoryTimeline(messages, summaryDepth, layerRules) {
-  const list = Array.isArray(messages) ? messages : [];
-  const total = list.length;
+function resolveLayerRules(summaryDepth, layerRules) {
   const split = (typeof summaryDepth === "number" && isFinite(summaryDepth))
     ? Math.max(0, Math.floor(summaryDepth))
     : DEFAULT_MEMORY_DEPTH;
-  const rules = (layerRules && typeof layerRules === "object")
-    ? {
-        nearEnabled: Boolean(layerRules.nearEnabled),
-        nearMaxDepth: typeof layerRules.nearMaxDepth === "number" && isFinite(layerRules.nearMaxDepth)
-          ? Math.floor(layerRules.nearMaxDepth)
-          : (split > 0 ? split - 1 : 0),
-        farEnabled: Boolean(layerRules.farEnabled),
-        farMinDepth: typeof layerRules.farMinDepth === "number" && isFinite(layerRules.farMinDepth)
-          ? Math.floor(layerRules.farMinDepth)
-          : split,
-      }
-    : {
-        nearEnabled: split > 0,
-        nearMaxDepth: split > 0 ? split - 1 : 0,
-        farEnabled: true,
-        farMinDepth: split,
-      };
-
-  const depthByIndex = new Array(total);
-  let visDepth = 0;
-  for (let i = total - 1; i >= 0; i--) {
-    const m = list[i];
-    if (!m || typeof m !== "object" || m.is_hidden || m.is_system) {
-      depthByIndex[i] = -1;
-    } else {
-      depthByIndex[i] = visDepth++;
-    }
+  if (layerRules && typeof layerRules === "object") {
+    return {
+      nearEnabled: Boolean(layerRules.nearEnabled),
+      nearMaxDepth: typeof layerRules.nearMaxDepth === "number" && isFinite(layerRules.nearMaxDepth)
+        ? Math.floor(layerRules.nearMaxDepth)
+        : (split > 0 ? split - 1 : 0),
+      farEnabled: Boolean(layerRules.farEnabled),
+      farMinDepth: typeof layerRules.farMinDepth === "number" && isFinite(layerRules.farMinDepth)
+        ? Math.floor(layerRules.farMinDepth)
+        : split,
+    };
   }
+  return {
+    nearEnabled: split > 0,
+    nearMaxDepth: split > 0 ? split - 1 : 0,
+    farEnabled: true,
+    farMinDepth: split,
+  };
+}
+
+function resolveFloorSendMode(depth, isHidden, rules) {
+  if (isHidden) return "hidden";
+  if (rules.farEnabled && depth >= rules.farMinDepth) return "summary_only";
+  if (rules.nearEnabled && depth <= rules.nearMaxDepth) return "prose_only";
+  return "both";
+}
+
+function buildMemoryTimeline(messages, summaryDepth, layerRules) {
+  const list = Array.isArray(messages) ? messages : [];
+  const total = list.length;
+  const rules = resolveLayerRules(summaryDepth, layerRules);
+  const depthByIndex = computeVisibleDepths(list);
 
   const floors = [];
   for (let i = total - 1; i >= 0; i--) {
@@ -383,14 +533,7 @@ function buildMemoryTimeline(messages, summaryDepth, layerRules) {
     const floorId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
     const depth = depthByIndex[i];
     const isHidden = depth < 0;
-    let sendMode = "both";
-    if (isHidden) {
-      sendMode = "hidden";
-    } else if (rules.farEnabled && depth >= rules.farMinDepth) {
-      sendMode = "summary_only";
-    } else if (rules.nearEnabled && depth <= rules.nearMaxDepth) {
-      sendMode = "prose_only";
-    }
+    const sendMode = resolveFloorSendMode(depth, isHidden, rules);
     floors.push({
       messageId: floorId,
       floorNumber: floorId,
@@ -405,6 +548,94 @@ function buildMemoryTimeline(messages, summaryDepth, layerRules) {
     });
   }
   return floors;
+}
+
+function buildSummaryFloorTimeline(messages, summaryDepth, layerRules) {
+  const list = Array.isArray(messages) ? messages : [];
+  const total = list.length;
+  const rules = resolveLayerRules(summaryDepth, layerRules);
+  const depthByIndex = computeVisibleDepths(list);
+  const rows = [];
+
+  for (let i = total - 1; i >= 0; i--) {
+    const msg = list[i];
+    if (!msg || typeof msg !== "object") continue;
+    const rawContent = msg.message !== undefined ? String(msg.message || "") : (msg.mes !== undefined ? String(msg.mes || "") : "");
+    const floorId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? Math.floor(msg.message_id) : i;
+    const depth = depthByIndex[i];
+    const isHidden = depth < 0;
+    const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+    const senderName = String(msg.name || (isUser ? "用户" : "AI")).trim() || (isUser ? "用户" : "AI");
+    const volMeta = readVolumeLikeMeta(msg);
+    if (volMeta) {
+      const blocks = parseMessageMemoryBlocks(rawContent);
+      const recapBlk = blocks.filter(function (b) { return b.kind === "recap"; })[0];
+      const volTitle = String(volMeta.title || "总结").replace(/[\r\n]+/g, " ").trim();
+      const afterTitle = recapBlk
+        ? String(recapBlk.inner || "").trim().replace(new RegExp("^【" + volTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "】\\s*"), "")
+        : "";
+      const parsedKw = parseKeywordsHeader(afterTitle);
+      rows.push({
+        rowKind: "volume",
+        key: "volume:" + floorId,
+        messageId: floorId,
+        floorNumber: floorId,
+        depth: depth,
+        isHidden: isHidden,
+        sendMode: isHidden ? "hidden" : "recap",
+        isFarLayer: false,
+        isUser: false,
+        senderName: senderName,
+        volumeId: String(volMeta.id || ("vol_msg_" + floorId)).trim(),
+        volumeTitle: volTitle,
+        keywords: parsedKw.keywords,
+        preview: extractFloorPreviewText(parsedKw.body || rawContent, 44),
+      });
+      continue;
+    }
+
+    const fingerprint = buildMessageFingerprint(msg, i);
+    const summaryBlocks = parseMessageMemoryBlocks(rawContent).filter(function (b) { return b.kind === "summary"; });
+    if (summaryBlocks.length > 0) {
+      const sendMode = resolveFloorSendMode(depth, isHidden, rules);
+      summaryBlocks.forEach(function (blk) {
+        const parsedKw = parseKeywordsHeader(blk.inner);
+        blk.keywords = parsedKw.keywords;
+        blk.body = parsedKw.body;
+        rows.push({
+          rowKind: "summary",
+          key: "summary:" + floorId + ":" + blk.blockIndex,
+          messageId: floorId,
+          floorNumber: floorId,
+          depth: depth,
+          isHidden: isHidden,
+          sendMode: sendMode,
+          isFarLayer: sendMode === "summary_only",
+          isUser: isUser,
+          senderName: senderName,
+          block: blk,
+          fingerprint: fingerprint,
+        });
+      });
+    } else {
+      const isFarLayer = !isHidden && rules.farEnabled && depth >= rules.farMinDepth;
+      rows.push({
+        rowKind: "empty",
+        key: "empty:" + floorId,
+        messageId: floorId,
+        floorNumber: floorId,
+        depth: depth,
+        isHidden: isHidden,
+        sendMode: isHidden ? "hidden" : "prose_only",
+        isFarLayer: isFarLayer,
+        isUser: isUser,
+        senderName: senderName,
+        preview: extractFloorPreviewText(rawContent, 48),
+        fingerprint: fingerprint,
+      });
+    }
+  }
+  return rows;
 }
 
 function collapseRemovedBlockGap(rawText, start, end) {
@@ -527,7 +758,8 @@ export {
   maskProtectedRegions, parseNoteItemLine, serializeNoteItemLine,
   parseNotesItems, serializeNotesItems, parseMessageMemoryBlocks,
   maskCodeRegionsForTagScan, stripMaskedTagBlocks, extractFloorPreviewText,
-  buildFloorPickerEntries, filterFloorPickerEntries, buildMemoryTimeline,
+  buildMessageFingerprint, resolveAnchoredMessageId, formatFloorDisplayTag,
+  buildFloorPickerEntries, filterFloorPickerEntries, buildMemoryTimeline, buildSummaryFloorTimeline,
   deleteMemoryBlockInText, toggleNoteItemArchivedInText,
   updateNoteItemInText, deleteNoteItemInText, upsertMemoryBlockInText,
 };

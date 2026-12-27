@@ -52,8 +52,8 @@ function createNotesViewRenderer(deps) {
       setBannerWithLink(
         view.notesDisabledBanner,
         !toggleOn
-          ? "当前已关闭「启用笔记」，发送时不会附带笔记，也不会自动记录更新。"
-          : "当前处于非「续写故事」模式，发送时不会附带笔记，也不会自动记录更新。",
+          ? "笔记已关闭，不会发送或自动更新。"
+          : "非「续写故事」模式，暂不发送或更新笔记。",
         !toggleOn
       );
       view.notesDisabledBanner.style.display = "";
@@ -203,7 +203,7 @@ function createNotesViewRenderer(deps) {
         emptyEl.className = "yd-mem-empty";
         emptyEl.textContent = (searchQuery.trim() || subView !== "active")
           ? "未找到匹配的笔记条目。"
-          : "当前暂无笔记；开启「启用笔记」后会在回复中自动维护，也可点击右下角 + 新增。";
+          : "暂无笔记，开启「启用笔记」后自动维护，或点右下角 + 新增。";
         view.feed.appendChild(emptyEl);
         return;
       }
@@ -397,7 +397,7 @@ function createNotesViewRenderer(deps) {
         emptyEl.className = "yd-mem-empty";
         emptyEl.textContent = searchQuery.trim()
           ? "未找到匹配的已归档笔记。"
-          : "暂无已归档笔记。手动归档或被 AI 删除的笔记都会暂存在这里（对 AI 不可见）。";
+          : "暂无已归档笔记，归档或被 AI 删除的笔记会暂存于此（对 AI 不可见）。";
         view.feed.appendChild(emptyEl);
         return;
       }

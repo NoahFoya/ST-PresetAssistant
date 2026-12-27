@@ -1,12 +1,18 @@
-import { buildFloorPickerEntries, composeTextWithKeywords, filterFloorPickerEntries, parseKeywordsHeader, upsertMemoryBlockInText } from "../../core/memory/index.js";
+import { buildFloorPickerEntries, composeTextWithKeywords, extractFloorPreviewText, filterFloorPickerEntries, formatFloorDisplayTag, parseKeywordsHeader, upsertMemoryBlockInText } from "../../core/memory/index.js";
+import { loadMemoryPrefs } from "../../host/adapters.js";
 
 function createFloorMemoryModalHelpers(deps) {
   const { hd, ctx, ICON_SPECS, createStrokeIcon, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, setActiveModal } = deps;
   let activeMemoryModal = null;
+  let pickerSeq = 0;
   function trackModal(shell) { activeMemoryModal = shell; if (setActiveModal) setActiveModal(shell); }
-  function createFloorPickerControl(messages, initialFloorId, onSelectFloor, shell) {
-    const floorEntries = buildFloorPickerEntries(messages);
-    let currentFloorId = initialFloorId;
+  function createFloorPickerControl(messages, initialFloorId, onSelectFloor, shell, pickerOpts) {
+    const opts = pickerOpts && typeof pickerOpts === "object" ? pickerOpts : {};
+    const floorDisplayMode = (opts.floorDisplayMode === "depth" || opts.floorDisplayMode === "floor")
+      ? opts.floorDisplayMode
+      : (loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor");
+    let floorEntries = Array.isArray(opts.entries) ? opts.entries.slice() : buildFloorPickerEntries(messages, { floorDisplayMode: floorDisplayMode });
+    let currentFloorId = (typeof initialFloorId === "number" && isFinite(initialFloorId)) ? initialFloorId : -1;
     let isFloorOpen = false;
     let searchQuery = "";
     let filteredEntries = floorEntries.slice();
@@ -14,10 +20,18 @@ function createFloorMemoryModalHelpers(deps) {
     let optionRefs = [];
     let suppressEnterTriggerClick = false;
     let suppressEnterTimer = null;
+    pickerSeq += 1;
+    const listId = "yd-floor-picker-list-" + pickerSeq;
+    const placeholderText = opts.placeholderText || "当前没有可选楼层";
+    const fieldAttr = opts.fieldAttr || "data-yd-mem-field";
+    const fieldValue = opts.fieldValue || "floor";
+    const ariaLabel = opts.ariaLabel || "写入目标楼层";
+    const searchPlaceholder = opts.searchPlaceholder || "搜楼层编号或内容…";
+    const emptyText = opts.emptyText || (floorEntries.length ? "未找到匹配的楼层" : "当前没有可写入的聊天楼层");
 
     const picker = hd.createElement("div");
     picker.className = "yd-floor-picker";
-    picker.setAttribute("data-yd-mem-field", "floor");
+    picker.setAttribute(fieldAttr, fieldValue);
 
     const triggerBtn = hd.createElement("button");
     triggerBtn.type = "button";
@@ -25,8 +39,8 @@ function createFloorMemoryModalHelpers(deps) {
     triggerBtn.setAttribute("role", "combobox");
     triggerBtn.setAttribute("aria-haspopup", "listbox");
     triggerBtn.setAttribute("aria-expanded", "false");
-    triggerBtn.setAttribute("aria-controls", "yd-floor-picker-list");
-    triggerBtn.setAttribute("aria-label", "写入目标楼层");
+    triggerBtn.setAttribute("aria-controls", listId);
+    triggerBtn.setAttribute("aria-label", ariaLabel);
 
     const triggerText = hd.createElement("span");
     triggerText.className = "yd-floor-trigger-text";
@@ -42,17 +56,17 @@ function createFloorMemoryModalHelpers(deps) {
     const searchInput = hd.createElement("input");
     searchInput.type = "text";
     searchInput.className = "yd-input yd-floor-search";
-    searchInput.placeholder = "搜楼层号、D深度或关键词…";
-    searchInput.setAttribute("aria-label", "筛选目标楼层");
+    searchInput.placeholder = searchPlaceholder;
+    searchInput.setAttribute("aria-label", "筛选" + ariaLabel);
 
     const metaEl = hd.createElement("div");
     metaEl.className = "yd-floor-meta";
 
     const listEl = hd.createElement("div");
-    listEl.id = "yd-floor-picker-list";
+    listEl.id = listId;
     listEl.className = "yd-floor-list";
     listEl.setAttribute("role", "listbox");
-    listEl.setAttribute("aria-label", "目标楼层列表");
+    listEl.setAttribute("aria-label", ariaLabel + "列表");
 
     dropdown.appendChild(searchInput);
     dropdown.appendChild(metaEl);
@@ -80,7 +94,7 @@ function createFloorMemoryModalHelpers(deps) {
       } else if (floorEntries.length > 0 && currentFloorId >= 0) {
         triggerText.textContent = "#" + currentFloorId;
       } else {
-        triggerText.textContent = "当前没有可选楼层";
+        triggerText.textContent = placeholderText;
       }
     }
 
@@ -174,15 +188,15 @@ function createFloorMemoryModalHelpers(deps) {
       filteredEntries = filterFloorPickerEntries(floorEntries, searchQuery);
       const hasQuery = Boolean(String(searchQuery || "").trim());
       metaEl.textContent = hasQuery
-        ? ("匹配 " + filteredEntries.length + " / " + floorEntries.length + " 楼")
-        : ("共 " + floorEntries.length + " 楼");
+        ? ("匹配 " + filteredEntries.length + " / " + floorEntries.length + " 层")
+        : ("共 " + floorEntries.length + " 层");
       listEl.innerHTML = "";
       optionRefs = [];
       if (!filteredEntries.length) {
         activeIndex = -1;
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-floor-empty";
-        emptyEl.textContent = floorEntries.length ? "未找到匹配的楼层" : "当前没有可写入的聊天楼层";
+        emptyEl.textContent = floorEntries.length ? "未找到匹配的楼层" : emptyText;
         listEl.appendChild(emptyEl);
         syncActiveOption(false);
         return;
@@ -194,15 +208,29 @@ function createFloorMemoryModalHelpers(deps) {
         const optBtn = hd.createElement("button");
         optBtn.type = "button";
         optBtn.className = "yd-floor-option" + (isSelected ? " is-selected" : "");
-        optBtn.id = "yd-floor-opt-" + entry.messageId;
+        optBtn.id = listId + "-opt-" + entry.messageId;
         optBtn.setAttribute("role", "option");
         optBtn.setAttribute("aria-selected", String(isSelected));
         optBtn.setAttribute("data-yd-floor-opt", String(entry.messageId));
 
+        const headRow = hd.createElement("span");
+        headRow.className = "yd-floor-opt-head-row";
         const headSpan = hd.createElement("span");
         headSpan.className = "yd-floor-opt-head";
-        headSpan.textContent = "#" + entry.messageId + " · " + (entry.isUser ? "用户" : "AI") + " · D" + entry.depth + (entry.depth === 0 ? " 最新" : "");
-        optBtn.appendChild(headSpan);
+        const roleText = entry.senderName || (entry.isUser ? "用户" : "AI");
+        const idTag = formatFloorDisplayTag(entry.messageId, entry.depth, entry.isHidden, floorDisplayMode, {
+          showLatest: true,
+          hiddenLabel: "未计深度",
+        });
+        headSpan.textContent = idTag + " · " + roleText;
+        headRow.appendChild(headSpan);
+        if (entry.badge) {
+          const badgeEl = hd.createElement("span");
+          badgeEl.className = "yd-floor-opt-badge" + (entry.badgeTone === "warn" ? " is-warn" : "");
+          badgeEl.textContent = entry.badge;
+          headRow.appendChild(badgeEl);
+        }
+        optBtn.appendChild(headRow);
 
         if (entry.preview) {
           const prevSpan = hd.createElement("span");
@@ -223,6 +251,7 @@ function createFloorMemoryModalHelpers(deps) {
 
     function openDropdown() {
       if (isFloorOpen) return;
+      if (typeof opts.onOpen === "function") opts.onOpen();
       isFloorOpen = true;
       searchQuery = "";
       searchInput.value = "";
@@ -274,6 +303,28 @@ function createFloorMemoryModalHelpers(deps) {
     syncTriggerDisplay();
     return {
       el: picker,
+      getValue: function () { return currentFloorId; },
+      getSelectedEntry: function () {
+        return floorEntries.find(function (e) { return e.messageId === currentFloorId; }) || null;
+      },
+      setValue: function (nextId) {
+        currentFloorId = (typeof nextId === "number" && isFinite(nextId)) ? nextId : -1;
+        syncTriggerDisplay();
+        if (isFloorOpen) renderOptions(false);
+      },
+      setEntries: function (nextEntries, nextId) {
+        floorEntries = Array.isArray(nextEntries) ? nextEntries.slice() : [];
+        if (nextId !== undefined) {
+          currentFloorId = (typeof nextId === "number" && isFinite(nextId)) ? nextId : -1;
+        } else if (currentFloorId >= 0 && !floorEntries.some(function (e) { return e.messageId === currentFloorId; })) {
+          currentFloorId = -1;
+        }
+        syncTriggerDisplay();
+        if (isFloorOpen) renderOptions(false);
+      },
+      close: function () {
+        closeDropdown({ restoreFocus: false });
+      },
       handleEsc: function () {
         if (!isFloorOpen) return false;
         closeDropdown({ restoreFocus: true });
@@ -294,29 +345,30 @@ function createFloorMemoryModalHelpers(deps) {
     closeMemoryModal();
     const mode = (opts && opts.mode) || "create";
     const isCreate = mode === "create";
+    const lockFloor = Boolean(isCreate && opts && opts.lockFloor && typeof opts.messageId === "number" && opts.messageId >= 0);
     const messages = (opts && Array.isArray(opts.messages)) ? opts.messages : [];
+    const floorDisplayMode = loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor";
+    const candidateEntries = buildFloorPickerEntries(messages, { floorDisplayMode: floorDisplayMode });
     let selectedFloorId = (opts && typeof opts.messageId === "number") ? opts.messageId : -1;
-    if (selectedFloorId < 0 && messages.length > 0) {
-      for (let i = messages.length - 1; i >= 0; i--) {
-        const msg = messages[i];
-        const isUsr = Boolean(msg && (msg.is_user || String(msg.role || "").toLowerCase() === "user"));
-        if (!isUsr) {
-          selectedFloorId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
-          break;
-        }
-      }
-      if (selectedFloorId < 0) {
-        const lastMsg = messages[messages.length - 1];
-        selectedFloorId = (lastMsg && typeof lastMsg.message_id === "number" && isFinite(lastMsg.message_id)) ? lastMsg.message_id : (messages.length - 1);
-      }
+    let selectedFingerprint = (opts && opts.fingerprint) || null;
+    if (isCreate && selectedFloorId < 0 && candidateEntries.length > 0) {
+      const preferredAi = candidateEntries.find(function (e) { return !e.isHidden && !e.isUser; });
+      const preferredVis = candidateEntries.find(function (e) { return !e.isHidden; });
+      const picked = preferredAi || preferredVis || candidateEntries[0];
+      selectedFloorId = picked.messageId;
+      selectedFingerprint = picked.fingerprint || null;
+    } else if (isCreate && !selectedFingerprint && selectedFloorId >= 0) {
+      const matched = candidateEntries.find(function (e) { return e.messageId === selectedFloorId; });
+      if (matched) selectedFingerprint = matched.fingerprint || null;
     }
 
     const parsedInit = isCreate
       ? { keywords: [], body: "" }
       : parseKeywordsHeader(String((opts && opts.rawInner) || ""));
 
+    const editTitleLabel = (opts && opts.floorDisplayLabel) ? opts.floorDisplayLabel : ("#" + (opts && opts.messageId));
     const shell = createModalShell({
-      title: isCreate ? "新增摘要" : ("编辑摘要 · #" + (opts && opts.messageId)),
+      title: isCreate ? "新增摘要" : ("编辑摘要 · " + editTitleLabel),
       role: "dialog",
       modalKey: "memory-editor",
       onClose: function () {
@@ -348,15 +400,37 @@ function createFloorMemoryModalHelpers(deps) {
       const metaCard = hd.createElement("div");
       metaCard.className = "yd-param-card";
 
-      floorPickerCtrl = createFloorPickerControl(
-        messages,
-        selectedFloorId,
-        function (nextFloorId) {
-          selectedFloorId = nextFloorId;
-        },
-        shell
-      );
-      metaCard.appendChild(createEditorField("写入目标楼层", floorPickerCtrl.el));
+      if (lockFloor) {
+        const matched = candidateEntries.find(function (e) { return e.messageId === selectedFloorId; });
+        const lockedBox = hd.createElement("div");
+        lockedBox.className = "yd-floor-locked-box";
+        lockedBox.setAttribute("data-yd-mem-locked-floor", String(selectedFloorId));
+        if (matched) {
+          const idTag = formatFloorDisplayTag(matched.messageId, matched.depth, matched.isHidden, floorDisplayMode, {
+            showLatest: true,
+            hiddenLabel: "未计深度",
+          });
+          const headText = idTag + " · " + (matched.senderName || (matched.isUser ? "用户" : "AI"));
+          const prevText = matched.preview || extractFloorPreviewText("", 28);
+          lockedBox.textContent = prevText ? (headText + " — " + prevText) : headText;
+        } else {
+          lockedBox.textContent = "#" + selectedFloorId;
+        }
+        metaCard.appendChild(createEditorField("目标楼层", lockedBox));
+      } else {
+        floorPickerCtrl = createFloorPickerControl(
+          messages,
+          selectedFloorId,
+          function (nextFloorId) {
+            selectedFloorId = nextFloorId;
+            const picked = floorPickerCtrl ? floorPickerCtrl.getSelectedEntry() : null;
+            selectedFingerprint = picked ? (picked.fingerprint || null) : null;
+          },
+          shell,
+          { entries: candidateEntries }
+        );
+        metaCard.appendChild(createEditorField("写入目标楼层", floorPickerCtrl.el));
+      }
       modalBody.appendChild(metaCard);
     }
 
@@ -387,7 +461,7 @@ function createFloorMemoryModalHelpers(deps) {
     rightBtns.className = "yd-modal-foot-right";
     const cancelBtn = hd.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.className = "yd-chip";
+    cancelBtn.className = "yd-btn-secondary";
     cancelBtn.setAttribute("data-yd-action", "memory-cancel");
     cancelBtn.textContent = "取消";
     cancelBtn.addEventListener("click", shell.close);
@@ -419,11 +493,11 @@ function createFloorMemoryModalHelpers(deps) {
         if (isCreate) {
           await ctx.applyChatMemoryUpdate(selectedFloorId, function (raw) {
             return upsertMemoryBlockInText(raw, "summary", composed, -1);
-          }, "已将新摘要写入第 #" + selectedFloorId + " 楼", expectedChatId);
+          }, "已将新摘要写入 #" + selectedFloorId + " 层", expectedChatId, selectedFingerprint);
         } else {
           await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
             return upsertMemoryBlockInText(raw, "summary", composed, opts.blockIndex);
-          }, composed ? "已更新摘要" : "已移除空白摘要", expectedChatId);
+          }, composed ? "已更新摘要" : "已移除空白摘要", expectedChatId, opts && opts.fingerprint);
         }
         shell.close();
       } catch (err) {

@@ -1,9 +1,9 @@
 import { DEFAULT_MEMORY_DEPTH } from "../../core/constants.js";
-import { buildVolumeSummaryPrompt, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeApiSummary, formatVolumePromptPreview, normalizeVolumeBatchSize, parseKeywordsHeader, scanChatVolumes, suggestNextVolumeRangeFromMessages } from "../../core/memory/index.js";
-import { collectVolumeHostContext, loadMemoryPrefs, resolveActiveChatId, resolveGenerateRawApi, resolveVolumeGenHelpers } from "../../host/adapters.js";
+import { buildVolumeProfileRequest, buildVolumeRangeCandidates, buildVolumeSummaryPrompt, extractFloorPreviewText, extractRecapInnerText, extractVolumeSourceMessages, formatFloorDisplayTag, formatVolumeApiSummary, formatVolumePromptPreview, getMsgFloorId, getMsgRawText, normalizeVolumeApiConfig, normalizeVolumeBatchSize, parseKeywordsHeader, scanChatVolumes, summarizeVolumeRangeSelection } from "../../core/memory/index.js";
+import { collectVolumeHostContext, executeVolumeSummaryGeneration, loadMemoryPrefs, resolveActiveChatId } from "../../host/adapters.js";
 
 function createVolumeModalOpener(deps) {
-  const { hd, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, copyTextToClipboard, trackModal, clearModal } = deps;
+  const { hd, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, copyTextToClipboard, trackModal, clearModal, createFloorPickerControl } = deps;
   function openVolumeModal(opts) {
     closeMemoryModal();
     const o = opts && typeof opts === "object" ? opts : {};
@@ -14,30 +14,25 @@ function createVolumeModalOpener(deps) {
     const keepRawFloors = (typeof o.keepRawFloors === "number" && isFinite(o.keepRawFloors)) ? Math.max(0, Math.floor(o.keepRawFloors)) : DEFAULT_MEMORY_DEPTH;
     const batchSize = normalizeVolumeBatchSize(o.batchSize);
     const scan = scanChatVolumes(messages);
-    const lastId = messages.reduce(function (acc, m, idx) {
-      const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
-      return mid > acc ? mid : acc;
-    }, -1);
-    const suggested = isCreate
-      ? suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize)
-      : {
-          available: true,
-          startFloor: (initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0)
-            ? Math.min.apply(null, initVol.coveredMessageIds)
-            : 0,
-          endFloor: (initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0)
-            ? Math.max.apply(null, initVol.coveredMessageIds)
-            : Math.max(0, initVol ? initVol.messageId - 1 : lastId),
-          title: initVol ? initVol.title : ("第 " + scan.nextVolumeSeq + " 卷"),
-          unrolledCount: scan.unrolledFloors.length,
-          reason: "",
-        };
+    const hasFixedCovered = Boolean(!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0);
+    const floorDisplayMode = loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor";
+    const rangePool = buildVolumeRangeCandidates(messages, keepRawFloors, { floorDisplayMode: floorDisplayMode });
+    const allCandidates = rangePool.candidates;
+    let startId = -1;
+    let endId = -1;
+    if (!hasFixedCovered && rangePool.eligibleCount > 0) {
+      const takeCount = Math.min(rangePool.eligibleCount, batchSize);
+      startId = allCandidates[0].messageId;
+      endId = allCandidates[takeCount - 1].messageId;
+    }
 
     let generating = false;
     let saving = false;
     let modalClosed = false;
-    let activeGenId = "";
+    let cancelActiveGen = null;
     let cancelledByUser = false;
+    let startPickerCtrl = null;
+    let endPickerCtrl = null;
 
     const shell = createModalShell({
       title: isCreate ? "生成总结" : "编辑总结",
@@ -45,11 +40,10 @@ function createVolumeModalOpener(deps) {
       modalKey: "volume-editor",
       onClose: function () {
         modalClosed = true;
-        if (generating && activeGenId) {
-          const helpers = resolveVolumeGenHelpers();
-          if (helpers.stopGenerationById) {
-            try { helpers.stopGenerationById(activeGenId); } catch (e) {}
-          }
+        if (startPickerCtrl && typeof startPickerCtrl.destroy === "function") startPickerCtrl.destroy();
+        if (endPickerCtrl && typeof endPickerCtrl.destroy === "function") endPickerCtrl.destroy();
+        if (generating && typeof cancelActiveGen === "function") {
+          try { cancelActiveGen(); } catch (e) {}
         }
         clearModal(controller);
       },
@@ -74,42 +68,169 @@ function createVolumeModalOpener(deps) {
     const titleInput = hd.createElement("input");
     titleInput.type = "text";
     titleInput.className = "yd-input";
-    titleInput.value = initVol ? String(initVol.title || "") : String(suggested.title || "第 1 卷");
+    titleInput.value = initVol ? String(initVol.title || "") : ("第 " + scan.nextVolumeSeq + " 卷");
     titleInput.placeholder = "例如：第 1 卷";
     titleInput.setAttribute("data-yd-vol-field", "title");
     card.appendChild(createEditorField("名称", titleInput));
 
-    const rangeGrid = hd.createElement("div");
-    rangeGrid.className = "yd-mem-range-grid";
-    const startInput = hd.createElement("input");
-    startInput.type = "number";
-    startInput.min = "0";
-    startInput.step = "1";
-    startInput.className = "yd-input";
-    startInput.value = String(suggested.startFloor >= 0 ? suggested.startFloor : 0);
-    startInput.setAttribute("data-yd-vol-field", "startFloor");
-    const endInput = hd.createElement("input");
-    endInput.type = "number";
-    endInput.min = "0";
-    endInput.step = "1";
-    endInput.className = "yd-input";
-    const fallbackEnd = suggested.endFloor >= 0 ? suggested.endFloor : Math.max(0, lastId);
-    endInput.value = String(Math.max(Number(startInput.value) || 0, fallbackEnd));
-    endInput.setAttribute("data-yd-vol-field", "endFloor");
-    rangeGrid.appendChild(createEditorField("起始楼层", startInput));
-    rangeGrid.appendChild(createEditorField("截止楼层", endInput));
-    if (isCreate || !initVol || !Array.isArray(initVol.coveredMessageIds) || initVol.coveredMessageIds.length === 0) {
-      card.appendChild(rangeGrid);
-    }
-
     const hintEl = hd.createElement("div");
     hintEl.className = "yd-field-hint";
-    if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
-      hintEl.textContent = "本卷已关联 " + initVol.coveredMessageIds.length + " 条原楼层；修改正文不会改动原楼层位置。";
-    } else if (lastId >= 0) {
-      hintEl.textContent = "当前未总结可见 " + scan.unrolledFloors.length + " 楼（分层缓冲 " + keepRawFloors + " 楼）。保存后将作为独立总结楼层插入截止楼层之后。" + (suggested.reason ? (" " + suggested.reason) : "");
-    } else {
-      hintEl.textContent = "当前暂无可总结的楼层。";
+
+    function getEndCandidates(curStartId) {
+      if (typeof curStartId === "number" && curStartId >= 0) {
+        return allCandidates.filter(function (c) { return c.messageId >= curStartId; });
+      }
+      return allCandidates.slice();
+    }
+
+    function getCurrentSelection() {
+      return summarizeVolumeRangeSelection(messages, allCandidates, startId, endId);
+    }
+
+    function updateRangeHint() {
+      if (hasFixedCovered) {
+        const sortedIds = initVol.coveredMessageIds.slice().sort(function (a, b) { return a - b; });
+        const msgById = {};
+        messages.forEach(function (m, idx) {
+          msgById[getMsgFloorId(m, idx)] = m;
+        });
+        const firstMsg = msgById[sortedIds[0]];
+        const lastMsg = msgById[sortedIds[sortedIds.length - 1]];
+        const firstPrev = firstMsg ? extractFloorPreviewText(getMsgRawText(firstMsg), 16) : "";
+        const lastPrev = lastMsg ? extractFloorPreviewText(getMsgRawText(lastMsg), 16) : "";
+        const rangeText = (firstPrev || lastPrev)
+          ? ("（起：" + (firstPrev || ("#" + sortedIds[0])) + " → 止：" + (lastPrev || ("#" + sortedIds[sortedIds.length - 1])) + "）")
+          : "";
+        hintEl.textContent = "已关联 " + sortedIds.length + " 条原对话" + rangeText + "；修改正文不影响原楼层位置。";
+        return;
+      }
+      if (!allCandidates.length) {
+        hintEl.textContent = "当前没有未总结的可见对话楼层。";
+        return;
+      }
+      const sel = getCurrentSelection();
+      if (!sel.valid) {
+        if (startId < 0 && endId < 0 && rangePool.eligibleCount === 0) {
+          hintEl.textContent = "当前未总结的 " + rangePool.totalUnrolled + " 层均在最近保留层内，请手动选择起止消息或点上方快捷按钮。";
+        } else {
+          hintEl.textContent = "请同时选择「开始于」与「结束于」消息以确定总结区间。";
+        }
+        return;
+      }
+      const startTag = formatFloorDisplayTag(sel.startId, sel.startEntry ? sel.startEntry.depth : -1, false, floorDisplayMode);
+      const endTag = formatFloorDisplayTag(sel.endId, sel.endEntry ? sel.endEntry.depth : -1, false, floorDisplayMode);
+      const parts = [
+        "已选 " + sel.includedCount + " 条对话（" + startTag + " 至 " + endTag + "），保存后插在所选末尾之后",
+      ];
+      if (sel.skippedCount > 0) parts.push("自动跳过 " + sel.skippedCount + " 条已隐藏/总结层");
+      if (sel.keepWindowOverlapCount > 0) parts.push("含保留层内 " + sel.keepWindowOverlapCount + " 层");
+      hintEl.textContent = parts.join(" · ");
+    }
+
+    function applyRangeSelection(nextStart, nextEnd) {
+      startId = (typeof nextStart === "number" && isFinite(nextStart)) ? nextStart : -1;
+      endId = (typeof nextEnd === "number" && isFinite(nextEnd)) ? nextEnd : -1;
+      if (startPickerCtrl) startPickerCtrl.setValue(startId);
+      if (endPickerCtrl) endPickerCtrl.setEntries(getEndCandidates(startId), endId);
+      updateRangeHint();
+      refreshHistoryRefVisibility();
+    }
+
+    if (!hasFixedCovered) {
+      if (allCandidates.length > 0) {
+        const quickRow = hd.createElement("div");
+        quickRow.className = "yd-mem-vol-quick";
+        const batchTake = rangePool.eligibleCount > 0 ? Math.min(rangePool.eligibleCount, batchSize) : batchSize;
+        const quickBatchBtn = hd.createElement("button");
+        quickBatchBtn.type = "button";
+        quickBatchBtn.className = "yd-mini-link";
+        quickBatchBtn.setAttribute("data-yd-action", "vol-quick-batch");
+        quickBatchBtn.textContent = "待总结前 " + batchTake + " 层";
+        quickBatchBtn.disabled = rangePool.eligibleCount <= 0;
+        quickBatchBtn.addEventListener("click", function () {
+          if (rangePool.eligibleCount <= 0) return;
+          const cnt = Math.min(rangePool.eligibleCount, batchSize);
+          applyRangeSelection(allCandidates[0].messageId, allCandidates[cnt - 1].messageId);
+        });
+        quickRow.appendChild(quickBatchBtn);
+
+        const quickEligBtn = hd.createElement("button");
+        quickEligBtn.type = "button";
+        quickEligBtn.className = "yd-mini-link";
+        quickEligBtn.setAttribute("data-yd-action", "vol-quick-eligible");
+        quickEligBtn.textContent = "全部待总结 (" + rangePool.eligibleCount + ")";
+        quickEligBtn.disabled = rangePool.eligibleCount <= 0;
+        quickEligBtn.addEventListener("click", function () {
+          if (rangePool.eligibleCount <= 0) return;
+          applyRangeSelection(allCandidates[0].messageId, allCandidates[rangePool.eligibleCount - 1].messageId);
+        });
+        quickRow.appendChild(quickEligBtn);
+
+        if (rangePool.totalUnrolled > rangePool.eligibleCount) {
+          const quickAllBtn = hd.createElement("button");
+          quickAllBtn.type = "button";
+          quickAllBtn.className = "yd-mini-link";
+          quickAllBtn.setAttribute("data-yd-action", "vol-quick-all-unrolled");
+          quickAllBtn.textContent = "全部未总结 (" + rangePool.totalUnrolled + ")";
+          quickAllBtn.addEventListener("click", function () {
+            applyRangeSelection(allCandidates[0].messageId, allCandidates[allCandidates.length - 1].messageId);
+          });
+          quickRow.appendChild(quickAllBtn);
+        }
+        card.appendChild(quickRow);
+      }
+
+      const rangeStack = hd.createElement("div");
+      rangeStack.className = "yd-mem-range-stack";
+      startPickerCtrl = createFloorPickerControl(
+        messages,
+        startId,
+        function (nextId) {
+          startId = nextId;
+          const nextEndPool = getEndCandidates(startId);
+          if (endId >= 0 && endId < startId) {
+            endId = startId;
+          }
+          if (endPickerCtrl) endPickerCtrl.setEntries(nextEndPool, endId);
+          updateRangeHint();
+          refreshHistoryRefVisibility();
+        },
+        shell,
+        {
+          entries: allCandidates,
+          floorDisplayMode: floorDisplayMode,
+          fieldAttr: "data-yd-vol-field",
+          fieldValue: "startFloor",
+          ariaLabel: "起始消息",
+          placeholderText: "请选择起始消息",
+          searchPlaceholder: "搜发言者、编号或正文…",
+          emptyText: "当前没有未总结的可见对话",
+          onOpen: function () { if (endPickerCtrl) endPickerCtrl.close(); },
+        }
+      );
+      endPickerCtrl = createFloorPickerControl(
+        messages,
+        endId,
+        function (nextId) {
+          endId = nextId;
+          updateRangeHint();
+        },
+        shell,
+        {
+          entries: getEndCandidates(startId),
+          floorDisplayMode: floorDisplayMode,
+          fieldAttr: "data-yd-vol-field",
+          fieldValue: "endFloor",
+          ariaLabel: "结束消息",
+          placeholderText: "请选择结束消息",
+          searchPlaceholder: "搜发言者、编号或正文…",
+          emptyText: "当前没有可选的结束消息",
+          onOpen: function () { if (startPickerCtrl) startPickerCtrl.close(); },
+        }
+      );
+      rangeStack.appendChild(createEditorField("开始于", startPickerCtrl.el));
+      rangeStack.appendChild(createEditorField("结束于", endPickerCtrl.el));
+      card.appendChild(rangeStack);
     }
     card.appendChild(hintEl);
 
@@ -121,7 +242,7 @@ function createVolumeModalOpener(deps) {
     prevRefChk.checked = Boolean(initMemPrefs.summaryContext && initMemPrefs.summaryContext.historyVolumes);
     prevRefChk.setAttribute("data-yd-vol-field", "includePrev");
     prevRefLabel.appendChild(prevRefChk);
-    prevRefLabel.appendChild(hd.createTextNode("本次参考已有总结（默认随「记忆 → 设置」）"));
+    prevRefLabel.appendChild(hd.createTextNode("参考已有总结"));
     card.appendChild(prevRefLabel);
 
     const genRow = hd.createElement("div");
@@ -133,9 +254,9 @@ function createVolumeModalOpener(deps) {
     genBtn.textContent = isCreate ? "生成总结" : "重新生成总结";
     const previewBtn = hd.createElement("button");
     previewBtn.type = "button";
-    previewBtn.className = "yd-chip";
+    previewBtn.className = "yd-btn-secondary";
     previewBtn.setAttribute("data-yd-action", "volume-preview-prompt");
-    previewBtn.textContent = "发包预览";
+    previewBtn.textContent = "提示词预览";
     const cancelGenBtn = hd.createElement("button");
     cancelGenBtn.type = "button";
     cancelGenBtn.className = "yd-btn-danger";
@@ -145,7 +266,7 @@ function createVolumeModalOpener(deps) {
     const genStatus = hd.createElement("span");
     genStatus.className = "yd-field-hint";
     genStatus.setAttribute("data-yd-vol-status", "true");
-    genStatus.textContent = "当前接口：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
+    genStatus.textContent = "当前 API：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
     genRow.appendChild(genBtn);
     genRow.appendChild(previewBtn);
     genRow.appendChild(cancelGenBtn);
@@ -210,26 +331,14 @@ function createVolumeModalOpener(deps) {
     hideChk.checked = true;
     hideChk.setAttribute("data-yd-vol-field", "hideFloors");
     hideLabel.appendChild(hideChk);
-    hideLabel.appendChild(hd.createTextNode("保存后隐藏原楼层（保留存档，可在卡片随时恢复）"));
+    hideLabel.appendChild(hd.createTextNode("保存后隐藏原楼层（可随时恢复）"));
     if (isCreate) card.appendChild(hideLabel);
     modalBody.appendChild(card);
-
-    function parseCurrentRange() {
-      const s = Number(String(startInput.value || "").trim());
-      const e = Number(String(endInput.value || "").trim());
-      if (!isFinite(s) || !isFinite(e) || Math.floor(s) !== s || Math.floor(e) !== e || s < 0 || e < 0) {
-        return { ok: false, error: "起止楼层必须是非负整数" };
-      }
-      if (e < s) {
-        return { ok: false, error: "截止楼层不能小于起始楼层" };
-      }
-      return { ok: true, startFloor: s, endFloor: e };
-    }
 
     function refreshHistoryRefVisibility() {
       const refLimit = !isCreate && initVol
         ? initVol.messageId
-        : (parseCurrentRange().ok ? parseCurrentRange().startFloor : Number.MAX_SAFE_INTEGER);
+        : (startId >= 0 ? startId : Number.MAX_SAFE_INTEGER);
       const hasHistory = scan.allRecapTexts.some(function (r) {
         if (initVol && r.messageId === initVol.messageId) return false;
         return r.messageId < refLimit;
@@ -237,19 +346,15 @@ function createVolumeModalOpener(deps) {
       prevRefLabel.style.display = hasHistory ? "" : "none";
     }
 
-    startInput.addEventListener("input", refreshHistoryRefVisibility);
-    endInput.addEventListener("input", refreshHistoryRefVisibility);
+    updateRangeHint();
     refreshHistoryRefVisibility();
 
     cancelGenBtn.addEventListener("click", function () {
-      if (!generating || !activeGenId) return;
+      if (!generating || typeof cancelActiveGen !== "function") return;
       cancelledByUser = true;
       cancelGenBtn.disabled = true;
       genStatus.textContent = "正在取消生成…";
-      const helpers = resolveVolumeGenHelpers();
-      if (helpers.stopGenerationById) {
-        try { helpers.stopGenerationById(activeGenId); } catch (e) {}
-      }
+      try { cancelActiveGen(); } catch (e) {}
       genStatus.textContent = "已取消生成";
     });
 
@@ -257,11 +362,11 @@ function createVolumeModalOpener(deps) {
       const pOpts = opts && typeof opts === "object" ? opts : {};
       let srcMsgs = [];
       let refLimit = Number.MAX_SAFE_INTEGER;
-      if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
+      if (hasFixedCovered) {
         const idSet = {};
         initVol.coveredMessageIds.forEach(function (cid) { idSet[cid] = true; });
         const picked = messages.filter(function (m, idx) {
-          const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
+          const mid = getMsgFloorId(m, idx);
           return Boolean(idSet[mid]);
         });
         const minId = Math.min.apply(null, initVol.coveredMessageIds);
@@ -269,12 +374,17 @@ function createVolumeModalOpener(deps) {
         srcMsgs = extractVolumeSourceMessages(picked, minId, maxId, { includeHidden: true });
         refLimit = initVol.messageId;
       } else {
-        const range = parseCurrentRange();
-        if (!range.ok) {
-          throw new Error(range.error);
+        const sel = getCurrentSelection();
+        if (!sel.valid) {
+          throw new Error("请先选择「开始于」与「结束于」消息确定总结范围");
         }
-        srcMsgs = extractVolumeSourceMessages(messages, range.startFloor, range.endFloor);
-        refLimit = range.startFloor;
+        const idSet = {};
+        sel.selectedTargets.forEach(function (c) { idSet[c.messageId] = true; });
+        const picked = messages.filter(function (m, idx) {
+          return Boolean(idSet[getMsgFloorId(m, idx)]);
+        });
+        srcMsgs = extractVolumeSourceMessages(picked, sel.startId, sel.endId);
+        refLimit = sel.startId;
       }
       if (!srcMsgs.length) {
         throw new Error("所选范围内没有可用于总结的对话正文");
@@ -300,6 +410,9 @@ function createVolumeModalOpener(deps) {
         buildOpts.apiConfig = memPrefs.summaryApi;
       }
       const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, buildOpts));
+      if (!pOpts.forPreview && normalizeVolumeApiConfig(memPrefs.summaryApi).mode === "profile") {
+        buildVolumeProfileRequest(memPrefs.summaryApi, reqPayload);
+      }
       return {
         reqPayload: reqPayload,
         srcMsgs: srcMsgs,
@@ -314,7 +427,7 @@ function createVolumeModalOpener(deps) {
     previewCopyBtn.addEventListener("click", async function () {
       if (!lastPreviewText || typeof copyTextToClipboard !== "function") return;
       const ok = await copyTextToClipboard(lastPreviewText);
-      showToast(ok ? "已复制实际发包预览" : "复制失败", !ok);
+      showToast(ok ? "已复制提示词预览" : "复制失败", !ok);
     });
     previewBtn.addEventListener("click", async function () {
       if (generating || previewBtn.disabled) return;
@@ -325,7 +438,7 @@ function createVolumeModalOpener(deps) {
         if (modalClosed) return;
         const formatted = formatVolumePromptPreview(prepared.reqPayload);
         lastPreviewText = formatted.text;
-        previewMeta.textContent = "实际发包预览 · " + formatted.messageCount + " 条消息 · " + formatted.charCount + " 字";
+        previewMeta.textContent = "实际提示词预览 · " + formatted.messageCount + " 条消息 · " + formatted.charCount + " 字";
         previewPre.textContent = formatted.text;
         previewBox.style.display = "";
       } catch (err) {
@@ -337,11 +450,6 @@ function createVolumeModalOpener(deps) {
 
     genBtn.addEventListener("click", async function () {
       if (generating || saving) return;
-      const genApi = resolveGenerateRawApi();
-      if (!genApi) {
-        setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
-        return;
-      }
       let prepared;
       try {
         prepared = await prepareVolumeRequest({ forPreview: false });
@@ -354,8 +462,8 @@ function createVolumeModalOpener(deps) {
       const srcMsgs = prepared.srcMsgs;
       const historyVolumes = prepared.historyVolumes;
       const memPrefs = prepared.memPrefs;
-      activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
-      reqPayload.generation_id = activeGenId;
+      const activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      cancelActiveGen = null;
       cancelledByUser = false;
 
       setErr("");
@@ -364,9 +472,12 @@ function createVolumeModalOpener(deps) {
       previewBtn.disabled = true;
       cancelGenBtn.disabled = false;
       cancelGenBtn.style.display = "";
-      genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · 参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
+      genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 层对话）…";
       try {
-        const rawRes = await Promise.resolve(genApi(reqPayload));
+        const outText = await executeVolumeSummaryGeneration(reqPayload, memPrefs.summaryApi, {
+          generationId: activeGenId,
+          onRegisterCancel: function (fn) { cancelActiveGen = fn; },
+        });
         if (modalClosed) return;
         if (cancelledByUser) {
           genStatus.textContent = "已取消生成";
@@ -378,7 +489,6 @@ function createVolumeModalOpener(deps) {
           genStatus.textContent = "";
           return;
         }
-        const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
         if (!outText) {
           setErr("返回内容为空，请重试");
           genStatus.textContent = "";
@@ -390,7 +500,7 @@ function createVolumeModalOpener(deps) {
           kwCtrl.setKeywords(parsedKw.keywords);
         }
         textArea.value = parsedKw.body;
-        genStatus.textContent = "已生成（" + textArea.value.length + " 字），确认后点击「" + (isCreate ? "插入总结楼层" : "保存修改") + "」";
+        genStatus.textContent = "已生成 " + textArea.value.length + " 字";
         showToast("已生成总结草稿，确认后保存");
       } catch (err) {
         if (modalClosed) return;
@@ -402,7 +512,7 @@ function createVolumeModalOpener(deps) {
         genStatus.textContent = "";
       } finally {
         generating = false;
-        activeGenId = "";
+        cancelActiveGen = null;
         genBtn.disabled = false;
         previewBtn.disabled = false;
         cancelGenBtn.style.display = "none";
@@ -414,7 +524,7 @@ function createVolumeModalOpener(deps) {
     rightBtns.className = "yd-modal-foot-right";
     const cancelBtn = hd.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.className = "yd-chip";
+    cancelBtn.className = "yd-btn-secondary";
     cancelBtn.textContent = "取消";
     cancelBtn.addEventListener("click", shell.close);
 
@@ -433,14 +543,18 @@ function createVolumeModalOpener(deps) {
       }
       let startFloor = 0;
       let endFloor = 0;
+      let targetMessageIds = [];
+      let targetFingerprints = [];
       if (isCreate) {
-        const range = parseCurrentRange();
-        if (!range.ok) {
-          setErr(range.error);
+        const sel = getCurrentSelection();
+        if (!sel.valid) {
+          setErr("请先选择「开始于」与「结束于」消息确定总结范围");
           return;
         }
-        startFloor = range.startFloor;
-        endFloor = range.endFloor;
+        startFloor = sel.startId;
+        endFloor = sel.endId;
+        targetMessageIds = sel.selectedTargets.map(function (c) { return c.messageId; });
+        targetFingerprints = sel.targetFingerprints;
       }
       const nextTitle = String(titleInput.value || "").replace(/[\r\n]+/g, " ").trim() || (initVol ? initVol.title : ("第 " + scan.nextVolumeSeq + " 卷"));
       saving = true;
@@ -453,6 +567,8 @@ function createVolumeModalOpener(deps) {
             title: nextTitle,
             startFloor: startFloor,
             endFloor: endFloor,
+            targetMessageIds: targetMessageIds,
+            targetFingerprints: targetFingerprints,
             keywords: kwCtrl.getKeywords(),
             text: bodyVal,
             hideFloors: isCreate ? Boolean(hideChk.checked) : false,
@@ -478,7 +594,11 @@ function createVolumeModalOpener(deps) {
 
     const controller = {
       close: shell.close,
-      handleEsc: function () { return false; },
+      handleEsc: function () {
+        if (startPickerCtrl && startPickerCtrl.handleEsc()) return true;
+        if (endPickerCtrl && endPickerCtrl.handleEsc()) return true;
+        return false;
+      },
     };
     trackModal(controller);
     shell.focusEl(titleInput);

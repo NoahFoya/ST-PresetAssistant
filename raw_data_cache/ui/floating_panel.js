@@ -83,32 +83,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       return { ok: false, error: "面板已关闭，操作已取消" };
     });
     const enqueueNotes = createSerialQueue();
-    const enqueueDraftRaw = createSerialQueue();
     const enqueueProfile = createSerialQueue();
-    const pendingDraftKeys = /* @__PURE__ */ new Set();
-    let activeDraftKey = null;
-    function enqueueDraft(keyOrFn, maybeFn) {
-      if (typeof keyOrFn === "function") {
-        return enqueueDraftRaw(keyOrFn);
-      }
-      if (typeof maybeFn !== "function" || store.isCleaned()) {
-        return Promise.resolve(false);
-      }
-      const key = String(keyOrFn);
-      if (activeDraftKey === key || pendingDraftKeys.has(key)) {
-        return Promise.resolve(false);
-      }
-      pendingDraftKeys.add(key);
-      return enqueueDraftRaw(async function() {
-        pendingDraftKeys.delete(key);
-        activeDraftKey = key;
-        try {
-          return await maybeFn();
-        } finally {
-          activeDraftKey = null;
-        }
-      });
-    }
     async function runAutoVolume(taskFn) {
       if (store.isCleaned() || store.isAutoVolumeRunning()) return;
       store.setAutoVolumeRunning(true);
@@ -121,7 +96,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
     return {
       runVolumeOp,
       enqueueNotes,
-      enqueueDraft,
       enqueueProfile,
       runAutoVolume
     };
@@ -152,7 +126,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     highlights: [
       "三层记忆系统重构：「记忆」页签拆分为笔记 / 摘要 / 总结 / 设置四子页签，笔记改为无分类编号楼层（#1/#2…），总结改为独立楼层并支持「生成总结」与自动总结。",
       "方案管理重构：切换下拉框仅加载草稿，点击「应用」才写入预设；功能方案按预设分组排序，支持「保持预设设置 / 不启用 / 使用勾选项」；参数方案统一为简洁表单行并全量保存 13 项参数。",
-      "面板与正则精简：移除高频套话禁词清洗、「美化渲染楼层」开关与旧全文总结任务，内置正则精简至 19 条（默认启用 16 条），升级前请重新导入 V2.0.0 预设。"
+      "面板与正则精简：移除高频套话禁词清洗、「美化渲染楼层」开关与旧全文总结任务，精简过度防御正则补丁并前置思考块内标签净化，内置正则共 20 条（默认启用 17 条），升级前请重新导入 V2.0.0 预设。"
     ]
   };
   var CARD_TOKEN_NAMES = [
@@ -179,6 +153,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
     syncAccent: true,
     customAccentHex: "#c69352"
   };
+  var DEFAULT_CARD_FOLD_CONFIG = {
+    think: false,
+    notes: true,
+    summary: true,
+    recap: true,
+    options: true
+  };
+  var DEFAULT_FLOOR_DISPLAY_MODE = "floor";
   var RENDER_MODULE_IDS = ["yd_writing_spec_render", "yd_add_settings_render", "yd_exec_rules_render"];
   var DEFAULT_EXPANDED_PRESET_CATEGORY = "core_settings";
   var DEFAULT_CORE_TASK_ID = "yd_task_continue";
@@ -381,11 +363,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
     ],
     advanced: [
       { k: "本组功能", v: "配置次级采样截断（Top-K / Min-P / Top-A）与重复词惩罚参数（频率 / 存在 / 重复惩罚）。" },
-      { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" }
+      { k: "报错处理", v: "部分 API 不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" }
     ],
     regex_beautify: [
       { k: "本组功能", v: "将正文中的结构化标签在聊天界面渲染为折叠面板、信息卡片或交互选项。" },
-      { k: "作用边界", v: "只改界面显示，不改聊天记录；5 张静态卡片全楼层生效，剧情选项固定只显示最近 2 层，先于隐藏规则执行。" }
+      { k: "作用边界", v: "只改界面显示，不改聊天记录；其余 5 张卡片全楼层生效，剧情选项固定只显示最近 2 层，先于隐藏规则执行。" }
     ],
     regex_hide: [
       { k: "本组功能", v: "在界面中隐藏未被美化规则处理的原始结构化标签区块。" },
@@ -396,14 +378,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
       { k: "作用边界", v: "只在发送前清理历史消息，不改界面显示与聊天记录。" }
     ],
     regex_other: [
-      { k: "本组功能", v: "存放双端完结标记清理规则，以及第三方扩展或用户新建正则。" },
+      { k: "本组功能", v: "存放思考块内标签写入净化、双端完结标记清理，以及第三方扩展或用户新建正则。" },
       { k: "维护操作", v: "支持逐条开关、编辑参数或删除。" }
     ],
     memory_panel: [
       { k: "笔记", v: "保存在当前会话变量中，按编号（#1、#2…）管理，支持可选「关键词：」首行、锁定与玩家侧归档（归档内容对 AI 不可见）；开启后仅在「续写故事」时附带发送。" },
-      { k: "摘要", v: "随 AI 回复写在楼层末尾（<summary>），支持可选「关键词：」首行；与总结彼此独立，仅管同一楼层发送原文还是摘要。" },
-      { k: "总结", v: "以独立总结楼层（<recap>）插在对应区间之后并隐藏原楼层，支持可选「关键词：」首行；手动生成支持取消请求。" },
-      { k: "设置", v: "「功能开关」与「记忆分层楼层」（0 表示保留最近 0 层原文）随预设保存；「自动总结」、间隔、三档总结接口与上下文勾选仅存本机浏览器。" }
+      { k: "摘要", v: "随 AI 回复写在楼层末尾（<summary>），支持可选「关键词：」首行；与总结彼此独立，配合「保留正文层数」决定发给 AI 时是「仅发正文」「仅发摘要」还是「正文+摘要」。" },
+      { k: "总结", v: "以独立总结楼层（<recap>）插在对应区间之后并隐藏原楼层，支持可选「关键词：」首行；生成时基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时，手动生成支持取消请求。" },
+      { k: "存储归属", v: "「启用笔记 / 启用摘要 / 启用总结」与「保留正文层数」（0 表示全部有摘要楼层均仅发摘要）随预设保存；「启用自动总结」、间隔、楼层编号显示、卡片默认展开/折叠偏好、总结 API 配置、上下文勾选与自定义提示词仅存本机浏览器，恢复出厂默认时会保留 API 配置。" }
     ]
   };
   var ITEM_TOOLTIPS = {
@@ -417,18 +399,18 @@ var __YD_PANEL_BUNDLE__ = (() => {
     yd_pov_2nd: "以第二人称“你”指代 {{user}} 叙述，只写“你”的当下见闻，他人心理通过外在言行侧面呈现。",
     yd_pov_3rd_limited: "以 {{user}} 的姓名为主、“他/她”为辅展开第三人称限知叙述，仅写其亲见亲闻，不透视他人心理。",
     yd_pov_omniscient: "采用第三人称全知视角，可在不同地点、势力与人物间切换聚焦并展现各角色私下行动与心理。",
-    yd_style_natural: "平实自然的现代白话，温和松弛如平视讲故事，借寻常物象带出生活气，对白像真人平时搭腔。",
-    yd_style_light_novel: "轻快活泼、以自然舒爽短段落为主（不硬拆一行一句），口语鲜活，借短段对话来回展现各自脾气与语气分寸。",
-    yd_style_delicate: "细腻准确的心理描写，从具体由头切入写出心思转折与情绪起伏，长短句配比随心境变化。",
-    yd_style_web_brisk: "好读爽快、直奔眼前焦点，短句短段因果直推，省去客套闲笔而保留鲜活互动与扎实过招。",
-    yd_style_light_literature: "介于通俗与纯文学之间，清雅干净、好读有余味，光影与事态自然相映，照人物性情写足情绪与力度。",
-    yd_style_classical: "以清朗白话为骨、融入古典白话语脉，句拍顿挫分明，讲究身份称谓、礼数分寸与起手神态。",
-    yd_style_western_trans: "经典外国文学译本语感，依场景需要呈现空间光影与器物质感，长短句衔接典雅，对白带西式礼节与机锋。",
-    yd_style_slice_of_life: "冷静实在的白描路子，短句顺叙、动词准确，重现场质感、实在分量与口语分寸，少做抒情点题。",
-    yd_style_erotica: "中文现当代文学情色笔调，语言考究、画面浓郁，日常写清身段神韵，欢爱过程直白浓烈而有文采余韵。",
-    yd_style_sensual: "现代情感小说笔调，重人物魅力吸引、眼神与距离试探、心动拉扯与情意流转，亲密时把欢愉与情意自然揉在一处。",
-    yd_style_pulp_smut: "地道中文通俗成人大白话，直来直去不端文艺架子，痛快写透肉感细节、贴身动作、水声爽感与鲜活口语荤话。",
-    yd_style_fervor: "日系 Galgame 与成人轻小说官能笔调，重贴身情绪沉浸、羞耻心动与快感交织、细腻敏感反应与自然喘息对白。",
+    yd_style_natural: "平实自然的现代白话，从容平视讲故事，用寻常鲜活的细节带出现场实感，对白像真人平时搭腔。",
+    yd_style_light_novel: "轻快明朗、顺畅好读的现代轻小说笔调，舒爽短段与鲜活口语往来，带出轻巧活泼的互动与反差。",
+    yd_style_delicate: "细腻敏锐的心理叙事笔调，从具体由头一层层写出念头转折与情绪起伏，长短句配比衬托心境变化。",
+    yd_style_web_brisk: "明快爽利的中文网文笔调，直切焦点、短句轻段因果直推，同时把交手阻碍与互动实感写扎实。",
+    yd_style_light_literature: "清朗顺畅、富有文学美感的现代小说笔调，画面层次细腻、景物自然照应人物，情绪与冲突照样写足。",
+    yd_style_classical: "以清朗白话为骨、融入古典白话语感与章法，句拍顿挫分明，讲究身份称谓、礼数分寸与举止神态。",
+    yd_style_western_trans: "经典外国文学译本语感，重视空间光影与器物质感，长短句层次从容，对白带西式礼节与机锋。",
+    yd_style_slice_of_life: "冷静实在的白描路子，短句顺叙、动词准确，重现场实感与平实口语，不由旁白抒情点题。",
+    yd_style_erotica: "中文现当代文学情色笔调，语言讲究、画面饱满鲜明，日常具体生动，亲密性爱直白浓烈。",
+    yd_style_sensual: "现代情感小说笔调，重人物魅力吸引、试探进退与感情变化，亲密性爱把肉体反应与情意波动揉在一处。",
+    yd_style_pulp_smut: "地道中文通俗成人大白话，直来直去不端文艺架子，痛快写透色气肉感、性爱交合、水声热汗与鲜活荤话。",
+    yd_style_fervor: "日系 Galgame 与成人轻小说官能笔调，重贴身情绪沉浸、细腻直白体感、色气肉感与鲜活喘息对白。",
     yd_pace_slow: "放慢时间行进，停留在当下这一刻细写神情、停顿、语气起伏与细微变化。",
     yd_pace_auto: "按事件分量自动调节详略：关系、认知、线索、策略或日常滋味有新动向或值得细品时从容展开，纯赶路等无新动向的过场简略带过。",
     yd_pace_fast: "略去静态环境铺陈与无效寒暄，直接聚焦核心目的、意图交锋与事件结果。",
@@ -504,14 +486,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var PARAM_TOOLTIPS = {
     effort: {
       min: "启用最低档 API 原生思考投入，响应耗时最短，推理深度最浅。",
-      auto: "由接口或模型自行决定 API 原生思考投入深度。",
+      auto: "由 API 或模型自行决定 API 原生思考投入深度。",
       low: "启用低档 API 原生思考投入，耗时与输出 Token 消耗较低。",
       medium: "启用中档 API 原生思考投入，在响应耗时与推理深度间取中间值。",
       high: "启用高档 API 原生思考投入，分配更多推理步骤与 Token 额度。",
       max: "启用最高档 API 原生思考投入，分配上限级推理额度，响应耗时最长。"
     },
     switches: {
-      request_thoughts: "控制是否请求接口返回模型原生推理过程，与预设正文前的 draft 思考面板相互独立。",
+      request_thoughts: "控制是否请求 API 返回模型原生思考过程，与预设正文前的 draft 思考面板相互独立。",
       should_stream: "开启时流式逐段输出回复，关闭时等待整条回复生成完毕后一次性返回。"
     },
     inputs: {
@@ -522,12 +504,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
       top_k: "每步采样仅保留概率最高的 K 个候选词，填 0 表示关闭限制。",
       min_p: "过滤概率低于「最高词概率 × Min-P」的候选词，填 0 表示关闭。",
       top_a: "按当前最高候选词概率动态收紧采样阈值，填 0 表示关闭。",
-      frequency_penalty: "按词频施加惩罚：同一词在上下文中出现次数越多，再次生成的概率越低（仅部分接口支持，默认 0）。",
-      presence_penalty: "按是否出现过施加惩罚：对已出现过的词统一降权以增加新词出现概率（仅部分接口支持，默认 0）。",
+      frequency_penalty: "按词频施加惩罚：同一词在上下文中出现次数越多，再次生成的概率越低（仅部分 API 支持，默认 0）。",
+      presence_penalty: "按是否出现过施加惩罚：对已出现过的词统一降权以增加新词出现概率（仅部分 API 支持，默认 0）。",
       repetition_penalty: "对重复词句按倍率降低生成概率，默认 1.0 表示不施加额外惩罚。"
     }
   };
   var REGEX_TOOLTIPS = {
+    "净化思考内标签": "写入存档：将 draft 与 think 系思考块内的非预期 XML/HTML 标签转为反引号文本，避免下游与角色卡正则误捕获",
     "[美化] 折叠思考面板": "界面显示：将 draft 区块渲染为默认收起的折叠面板",
     "[美化] 渲染场景状态栏": "界面显示：将 scene 标签渲染为横条式状态栏",
     "[美化] 渲染笔记更新": "界面显示：将 update_notes 更新块渲染为默认展开卡片",
@@ -544,7 +527,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     "[历史清洗] 清理原生思考标签": "发前清理：移除历史正文外泄的原生思考标签",
     "[历史清洗] 清理场景状态栏": "发前清理：移除超出保留范围的旧 scene 标签",
     "[历史清洗] 清理笔记更新": "发前清理：移除历史消息中的 update_notes 更新块",
-    "[历史清洗] 近层不发摘要": "发前清理：保留最近原文楼层时不发送 summary 区块",
+    "[历史清洗] 近层不发摘要": "发前清理：保留最近正文楼层时不发送 summary 区块",
     "[历史清洗] 远层不发正文": "发前清理：超出保留正文楼层且有摘要或旧总结时移除正文",
     "清理 </ToBeContinue> 标记": "双端清理：移除 AI 楼层结尾的 ToBeContinue 完结标记"
   };
@@ -911,12 +894,19 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var VOLUME_EXTRA_KEY = "yd_volume";
   var VOLUME_COVER_EXTRA_KEY = "yd_volume_id";
   var DEFAULT_VOLUME_SUMMARY_PROMPT = [
-    "请依据下方提供的本卷剧情原文，整理一份连贯自然的前情概要。",
-    "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
-    "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
-    "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
-    "- 可在开头另起一行附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件，便于检索），下一行直接写连贯概要正文。",
-    "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释。"
+    "请依据下方提供的本卷剧情原文，整理一份连贯、清晰、便于后续长程承接的分卷前情概要。本卷可能跨越多段场景、篇幅较长，请着眼于整段剧情的来龙去脉与长期有效影响，而非记录某一刻的瞬时状态或逐轮流水账。",
+    "",
+    "整理要点：",
+    "- 梳理完整阶段脉络与因果：按剧情发展顺次交代本卷主要事件与重要支线因何而起、经过了哪些关键决定与互动节点、最终落到了什么结果；原文篇幅长、信息密时充分展开前因后果，让未读原文者也能顺畅接续，过渡性的日常琐节与随场景结束即失效的临时状态自然略过。",
+    "- 交代人物关系与互动演进：写清主要人物之间态度、情感、信任、立场或亲疏关系的实质变化，保留对后续相处有长远影响的关键对话、表态、矛盾、默契或亲密进展。",
+    "- 保留跨卷仍具效力的事实与待续事项：准确记下本卷之后依然成立的长期变化（如身份处境变化、关键物件的归属去向、长远伤病或条件变更、已立下的重要约定与交易，以及确仍悬而未决的线索或分歧）；已了结的经过交代结果即可，已自然收尾的篇章不必强留悬念。",
+    "- 守住事实层级与信息差边界：区分已落地的事实结果、未遂行动、角色口头说辞（承诺、敷衍、试探或谎言）与主观推测；若关键事件或真相仅部分人物知情，写清各方知情与不知情、隐瞒或误判的边界。",
+    "- 贴合原文原本重心：无论本卷侧重日常相处、情感升温、亲密互动、调查探索还是行动冲突，均按原文实际分量客观记述，不把平实段落拔高成“重大转折”，也不替角色脑补原文未体现的动机或推测后续走向。",
+    "- 衔接历史前情：若上方附有历史前情纲要，仅用于对齐人物称谓、过往背景与因果承接，只整理本卷新展开的内容，不重写旧卷情节。",
+    "",
+    "输出格式：",
+    "- 开头第一行可附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件），次行起按阶段或事件脉络自然分段输出概要正文。",
+    "- 采用中立、直白的记事叙事口吻，随本卷体量详略得当，不列状态清单或表格，不加总标题前缀、评论感言或 XML 标签。"
   ].join("\n");
   var MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
   var DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
@@ -938,7 +928,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     "核心规则": true,
     "核心任务": true
   };
-  var FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_sensual",0],["yd_style_erotica",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_adaptive",1],["yd_length_short",0],["yd_length_medium",0],["yd_length_long",0],["yd_length_very_long",0],["yd_length_chapter",0],["yd_writing_spec_novel",1],["yd_writing_spec_vn",0],["yd_writing_spec_rpg",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_monologue_subtle",0],["yd_monologue_balanced",0],["yd_monologue_rich",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?=\u003cdraft(?=[\\s>])[^\u003c>]*>[\\s\\S]*?\u003c\\/draft\\b)(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cdraft(?=[\\s>])[^\u003c>]*>\\s*([^\u003c`~]*?(?:(?:(?\u003c=(?:^|\\n))[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?\u003c=(?:^|\\n))[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|(?!(?\u003c=(?:^|\\n)[ \\t]*)(?:```[^`\\r\\n]*\\r?\\n|~~~))[`~]|(?!(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c)|\u003c\\/?(?:textarea|script|body|details|aside|div)\\b)\u003c)[^\u003c`~]*?)*?)\\s*(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-think-box\">\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">思考过程\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-think-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003cdraft(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c))\u003c[^\u003c]*)*(?:(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c)(?:\\r?\\n[ \\t]*)*$|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003cdraft(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cdraft(?=[\\s>])[^\u003c>]*>[^\u003c`~]*(?:(?:(?\u003c=(?:^|\\n))[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?\u003c=(?:^|\\n))[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|(?!(?\u003c=(?:^|\\n)[ \\t]*)(?:```[^`\\r\\n]*\\r?\\n|~~~))[`~]|(?!(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c))\u003c)[^\u003c`~]*)*(?:(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c)(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|(?:(?\u003c=(?:^|\\n))[ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~)[\\s\\S]*)?$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?=\u003cscene(?=[\\s>])[^\u003c>]*>[\\s\\S]*?\u003c\\/scene>[ \\t]*(?:\\r?\\n|$|\u003c))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cscene(?=[\\s>])[^\u003c>]*>\\s*([^\u003c]*?(?:(?!\u003c\\/?(?:textarea|script|body|details|div|aside|scene)\\b)\u003c[^\u003c]*?)*?)\\s*\u003c\\/scene>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003caside class=\"yd-card yd-scene-card\" aria-label=\"状态栏\">\u003cspan class=\"yd-scene-badge\">场景\u003c/span>\u003cspan class=\"yd-scene-text\">$1\u003c/span>\u003c/aside>","trimStrings":[]},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?=\u003cupdate_notes(?=[\\s>])[^\u003c>]*>[\\s\\S]*?\u003c\\/update_notes>[ \\t]*(?:\\r?\\n|$|\u003c))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cupdate_notes(?=[\\s>])[^\u003c>]*>\\s*([^\u003c]*?(?:(?!\u003c\\/?(?:textarea|script|body|details|div|aside|update_notes)\\b)\u003c[^\u003c]*?)*?)\\s*\u003c\\/update_notes>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-notes-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">笔记更新\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-notes-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?=\u003csummary(?! class=\"yd-)(?=[\\s>])[^\u003c>]*>[\\s\\S]*?\u003c\\/summary>[ \\t]*(?:\\r?\\n|$|\u003c))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003csummary(?! class=\"yd-)(?=[\\s>])[^\u003c>]*>\\s*([^\u003c]*?(?:(?!\u003c\\/?(?:textarea|script|body|details|div|aside|summary)\\b)\u003c[^\u003c]*?)*?)\\s*\u003c\\/summary>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-summary-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">摘要\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-summary-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?=\u003crecap(?=[\\s>])[^\u003c>]*>[\\s\\S]*?\u003c\\/recap>[ \\t]*(?:\\r?\\n|$|\u003c))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003crecap(?=[\\s>])[^\u003c>]*>\\s*([^\u003c]*?(?:(?!\u003c\\/?(?:textarea|script|body|details|div|aside|recap)\\b)\u003c[^\u003c]*?)*?)\\s*\u003c\\/recap>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-recap-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">总结\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-recap-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?=\u003coptions(?=[\\s>])[^\u003c>]*>[\\s\\S]*?\u003c\\/options>[ \\t]*(?:\\r?\\n|$|\u003c))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003coptions(?=[\\s>])[^\u003c>]*>\\s*([^\u003c]*?(?:(?!\u003c\\/?(?:textarea|script|body|details|div|aside|options)\\b)\u003c[^\u003c]*?)*?)\\s*\u003c\\/options>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"```html\n\u003c!doctype html>\n\u003chtml lang=\"zh-CN\">\n\u003chead>\n\u003cmeta charset=\"utf-8\" />\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n\u003cstyle>\n  :root {\n    --yd-card-bg: rgba(23, 23, 28, 0.95);\n    --yd-card-surface: rgba(238, 233, 242, 0.055);\n    --yd-card-fg: #eee9f2;\n    --yd-card-muted: #b2aeb6;\n    --yd-card-border: rgba(238, 233, 242, 0.16);\n    --yd-card-accent: #c69352;\n    --yd-card-accent-fg: #16131a;\n    --yd-card-accent-soft: rgba(198, 147, 82, 0.14);\n    --mainFontFamily: \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  }\n  div, button, span { box-sizing: border-box; }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: transparent;\n    color: var(--yd-card-fg);\n    font-family: var(--mainFontFamily);\n    font-size: 14px;\n    line-height: 1.55;\n    overflow-x: hidden;\n  }\n  @keyframes yd-opt-reveal {\n    from { opacity: 0; transform: translateY(-3px); }\n    to { opacity: 1; transform: translateY(0); }\n  }\n  .yd-opt-card {\n    position: relative;\n    margin: 4px 0;\n    border-radius: 12px;\n    background: var(--yd-card-bg);\n    border: 1px solid var(--yd-card-border);\n    overflow: hidden;\n    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n  }\n  .yd-opt-head {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    flex-wrap: wrap;\n    gap: 8px;\n    padding: 9px 13px;\n    background: linear-gradient(180deg, var(--yd-card-accent-soft), var(--yd-card-surface));\n    border-bottom: 1px solid var(--yd-card-border);\n  }\n  .yd-opt-card.is-collapsed .yd-opt-head {\n    border-bottom: none;\n  }\n  .yd-opt-title-wrap {\n    display: flex;\n    align-items: center;\n    gap: 7px;\n    min-width: 0;\n    border-radius: 5px;\n    cursor: pointer;\n    user-select: none;\n  }\n  .yd-opt-dot {\n    width: 6px;\n    height: 6px;\n    border-radius: 50%;\n    flex-shrink: 0;\n    background: var(--yd-card-accent);\n  }\n  .yd-opt-title {\n    font-size: 0.93em;\n    font-weight: 600;\n    color: var(--yd-card-accent);\n    letter-spacing: 0.03em;\n  }\n  .yd-opt-count {\n    font-size: 0.74em;\n    padding: 1px 7px;\n    border-radius: 999px;\n    background: var(--yd-card-accent-soft);\n    color: var(--yd-card-accent);\n    border: 1px solid color-mix(in srgb, var(--yd-card-accent) 34%, transparent);\n    font-variant-numeric: tabular-nums;\n  }\n  .yd-opt-controls {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    margin-left: auto;\n  }\n  .yd-opt-modes {\n    display: inline-flex;\n    padding: 2px;\n    border-radius: 8px;\n    background: var(--yd-card-surface);\n    border: 1px solid var(--yd-card-border);\n    gap: 2px;\n  }\n  .yd-mode-btn {\n    background: transparent;\n    border: none;\n    color: var(--yd-card-muted);\n    font-size: 0.78em;\n    padding: 3px 9px;\n    border-radius: 6px;\n    cursor: pointer;\n    font-family: inherit;\n    transition: color 0.16s ease, background 0.16s ease;\n  }\n  .yd-mode-btn:hover {\n    color: var(--yd-card-fg);\n    background: var(--yd-card-accent-soft);\n  }\n  .yd-mode-btn.active {\n    background: var(--yd-card-accent);\n    color: var(--yd-card-accent-fg);\n    font-weight: 600;\n  }\n  .yd-collapse-btn {\n    background: transparent;\n    border: 1px solid var(--yd-card-border);\n    color: var(--yd-card-muted);\n    border-radius: 7px;\n    width: 26px;\n    height: 26px;\n    padding: 0;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    cursor: pointer;\n    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;\n  }\n  .yd-collapse-btn svg {\n    display: block;\n    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);\n  }\n  .yd-opt-card.is-collapsed .yd-collapse-btn svg {\n    transform: rotate(-90deg);\n  }\n  .yd-collapse-btn:hover {\n    border-color: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n    color: var(--yd-card-accent);\n    background: var(--yd-card-accent-soft);\n  }\n  .yd-mode-btn:active, .yd-collapse-btn:active {\n    transform: scale(0.97);\n  }\n  .yd-opt-body {\n    padding: 11px 13px 12px 13px;\n  }\n  .yd-opt-card:not(.is-collapsed) .yd-opt-body {\n    animation: yd-opt-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);\n  }\n  .yd-opt-card.is-collapsed .yd-opt-body {\n    display: none;\n  }\n  .yd-opt-list {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));\n    gap: 8px;\n  }\n  .yd-opt-item {\n    display: flex;\n    flex-direction: column;\n    align-items: flex-start;\n    gap: 5px;\n    width: 100%;\n    text-align: left;\n    background: var(--yd-card-surface);\n    border: 1px solid var(--yd-card-border);\n    border-radius: 9px;\n    padding: 9px 11px;\n    color: var(--yd-card-fg);\n    font-size: 0.91em;\n    line-height: 1.56;\n    cursor: pointer;\n    transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;\n    font-family: inherit;\n  }\n  .yd-opt-item:focus-visible,\n  .yd-mode-btn:focus-visible,\n  .yd-collapse-btn:focus-visible,\n  .yd-opt-title-wrap:focus-visible {\n    outline: 1.5px solid var(--yd-card-accent);\n    outline-offset: 2px;\n  }\n  .yd-opt-item:hover {\n    background: var(--yd-card-accent-soft);\n    border-color: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n    box-shadow: 0 2px 8px var(--yd-card-accent-soft);\n  }\n  .yd-opt-item:active {\n    transform: scale(0.988);\n  }\n  .yd-opt-item.is-picked {\n    border-color: var(--yd-card-accent);\n    background: var(--yd-card-accent-soft);\n  }\n  .yd-opt-item-top {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    width: 100%;\n    flex-wrap: wrap;\n  }\n  .yd-opt-badge {\n    flex-shrink: 0;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    min-width: 20px;\n    height: 20px;\n    padding: 0 6px;\n    border-radius: 6px;\n    background: var(--yd-card-accent-soft);\n    color: var(--yd-card-accent);\n    font-size: 0.8em;\n    font-weight: 700;\n  }\n  .yd-opt-label {\n    font-weight: 600;\n    font-size: 0.9em;\n    color: var(--yd-card-accent);\n    word-break: break-word;\n  }\n  .yd-opt-desc {\n    width: 100%;\n    white-space: pre-line;\n    word-break: break-word;\n    color: var(--yd-card-fg);\n  }\n  .yd-opt-empty {\n    grid-column: 1 / -1;\n    padding: 8px 10px;\n    border-radius: 6px;\n    border: 1px dashed var(--yd-card-border);\n    font-size: 0.91em;\n    color: var(--yd-card-muted);\n  }\n  .yd-opt-toast {\n    position: absolute;\n    left: 50%;\n    bottom: 10px;\n    z-index: 20;\n    width: max-content;\n    max-width: calc(100% - 20px);\n    padding: 6px 12px;\n    border-radius: 9px;\n    border: 1px solid color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n    background: var(--yd-card-bg);\n    color: var(--yd-card-fg);\n    font-size: 0.8em;\n    line-height: 1.4;\n    word-break: break-word;\n    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);\n    opacity: 0;\n    visibility: hidden;\n    pointer-events: none;\n    transform: translate(-50%, 6px) scale(0.97);\n    transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.2s;\n  }\n  .yd-opt-toast.show {\n    opacity: 1;\n    visibility: visible;\n    transform: translate(-50%, 0) scale(1);\n    transition-delay: 0s;\n  }\n  @media (max-width: 600px) {\n    .yd-opt-list {\n      grid-template-columns: 1fr;\n    }\n    .yd-opt-head {\n      padding: 7px 10px;\n    }\n    .yd-opt-body {\n      padding: 9px 10px 10px 10px;\n    }\n    .yd-mode-btn {\n      padding: 5px 10px;\n    }\n    .yd-collapse-btn {\n      width: 28px;\n      height: 28px;\n    }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .yd-opt-card:not(.is-collapsed) .yd-opt-body { animation: none; }\n    .yd-mode-btn, .yd-collapse-btn, .yd-collapse-btn svg, .yd-opt-item, .yd-opt-toast { transition: none !important; }\n  }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n\u003cdiv class=\"yd-opt-card\" id=\"yd-opt-card\">\n  \u003cdiv class=\"yd-opt-head\">\n    \u003cdiv class=\"yd-opt-title-wrap\" id=\"yd-opt-title-wrap\" role=\"button\" tabindex=\"0\" aria-expanded=\"true\">\n      \u003cspan class=\"yd-opt-dot\" aria-hidden=\"true\">\u003c/span>\n      \u003cspan class=\"yd-opt-title\">剧情选项\u003c/span>\n      \u003cspan class=\"yd-opt-count\" id=\"yd-opt-count\">\u003c/span>\n    \u003c/div>\n    \u003cdiv class=\"yd-opt-controls\">\n      \u003cdiv class=\"yd-opt-modes\" role=\"group\" aria-label=\"输入模式\">\n        \u003cbutton type=\"button\" class=\"yd-mode-btn active\" data-mode=\"fill\" title=\"填入输入框（已有草稿时换行追加）\">填入\u003c/button>\n        \u003cbutton type=\"button\" class=\"yd-mode-btn\" data-mode=\"send\" title=\"清空输入框后立即填入并发送\">发送\u003c/button>\n      \u003c/div>\n      \u003cbutton type=\"button\" class=\"yd-collapse-btn\" id=\"yd-collapse-btn\" aria-expanded=\"true\" title=\"展开 / 收起\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/button>\n    \u003c/div>\n  \u003c/div>\n  \u003cdiv class=\"yd-opt-body\">\n    \u003cdiv class=\"yd-opt-list\" id=\"yd-opt-list\">\u003c/div>\n  \u003c/div>\n  \u003cdiv class=\"yd-opt-toast\" id=\"yd-opt-toast\" role=\"status\" aria-live=\"polite\">\u003c/div>\n  \u003ctextarea id=\"yd-opt-raw\" style=\"display:none;\" readonly>$1\u003c/textarea>\n\u003c/div>\n\u003cscript>\n(function () {\n  let hostWin = window;\n  try {\n    if (window.parent && window.parent !== window && window.parent.document) {\n      hostWin = window.parent;\n    }\n  } catch (e) {}\n  const hostDoc = hostWin.document;\n  let storage = null;\n  try { storage = hostWin.localStorage || null; } catch (e) {}\n\n  const PREFS_KEY = \"yd_assistant_prefs\";\n  const MODE_STORAGE_KEY = \"yd_assistant_options_mode_v1\";\n  const CARD_TOKENS = [\n    \"--yd-card-bg\",\n    \"--yd-card-surface\",\n    \"--yd-card-fg\",\n    \"--yd-card-muted\",\n    \"--yd-card-border\",\n    \"--yd-card-accent\",\n    \"--yd-card-accent-fg\",\n    \"--yd-card-accent-soft\",\n  ];\n\n  const appliedTokens = {};\n  function setCardToken(name, raw) {\n    const val = typeof raw === \"string\" ? raw.trim() : \"\";\n    if (!val) return false;\n    if (appliedTokens[name] !== val) {\n      appliedTokens[name] = val;\n      document.documentElement.style.setProperty(name, val);\n    }\n    return true;\n  }\n\n  function applyTokenMap(tokens) {\n    if (!tokens || typeof tokens !== \"object\") return 0;\n    let count = 0;\n    CARD_TOKENS.forEach(function (name) {\n      if (setCardToken(name, tokens[name])) count += 1;\n    });\n    return count;\n  }\n\n  function syncInitialTheme() {\n    let parentCount = 0;\n    try {\n      if (hostDoc !== document) {\n        const rootInline = hostDoc.documentElement && hostDoc.documentElement.style;\n        if (rootInline && typeof rootInline.getPropertyValue === \"function\") {\n          CARD_TOKENS.forEach(function (name) {\n            if (setCardToken(name, rootInline.getPropertyValue(name))) parentCount += 1;\n          });\n        }\n        if (hostWin.getComputedStyle) {\n          const rootStyle = hostWin.getComputedStyle(hostDoc.documentElement);\n          const fontVal = (rootStyle && rootStyle.getPropertyValue(\"--mainFontFamily\").trim())\n            || (hostDoc.body && hostWin.getComputedStyle(hostDoc.body).fontFamily)\n            || \"\";\n          if (fontVal) document.documentElement.style.setProperty(\"--mainFontFamily\", fontVal);\n        }\n      }\n    } catch (e) {}\n    if (parentCount === 0 && storage) {\n      try {\n        const raw = storage.getItem(PREFS_KEY);\n        const parsed = raw ? JSON.parse(raw) : null;\n        if (parsed && parsed.cardTheme && typeof parsed.cardTheme === \"object\") {\n          applyTokenMap(parsed.cardTheme.resolvedTokens);\n        }\n      } catch (e) {}\n    }\n  }\n\n  function onMessageTheme(ev) {\n    if (!ev || !ev.data || ev.data.type !== \"yd-card-theme\") return;\n    if (!ev.source || (window.parent && window.parent !== window && ev.source !== window.parent)) return;\n    applyTokenMap(ev.data.tokens);\n  }\n\n  const hasEventBus = typeof window.eventOn === \"function\";\n  const hasJsrHeight = Boolean(window.__TH_IFRAME_ID);\n  syncInitialTheme();\n  if (hasEventBus) {\n    window.eventOn(\"yd:card-theme\", applyTokenMap);\n  } else {\n    window.addEventListener(\"message\", onMessageTheme);\n  }\n\n  const cardEl = document.getElementById(\"yd-opt-card\");\n  const rawEl = document.getElementById(\"yd-opt-raw\");\n  const listEl = document.getElementById(\"yd-opt-list\");\n  const countEl = document.getElementById(\"yd-opt-count\");\n  const toastEl = document.getElementById(\"yd-opt-toast\");\n  const titleWrapEl = document.getElementById(\"yd-opt-title-wrap\");\n  const collapseBtn = document.getElementById(\"yd-collapse-btn\");\n\n  let resizeRaf = 0;\n  let lastHeight = 0;\n  function notifyFrameResize() {\n    if (hasJsrHeight) return;\n    try {\n      if (window.frameElement && hostWin !== window) {\n        const h = Math.max(Math.ceil(cardEl.getBoundingClientRect().height) + 8, 36);\n        if (h !== lastHeight) {\n          lastHeight = h;\n          window.frameElement.style.height = h + \"px\";\n        }\n      }\n    } catch (e) {}\n  }\n\n  function scheduleFrameResize() {\n    if (hasJsrHeight) return;\n    if (typeof requestAnimationFrame !== \"function\") {\n      notifyFrameResize();\n      return;\n    }\n    if (resizeRaf) return;\n    resizeRaf = requestAnimationFrame(function () {\n      resizeRaf = 0;\n      notifyFrameResize();\n    });\n  }\n\n  let mode = \"fill\";\n  try {\n    const saved = storage ? storage.getItem(MODE_STORAGE_KEY) : \"\";\n    if (saved === \"send\" || saved === \"fill\") mode = saved;\n  } catch (e) {}\n\n  let lastSendAt = 0;\n  let toastTimer = null;\n  let pickedBtn = null;\n\n  function showToast(msg) {\n    toastEl.textContent = msg;\n    toastEl.classList.add(\"show\");\n    if (toastTimer) clearTimeout(toastTimer);\n    toastTimer = setTimeout(function () {\n      toastEl.classList.remove(\"show\");\n    }, 2400);\n  }\n\n  const modeBtns = document.querySelectorAll(\".yd-mode-btn\");\n  function applyModeUi(nextMode) {\n    if (nextMode !== \"send\" && nextMode !== \"fill\") return;\n    mode = nextMode;\n    modeBtns.forEach(function (b) {\n      b.classList.toggle(\"active\", (b.getAttribute(\"data-mode\") || \"fill\") === mode);\n    });\n  }\n  applyModeUi(mode);\n  if (hasEventBus) {\n    window.eventOn(\"yd:options-mode\", applyModeUi);\n  }\n  modeBtns.forEach(function (btn) {\n    btn.addEventListener(\"click\", function () {\n      const next = btn.getAttribute(\"data-mode\") || \"fill\";\n      applyModeUi(next);\n      try { if (storage) storage.setItem(MODE_STORAGE_KEY, mode); } catch (e) {}\n      if (typeof window.eventEmit === \"function\") {\n        window.eventEmit(\"yd:options-mode\", mode);\n      }\n    });\n  });\n\n  function toggleOptCollapse() {\n    const collapsed = cardEl.classList.toggle(\"is-collapsed\");\n    const expanded = String(!collapsed);\n    collapseBtn.setAttribute(\"aria-expanded\", expanded);\n    titleWrapEl.setAttribute(\"aria-expanded\", expanded);\n    scheduleFrameResize();\n  }\n\n  collapseBtn.addEventListener(\"click\", toggleOptCollapse);\n  titleWrapEl.addEventListener(\"click\", toggleOptCollapse);\n  titleWrapEl.addEventListener(\"keydown\", function (ev) {\n    if (!ev || ev.repeat) return;\n    if (ev.key !== \"Enter\" && ev.key !== \" \") return;\n    ev.preventDefault();\n    toggleOptCollapse();\n  });\n\n  const rawText = String(rawEl.value || \"\").replace(/\u003cbr\\s{0,}\\/?>/gi, \"\\n\").trim();\n\n  function parseOptionLines(text) {\n    if (!text) return [];\n    const rawLines = text.split(/\\r?\\n/).map(function (l) { return l.trim(); }).filter(Boolean);\n    const items = [];\n    const prefixRe = /^(?:([A-Za-z0-9]+)\\s{0,}[.、:：)\\]]|[-\\x2a•·])\\s{0,}(.+)$/;\n    const titleRe = /^(?:\\[([^\\]\\n]+)\\]|【([^】\\n]+)】)\\s*[：:.\\-—]*\\s*(.*)$/;\n    const colonTitleRe = /^([^：:\\n，。！？“\\x22‘']{1,16})(?:：\\s{0,}|:(?!\\d|\\/\\/)\\s{0,})(.+)$/;\n    const stripTitleBold = function (s) {\n      return String(s || \"\").trim().replace(/^(?:\\*\\*|__)(.+?)(?:\\*\\*|__)$/, function (_, inner) { return inner; }).trim();\n    };\n\n    rawLines.forEach(function (line) {\n      const pm = line.match(prefixRe);\n      if (pm || items.length === 0) {\n        const badge = pm && pm[1] ? pm[1].toUpperCase() : String.fromCharCode(65 + items.length);\n        const body = pm ? pm[2].trim() : line;\n        let title = \"\";\n        let desc = body;\n        const tm = body.match(titleRe);\n        if (tm) {\n          title = stripTitleBold(tm[1] || tm[2] || \"\");\n          desc = (tm[3] || \"\").trim();\n        } else {\n          const cm = body.match(colonTitleRe);\n          if (cm) {\n            const cleanCandidate = stripTitleBold(cm[1]);\n            if (cleanCandidate && !/^\\d+$/.test(cleanCandidate)) {\n              title = cleanCandidate;\n              desc = cm[2].trim();\n            }\n          }\n        }\n        items.push({ badge: badge, title: title, desc: desc || title || body });\n      } else {\n        items[items.length - 1].desc += \"\\n\" + line;\n      }\n    });\n    return items;\n  }\n\n  function isHistoricalCard() {\n    try {\n      if (typeof window.getCurrentMessageId === \"function\" && typeof window.getLastMessageId === \"function\") {\n        const cur = Number(window.getCurrentMessageId());\n        const last = Number(window.getLastMessageId());\n        if (isFinite(cur) && isFinite(last) && cur >= 0 && last >= 0) {\n          return cur \u003c last;\n        }\n      }\n    } catch (e) {}\n    try {\n      if (!window.frameElement) return false;\n      const mesEl = window.frameElement.closest(\"[mesid]\");\n      if (!mesEl) return false;\n      const chatEl = hostDoc.getElementById ? hostDoc.getElementById(\"chat\") : hostDoc.querySelector(\"#chat\");\n      let cur = chatEl ? chatEl.lastElementChild : null;\n      while (cur && !(cur.classList && cur.classList.contains(\"mes\") && cur.hasAttribute(\"mesid\"))) {\n        cur = cur.previousElementSibling;\n      }\n      return Boolean(cur && cur !== mesEl);\n    } catch (e) {\n      return false;\n    }\n  }\n\n  function writeComposer(ta, value) {\n    ta.value = value;\n    ta.dispatchEvent(new Event(\"input\", { bubbles: true }));\n    ta.dispatchEvent(new Event(\"change\", { bubbles: true }));\n    ta.focus();\n  }\n\n  const parsedItems = parseOptionLines(rawText);\n  countEl.textContent = parsedItems.length + \" 项\";\n\n  if (parsedItems.length > 0) {\n    parsedItems.forEach(function (item) {\n      const fillText = item.desc;\n      const btn = document.createElement(\"button\");\n      btn.type = \"button\";\n      btn.className = \"yd-opt-item\";\n\n      const topRow = document.createElement(\"div\");\n      topRow.className = \"yd-opt-item-top\";\n\n      const badgeEl = document.createElement(\"span\");\n      badgeEl.className = \"yd-opt-badge\";\n      badgeEl.textContent = item.badge;\n      topRow.appendChild(badgeEl);\n\n      if (item.title) {\n        const labelEl = document.createElement(\"span\");\n        labelEl.className = \"yd-opt-label\";\n        labelEl.textContent = item.title;\n        topRow.appendChild(labelEl);\n      }\n\n      const descEl = document.createElement(\"div\");\n      descEl.className = \"yd-opt-desc\";\n      descEl.textContent = item.desc;\n\n      btn.appendChild(topRow);\n      btn.appendChild(descEl);\n\n      btn.addEventListener(\"click\", function () {\n        if (pickedBtn && pickedBtn !== btn) pickedBtn.classList.remove(\"is-picked\");\n        pickedBtn = btn;\n        btn.classList.add(\"is-picked\");\n\n        const ta = hostDoc.querySelector(\"#send_textarea\");\n        const sendBtn = hostDoc.querySelector(\"#send_but\");\n\n        if (ta) {\n          const histBlocked = mode === \"send\" && isHistoricalCard();\n          if (mode === \"send\" && !histBlocked) {\n            const now = Date.now();\n            if (now - lastSendAt \u003c 800) {\n              showToast(\"操作过快，请稍候再试\");\n              return;\n            }\n            writeComposer(ta, fillText);\n            const sendReady = sendBtn && !sendBtn.disabled && sendBtn.offsetParent !== null && sendBtn.getAttribute(\"aria-disabled\") !== \"true\";\n            if (sendReady) {\n              lastSendAt = now;\n              sendBtn.click();\n              showToast(\"已直接发送\");\n            } else {\n              showToast(\"发送按钮不可用，已填入输入框\");\n            }\n          } else {\n            const rawDraft = String(ta.value || \"\");\n            const existingDraft = rawDraft.trim();\n            const appended = existingDraft.length > 0;\n            if (appended && existingDraft.charAt(0) === \"/\") {\n              showToast(\"输入框内已有酒馆命令，请先处理后再填入\");\n              return;\n            }\n            writeComposer(ta, appended ? (rawDraft.replace(/\\s+$/, \"\") + \"\\n\" + fillText) : fillText);\n            showToast(histBlocked\n              ? (appended ? \"历史楼层仅追加至输入框\" : \"历史楼层仅填入输入框\")\n              : (appended ? \"已追加至输入框\" : \"已填入输入框\"));\n          }\n        } else if (navigator.clipboard && navigator.clipboard.writeText) {\n          navigator.clipboard.writeText(fillText).then(function () {\n            showToast(\"已复制选项内容\");\n          }).catch(function () {\n            showToast(\"未找到酒馆输入框，请长按复制文本\");\n          });\n        } else {\n          showToast(\"未找到酒馆输入框，请手动复制文本\");\n        }\n      });\n\n      listEl.appendChild(btn);\n    });\n  } else {\n    const emptyEl = document.createElement(\"div\");\n    emptyEl.className = \"yd-opt-empty\";\n    emptyEl.textContent = \"（未识别到可用选项内容）\";\n    listEl.appendChild(emptyEl);\n  }\n\n  let cardResizeObs = null;\n  if (!hasJsrHeight && typeof ResizeObserver !== \"undefined\") {\n    cardResizeObs = new ResizeObserver(scheduleFrameResize);\n    cardResizeObs.observe(cardEl);\n  }\n  function cleanupCard() {\n    if (toastTimer) {\n      clearTimeout(toastTimer);\n      toastTimer = null;\n    }\n    if (resizeRaf) {\n      cancelAnimationFrame(resizeRaf);\n      resizeRaf = 0;\n    }\n    if (cardResizeObs) {\n      cardResizeObs.disconnect();\n      cardResizeObs = null;\n    }\n    if (!hasEventBus) {\n      window.removeEventListener(\"message\", onMessageTheme);\n    }\n  }\n  window.addEventListener(\"pagehide\", cleanupCard);\n  scheduleFrameResize();\n})();\n\u003c/script>\n\u003c/body>\n\u003c/html>\n```","trimStrings":[]},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003coptions(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/options\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003coptions(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003coptions(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/options\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003cscene(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/scene\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003cscene(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cscene(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/scene\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏笔记更新","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003cupdate_notes(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/update_notes\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003cupdate_notes(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cupdate_notes(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/update_notes\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003csummary(?! class=\"yd-)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/summary\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003csummary(?! class=\"yd-)(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003csummary(?! class=\"yd-)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/summary\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏总结","disabled":true,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003crecap(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/recap\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/recap\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003crecap(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003crecap(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/recap\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/recap\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 \u003c/ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?\u003c=\\S)|(?\u003c=^))(?:\\s*(?\u003c!`)(?:\u003c\\/?ToBeContinue(?:\\s*\\/)?>))+\\s*$/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=(?:\u003cdraft(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c))\u003c[^\u003c]*)*(?:(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c)(?:\\r?\\n[ \\t]*)*$|$)|\u003coptions(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/options\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$))[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003c(?:draft|options)(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))(?:\u003cdraft(?=[\\s>])[^\u003c>]*>[^\u003c`~]*(?:(?:(?\u003c=(?:^|\\n))[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?\u003c=(?:^|\\n))[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|(?!(?\u003c=(?:^|\\n)[ \\t]*)(?:```[^`\\r\\n]*\\r?\\n|~~~))[`~]|(?!(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c))\u003c)[^\u003c`~]*)*(?:(?\u003c!`)\u003c\\/draft\\b[ \\t]*>[ \\t]*(?=\\r?\\n|$|\u003c)(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|(?:(?\u003c=(?:^|\\n))[ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~)[\\s\\S]*)?$)|\u003coptions(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/options\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$))/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003cscene(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/scene\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003cscene(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cscene(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/scene\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003cupdate_notes(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/update_notes\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003cupdate_notes(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003cupdate_notes(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/update_notes\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?:(?\u003c=[^\\r\\n \\t])|(?\u003c=^))(?:\\r?\\n[ \\t]*)+(?=\u003csummary(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/summary\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)[ \\t]*(?:\\r?\\n[ \\t]*)*$)|(?\u003c=\\r?\\n\\r?\\n)(?:\\r?\\n[ \\t]*)*|(?\u003c=\\r?\\n)|(?\u003c=\u003c\\/[a-zA-Z_]+>)[ \\t]*|^[ \\t]*)(?=\u003csummary(?=[\\s>]))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))\u003csummary(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!(?\u003c!`)\u003c\\/summary\\b[^\u003c>]*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\b[^\u003c>]*>[ \\t]*(?:(?:\\r?\\n[ \\t]*)+|(?=\u003c|$))|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:^(?!(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>))(?=[\\s\\S])[^\u003c`~]*(?:(?:(?\u003c=(?:^|\\n))[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?\u003c=(?:^|\\n))[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|(?!(?\u003c=(?:^|\\n)[ \\t]*)(?:```[^`\\r\\n]*\\r?\\n|~~~))[`~]|(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c)[^\u003c`~]*)*(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)|(?:(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>(?:\\r?\\n\\r?\\n|(?:\\r?\\n)?(?![ \\t]*\\r?\\n)))(?!\\s*(?:\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>|$))|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)(?=(?=[\\s\\S])[^\u003c`~]*(?:(?:(?\u003c=(?:^|\\n))[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?\u003c=(?:^|\\n))[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|(?!(?\u003c=(?:^|\\n)[ \\t]*)(?:```[^`\\r\\n]*\\r?\\n|~~~))[`~]|(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c)[^\u003c`~]*)*(?:(?\u003c=(?:^|\\n))[ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~)[\\s\\S]*)?$))(?:(?\u003c!(?:```|~~~)[\\s\\S]*)|(?\u003c!^(?:(?![ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~))[^\\r\\n]*\\r?\\n|[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*\\r?\\n|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*\\r?\\n)*(?:[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*|[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*)[^\\r\\n]*))(?=[\\s\\S])[^\u003c`~]*(?:(?:(?\u003c=(?:^|\\n))[ \\t]*```[^`\\r\\n]*\\r?\\n(?:(?![ \\t]*```[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*```[ \\t]*(?=\\r?\\n|$)|(?\u003c=(?:^|\\n))[ \\t]*~~~[^\\r\\n]*\\r?\\n(?:(?![ \\t]*~~~[ \\t]*(?:\\r?\\n|$))[^\\r\\n]*\\r?\\n)*[ \\t]*~~~[ \\t]*(?=\\r?\\n|$)|(?!(?\u003c=(?:^|\\n)[ \\t]*)(?:```[^`\\r\\n]*\\r?\\n|~~~))[`~]|(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c)[^\u003c`~]*)*(?:(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)(?=[\\s>])[^\u003c>]*>[^\u003c]*(?:(?!\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)\u003c[^\u003c]*)*\u003c\\/(?:summary|recap)\\b[^\u003c>]*>)|(?:(?\u003c=(?:^|\\n))[ \\t]*(?:```[^`\\r\\n]*\\r?\\n|~~~)[\\s\\S]*)?$))/gi","replaceString":"","trimStrings":[]}]};
+  var FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_sensual",0],["yd_style_erotica",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_adaptive",1],["yd_length_short",0],["yd_length_medium",0],["yd_length_long",0],["yd_length_very_long",0],["yd_length_chapter",0],["yd_writing_spec_novel",1],["yd_writing_spec_vn",0],["yd_writing_spec_rpg",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_monologue_subtle",0],["yd_monologue_balanced",0],["yd_monologue_rich",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2100-4e8a-9b10-111122220000","scriptName":"净化思考内标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/\u003c(?=[\\s\\S]*?\u003c\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)(?:(?=[\\s\\S]*?\u003c\\/draft\\s*>)(?\u003c=\u003cdraft\\s*>(?:(?!\u003c\\/draft\\s*>)[\\s\\S])*\u003c)(\\/?(?!\\/?(?:draft|br|hr)\\b)[a-zA-Z_\\u4e00-\\u9fff][^\u003c>\\r\\n]*|!--[\\s\\S]*?--)|(?=[\\s\\S]*?\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)(?\u003c=\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>(?:(?!\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)[\\s\\S])*\u003c)(\\/?(?!\\/?(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking|br|hr)\\b)[a-zA-Z_\\u4e00-\\u9fff][^\u003c>\\r\\n]*|!--[\\s\\S]*?--))>/gi","replaceString":"`$1$2`","trimStrings":[]},{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cdraft\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/draft\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-think-box\">\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">思考过程\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-think-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cdraft\\s*>[^\u003c]*(?:(?!\u003c\\/draft\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/draft\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/scene\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003caside class=\"yd-card yd-scene-card\" aria-label=\"状态栏\">\u003cspan class=\"yd-scene-badge\">场景\u003c/span>\u003cspan class=\"yd-scene-text\">$1\u003c/span>\u003c/aside>","trimStrings":[]},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/update_notes\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-notes-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">笔记更新\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-notes-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/summary\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-summary-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">摘要\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-summary-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003crecap\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/recap\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-recap-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">总结\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-recap-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003coptions\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/options\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-opt-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">剧情选项\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-opt-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003coptions\\s*>[^\u003c]*(?:(?!\u003c\\/options\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>[^\u003c]*(?:(?!\u003c\\/scene\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>[^\u003c]*(?:(?!\u003c\\/update_notes\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>[^\u003c]*(?:(?!\u003c\\/summary\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003crecap\\s*>[^\u003c]*(?:(?!\u003c\\/recap\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/recap\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 \u003c/ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?\u003c=\\S)|(?\u003c=^))(?:\\s*(?:\u003c\\/?ToBeContinue(?:\\s*\\/)?>))+\\s*$/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?:\u003cdraft\\s*>[^\u003c]*(?:(?!\u003c\\/draft\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/draft\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)|\u003coptions\\s*>[^\u003c]*(?:(?!\u003c\\/options\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$))/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>[^\u003c]*(?:(?!\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>[^\u003c]*(?:(?!\u003c\\/scene\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>[^\u003c]*(?:(?!\u003c\\/update_notes\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>[^\u003c]*(?:(?!\u003c\\/summary\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:^(?=[\\s\\S]*?(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S]+?(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>(?:\\r?\\n\\r?\\n|\\r?\\n(?!\\r?\\n)))(?!\\s*(?:\u003c(?:summary|recap)\\s*>|$))(?:(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S])+?(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)(?:(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S])+$)/gi","replaceString":"","trimStrings":[]}]};
   var PARAM_BOUNDS = {
     max_completion_tokens: { min: 256, max: 131072, step: 1, integer: true },
     max_context: { min: 4096, max: 2e6, step: 1, integer: true },
@@ -1732,7 +1722,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var NEAR_SUMMARY_TARGET = { id: NEAR_SUMMARY_REGEX_ID, name: NEAR_SUMMARY_REGEX_NAME };
   var FAR_PROSE_TARGET = { id: FAR_PROSE_REGEX_ID, name: FAR_PROSE_REGEX_NAME };
   function resolveMemoryDepthPlan(list, rawDepth, isEnabledFn) {
-    const depth = parseDepthInt(rawDepth, "记忆分层楼层");
+    const depth = parseDepthInt(rawDepth, "保留正文层数");
     const nearIdx = findRegexTargetIndices(list, NEAR_SUMMARY_TARGET);
     const farIdx = findRegexTargetIndices(list, FAR_PROSE_TARGET);
     const farWasEnabled = farIdx.some(function(i) {
@@ -1769,129 +1759,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
       return item;
     });
-  }
-  var DRAFT_TAG_NAME_SRC = "[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*";
-  var DRAFT_ATTR_SRC = `(?:[ \\t]+(?:[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*=(?:"[^"\\r\\n<>]*"|'[^'\\r\\n<>]*'|[^\\s"'<>\`]+)|open|hidden|disabled|checked|selected|readonly))`;
-  var DRAFT_INNER_TAG_RE = new RegExp(
-    "<(?:\\/" + DRAFT_TAG_NAME_SRC + "[ \\t]*|" + DRAFT_TAG_NAME_SRC + "(?:" + DRAFT_ATTR_SRC + "*[ \\t]*\\/?))>",
-    "g"
-  );
-  var DRAFT_KEEP_TAG_RE = /^<\/?(?:br|hr)(?:[ \t]*\/?)?>$/i;
-  var RE_DRAFT_OPEN_ANY = /<draft(?=[\s>])/i;
-  var RE_DRAFT_CLOSE_ANY = /<\/draft\b/i;
-  var RE_FENCE_OPEN_Y = /[ \t]*(?:```[^`\r\n]*|~~~[^\r\n]*)(?=\r?\n|$)/y;
-  var RE_DRAFT_OPEN_Y = /<draft(?=[\s>])[^<>]*>/iy;
-  var RE_DRAFT_CLOSE_Y = /<\/draft\b[ \t]*>[ \t]*(?=\r?\n|$|<)/iy;
-  var RE_BT_FENCE_CLOSE = /^`+$/;
-  var RE_TD_FENCE_CLOSE = /^~+$/;
-  function isDraftStartAnchor(src, idx) {
-    let k = idx - 1;
-    while (k >= 0 && (src[k] === " " || src[k] === "	")) k -= 1;
-    if (k < 0 || src[k] === "\n") return true;
-    if (src[k] === ">") {
-      return /<\/[a-zA-Z_]+>$/.test(src.slice(Math.max(0, k - 63), k + 1));
-    }
-    return false;
-  }
-  function matchClosingFenceOffset(src, afterHeaderIdx, fenceChar) {
-    const n = src.length;
-    const closeRe = fenceChar === "`" ? RE_BT_FENCE_CLOSE : RE_TD_FENCE_CLOSE;
-    let pos = afterHeaderIdx;
-    while (pos < n) {
-      const nl = src.indexOf("\n", pos);
-      if (nl === -1) return -1;
-      const lineStart = nl + 1;
-      const nextNl = src.indexOf("\n", lineStart);
-      const lineEnd = nextNl === -1 ? n : src[nextNl - 1] === "\r" ? nextNl - 1 : nextNl;
-      const trimmed = src.slice(lineStart, lineEnd).trim();
-      if (trimmed.length >= 3 && trimmed[0] === fenceChar && closeRe.test(trimmed)) {
-        return lineEnd;
-      }
-      pos = lineStart;
-    }
-    return -1;
-  }
-  function locateDraftBodies(src) {
-    if (typeof src !== "string" || !RE_DRAFT_OPEN_ANY.test(src) || !RE_DRAFT_CLOSE_ANY.test(src)) {
-      return [];
-    }
-    const n = src.length;
-    const spans = [];
-    let i = 0;
-    while (i < n) {
-      if (i === 0 || src[i - 1] === "\n") {
-        RE_FENCE_OPEN_Y.lastIndex = i;
-        const fenceHeader = RE_FENCE_OPEN_Y.exec(src);
-        if (fenceHeader) {
-          const closedEnd = matchClosingFenceOffset(src, i + fenceHeader[0].length, fenceHeader[0].trimStart()[0]);
-          if (closedEnd === -1) break;
-          i = closedEnd;
-          continue;
-        }
-      }
-      if (src[i] === "<" && isDraftStartAnchor(src, i)) {
-        RE_DRAFT_OPEN_Y.lastIndex = i;
-        const openMatch = RE_DRAFT_OPEN_Y.exec(src);
-        if (openMatch) {
-          const bodyStart = i + openMatch[0].length;
-          let j = bodyStart;
-          let closedDraft = false;
-          while (j < n) {
-            if (src[j - 1] === "\n") {
-              RE_FENCE_OPEN_Y.lastIndex = j;
-              const innerFence = RE_FENCE_OPEN_Y.exec(src);
-              if (innerFence) {
-                const innerFenceEnd = matchClosingFenceOffset(src, j + innerFence[0].length, innerFence[0].trimStart()[0]);
-                if (innerFenceEnd === -1) break;
-                j = innerFenceEnd;
-                continue;
-              }
-            }
-            if (src[j] === "<" && (j === 0 || src[j - 1] !== "`")) {
-              RE_DRAFT_CLOSE_Y.lastIndex = j;
-              const closeMatch = RE_DRAFT_CLOSE_Y.exec(src);
-              if (closeMatch) {
-                spans.push({ start: bodyStart, end: j });
-                i = j + closeMatch[0].length;
-                closedDraft = true;
-                break;
-              }
-            }
-            j += 1;
-          }
-          if (closedDraft) {
-            if (!RE_DRAFT_OPEN_ANY.test(src.slice(i))) break;
-            continue;
-          }
-          break;
-        }
-      }
-      i += 1;
-    }
-    return spans;
-  }
-  function sanitizeDraftInnerTags(messageText) {
-    if (typeof messageText !== "string" || !RE_DRAFT_OPEN_ANY.test(messageText) || !RE_DRAFT_CLOSE_ANY.test(messageText)) {
-      return messageText;
-    }
-    const spans = locateDraftBodies(messageText);
-    if (!spans.length) return messageText;
-    let out = "";
-    let cursor = 0;
-    let changed = false;
-    for (let sIdx = 0; sIdx < spans.length; sIdx++) {
-      const sp = spans[sIdx];
-      const body = messageText.slice(sp.start, sp.end);
-      const next = body.replace(DRAFT_INNER_TAG_RE, function(m) {
-        if (DRAFT_KEEP_TAG_RE.test(m)) return m;
-        return "‹" + m.slice(1, -1) + "›";
-      });
-      if (next !== body) changed = true;
-      out += messageText.slice(cursor, sp.start) + next;
-      cursor = sp.end;
-    }
-    if (!changed) return messageText;
-    return out + messageText.slice(cursor);
   }
   function applyTrimStrings(text, trimList) {
     let out = String(text === null || text === void 0 ? "" : text);
@@ -2050,6 +1917,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const effWarn = bgHex ? ensureAccentLegible("#c9862c", bgHex, refFg, bgLum) : "#c9862c";
     const effDanger = bgHex ? ensureAccentLegible("#d9535f", bgHex, refFg, bgLum) : "#d9535f";
     return {
+      isLightHost,
       accent: effAccent,
       accentFg: pickHigherContrastForeground(effAccent),
       accentSoft: hexToRgba(effAccent, isLightHost ? 0.14 : 0.16),
@@ -2986,20 +2854,28 @@ var __YD_PANEL_BUNDLE__ = (() => {
     buildSwipeExtraUpdatePayload,
     extractVolumeSourceMessages,
     buildVolumeSummaryPrompt,
+    buildVolumeRangeCandidates,
+    summarizeVolumeRangeSelection,
+    resolveAnchoredVolumeTargets,
     VOLUME_API_SOURCES,
     DEFAULT_VOLUME_API_CONFIG,
     DEFAULT_VOLUME_CONTEXT_CONFIG,
     DEFAULT_VOLUME_SUMMARY_PROMPT,
+    DEFAULT_CARD_FOLD_CONFIG,
+    DEFAULT_FLOOR_DISPLAY_MODE,
+    formatFloorDisplayTag,
     normalizeVolumeSummaryPrompt,
     resolveEffectiveVolumeSummaryPrompt,
     formatVolumePromptPreview,
     normalizeVolumeApiConfig,
     normalizeVolumeContextConfig,
     buildVolumeCustomApiConfig,
+    buildVolumeProfileRequest,
     formatVolumeApiSummary,
     maskProtectedRegions,
     normalizeKeywordsList,
     parseKeywordsHeader,
+    parseOptionLines,
     formatKeywordsHeader,
     composeTextWithKeywords,
     parseNoteItemLine,
@@ -3008,16 +2884,17 @@ var __YD_PANEL_BUNDLE__ = (() => {
     serializeNotesItems,
     parseMessageMemoryBlocks,
     extractFloorPreviewText,
+    buildMessageFingerprint,
+    resolveAnchoredMessageId,
     buildFloorPickerEntries,
     filterFloorPickerEntries,
     buildMemoryTimeline,
+    buildSummaryFloorTimeline,
     toggleNoteItemArchivedInText,
     updateNoteItemInText,
     deleteNoteItemInText,
     upsertMemoryBlockInText,
     deleteMemoryBlockInText,
-    locateDraftBodies,
-    sanitizeDraftInnerTags,
     resolveVersionLabel,
     compareSemver,
     normalizeRemotePresetFile,
@@ -3496,18 +3373,18 @@ var __YD_PANEL_BUNDLE__ = (() => {
         active: false
       });
       entries.push({
-        name: "摘要（写入楼层 <summary>）",
-        desc: "随 AI 回复写入消息末尾，记录当轮客观事件；列表仅显示未归卷楼层，配合「记忆分层楼层」控制原文与摘要切换。",
+        name: "摘要（随回复写入 <summary>）",
+        desc: "随 AI 回复写入消息末尾，记录当轮客观事件；列表仅显示未总结楼层，配合「保留正文层数」切换「仅发正文」与「仅发摘要」（设为 0 时全部有摘要楼层均仅发摘要）。",
         active: false
       });
       entries.push({
         name: "总结（插入独立楼层 <recap>）",
-        desc: "将一段剧情整理为独立总结楼层插在区间之后，并自动隐藏对应原楼层；生成时会参考全部已有总结。关闭「启用总结」仅阻止新生成与自动总结，不影响已有总结。",
+        desc: "将一段剧情整理为独立总结楼层插在区间之后，并自动隐藏对应原楼层；生成时基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时。关闭「启用总结」仅阻止新生成与自动总结，不影响已有总结。",
         active: false
       });
       entries.push({
-        name: "自动总结间隔（本地设置）",
-        desc: "开启「启用自动总结」后，当「未总结可见楼层数 − 记忆分层楼层 >= 自动总结间隔」时，在回复结束后自动归卷最前一批。",
+        name: "自动总结间隔（仅存本机）",
+        desc: "开启「启用自动总结」后，当「待总结层数 >= 自动总结间隔」时（即未总结可见层数减去保留正文层数），在回复结束后自动总结最前一批。",
         active: false
       });
     }
@@ -4015,35 +3892,163 @@ var __YD_PANEL_BUNDLE__ = (() => {
     if (fallbackWithoutThinking) return fallbackWithoutThinking.slice(0, limit);
     return src.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
   }
-  function buildFloorPickerEntries(messages) {
+  function computeVisibleDepths(messages) {
     const list = Array.isArray(messages) ? messages : [];
+    const depths = new Array(list.length);
+    let visDepth = 0;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      if (!m || typeof m !== "object" || m.is_hidden || m.is_system) {
+        depths[i] = -1;
+      } else {
+        depths[i] = visDepth++;
+      }
+    }
+    return depths;
+  }
+  function readVolumeLikeMeta(msg) {
+    if (!msg || typeof msg !== "object") return null;
+    const pick = function(obj) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) return void 0;
+      if (obj[VOLUME_EXTRA_KEY] !== void 0) return obj[VOLUME_EXTRA_KEY];
+      if (obj.extra && typeof obj.extra === "object" && !Array.isArray(obj.extra) && obj.extra[VOLUME_EXTRA_KEY] !== void 0) {
+        return obj.extra[VOLUME_EXTRA_KEY];
+      }
+      return void 0;
+    };
+    let meta = pick(msg.extra);
+    if (meta === void 0) {
+      const infos = Array.isArray(msg.swipes_info) ? msg.swipes_info : Array.isArray(msg.swipe_info) ? msg.swipe_info : null;
+      if (infos && infos.length > 0) {
+        const sid = typeof msg.swipe_id === "number" && isFinite(msg.swipe_id) ? Math.max(0, Math.min(infos.length - 1, Math.floor(msg.swipe_id))) : 0;
+        meta = pick(infos[sid]);
+      }
+    }
+    return meta && typeof meta === "object" && !Array.isArray(meta) && meta.isVolume === true ? meta : null;
+  }
+  function isVolumeLikeMessage(msg) {
+    return Boolean(readVolumeLikeMeta(msg));
+  }
+  var FINGERPRINT_STRIP_TAGS = "draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking|scene|notes|update_notes|summary|recap|options";
+  function fnv1aHex32(str) {
+    const s = String(str || "");
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  function normalizeFingerprintText(rawText) {
+    const src = String(rawText || "");
+    if (!src) return "";
+    const stripped = stripMaskedTagBlocks(src, FINGERPRINT_STRIP_TAGS).replace(/<\/?ToBeContinue(?:\s*\/)?>/gi, " ").replace(/\s+/g, " ").trim();
+    if (stripped) return stripped;
+    return src.replace(/\s+/g, " ").trim();
+  }
+  function buildMessageFingerprint(msg, fallbackIdx) {
+    const m = msg && typeof msg === "object" ? msg : {};
+    const rawContent = m.message !== void 0 ? String(m.message || "") : m.mes !== void 0 ? String(m.mes || "") : "";
+    const messageId = typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : typeof fallbackIdx === "number" ? fallbackIdx : -1;
+    const isUser = Boolean(m.is_user) || String(m.role || "").toLowerCase() === "user";
+    return {
+      messageId,
+      isUser,
+      name: String(m.name || "").trim(),
+      sendDate: String(m.send_date || "").trim(),
+      preview: extractFloorPreviewText(rawContent, 28),
+      textHash: fnv1aHex32(normalizeFingerprintText(rawContent))
+    };
+  }
+  function resolveAnchoredMessageId(liveMessages, fingerprint) {
+    if (!fingerprint || typeof fingerprint !== "object" || !fingerprint.textHash) return -1;
+    const list = Array.isArray(liveMessages) ? liveMessages : [];
+    const targetId = typeof fingerprint.messageId === "number" && isFinite(fingerprint.messageId) ? Math.floor(fingerprint.messageId) : -1;
+    const targetIsUser = Boolean(fingerprint.isUser);
+    const targetName = String(fingerprint.name || "").trim();
+    const targetDate = String(fingerprint.sendDate || "").trim();
+    const targetHash = String(fingerprint.textHash);
+    const exactMatches = [];
+    for (let i = 0; i < list.length; i++) {
+      const msg = list[i];
+      if (!msg || typeof msg !== "object") continue;
+      const fp = buildMessageFingerprint(msg, i);
+      if (fp.isUser !== targetIsUser || fp.name !== targetName || fp.textHash !== targetHash) continue;
+      if (targetDate && fp.sendDate && fp.sendDate !== targetDate) continue;
+      if (fp.messageId === targetId) return fp.messageId;
+      exactMatches.push(fp);
+    }
+    if (!exactMatches.length) return -1;
+    const sameDate = targetDate ? exactMatches.filter(function(fp) {
+      return fp.sendDate === targetDate;
+    }) : [];
+    const pool = sameDate.length > 0 ? sameDate : exactMatches;
+    if (targetId < 0) return pool[0].messageId;
+    pool.sort(function(a, b) {
+      return Math.abs(a.messageId - targetId) - Math.abs(b.messageId - targetId);
+    });
+    return pool[0].messageId;
+  }
+  function formatFloorDisplayTag(floorNumber, depth, isHidden, displayMode, opts) {
+    const mode = displayMode === "depth" ? "depth" : "floor";
+    const o = opts && typeof opts === "object" ? opts : {};
+    const showLatest = Boolean(o.showLatest);
+    const hiddenLabel = o.hiddenLabel !== void 0 ? String(o.hiddenLabel) : "已隐藏";
+    if (mode === "depth") {
+      if (isHidden || typeof depth !== "number" || !isFinite(depth) || depth < 0) {
+        return hiddenLabel;
+      }
+      return depth === 0 && showLatest ? "D0 最新" : "D" + depth;
+    }
+    const base = "#" + floorNumber;
+    return !isHidden && depth === 0 && showLatest ? base + " 最新" : base;
+  }
+  function buildFloorPickerEntries(messages, options) {
+    const list = Array.isArray(messages) ? messages : [];
+    const opts = options && typeof options === "object" ? options : {};
+    const includeVolumes = opts.includeVolumes === true;
+    const floorDisplayMode = opts.floorDisplayMode === "depth" ? "depth" : "floor";
+    const depthByIndex = computeVisibleDepths(list);
     const total = list.length;
     const entries = [];
     for (let i = total - 1; i >= 0; i--) {
       const msg = list[i];
       if (!msg || typeof msg !== "object") continue;
+      if (!includeVolumes && isVolumeLikeMessage(msg)) continue;
       const rawContent = msg.message !== void 0 ? msg.message : msg.mes !== void 0 ? msg.mes : "";
-      const messageId = typeof msg.message_id === "number" && isFinite(msg.message_id) ? msg.message_id : i;
-      const depth = total - 1 - i;
+      const messageId = typeof msg.message_id === "number" && isFinite(msg.message_id) ? Math.floor(msg.message_id) : i;
+      const depth = depthByIndex[i];
+      const isHidden = depth < 0;
       const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
       const roleLabel = isUser ? "用户" : "AI";
-      const label = "#" + messageId + " (" + roleLabel + " · D" + depth + (depth === 0 ? " 最新" : "") + ")";
+      const senderName = String(msg.name || roleLabel).trim() || roleLabel;
+      const idTag = formatFloorDisplayTag(messageId, depth, isHidden, floorDisplayMode, {
+        showLatest: true,
+        hiddenLabel: "未计深度"
+      });
+      const label = isHidden ? floorDisplayMode === "depth" ? roleLabel + " · 已隐藏" : "#" + messageId + " (" + roleLabel + " · 已隐藏)" : idTag + " (" + roleLabel + ")";
       const preview = extractFloorPreviewText(rawContent, 28);
       const searchBody = extractFloorPreviewText(rawContent, 200);
       const searchText = [
         "#" + messageId,
         String(messageId),
-        "d" + depth,
+        isHidden ? "已隐藏" : "d" + depth,
         isUser ? "用户" : "ai",
-        depth === 0 ? "最新" : "",
+        senderName,
+        !isHidden && depth === 0 ? "最新" : "",
         searchBody
       ].filter(Boolean).join(" ").toLowerCase();
       entries.push({
         messageId,
         depth,
+        isHidden,
         isUser,
+        senderName,
         label,
+        badge: isHidden ? "已隐藏" : "",
+        badgeTone: "",
         preview,
+        fingerprint: buildMessageFingerprint(msg, i),
         searchText
       });
     }
@@ -4147,31 +4152,34 @@ var __YD_PANEL_BUNDLE__ = (() => {
     if (header) return header;
     return body;
   }
-  function buildMemoryTimeline(messages, summaryDepth, layerRules) {
-    const list = Array.isArray(messages) ? messages : [];
-    const total = list.length;
+  function resolveLayerRules(summaryDepth, layerRules) {
     const split = typeof summaryDepth === "number" && isFinite(summaryDepth) ? Math.max(0, Math.floor(summaryDepth)) : DEFAULT_MEMORY_DEPTH;
-    const rules = layerRules && typeof layerRules === "object" ? {
-      nearEnabled: Boolean(layerRules.nearEnabled),
-      nearMaxDepth: typeof layerRules.nearMaxDepth === "number" && isFinite(layerRules.nearMaxDepth) ? Math.floor(layerRules.nearMaxDepth) : split > 0 ? split - 1 : 0,
-      farEnabled: Boolean(layerRules.farEnabled),
-      farMinDepth: typeof layerRules.farMinDepth === "number" && isFinite(layerRules.farMinDepth) ? Math.floor(layerRules.farMinDepth) : split
-    } : {
+    if (layerRules && typeof layerRules === "object") {
+      return {
+        nearEnabled: Boolean(layerRules.nearEnabled),
+        nearMaxDepth: typeof layerRules.nearMaxDepth === "number" && isFinite(layerRules.nearMaxDepth) ? Math.floor(layerRules.nearMaxDepth) : split > 0 ? split - 1 : 0,
+        farEnabled: Boolean(layerRules.farEnabled),
+        farMinDepth: typeof layerRules.farMinDepth === "number" && isFinite(layerRules.farMinDepth) ? Math.floor(layerRules.farMinDepth) : split
+      };
+    }
+    return {
       nearEnabled: split > 0,
       nearMaxDepth: split > 0 ? split - 1 : 0,
       farEnabled: true,
       farMinDepth: split
     };
-    const depthByIndex = new Array(total);
-    let visDepth = 0;
-    for (let i = total - 1; i >= 0; i--) {
-      const m = list[i];
-      if (!m || typeof m !== "object" || m.is_hidden || m.is_system) {
-        depthByIndex[i] = -1;
-      } else {
-        depthByIndex[i] = visDepth++;
-      }
-    }
+  }
+  function resolveFloorSendMode(depth, isHidden, rules) {
+    if (isHidden) return "hidden";
+    if (rules.farEnabled && depth >= rules.farMinDepth) return "summary_only";
+    if (rules.nearEnabled && depth <= rules.nearMaxDepth) return "prose_only";
+    return "both";
+  }
+  function buildMemoryTimeline(messages, summaryDepth, layerRules) {
+    const list = Array.isArray(messages) ? messages : [];
+    const total = list.length;
+    const rules = resolveLayerRules(summaryDepth, layerRules);
+    const depthByIndex = computeVisibleDepths(list);
     const floors = [];
     for (let i = total - 1; i >= 0; i--) {
       const msg = list[i];
@@ -4189,14 +4197,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const floorId = typeof msg.message_id === "number" && isFinite(msg.message_id) ? msg.message_id : i;
       const depth = depthByIndex[i];
       const isHidden = depth < 0;
-      let sendMode = "both";
-      if (isHidden) {
-        sendMode = "hidden";
-      } else if (rules.farEnabled && depth >= rules.farMinDepth) {
-        sendMode = "summary_only";
-      } else if (rules.nearEnabled && depth <= rules.nearMaxDepth) {
-        sendMode = "prose_only";
-      }
+      const sendMode = resolveFloorSendMode(depth, isHidden, rules);
       floors.push({
         messageId: floorId,
         floorNumber: floorId,
@@ -4211,6 +4212,93 @@ var __YD_PANEL_BUNDLE__ = (() => {
       });
     }
     return floors;
+  }
+  function buildSummaryFloorTimeline(messages, summaryDepth, layerRules) {
+    const list = Array.isArray(messages) ? messages : [];
+    const total = list.length;
+    const rules = resolveLayerRules(summaryDepth, layerRules);
+    const depthByIndex = computeVisibleDepths(list);
+    const rows = [];
+    for (let i = total - 1; i >= 0; i--) {
+      const msg = list[i];
+      if (!msg || typeof msg !== "object") continue;
+      const rawContent = msg.message !== void 0 ? String(msg.message || "") : msg.mes !== void 0 ? String(msg.mes || "") : "";
+      const floorId = typeof msg.message_id === "number" && isFinite(msg.message_id) ? Math.floor(msg.message_id) : i;
+      const depth = depthByIndex[i];
+      const isHidden = depth < 0;
+      const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+      const senderName = String(msg.name || (isUser ? "用户" : "AI")).trim() || (isUser ? "用户" : "AI");
+      const volMeta = readVolumeLikeMeta(msg);
+      if (volMeta) {
+        const blocks = parseMessageMemoryBlocks(rawContent);
+        const recapBlk = blocks.filter(function(b) {
+          return b.kind === "recap";
+        })[0];
+        const volTitle = String(volMeta.title || "总结").replace(/[\r\n]+/g, " ").trim();
+        const afterTitle = recapBlk ? String(recapBlk.inner || "").trim().replace(new RegExp("^【" + volTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "】\\s*"), "") : "";
+        const parsedKw = parseKeywordsHeader(afterTitle);
+        rows.push({
+          rowKind: "volume",
+          key: "volume:" + floorId,
+          messageId: floorId,
+          floorNumber: floorId,
+          depth,
+          isHidden,
+          sendMode: isHidden ? "hidden" : "recap",
+          isFarLayer: false,
+          isUser: false,
+          senderName,
+          volumeId: String(volMeta.id || "vol_msg_" + floorId).trim(),
+          volumeTitle: volTitle,
+          keywords: parsedKw.keywords,
+          preview: extractFloorPreviewText(parsedKw.body || rawContent, 44)
+        });
+        continue;
+      }
+      const fingerprint = buildMessageFingerprint(msg, i);
+      const summaryBlocks = parseMessageMemoryBlocks(rawContent).filter(function(b) {
+        return b.kind === "summary";
+      });
+      if (summaryBlocks.length > 0) {
+        const sendMode = resolveFloorSendMode(depth, isHidden, rules);
+        summaryBlocks.forEach(function(blk) {
+          const parsedKw = parseKeywordsHeader(blk.inner);
+          blk.keywords = parsedKw.keywords;
+          blk.body = parsedKw.body;
+          rows.push({
+            rowKind: "summary",
+            key: "summary:" + floorId + ":" + blk.blockIndex,
+            messageId: floorId,
+            floorNumber: floorId,
+            depth,
+            isHidden,
+            sendMode,
+            isFarLayer: sendMode === "summary_only",
+            isUser,
+            senderName,
+            block: blk,
+            fingerprint
+          });
+        });
+      } else {
+        const isFarLayer = !isHidden && rules.farEnabled && depth >= rules.farMinDepth;
+        rows.push({
+          rowKind: "empty",
+          key: "empty:" + floorId,
+          messageId: floorId,
+          floorNumber: floorId,
+          depth,
+          isHidden,
+          sendMode: isHidden ? "hidden" : "prose_only",
+          isFarLayer,
+          isUser,
+          senderName,
+          preview: extractFloorPreviewText(rawContent, 48),
+          fingerprint
+        });
+      }
+    }
+    return rows;
   }
   function collapseRemovedBlockGap(rawText, start, end) {
     const src = String(rawText || "");
@@ -5018,6 +5106,16 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function scanChatVolumes(messages) {
     const list = Array.isArray(messages) ? messages : [];
+    const depthByIndex = new Array(list.length);
+    let visDepth = 0;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      if (!m || typeof m !== "object" || isMessageHiddenFlag(m)) {
+        depthByIndex[i] = -1;
+      } else {
+        depthByIndex[i] = visDepth++;
+      }
+    }
     const volumes = [];
     const coveredMap = {};
     const unrolledFloors = [];
@@ -5040,6 +5138,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           id: volId,
           title,
           messageId,
+          depth: depthByIndex[i],
           isHidden: hidden,
           rawMessage,
           keywords: parsedKw.keywords,
@@ -5132,12 +5231,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
     if (eligibleCount <= 0) {
       return {
         available: false,
-        startFloor: 0,
+        startFloor: -1,
         endFloor: -1,
         title,
         unrolledCount: scan.unrolledFloors.length,
         eligibleCount: 0,
-        reason: "当前未总结且超出分层缓冲的楼层不足，仍可手动填写起止楼层。"
+        reason: "当前可总结楼层不足。"
       };
     }
     const takeCount = Math.min(eligibleCount, batch);
@@ -5151,6 +5250,192 @@ var __YD_PANEL_BUNDLE__ = (() => {
       eligibleCount,
       reason: ""
     };
+  }
+  function buildVolumeRangeCandidates(messages, keepRawFloors, options) {
+    const list = Array.isArray(messages) ? messages : [];
+    const opts = options && typeof options === "object" ? options : {};
+    const floorDisplayMode = opts.floorDisplayMode === "depth" ? "depth" : "floor";
+    const keepRaw = Math.max(0, Math.floor(Number(keepRawFloors) || 0));
+    const depthByIndex = new Array(list.length);
+    let visDepth = 0;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      if (!m || typeof m !== "object" || isMessageHiddenFlag(m)) {
+        depthByIndex[i] = -1;
+      } else {
+        depthByIndex[i] = visDepth++;
+      }
+    }
+    const rawEntries = [];
+    for (let i = 0; i < list.length; i++) {
+      const msg = list[i];
+      if (!msg || typeof msg !== "object") continue;
+      if (isVolumeMessage(msg) || isMessageHiddenFlag(msg) || getMessageVolumeCoverId(msg)) continue;
+      const messageId = getMsgFloorId(msg, i);
+      const depth = depthByIndex[i];
+      const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+      const roleLabel = isUser ? "用户" : "AI";
+      const senderName = String(msg.name || roleLabel).trim() || roleLabel;
+      const rawContent = getMsgRawText(msg);
+      const preview = extractFloorPreviewText(rawContent, 36);
+      const searchBody = extractFloorPreviewText(rawContent, 200);
+      rawEntries.push({
+        origIdx: i,
+        messageId,
+        depth,
+        isUser,
+        roleLabel,
+        senderName,
+        rawContent,
+        preview,
+        searchBody,
+        fingerprint: buildMessageFingerprint(msg, i)
+      });
+    }
+    const totalUnrolled = rawEntries.length;
+    const eligibleCount = Math.max(0, totalUnrolled - keepRaw);
+    const candidates = rawEntries.map(function(item, idx) {
+      const inKeepWindow = idx >= eligibleCount;
+      const idTag = floorDisplayMode === "depth" ? item.depth === 0 ? "D0 最新" : "D" + item.depth : "#" + item.messageId + (item.depth === 0 ? " 最新" : "");
+      const label = idTag + " (" + item.senderName + (inKeepWindow ? " · 保留层" : "") + ")";
+      const searchText = [
+        "#" + item.messageId,
+        String(item.messageId),
+        "d" + item.depth,
+        item.isUser ? "用户" : "ai",
+        item.senderName,
+        inKeepWindow ? "保留层" : "",
+        item.depth === 0 ? "最新" : "",
+        item.searchBody
+      ].filter(Boolean).join(" ").toLowerCase();
+      return {
+        messageId: item.messageId,
+        depth: item.depth,
+        isUser: item.isUser,
+        roleLabel: item.roleLabel,
+        senderName: item.senderName,
+        label,
+        badge: inKeepWindow ? "保留层" : "",
+        badgeTone: inKeepWindow ? "warn" : "",
+        inKeepWindow,
+        preview: item.preview,
+        fingerprint: item.fingerprint,
+        searchText
+      };
+    });
+    return {
+      candidates,
+      eligibleCount,
+      keepRawFloors: keepRaw,
+      totalUnrolled
+    };
+  }
+  function summarizeVolumeRangeSelection(messages, candidates, startId, endId) {
+    const list = Array.isArray(messages) ? messages : [];
+    const pool = Array.isArray(candidates) ? candidates : [];
+    if (typeof startId !== "number" || typeof endId !== "number" || startId < 0 || endId < 0) {
+      return {
+        valid: false,
+        startId,
+        endId,
+        startEntry: null,
+        endEntry: null,
+        includedCount: 0,
+        skippedCount: 0,
+        keepWindowOverlapCount: 0,
+        selectedTargets: [],
+        targetFingerprints: []
+      };
+    }
+    const sEntryRaw = pool.find(function(c) {
+      return c.messageId === startId;
+    }) || null;
+    const eEntryRaw = pool.find(function(c) {
+      return c.messageId === endId;
+    }) || null;
+    if (!sEntryRaw || !eEntryRaw) {
+      return {
+        valid: false,
+        startId,
+        endId,
+        startEntry: sEntryRaw,
+        endEntry: eEntryRaw,
+        includedCount: 0,
+        skippedCount: 0,
+        keepWindowOverlapCount: 0,
+        selectedTargets: [],
+        targetFingerprints: []
+      };
+    }
+    const lo = Math.min(startId, endId);
+    const hi = Math.max(startId, endId);
+    const selectedTargets = pool.filter(function(c) {
+      return c.messageId >= lo && c.messageId <= hi;
+    });
+    const targetIdSet = {};
+    let keepWindowOverlapCount = 0;
+    selectedTargets.forEach(function(c) {
+      targetIdSet[c.messageId] = true;
+      if (c.inKeepWindow) keepWindowOverlapCount += 1;
+    });
+    let skippedCount = 0;
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (!m || typeof m !== "object") continue;
+      const mid = getMsgFloorId(m, i);
+      if (mid > lo && mid < hi && !targetIdSet[mid]) skippedCount += 1;
+    }
+    return {
+      valid: selectedTargets.length > 0,
+      startId: lo,
+      endId: hi,
+      startEntry: lo === startId ? sEntryRaw : eEntryRaw,
+      endEntry: hi === endId ? eEntryRaw : sEntryRaw,
+      includedCount: selectedTargets.length,
+      skippedCount,
+      keepWindowOverlapCount,
+      selectedTargets,
+      targetFingerprints: selectedTargets.map(function(c) {
+        return c.fingerprint;
+      })
+    };
+  }
+  function resolveAnchoredVolumeTargets(liveMessages, targetFingerprints) {
+    const list = Array.isArray(liveMessages) ? liveMessages : [];
+    const fps = Array.isArray(targetFingerprints) ? targetFingerprints : [];
+    if (!fps.length) {
+      return { ok: false, error: "未指定目标总结楼层", targetIds: [] };
+    }
+    const resolvedIds = [];
+    const seen = {};
+    for (let i = 0; i < fps.length; i++) {
+      const id = resolveAnchoredMessageId(list, fps[i]);
+      if (id < 0) {
+        return {
+          ok: false,
+          error: "所选楼层在生成期间已变动或被删除，为防止误藏已中止操作，请重新打开弹窗确认范围",
+          targetIds: []
+        };
+      }
+      const targetMsg = list.find(function(m, idx) {
+        return getMsgFloorId(m, idx) === id;
+      });
+      if (!targetMsg || isVolumeMessage(targetMsg) || isMessageHiddenFlag(targetMsg)) {
+        return {
+          ok: false,
+          error: "所选楼层在生成期间已变动或被删除，为防止误藏已中止操作，请重新打开弹窗确认范围",
+          targetIds: []
+        };
+      }
+      if (!seen[id]) {
+        seen[id] = true;
+        resolvedIds.push(id);
+      }
+    }
+    resolvedIds.sort(function(a, b) {
+      return a - b;
+    });
+    return { ok: true, targetIds: resolvedIds };
   }
   function buildSwipeExtraUpdatePayload(msg, patchExtraFn, isHiddenOpt) {
     const messageId = getMsgFloorId(msg, -1);
@@ -5223,7 +5508,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
   ];
   var DEFAULT_VOLUME_API_CONFIG = {
     mode: "current",
-    proxyPreset: "",
+    profileId: "",
+    profileName: "",
+    legacyProxyName: "",
     apiurl: "",
     key: "",
     model: "",
@@ -5258,12 +5545,19 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function normalizeVolumeApiConfig(raw) {
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const mode = src.mode === "proxy" || src.mode === "custom" ? src.mode : "current";
+    const isLegacyProxy = src.mode === "proxy";
+    const mode = src.mode === "profile" || isLegacyProxy ? "profile" : src.mode === "custom" ? "custom" : "current";
+    const profileId = isLegacyProxy ? "" : typeof src.profileId === "string" ? src.profileId.trim() : "";
+    const profileName = isLegacyProxy ? "" : typeof src.profileName === "string" ? src.profileName.trim() : "";
+    const rawLegacyProxy = isLegacyProxy ? src.proxyPreset || src.legacyProxyName || "" : src.legacyProxyName || "";
+    const legacyProxyName = mode === "profile" && !profileId ? String(rawLegacyProxy || "").trim() : "";
     const rawSource = typeof src.source === "string" ? src.source.trim().toLowerCase() : "openai";
     const source = VOLUME_API_SOURCES.indexOf(rawSource) !== -1 ? rawSource : "openai";
     return {
       mode,
-      proxyPreset: typeof src.proxyPreset === "string" ? src.proxyPreset.trim() : "",
+      profileId,
+      profileName,
+      legacyProxyName,
       apiurl: typeof src.apiurl === "string" ? src.apiurl.trim() : "",
       key: typeof src.key === "string" ? src.key.trim() : "",
       model: typeof src.model === "string" ? src.model.trim() : "",
@@ -5285,15 +5579,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function buildVolumeCustomApiConfig(apiCfg) {
     const cfg = normalizeVolumeApiConfig(apiCfg);
+    if (cfg.mode === "profile") {
+      return void 0;
+    }
     const out = {};
-    if (cfg.mode === "proxy") {
-      if (!cfg.proxyPreset) {
-        throw new Error("请先在「记忆 → 设置」选择酒馆代理预设");
-      }
-      out.proxy_preset = cfg.proxyPreset;
-    } else if (cfg.mode === "custom") {
+    if (cfg.mode === "custom") {
       if (!cfg.apiurl) {
-        throw new Error("请先在「记忆 → 设置」填写自定义接口地址 (API URL)");
+        throw new Error("请先在「记忆 → 设置」填写自定义 API URL");
       }
       out.apiurl = cfg.apiurl;
       if (cfg.key) out.key = cfg.key;
@@ -5310,17 +5602,55 @@ var __YD_PANEL_BUNDLE__ = (() => {
     }
     return Object.keys(out).length > 0 ? out : void 0;
   }
+  function buildVolumeProfileRequest(apiCfg, reqPayload) {
+    const cfg = normalizeVolumeApiConfig(apiCfg);
+    if (!cfg.profileId) {
+      throw new Error("请先在「记忆 → 设置」选择酒馆 API 预设");
+    }
+    const payload = reqPayload && typeof reqPayload === "object" ? reqPayload : {};
+    const messages = [];
+    if (Array.isArray(payload.ordered_prompts)) {
+      payload.ordered_prompts.forEach(function(item) {
+        if (!item || typeof item !== "object") return;
+        const content = String(item.content || "");
+        if (!content.trim()) return;
+        messages.push({ role: String(item.role || "system"), content });
+      });
+    }
+    if (typeof payload.user_input === "string" && payload.user_input.trim()) {
+      messages.push({ role: "user", content: payload.user_input.trim() });
+    }
+    if (!messages.length) {
+      throw new Error("所选范围内没有可用于总结的对话正文");
+    }
+    const overridePayload = {};
+    if (cfg.model) overridePayload.model = cfg.model;
+    if (cfg.temperature !== "") {
+      const t = Number(cfg.temperature);
+      if (isFinite(t) && t >= 0 && t <= 2) overridePayload.temperature = t;
+    }
+    if (cfg.maxTokens !== "") {
+      const mt = Math.floor(Number(cfg.maxTokens));
+      if (isFinite(mt) && mt >= 1) overridePayload.max_tokens = mt;
+    }
+    return {
+      profileId: cfg.profileId,
+      messages,
+      maxTokens: overridePayload.max_tokens,
+      overridePayload
+    };
+  }
   function formatVolumeApiSummary(apiCfg) {
     const cfg = normalizeVolumeApiConfig(apiCfg);
-    if (cfg.mode === "proxy") {
-      if (!cfg.proxyPreset) return "代理预设（未选择）";
-      return "代理：" + cfg.proxyPreset + (cfg.model ? " · " + cfg.model : "");
+    if (cfg.mode === "profile") {
+      if (!cfg.profileId) return "酒馆API预设（未选择）";
+      return "API预设：" + (cfg.profileName || cfg.profileId) + (cfg.model ? " · " + cfg.model : "");
     }
     if (cfg.mode === "custom") {
-      if (!cfg.apiurl) return "自定义接口（未配置）";
+      if (!cfg.apiurl) return "自定义 API（未配置）";
       return "自定义" + (cfg.model ? " · " + cfg.model : "");
     }
-    return cfg.model ? "当前酒馆 · " + cfg.model : "当前酒馆连接";
+    return cfg.model ? "跟随酒馆主API · " + cfg.model : "跟随酒馆主API";
   }
   function joinContextLines(raw) {
     if (typeof raw === "string") return raw.trim();
@@ -5360,7 +5690,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       });
     }
     const instruction = resolveEffectiveVolumeSummaryPrompt(opts.summaryPrompt);
-    const histBlockText = historyList.length > 0 ? "【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + historyList.map(function(hv, idx) {
+    const histBlockText = historyList.length > 0 ? "【历史前情纲要（仅用于对齐称谓、背景与因果承接，勿重写旧卷情节）】\n" + historyList.map(function(hv, idx) {
       const head = hv.title ? "【" + hv.title + "】" : "【历史前情 " + (idx + 1) + "】";
       const kwLine = formatKeywordsHeader(hv.keywords);
       return head + "\n" + (kwLine ? kwLine + "\n" : "") + hv.text;
@@ -5429,7 +5759,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         dialogue_examples: "",
         chat_history: { with_depth_entries: false, author_note: "", prompts: [] }
       },
-      user_input: "请根据上方本卷待整理原文，按要求直接输出连贯准确的前情概要正文。",
+      user_input: "请根据上方本卷待整理原文，按整理要点与输出格式直接输出连贯清晰的分卷前情概要。",
       should_stream: false
     };
     const customApi = opts.apiConfig !== void 0 ? buildVolumeCustomApiConfig(opts.apiConfig) : void 0;
@@ -5467,9 +5797,25 @@ var __YD_PANEL_BUNDLE__ = (() => {
   var SCENE_TEXT_SELECTOR = '.yd-scene-card .yd-scene-text:not([data-yd-scene-enhanced="1"]), .custom-yd-scene-card .custom-yd-scene-text:not([data-yd-scene-enhanced="1"])';
   var NOTES_BODY_SELECTOR = '.yd-notes-box .yd-notes-body:not([data-yd-note-op-enhanced="1"]), .custom-yd-notes-box .custom-yd-notes-body:not([data-yd-note-op-enhanced="1"])';
   var MEMORY_BODY_SELECTOR = '.yd-summary-box .yd-summary-body:not([data-yd-mem-kw-enhanced="1"]), .custom-yd-summary-box .custom-yd-summary-body:not([data-yd-mem-kw-enhanced="1"]), .yd-recap-box .yd-recap-body:not([data-yd-mem-kw-enhanced="1"]), .custom-yd-recap-box .custom-yd-recap-body:not([data-yd-mem-kw-enhanced="1"])';
+  var FOLD_CARD_SPECS = [
+    { type: "think", label: "思考过程", selector: ".yd-think-box, .custom-yd-think-box" },
+    { type: "notes", label: "笔记更新", selector: ".yd-notes-box, .custom-yd-notes-box" },
+    { type: "summary", label: "摘要", selector: ".yd-summary-box, .custom-yd-summary-box" },
+    { type: "recap", label: "总结", selector: ".yd-recap-box, .custom-yd-recap-box" },
+    { type: "options", label: "剧情选项", selector: ".yd-opt-box, .custom-yd-opt-box" }
+  ];
+  var FOLD_CARD_SELECTOR_ALL = FOLD_CARD_SPECS.map(function(s) {
+    return s.selector;
+  }).join(", ");
+  var OPT_CARD_SELECTOR = '.yd-opt-box:not([data-yd-opt-enhanced="1"]), .custom-yd-opt-box:not([data-yd-opt-enhanced="1"])';
+  var OPT_CARD_SELECTOR_ALL = ".yd-opt-box, .custom-yd-opt-box";
+  var OPTION_PREFIX_RE = /^(?:([A-Za-z0-9]+)\s*[.、:：)\]]|[-*•·])\s*(.+)$/;
+  var OPTION_TITLE_RE = /^(?:\[([^\]\n]+)\]|【([^】\n]+)】)\s*[：:.\-—]*\s*(.*)$/;
+  var OPTION_COLON_TITLE_RE = /^([^：:\n，。！？“"‘']{1,16})(?:：\s*|:(?!\d|\/\/)\s*)(.+)$/;
   var NOTE_OP_HEADER_RE = /^(?:[-*•·]\s*)?\[(新增|修改|删除)(?:\s*[|｜]\s*(#?\d+))?\]\s*(.*)$/;
   var BLOCK_TAGS = { P: 1, DIV: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1 };
   var LIST_CONTAINER_TAGS = { UL: 1, OL: 1 };
+  var lastOptionSendAt = 0;
   function resolveEnhanceScope(hd, rootEl) {
     if (rootEl) return rootEl;
     return hd ? hd.getElementById("chat") : null;
@@ -5825,11 +6171,459 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
     }
   }
+  function resolveFoldCardSpec(detailsEl) {
+    if (!detailsEl || !detailsEl.classList) return null;
+    for (let i = 0; i < FOLD_CARD_SPECS.length; i++) {
+      const spec = FOLD_CARD_SPECS[i];
+      const clsKey = spec.type === "options" ? "opt" : spec.type;
+      const clsA = "yd-" + clsKey + "-box";
+      const clsB = "custom-yd-" + clsKey + "-box";
+      if (detailsEl.classList.contains(clsA) || detailsEl.classList.contains(clsB)) {
+        return spec;
+      }
+    }
+    return null;
+  }
+  function findDirectFoldBar(detailsEl) {
+    const kids = detailsEl ? detailsEl.children : null;
+    if (kids && kids.length) {
+      for (let i = 0; i < kids.length; i++) {
+        const ch = kids[i];
+        if (ch && ch.classList && (ch.classList.contains("yd-fold-bar") || ch.classList.contains("custom-yd-fold-bar"))) {
+          return ch;
+        }
+      }
+    }
+    return detailsEl && detailsEl.querySelector ? detailsEl.querySelector(".yd-fold-bar, .custom-yd-fold-bar") : null;
+  }
+  function applyFoldDefaultBtnVisual(btn, label, isOpen) {
+    if (!btn) return;
+    const openFlag = Boolean(isOpen);
+    btn.textContent = openFlag ? "默认展开" : "默认折叠";
+    btn.classList.toggle("is-open", openFlag);
+    btn.setAttribute("aria-pressed", String(openFlag));
+    btn.title = "点击切换「" + label + "」默认展开或折叠（当前：" + (openFlag ? "默认展开" : "默认折叠") + "）";
+  }
+  function syncFoldableCardsState(hd, cardType, isOpen, rootEl) {
+    const scope = resolveEnhanceScope(hd, rootEl);
+    if (!scope || !scope.querySelectorAll) return;
+    const targetSpecs = cardType ? FOLD_CARD_SPECS.filter(function(s) {
+      return s.type === cardType;
+    }) : FOLD_CARD_SPECS;
+    targetSpecs.forEach(function(spec) {
+      const nodes = scope.querySelectorAll(spec.selector);
+      const openFlag = Boolean(isOpen && typeof isOpen === "object" ? isOpen[spec.type] : isOpen);
+      for (let i = 0; i < nodes.length; i++) {
+        const detailsEl = nodes[i];
+        if (!detailsEl) continue;
+        detailsEl.open = openFlag;
+        if (openFlag) detailsEl.setAttribute("open", "");
+        else detailsEl.removeAttribute("open");
+        const btn = detailsEl.querySelector ? detailsEl.querySelector('[data-yd-fold-default-btn="' + spec.type + '"]') : null;
+        applyFoldDefaultBtnVisual(btn, spec.label, openFlag);
+      }
+    });
+  }
+  function enhanceFoldableCards(hd, rootEl, opts) {
+    const scope = resolveEnhanceScope(hd, rootEl);
+    if (!scope || !scope.querySelectorAll) return;
+    const o = opts && typeof opts === "object" ? opts : {};
+    const getFoldPrefs = typeof o.getFoldPrefs === "function" ? o.getFoldPrefs : function() {
+      return {};
+    };
+    const onToggleFoldDefault = typeof o.onToggleFoldDefault === "function" ? o.onToggleFoldDefault : null;
+    const nodes = scope.querySelectorAll(FOLD_CARD_SELECTOR_ALL);
+    if (!nodes.length) return;
+    const prefs = getFoldPrefs() || {};
+    for (let i = 0; i < nodes.length; i++) {
+      const detailsEl = nodes[i];
+      if (!detailsEl || detailsEl.getAttribute("data-yd-fold-enhanced") === "1") continue;
+      const spec = resolveFoldCardSpec(detailsEl);
+      if (!spec) continue;
+      detailsEl.setAttribute("data-yd-fold-enhanced", "1");
+      detailsEl.setAttribute("data-yd-fold-type", spec.type);
+      const defaultOpen = typeof prefs[spec.type] === "boolean" ? prefs[spec.type] : spec.type !== "think";
+      detailsEl.open = defaultOpen;
+      if (defaultOpen) detailsEl.setAttribute("open", "");
+      else detailsEl.removeAttribute("open");
+      const barEl = findDirectFoldBar(detailsEl);
+      if (!barEl) continue;
+      let btn = barEl.querySelector ? barEl.querySelector('[data-yd-fold-default-btn="' + spec.type + '"]') : null;
+      if (!btn) {
+        btn = hd.createElement("button");
+        btn.type = "button";
+        btn.className = "yd-fold-default-btn";
+        btn.setAttribute("data-yd-fold-default-btn", spec.type);
+        btn.addEventListener("click", function(ev) {
+          if (ev) {
+            if (typeof ev.preventDefault === "function") ev.preventDefault();
+            if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+          }
+          const curPrefs = getFoldPrefs() || {};
+          const curOpen = typeof curPrefs[spec.type] === "boolean" ? curPrefs[spec.type] : spec.type !== "think";
+          const nextOpen = !curOpen;
+          if (onToggleFoldDefault) {
+            onToggleFoldDefault(spec.type, nextOpen, spec.label);
+          } else {
+            syncFoldableCardsState(hd, spec.type, nextOpen, null);
+          }
+        });
+        const arrowEl = barEl.querySelector ? barEl.querySelector(".yd-fold-arrow, .custom-yd-fold-arrow") : null;
+        if (arrowEl && arrowEl.parentNode === barEl && typeof barEl.insertBefore === "function") {
+          barEl.insertBefore(btn, arrowEl);
+        } else {
+          barEl.appendChild(btn);
+        }
+      }
+      applyFoldDefaultBtnVisual(btn, spec.label, defaultOpen);
+    }
+  }
+  function parseOptionLines(text) {
+    const safeText = String(text || "").replace(/<br\s*\/?>/gi, "\n").trim();
+    if (!safeText) return [];
+    const rawLines = safeText.split(/\r?\n/).map(function(l) {
+      return l.trim();
+    }).filter(Boolean);
+    const items = [];
+    const stripTitleBold = function(s) {
+      return String(s || "").trim().replace(/^(?:\*\*|__)(.+?)(?:\*\*|__)$/, function(_, inner) {
+        return inner;
+      }).trim();
+    };
+    rawLines.forEach(function(line) {
+      const pm = line.match(OPTION_PREFIX_RE);
+      if (pm || items.length === 0) {
+        const badge = pm && pm[1] ? pm[1].toUpperCase() : String.fromCharCode(65 + items.length);
+        const body = pm ? pm[2].trim() : line;
+        let title = "";
+        let desc = body;
+        const tm = body.match(OPTION_TITLE_RE);
+        if (tm) {
+          title = stripTitleBold(tm[1] || tm[2] || "");
+          desc = (tm[3] || "").trim();
+        } else {
+          const cm = body.match(OPTION_COLON_TITLE_RE);
+          if (cm) {
+            const cleanCandidate = stripTitleBold(cm[1]);
+            if (cleanCandidate && !/^\d+$/.test(cleanCandidate)) {
+              title = cleanCandidate;
+              desc = cm[2].trim();
+            }
+          }
+        }
+        items.push({ badge, title, desc: desc || title || body });
+      } else {
+        items[items.length - 1].desc += "\n" + line;
+      }
+    });
+    return items;
+  }
+  function extractOptionLinesFromBody(bodyEl) {
+    if (!bodyEl) return [];
+    const outLines = [];
+    function pushLines(lines) {
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = String(lines[i] || "").trim();
+        if (trimmed) outLines.push(trimmed);
+      }
+    }
+    function walkContainer(container) {
+      const kids = container.childNodes || [];
+      let inlineBuf = "";
+      function flushInline() {
+        if (inlineBuf) {
+          pushLines(inlineBuf.split(/\r?\n/));
+          inlineBuf = "";
+        }
+      }
+      for (let i = 0; i < kids.length; i++) {
+        const node = kids[i];
+        if (!node) continue;
+        if (node.nodeType === 3) {
+          inlineBuf += String(node.nodeValue || "");
+          continue;
+        }
+        if (node.nodeType !== 1) continue;
+        const tag = String(node.tagName || "").toUpperCase();
+        if (tag === "BR") {
+          inlineBuf += "\n";
+          continue;
+        }
+        if (LIST_CONTAINER_TAGS[tag]) {
+          flushInline();
+          const startAttr = tag === "OL" ? Number(node.getAttribute && node.getAttribute("start")) : NaN;
+          const startNum = isFinite(startAttr) && startAttr > 0 ? Math.floor(startAttr) : 1;
+          const liNodes = node.children || node.childNodes || [];
+          let liIdx = 0;
+          for (let j = 0; j < liNodes.length; j++) {
+            const ch = liNodes[j];
+            if (!ch || ch.nodeType !== 1 || String(ch.tagName || "").toUpperCase() !== "LI") continue;
+            const liLines = extractLogicalLines(ch).map(function(ln) {
+              return ln.trim();
+            }).filter(Boolean);
+            if (liLines.length) {
+              if (!OPTION_PREFIX_RE.test(liLines[0])) {
+                liLines[0] = (tag === "OL" ? startNum + liIdx + ". " : "- ") + liLines[0];
+              }
+              pushLines(liLines);
+            }
+            liIdx += 1;
+          }
+          continue;
+        }
+        if (BLOCK_TAGS[tag]) {
+          flushInline();
+          const hasChildList = Boolean(node.querySelector && node.querySelector("ol, ul"));
+          if (hasChildList) {
+            walkContainer(node);
+          } else {
+            pushLines(extractLogicalLines(node));
+          }
+          continue;
+        }
+        inlineBuf += String(node.textContent || "");
+      }
+      flushInline();
+    }
+    walkContainer(bodyEl);
+    return outLines;
+  }
+  function findDirectOptionsBody(cardEl) {
+    const kids = cardEl ? cardEl.children : null;
+    if (kids && kids.length) {
+      for (let i = 0; i < kids.length; i++) {
+        const ch = kids[i];
+        if (ch && ch.classList && (ch.classList.contains("yd-opt-body") || ch.classList.contains("custom-yd-opt-body"))) {
+          return ch;
+        }
+      }
+    }
+    return cardEl && cardEl.querySelector ? cardEl.querySelector(".yd-opt-body, .custom-yd-opt-body") : null;
+  }
+  function applyModeButtonsInCard(cardEl, mode) {
+    const safeMode = mode === "send" ? "send" : "fill";
+    const btns = cardEl && cardEl.querySelectorAll ? cardEl.querySelectorAll(".yd-mode-btn") : [];
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      const active = (b.getAttribute("data-mode") || "fill") === safeMode;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
+    }
+  }
+  function syncOptionsModeState(hd, nextMode, rootEl) {
+    const scope = resolveEnhanceScope(hd, rootEl);
+    if (!scope || !scope.querySelectorAll) return;
+    const safeMode = nextMode === "send" ? "send" : "fill";
+    const cards = scope.querySelectorAll(OPT_CARD_SELECTOR_ALL);
+    for (let i = 0; i < cards.length; i++) {
+      applyModeButtonsInCard(cards[i], safeMode);
+    }
+  }
+  function isHistoricalOptionCard(cardEl, hd) {
+    if (!cardEl || !hd) return false;
+    const mesEl = typeof cardEl.closest === "function" ? cardEl.closest(".mes[mesid]") : null;
+    if (!mesEl) return false;
+    const chatEl = hd.getElementById ? hd.getElementById("chat") : hd.querySelector ? hd.querySelector("#chat") : null;
+    if (!chatEl) return false;
+    let cur = chatEl.lastElementChild;
+    while (cur && !(cur.classList && cur.classList.contains("mes") && cur.hasAttribute && cur.hasAttribute("mesid"))) {
+      cur = cur.previousElementSibling;
+    }
+    return Boolean(cur && cur !== mesEl);
+  }
+  function writeComposer(hd, ta, value) {
+    const EventCtor = hd && hd.defaultView && hd.defaultView.Event || (typeof Event !== "undefined" ? Event : null);
+    ta.value = value;
+    if (EventCtor && typeof ta.dispatchEvent === "function") {
+      ta.dispatchEvent(new EventCtor("input", { bubbles: true }));
+      ta.dispatchEvent(new EventCtor("change", { bubbles: true }));
+    }
+    if (typeof ta.focus === "function") ta.focus();
+  }
+  function stopSummaryToggle(ev) {
+    if (!ev) return;
+    if (typeof ev.preventDefault === "function") ev.preventDefault();
+    if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+  }
+  function enhanceOptionsCards(hd, rootEl, opts) {
+    const scope = resolveEnhanceScope(hd, rootEl);
+    if (!scope || !scope.querySelectorAll) return;
+    const o = opts && typeof opts === "object" ? opts : {};
+    const getMode = typeof o.getMode === "function" ? o.getMode : function() {
+      return "fill";
+    };
+    const onModeChange = typeof o.onModeChange === "function" ? o.onModeChange : null;
+    const cards = scope.querySelectorAll(OPT_CARD_SELECTOR);
+    if (!cards.length) return;
+    const initialMode = getMode() === "send" ? "send" : "fill";
+    const hostWin = hd && hd.defaultView || (typeof window !== "undefined" ? window : null);
+    const hostNav = hostWin && hostWin.navigator || (typeof navigator !== "undefined" ? navigator : null);
+    for (let i = 0; i < cards.length; i++) {
+      let showCardToast = function(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() {
+          toastEl.classList.remove("show");
+        }, 2400);
+      };
+      const cardEl = cards[i];
+      if (!cardEl || cardEl.getAttribute("data-yd-opt-enhanced") === "1") continue;
+      cardEl.setAttribute("data-yd-opt-enhanced", "1");
+      const bodyEl = findDirectOptionsBody(cardEl);
+      if (!bodyEl) continue;
+      const rawLines = extractOptionLinesFromBody(bodyEl);
+      const parsedItems = parseOptionLines(rawLines.join("\n"));
+      let toastTimer = null;
+      const toastEl = hd.createElement("div");
+      toastEl.className = "yd-opt-toast";
+      toastEl.setAttribute("role", "status");
+      toastEl.setAttribute("aria-live", "polite");
+      const barEl = findDirectFoldBar(cardEl);
+      if (barEl) {
+        let countEl = barEl.querySelector ? barEl.querySelector(".yd-opt-count") : null;
+        if (!countEl) {
+          countEl = hd.createElement("span");
+          countEl.className = "yd-opt-count";
+          const titleEl = barEl.querySelector ? barEl.querySelector(".yd-fold-title, .custom-yd-fold-title") : null;
+          if (titleEl && titleEl.parentNode === barEl && typeof barEl.insertBefore === "function") {
+            barEl.insertBefore(countEl, titleEl.nextSibling);
+          } else {
+            barEl.appendChild(countEl);
+          }
+        }
+        countEl.textContent = parsedItems.length + " 项";
+        let modesEl = barEl.querySelector ? barEl.querySelector(".yd-opt-modes") : null;
+        if (!modesEl) {
+          modesEl = hd.createElement("div");
+          modesEl.className = "yd-opt-modes";
+          modesEl.setAttribute("role", "group");
+          modesEl.setAttribute("aria-label", "输入模式");
+          modesEl.addEventListener("click", stopSummaryToggle);
+          [
+            { mode: "fill", label: "填入", title: "填入输入框（已有草稿时换行追加）" },
+            { mode: "send", label: "发送", title: "清空输入框后立即填入并发送" }
+          ].forEach(function(spec) {
+            const mBtn = hd.createElement("button");
+            mBtn.type = "button";
+            mBtn.className = "yd-mode-btn";
+            mBtn.setAttribute("data-mode", spec.mode);
+            mBtn.title = spec.title;
+            mBtn.textContent = spec.label;
+            mBtn.addEventListener("click", function(ev) {
+              stopSummaryToggle(ev);
+              if (onModeChange) {
+                onModeChange(spec.mode);
+              } else {
+                syncOptionsModeState(hd, spec.mode, null);
+              }
+            });
+            modesEl.appendChild(mBtn);
+          });
+          let controlsEl = barEl.querySelector ? barEl.querySelector(".yd-opt-controls") : null;
+          if (!controlsEl) {
+            controlsEl = hd.createElement("span");
+            controlsEl.className = "yd-opt-controls";
+            barEl.appendChild(controlsEl);
+          }
+          controlsEl.appendChild(modesEl);
+          const foldDefaultEl = barEl.querySelector ? barEl.querySelector(".yd-fold-default-btn") : null;
+          if (foldDefaultEl) controlsEl.appendChild(foldDefaultEl);
+          const foldArrowEl = barEl.querySelector ? barEl.querySelector(".yd-fold-arrow, .custom-yd-fold-arrow") : null;
+          if (foldArrowEl) controlsEl.appendChild(foldArrowEl);
+        }
+        applyModeButtonsInCard(cardEl, initialMode);
+      }
+      const listEl = hd.createElement("div");
+      listEl.className = "yd-opt-list";
+      let pickedBtn = null;
+      if (parsedItems.length > 0) {
+        parsedItems.forEach(function(item) {
+          const fillText = item.desc;
+          const btn = hd.createElement("button");
+          btn.type = "button";
+          btn.className = "yd-opt-item";
+          const topRow = hd.createElement("div");
+          topRow.className = "yd-opt-item-top";
+          const badgeEl = hd.createElement("span");
+          badgeEl.className = "yd-opt-badge";
+          badgeEl.textContent = item.badge;
+          topRow.appendChild(badgeEl);
+          if (item.title) {
+            const labelEl = hd.createElement("span");
+            labelEl.className = "yd-opt-label";
+            labelEl.textContent = item.title;
+            topRow.appendChild(labelEl);
+          }
+          const descEl = hd.createElement("div");
+          descEl.className = "yd-opt-desc";
+          descEl.textContent = item.desc;
+          btn.appendChild(topRow);
+          btn.appendChild(descEl);
+          btn.addEventListener("click", function() {
+            if (pickedBtn && pickedBtn !== btn) pickedBtn.classList.remove("is-picked");
+            pickedBtn = btn;
+            btn.classList.add("is-picked");
+            const ta = hd.querySelector ? hd.querySelector("#send_textarea") : null;
+            const sendBtn = hd.querySelector ? hd.querySelector("#send_but") : null;
+            const curMode = getMode() === "send" ? "send" : "fill";
+            if (ta) {
+              const histBlocked = curMode === "send" && isHistoricalOptionCard(cardEl, hd);
+              if (curMode === "send" && !histBlocked) {
+                const now = Date.now();
+                if (now - lastOptionSendAt < 800) {
+                  showCardToast("操作过快，请稍候再试");
+                  return;
+                }
+                writeComposer(hd, ta, fillText);
+                const sendReady = sendBtn && !sendBtn.disabled && sendBtn.offsetParent !== null && sendBtn.getAttribute("aria-disabled") !== "true";
+                if (sendReady) {
+                  lastOptionSendAt = now;
+                  sendBtn.click();
+                  showCardToast("已直接发送");
+                } else {
+                  showCardToast("发送按钮不可用，已填入输入框");
+                }
+              } else {
+                const rawDraft = String(ta.value || "");
+                const existingDraft = rawDraft.trim();
+                const appended = existingDraft.length > 0;
+                if (appended && existingDraft.charAt(0) === "/") {
+                  showCardToast("输入框内已有酒馆命令，请先处理后再填入");
+                  return;
+                }
+                writeComposer(hd, ta, appended ? rawDraft.replace(/\s+$/, "") + "\n" + fillText : fillText);
+                showCardToast(histBlocked ? appended ? "历史楼层仅追加至输入框" : "历史楼层仅填入输入框" : appended ? "已追加至输入框" : "已填入输入框");
+              }
+            } else if (hostNav && hostNav.clipboard && typeof hostNav.clipboard.writeText === "function") {
+              hostNav.clipboard.writeText(fillText).then(function() {
+                showCardToast("已复制选项内容");
+              }).catch(function() {
+                showCardToast("未找到酒馆输入框，请长按复制文本");
+              });
+            } else {
+              showCardToast("未找到酒馆输入框，请手动复制文本");
+            }
+          });
+          listEl.appendChild(btn);
+        });
+      } else {
+        const emptyEl = hd.createElement("div");
+        emptyEl.className = "yd-opt-empty";
+        emptyEl.textContent = "未识别到有效选项，请检查原始输出。";
+        listEl.appendChild(emptyEl);
+      }
+      bodyEl.innerHTML = "";
+      bodyEl.appendChild(listEl);
+      cardEl.appendChild(toastEl);
+    }
+  }
 
   // raw_data_cache/ui/panel/host/adapters.js
-  var PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #c69352;\n  --yd-accent-fg: #16131a;\n  --yd-accent-soft: rgba(198, 147, 82, 0.16);\n  --yd-accent-border: rgba(198, 147, 82, 0.46);\n  --yd-glow: rgba(198, 147, 82, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-fg: #16131a;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-canvas-bg: var(--yd-bg);\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: var(--yd-bg);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: var(--yd-bg);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root.is-open { z-index: 10080; }\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { transform: scale(1); opacity: 0.85; }\n  70% { transform: scale(2.1); opacity: 0; }\n  100% { transform: scale(2.1); opacity: 0; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 12px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.is-task-warn { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill.is-tucked { opacity: 0.56; }\n#yd-floating-root .yd-pill.is-tucked:hover { opacity: 0.88; }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left { transform: translateX(var(--yd-tuck-x, -58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right { transform: translateX(var(--yd-tuck-x, 58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left:hover { transform: translateX(calc(var(--yd-tuck-x, -58%) * 0.72)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right:hover { transform: translateX(calc(var(--yd-tuck-x, 58%) * 0.72)); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill-update-dot::after {\n  content: \"\"; position: absolute; inset: -2px; border-radius: 50%;\n  border: 1.5px solid var(--yd-accent); opacity: 0; pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; }\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot::after { animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 14%, transparent), color-mix(in srgb, var(--yd-accent) 5%, transparent));\n  border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 500; padding: 0 2px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--yd-muted); opacity: 0.78; letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { opacity: 1; color: var(--yd-accent); }\n#yd-floating-root .yd-ver-badge.is-update { opacity: 1; font-weight: 600; padding: 1px 6px; background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 11%, transparent); background: var(--yd-surface); color: var(--yd-muted);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  white-space: nowrap; flex-shrink: 0;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn.is-unsaved { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-icon-btn.is-unsaved:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--yd-border); background: transparent; flex-shrink: 0; }\n#yd-floating-root .yd-tab { position: relative; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: transparent; color: var(--yd-muted); border-radius: 0; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-tab.is-active { color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-tab.is-active::after { content: \"\"; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--yd-accent); }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-fab {\n  position: absolute; right: 12px; bottom: 12px; z-index: 20;\n  width: 34px; height: 34px; padding: 0; border-radius: 999px;\n  border: 1px solid color-mix(in srgb, var(--yd-accent) 72%, #fff);\n  background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff);\n  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;\n  box-shadow: 0 6px 16px rgba(0,0,0,0.28), 0 0 12px var(--yd-glow);\n  transition: transform 160ms var(--yd-ease), opacity 160ms var(--yd-ease), filter 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-fab svg { width: 16px; height: 16px; display: block; pointer-events: none; }\n#yd-floating-root .yd-fab:hover:not(.is-disabled) { transform: scale(1.06); filter: brightness(1.06); }\n#yd-floating-root .yd-fab:active:not(.is-disabled) { transform: scale(0.96); }\n#yd-floating-root .yd-fab:focus-visible { outline: 2px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-fab.is-disabled { opacity: 0.45; cursor: not-allowed; box-shadow: 0 3px 8px rgba(0,0,0,0.18); }\n#yd-floating-root .yd-content-stage.has-fab .yd-body { padding-bottom: 56px; }\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-layer {\n  position: absolute; inset: 0; z-index: 25; overflow: hidden;\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 180ms var(--yd-ease), visibility 0s linear 180ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 180ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.28); }\n#yd-floating-root .yd-scheme-sheet {\n  position: absolute; top: 50%; left: 50%; width: calc(100% - 20px); max-width: 340px; max-height: calc(100% - 16px);\n  display: flex; flex-direction: column; overflow: hidden;\n  border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-accent-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.42), 0 0 18px var(--yd-glow);\n  transform: translate(-50%, -50%) scale(0.97);\n  transition: transform 180ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-layer.is-open .yd-scheme-sheet { transform: translate(-50%, -50%) scale(1); }\n#yd-floating-root .yd-scheme-head {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px 7px 12px;\n  border-bottom: 1px solid var(--yd-border);\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 10%, transparent), color-mix(in srgb, var(--yd-accent) 3%, transparent));\n  flex-shrink: 0;\n}\n#yd-floating-root .yd-scheme-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-scheme-title { font-size: 12.5px; font-weight: 700; color: var(--yd-accent); white-space: nowrap; }\n#yd-floating-root .yd-scheme-controls { display: flex; flex-direction: column; gap: 7px; padding: 9px 12px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-select-row { display: flex; align-items: center; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-select.yd-scheme-select { flex: 1; width: auto; min-width: 0; height: 28px; font-size: 12px; font-weight: 600; transition: border-color 150ms var(--yd-ease), background 150ms var(--yd-ease); }\n#yd-floating-root .yd-select.yd-scheme-select.is-dirty { border-color: var(--yd-warn); background: var(--yd-warn-soft); }\n#yd-floating-root .yd-btn-primary.yd-scheme-apply-btn { height: 28px; padding: 0 11px; font-size: 12px; }\n#yd-floating-root .yd-scheme-toolbar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-scheme-icon-btn {\n  height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;\n  border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  cursor: pointer; transition: background 150ms var(--yd-ease), border-color 150ms var(--yd-ease), color 150ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-icon-btn svg { width: 14px; height: 14px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-icon-btn:hover:not(:disabled) { border-color: var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:not(:disabled) { border-color: var(--yd-warn); background: var(--yd-warn-soft); color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:hover:not(:disabled) { background: var(--yd-warn); border-color: var(--yd-warn); color: var(--yd-warn-fg, #16131a); }\n#yd-floating-root .yd-scheme-icon-btn.is-danger:hover:not(:disabled) { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); }\n#yd-floating-root .yd-scheme-icon-btn:disabled { opacity: 0.34; cursor: not-allowed; }\n#yd-floating-root .yd-scheme-err { margin: 8px 12px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-empty { padding: 14px 12px; font-size: 11px; color: var(--yd-muted); text-align: center; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-config-box { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }\n#yd-floating-root .yd-scheme-config-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 4px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-status-text { font-size: 10px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }\n#yd-floating-root .yd-scheme-status-text.is-dirty { color: var(--yd-warn); font-weight: 600; }\n#yd-floating-root .yd-scheme-editor-body {\n  flex: 1 1 auto; min-height: 0; min-width: 0; padding: 2px 8px 10px;\n  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;\n  display: flex; flex-direction: column; gap: 2px;\n}\n#yd-floating-root .yd-scheme-cat { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-scheme-cat + .yd-scheme-cat { margin-top: 3px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 52%, transparent); padding-top: 3px; }\n#yd-floating-root .yd-scheme-cat-head {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 5px 6px 3px; border: none; border-radius: var(--yd-radius-sm); background: transparent;\n  cursor: pointer; font-family: inherit; text-align: left; min-width: 0;\n  transition: background 140ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4%, transparent); }\n#yd-floating-root .yd-scheme-cat-title { font-size: 10.5px; font-weight: 700; color: var(--yd-accent); opacity: 0.9; letter-spacing: 0.03em; }\n#yd-floating-root .yd-scheme-cat-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n#yd-floating-root .yd-scheme-cat.is-collapsed .yd-scheme-chev { transform: rotate(-90deg); opacity: 0.6; }\n#yd-floating-root .yd-scheme-kv-row {\n  padding: 3px 6px; border-radius: var(--yd-radius-sm); min-width: 0; flex-shrink: 0;\n  transition: background 140ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-kv-row:hover { background: color-mix(in srgb, var(--yd-fg) 3.5%, transparent); }\n#yd-floating-root .yd-scheme-single-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }\n#yd-floating-root .yd-scheme-param-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-scheme-kv-row.is-keep .yd-scheme-field-label,\n#yd-floating-root .yd-scheme-multi-item.is-keep .yd-scheme-field-label { color: var(--yd-muted); font-weight: 500; }\n#yd-floating-root .yd-scheme-field-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }\n#yd-floating-root .yd-scheme-field-label { font-size: 11.5px; font-weight: 500; color: var(--yd-fg); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-scheme-field-note { font-size: 10px; color: var(--yd-muted); line-height: 1.25; }\n#yd-floating-root .yd-select.yd-scheme-field-select { width: 100%; max-width: 100%; min-width: 0; height: 24px; padding: 1px 6px; font-size: 11.5px; }\n#yd-floating-root .yd-scheme-multi-item { display: flex; flex-direction: column; border-radius: var(--yd-radius-sm); flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-scheme-chev { width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--yd-muted); flex-shrink: 0; transition: transform 160ms var(--yd-ease), color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-chev svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-multi-grid { padding: 4px 6px 6px 90px; gap: 5px 10px; }\n#yd-floating-root .yd-select.yd-scheme-param-select { width: 108px; height: 24px; padding: 1px 6px; font-size: 11.5px; }\n#yd-floating-root .yd-num-input.yd-scheme-param-num { width: 92px; height: 24px; }\n#yd-floating-root .yd-notice-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--yd-fg); opacity: 0.94; }\n#yd-floating-root .yd-notice-import-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); }\n#yd-floating-root .yd-notice-import-text { font-size: 11.5px; line-height: 1.45; color: var(--yd-muted); min-width: 0; flex: 1; }\n#yd-floating-root .yd-notice-changelog-link { font-size: 11.5px; font-weight: 600; color: var(--yd-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }\n#yd-floating-root .yd-notice-changelog-link svg { width: 13px; height: 13px; flex-shrink: 0; display: block; pointer-events: none; }\n#yd-floating-root .yd-notice-changelog-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-pref-item-icon.is-right-chevron svg { transform: rotate(-90deg); }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 9px 16px 12px; overflow-x: clip; overflow-y: auto; overflow-anchor: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-editor-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; min-width: 0; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); overflow: hidden; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 11px; margin: 0; border: none; border-radius: 0; background: transparent; cursor: pointer; user-select: none; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); }\n#yd-floating-root .yd-cat-group:not(.is-collapsed) > .yd-cat-head { border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-fg) 2.5%, transparent); }\n#yd-floating-root .yd-cat-group > .yd-sec { padding: 9px 11px; }\n#yd-floating-root .yd-cat-group > .yd-sec + .yd-sec { border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 15px; height: 15px; padding: 0; border-radius: 4px; border: none; background: transparent; color: var(--yd-muted); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active, #yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; white-space: nowrap; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover:not(:disabled) { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-mini-link.is-danger { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); opacity: 0.96; }\n#yd-floating-root .yd-mini-link.is-danger:hover:not(:disabled) { background: var(--yd-danger); border-color: var(--yd-danger); color: #fff; opacity: 1; }\n#yd-floating-root .yd-mini-link:disabled { opacity: 0.42; cursor: not-allowed; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-warn-banner { display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-warn-border); background: color-mix(in srgb, var(--yd-warn) 12%, var(--yd-surface)); color: var(--yd-fg); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-rx-test-box { border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-rx-test-summary { padding: 8px 11px; font-size: 11.5px; font-weight: 600; color: var(--yd-accent); cursor: pointer; user-select: none; list-style: none; }\n#yd-floating-root .yd-rx-test-summary::-webkit-details-marker { display: none; }\n#yd-floating-root .yd-rx-test-summary::before { content: \"▸ \"; opacity: 0.78; }\n#yd-floating-root .yd-rx-test-box[open] > .yd-rx-test-summary::before { content: \"▾ \"; }\n#yd-floating-root .yd-rx-test-body { display: flex; flex-direction: column; gap: 7px; padding: 0 11px 10px; min-width: 0; }\n#yd-floating-root .yd-rx-test-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-test-controls .yd-select { flex: 1; min-width: 140px; height: 26px; font-size: 11.5px; }\n#yd-floating-root .yd-rx-test-sub { display: flex; align-items: center; gap: 6px; width: 100%; }\n#yd-floating-root .yd-rx-test-sub .yd-select { flex: 1; min-width: 90px; }\n#yd-floating-root .yd-rx-test-sub .yd-num-input { width: 64px; height: 26px; text-align: center; }\n#yd-floating-root .yd-rx-test-output { margin: 0; min-height: 44px; max-height: 140px; overflow: auto; padding: 7px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 52%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-rx-test-output.is-error { border-color: var(--yd-danger-border); color: var(--yd-danger); }\n#yd-floating-root .yd-mem-api-row { display: flex; align-items: center; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-mem-api-row .yd-input, #yd-floating-root .yd-mem-api-row .yd-select { flex: 1; min-width: 0; }\n#yd-floating-root .yd-mem-ctx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }\n#yd-floating-root .yd-mem-search-bar { display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }\n#yd-floating-root .yd-mem-search-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }\n#yd-floating-root .yd-mem-search-input { width: 100%; padding-right: 24px; height: 28px; font-size: 11.5px; }\n#yd-floating-root .yd-mem-search-clear { position: absolute; right: 4px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--yd-muted); font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }\n#yd-floating-root .yd-mem-search-clear:hover { color: var(--yd-fg); background: color-mix(in srgb, var(--yd-fg) 10%, transparent); }\n#yd-floating-root .yd-mem-filter-select { flex: 0 0 108px; width: 108px; height: 28px; font-size: 11.5px; }\n#yd-floating-root .yd-mem-kw-row, #yd-floating-root .yd-mem-kw-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }\n#yd-floating-root .yd-mem-kw-pill { border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); border-radius: 999px; padding: 1px 7px; font-size: 10.5px; font-weight: 500; line-height: 1.45; cursor: pointer; font-family: inherit; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; }\n#yd-floating-root .yd-mem-kw-pill:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-kw-pill.is-active { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); border-color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-mem-adv-box { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-mem-adv-summary { padding: 9px 12px; font-size: 11.5px; font-weight: 600; color: var(--yd-muted); cursor: pointer; user-select: none; list-style: none; }\n#yd-floating-root .yd-mem-adv-summary::-webkit-details-marker { display: none; }\n#yd-floating-root .yd-mem-adv-summary::before { content: \"▸ \"; opacity: 0.78; }\n#yd-floating-root .yd-mem-adv-box[open] > .yd-mem-adv-summary::before { content: \"▾ \"; }\n#yd-floating-root .yd-mem-adv-body { display: flex; flex-direction: column; border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-confirm-msg { white-space: pre-line; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-toolbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-settings-pane { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-check-item input { accent-color: var(--yd-accent); margin: 0; cursor: pointer; }\n#yd-floating-root .yd-mem-check { accent-color: var(--yd-accent); width: 15px; height: 15px; margin: 0; cursor: pointer; flex-shrink: 0; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; opacity: 0.86; }\n#yd-floating-root .yd-mem-card.is-archived { opacity: 0.68; }\n#yd-floating-root .yd-mem-card.is-archived .yd-mem-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-card.is-selectable { cursor: pointer; }\n#yd-floating-root .yd-mem-card.is-selected { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-accent) 8%, var(--yd-surface)); opacity: 1; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; flex: 1; }\n#yd-floating-root .yd-mem-card-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 56%, transparent); }\n#yd-floating-root .yd-mem-floor-title, #yd-floating-root .yd-mem-vol-title { font-size: 12px; font-weight: 700; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-empty { padding: 16px 12px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); }\n#yd-floating-root .yd-mem-mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); flex-shrink: 0; }\n#yd-floating-root .yd-mem-mode-btn { min-width: 0; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 6px; border-radius: var(--yd-radius-sm); cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }\n#yd-floating-root .yd-mem-mode-btn:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-mem-op-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--yd-fg); opacity: 0.92; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--yd-bg) 30%, transparent); }\n#yd-floating-root .yd-mem-op-tag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-op-tag.is-archive { background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-op-tag.is-blocked { background: var(--yd-danger-soft); color: var(--yd-danger); border-color: var(--yd-danger-border); }\n#yd-floating-root .yd-mem-op-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }\n#yd-floating-root .yd-mem-banner-muted { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--yd-radius-sm); border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-banner-link { flex-shrink: 0; border: none; background: transparent; padding: 0 2px; font-size: 11px; font-weight: 600; color: var(--yd-accent); cursor: pointer; font-family: inherit; white-space: nowrap; }\n#yd-floating-root .yd-mem-banner-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-mem-batch-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); flex-shrink: 0; }\n#yd-floating-root .yd-mem-batch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-mem-batch-count { font-size: 11px; font-weight: 600; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-batch-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-vol-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 2px; }\n#yd-floating-root .yd-mem-range-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n#yd-floating-root .yd-icon-action.is-locked { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10090; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10095; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }\n#yd-floating-root .yd-select option { background: var(--yd-bg); color: var(--yd-fg); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-btn-sm.is-disabled { opacity: 0.52; cursor: not-allowed; }\n#yd-floating-root .yd-btn-sm.is-disabled:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent);\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: fixed; left: 50vw; top: calc(100vh - 20px); top: calc(100dvh - 20px); z-index: 10099; width: max-content; max-width: calc(100vw - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, calc(-100% + 8px)) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -100%) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-mem-mode-btn:focus-visible,\n#yd-floating-root .yd-mem-banner-link:focus-visible,\n#yd-floating-root .yd-mem-check:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-select:focus-visible,\n#yd-floating-root .yd-scheme-icon-btn:focus-visible,\n#yd-floating-root .yd-scheme-cat-head:focus-visible,\n#yd-floating-root .yd-scheme-field-select:focus-visible,\n#yd-floating-root .yd-scheme-param-select:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { top: calc(100vh - 14px); top: calc(100dvh - 14px); max-width: calc(100vw - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-card-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 7px 2px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }\n  #yd-floating-root .yd-mem-mode-btn { min-height: 30px; }\n  #yd-floating-root .yd-mem-search-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-mem-filter-select { flex-basis: 116px; width: 116px; height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-mem-kw-pill { min-height: 24px; padding: 2px 8px; }\n  #yd-floating-root .yd-mem-banner-link { min-height: 28px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-mem-check { width: 17px; height: 17px; }\n  #yd-floating-root .yd-mini-link { min-height: 28px; padding: 3px 9px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-ver-badge { min-height: 24px; padding: 2px 4px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-content-stage.has-fab .yd-body { padding-bottom: 58px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-icon-btn { height: 32px; }\n  #yd-floating-root .yd-btn-primary.yd-scheme-apply-btn { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-select.yd-scheme-select { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-select.yd-scheme-field-select { height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-select.yd-scheme-param-select { height: 30px; font-size: 16px; width: 108px; }\n  #yd-floating-root .yd-num-input.yd-scheme-param-num { height: 30px; width: 88px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-single-row { grid-template-columns: 74px minmax(0, 1fr); }\n  #yd-floating-root .yd-scheme-multi-grid { padding-left: 88px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot::after, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-sheet { transform: translate(-50%, -50%) !important; }\n  #yd-floating-root .yd-toast { transform: translate(-50%, -100%) !important; }\n}";
-  var CARD_CSS_TEXT = ":root {\n  --yd-card-bg: rgba(23, 23, 28, 0.95);\n  --yd-card-surface: rgba(238, 233, 242, 0.055);\n  --yd-card-fg: #eee9f2;\n  --yd-card-muted: #b2aeb6;\n  --yd-card-border: rgba(238, 233, 242, 0.16);\n  --yd-card-accent: #c69352;\n  --yd-card-accent-fg: #16131a;\n  --yd-card-accent-soft: rgba(198, 147, 82, 0.14);\n}\n\n.yd-card,\n.custom-yd-card {\n  margin: 0.65em 0 0.85em 0;\n  border: 1px solid var(--yd-card-border);\n  border-radius: 12px;\n  background: var(--yd-card-bg);\n  color: var(--yd-card-fg);\n  overflow: hidden;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 0.92em;\n  line-height: 1.7;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n}\n.yd-card,\n.custom-yd-card,\n.yd-fold-bar,\n.custom-yd-fold-bar,\n.yd-fold-body,\n.custom-yd-fold-body,\n.yd-scene-card,\n.custom-yd-scene-card,\n.yd-scene-badge,\n.custom-yd-scene-badge,\n.yd-scene-text,\n.custom-yd-scene-text,\n.yd-note-op-list,\n.yd-note-op-item,\n.yd-note-op-tag,\n.yd-note-op-text,\n.yd-note-kw-row,\n.yd-note-kw-pill {\n  box-sizing: border-box;\n}\n.yd-card ::selection,\n.custom-yd-card ::selection {\n  background: var(--yd-card-accent);\n  color: var(--yd-card-accent-fg);\n}\n\n@keyframes yd-card-reveal {\n  from { opacity: 0; transform: translateY(-3px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n\n.yd-think-box,\n.custom-yd-think-box { margin: 0.65em 0 0.95em 0; }\n.yd-recap-box,\n.custom-yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }\n\n.yd-fold-bar,\n.custom-yd-fold-bar {\n  list-style: none;\n  cursor: pointer;\n  padding: 9px 13px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: linear-gradient(180deg, var(--yd-card-accent-soft), var(--yd-card-surface));\n  user-select: none;\n  transition: background 0.2s ease;\n}\n.yd-fold-bar::-webkit-details-marker,\n.custom-yd-fold-bar::-webkit-details-marker,\n.yd-fold-bar::marker,\n.custom-yd-fold-bar::marker {\n  display: none;\n  content: \"\";\n}\n.yd-fold-bar:hover,\n.custom-yd-fold-bar:hover {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-card-accent) 22%, transparent), var(--yd-card-surface));\n}\n\n.yd-fold-dot,\n.custom-yd-fold-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  flex-shrink: 0;\n  background: var(--yd-card-accent);\n}\n\n.yd-fold-title,\n.custom-yd-fold-title {\n  font-weight: 600;\n  color: var(--yd-card-accent);\n  letter-spacing: 0.03em;\n  font-size: 0.93em;\n}\n\n.yd-fold-arrow,\n.custom-yd-fold-arrow {\n  margin-left: auto;\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  color: var(--yd-card-muted);\n  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;\n}\n.yd-fold-box[open] .yd-fold-arrow,\n.custom-yd-fold-box[open] .custom-yd-fold-arrow {\n  transform: rotate(180deg);\n  color: var(--yd-card-accent);\n}\n.yd-fold-box[open] .yd-fold-body,\n.custom-yd-fold-box[open] .custom-yd-fold-body {\n  animation: yd-card-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.yd-fold-body,\n.custom-yd-fold-body {\n  padding: 11px 14px 13px 14px;\n  border-top: 1px solid var(--yd-card-border);\n  white-space: normal;\n  word-break: break-word;\n  line-height: 1.72;\n}\n.yd-think-body,\n.custom-yd-think-body,\n.yd-recap-body,\n.custom-yd-recap-body {\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.yd-think-body,\n.custom-yd-think-body {\n  max-height: 360px;\n}\n.yd-recap-body,\n.custom-yd-recap-body {\n  max-height: 520px;\n}\n.yd-think-body::-webkit-scrollbar,\n.custom-yd-think-body::-webkit-scrollbar,\n.yd-recap-body::-webkit-scrollbar,\n.custom-yd-recap-body::-webkit-scrollbar {\n  width: 3px;\n}\n.yd-think-body::-webkit-scrollbar-track,\n.custom-yd-think-body::-webkit-scrollbar-track,\n.yd-recap-body::-webkit-scrollbar-track,\n.custom-yd-recap-body::-webkit-scrollbar-track {\n  background: transparent;\n  margin: 5px 0;\n}\n.yd-think-body::-webkit-scrollbar-thumb,\n.custom-yd-think-body::-webkit-scrollbar-thumb,\n.yd-recap-body::-webkit-scrollbar-thumb,\n.custom-yd-recap-body::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 999px;\n}\n.yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n.custom-yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n.yd-recap-body.is-scrolling::-webkit-scrollbar-thumb,\n.custom-yd-recap-body.is-scrolling::-webkit-scrollbar-thumb {\n  background: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n}\n.yd-think-body::-webkit-scrollbar-thumb:hover,\n.custom-yd-think-body::-webkit-scrollbar-thumb:hover,\n.yd-recap-body::-webkit-scrollbar-thumb:hover,\n.custom-yd-recap-body::-webkit-scrollbar-thumb:hover,\n.yd-think-body::-webkit-scrollbar-thumb:active,\n.custom-yd-think-body::-webkit-scrollbar-thumb:active,\n.yd-recap-body::-webkit-scrollbar-thumb:active,\n.custom-yd-recap-body::-webkit-scrollbar-thumb:active {\n  background: var(--yd-card-accent);\n}\n.yd-think-body::-webkit-scrollbar-button,\n.custom-yd-think-body::-webkit-scrollbar-button,\n.yd-recap-body::-webkit-scrollbar-button,\n.custom-yd-recap-body::-webkit-scrollbar-button {\n  display: none;\n  height: 0;\n  width: 0;\n}\n\n.yd-fold-body p,\n.custom-yd-fold-body p {\n  margin: 0.34em 0;\n}\n.yd-fold-body p:empty,\n.custom-yd-fold-body p:empty,\n.yd-fold-body br + br,\n.custom-yd-fold-body br + br,\n.yd-fold-body > br:first-child,\n.custom-yd-fold-body > br:first-child,\n.yd-fold-body > br:last-child,\n.custom-yd-fold-body > br:last-child {\n  display: none;\n}\n.yd-fold-body ul,\n.custom-yd-fold-body ul,\n.yd-fold-body ol,\n.custom-yd-fold-body ol {\n  margin: 0.3em 0;\n  padding-left: 1.35em;\n}\n.yd-fold-body li,\n.custom-yd-fold-body li {\n  margin: 0.17em 0;\n}\n.yd-fold-body li p,\n.custom-yd-fold-body li p {\n  margin: 0;\n}\n.yd-fold-body h1,\n.custom-yd-fold-body h1,\n.yd-fold-body h2,\n.custom-yd-fold-body h2,\n.yd-fold-body h3,\n.custom-yd-fold-body h3,\n.yd-fold-body h4,\n.custom-yd-fold-body h4 {\n  margin: 0.45em 0 0.22em 0;\n  font-size: 0.98em;\n  font-weight: 600;\n  line-height: 1.45;\n}\n.yd-fold-body blockquote,\n.custom-yd-fold-body blockquote {\n  margin: 0.35em 0;\n  padding-left: 0.75em;\n  border-left: 2px solid color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n  color: var(--yd-card-muted);\n}\n.yd-fold-body hr,\n.custom-yd-fold-body hr {\n  margin: 0.5em 0;\n  border: none;\n  border-top: 1px solid var(--yd-card-border);\n}\n.yd-fold-body > :first-child,\n.custom-yd-fold-body > :first-child {\n  margin-top: 0;\n}\n.yd-fold-body > :last-child,\n.custom-yd-fold-body > :last-child {\n  margin-bottom: 0;\n}\n\n.yd-scene-card,\n.custom-yd-scene-card {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  margin: 0.45em 0 0.85em 0;\n  padding: 7px 12px;\n  background: linear-gradient(90deg, var(--yd-card-accent-soft), transparent 70%), var(--yd-card-bg);\n  font-size: 0.86em;\n  line-height: 1.5;\n}\n.yd-scene-badge,\n.custom-yd-scene-badge {\n  flex-shrink: 0;\n  font-size: 0.78em;\n  font-weight: 600;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 34%, transparent);\n  letter-spacing: 0.03em;\n}\n.yd-scene-text,\n.custom-yd-scene-text {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-text.is-segmented,\n.custom-yd-scene-text.is-segmented {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 7px;\n}\n.yd-scene-seg {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-sep {\n  display: inline-block;\n  width: 1px;\n  height: 0.85em;\n  background: var(--yd-card-border);\n  flex-shrink: 0;\n}\n\n.yd-note-op-list {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n.yd-note-op-item {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 4px;\n  padding: 6px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--yd-card-border);\n  background: var(--yd-card-surface);\n}\n.yd-note-op-tag {\n  display: inline-block;\n  padding: 0.05em 0.45em;\n  border-radius: 4px;\n  font-size: 0.8em;\n  font-weight: 700;\n  line-height: 1.4;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 42%, transparent);\n}\n.yd-note-op-tag.is-edit {\n  background: transparent;\n  color: var(--yd-card-accent);\n  border-color: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n}\n.yd-note-op-tag.is-delete,\n.yd-note-op-tag.is-archive {\n  background: transparent;\n  color: var(--yd-card-muted);\n  border-color: var(--yd-card-border);\n}\n.yd-note-op-text {\n  width: 100%;\n  white-space: pre-line;\n  word-break: break-word;\n}\n.yd-note-kw-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n  margin-bottom: 5px;\n}\n.yd-note-op-item .yd-note-kw-row {\n  margin-bottom: 0;\n}\n.yd-note-kw-pill {\n  display: inline-block;\n  padding: 0.04em 0.48em;\n  border-radius: 999px;\n  font-size: 0.78em;\n  font-weight: 500;\n  line-height: 1.45;\n  color: var(--yd-card-accent);\n  background: var(--yd-card-accent-soft);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 30%, transparent);\n}\n\n@media (max-width: 600px) {\n  .yd-fold-bar,\n.custom-yd-fold-bar {\n    padding: 8px 11px;\n    gap: 7px;\n  }\n  .yd-fold-body,\n.custom-yd-fold-body {\n    padding: 10px 12px 11px 12px;\n  }\n  .yd-think-body,\n.custom-yd-think-body { max-height: 280px; }\n  .yd-recap-body,\n.custom-yd-recap-body { max-height: 360px; }\n  .yd-scene-card,\n.custom-yd-scene-card {\n    padding: 6px 10px;\n    gap: 7px;\n    font-size: 0.84em;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .yd-fold-box[open] .yd-fold-body,\n.custom-yd-fold-box[open] .custom-yd-fold-body {\n    animation: none;\n  }\n  .yd-fold-arrow,\n.custom-yd-fold-arrow,\n.yd-fold-bar,\n.custom-yd-fold-bar {\n    transition: none;\n  }\n}";
+  var PANEL_CSS_TEXT = "#yd-floating-root {\n  --yd-accent: #c69352;\n  --yd-accent-fg: #16131a;\n  --yd-accent-soft: rgba(198, 147, 82, 0.16);\n  --yd-accent-border: rgba(198, 147, 82, 0.46);\n  --yd-glow: rgba(198, 147, 82, 0.26);\n  --yd-warn: #c9862c;\n  --yd-warn-fg: #16131a;\n  --yd-warn-soft: rgba(201, 134, 44, 0.16);\n  --yd-warn-border: rgba(201, 134, 44, 0.56);\n  --yd-danger: #d9535f;\n  --yd-danger-soft: rgba(217, 83, 95, 0.14);\n  --yd-danger-border: rgba(217, 83, 95, 0.56);\n  --yd-fg: var(--SmartThemeBodyColor, #ece4ea);\n  --yd-bg: var(--SmartThemeBlurTintColor, rgba(28, 24, 31, 0.94));\n  --yd-bg-solid: #1c181f;\n  --yd-canvas-bg: var(--yd-bg);\n  color-scheme: dark;\n  --yd-surface: color-mix(in srgb, var(--yd-fg) 4.5%, transparent);\n  --yd-border: color-mix(in srgb, var(--yd-fg) 13%, transparent);\n  --yd-glass-bg: var(--yd-bg);\n  --yd-glass-blur: blur(18px) saturate(145%);\n  --yd-glass-border: color-mix(in srgb, var(--yd-fg) 22%, transparent);\n  --yd-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.16);\n  --yd-modal-backdrop: rgba(8, 7, 11, 0.56);\n  --yd-modal-bg: var(--yd-bg);\n  --yd-muted: color-mix(in srgb, var(--yd-fg) 72%, transparent);\n  --yd-radius-sm: 6px;\n  --yd-radius-md: 8px;\n  --yd-radius-lg: 12px;\n  --yd-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  position: fixed; z-index: 9998;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  color: var(--yd-fg); font-size: 13px; line-height: 1.45;\n}\n#yd-floating-root.is-open { z-index: 10080; }\n#yd-floating-root * { box-sizing: border-box; }\n@keyframes yd-star-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n@keyframes yd-twinkle { 0%, 100% { opacity: 0.96; transform: scale(1); } 50% { opacity: 0.56; transform: scale(0.9); } }\n@keyframes yd-update-pulse {\n  0% { transform: scale(1); opacity: 0.85; }\n  70% { transform: scale(2.1); opacity: 0; }\n  100% { transform: scale(2.1); opacity: 0; }\n}\n@keyframes yd-sec-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }\n@keyframes yd-modal-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }\n#yd-floating-root .yd-pill {\n  position: relative; display: inline-flex; align-items: center; justify-content: center; overflow: visible;\n  width: 42px; height: 42px; padding: 0; border-radius: 50%; cursor: grab; user-select: none; touch-action: none;\n  background: radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--yd-accent) 16%, transparent), color-mix(in srgb, var(--yd-bg) 78%, transparent));\n  color: var(--yd-accent); opacity: 0.88;\n  border: 1.5px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.22), 0 0 12px var(--yd-glow);\n  backdrop-filter: blur(12px) saturate(135%); -webkit-backdrop-filter: blur(12px) saturate(135%);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), border-color 200ms var(--yd-ease), box-shadow 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-pill.is-task-warn { border-color: var(--yd-warn); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 5px 16px rgba(0,0,0,0.24), 0 0 12px var(--yd-warn-border); }\n#yd-floating-root .yd-pill.is-tucked { opacity: 0.56; }\n#yd-floating-root .yd-pill.is-tucked:hover { opacity: 0.88; }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left { transform: translateX(var(--yd-tuck-x, -58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right { transform: translateX(var(--yd-tuck-x, 58%)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-left:hover { transform: translateX(calc(var(--yd-tuck-x, -58%) * 0.72)); }\n#yd-floating-root .yd-pill.is-tucked.is-tucked-right:hover { transform: translateX(calc(var(--yd-tuck-x, 58%) * 0.72)); }\n#yd-floating-root .yd-pill:hover {\n  opacity: 1; transform: scale(1.04); border-color: var(--yd-accent);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 7px 20px rgba(0,0,0,0.26), 0 0 16px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging {\n  cursor: grabbing; opacity: 1; transform: scale(1.06);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 24px rgba(0,0,0,0.32), 0 0 20px var(--yd-accent-border);\n}\n#yd-floating-root .yd-pill-orbit {\n  position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px);\n  color: var(--yd-accent); opacity: 0.64; pointer-events: none;\n  filter: drop-shadow(0 0 4px var(--yd-glow));\n  animation: yd-star-orbit 14s linear infinite; transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill:hover .yd-pill-orbit, #yd-floating-root .yd-pill.is-dragging .yd-pill-orbit { opacity: 0.94; }\n#yd-floating-root .yd-pill-sparkle {\n  width: 21px; height: 21px; display: block; flex-shrink: 0; position: relative; z-index: 1;\n  color: var(--yd-accent); filter: drop-shadow(0 0 5px var(--yd-glow)); pointer-events: none;\n  transition: opacity 200ms var(--yd-ease);\n}\n#yd-floating-root .yd-pill-sparkle path:nth-child(2) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out infinite; }\n#yd-floating-root .yd-pill-sparkle path:nth-child(3) { transform-box: fill-box; transform-origin: center; animation: yd-twinkle 4.2s ease-in-out 1.8s infinite; }\n#yd-floating-root .yd-pill-update-dot {\n  display: none; position: absolute; top: 1px; right: 1px; z-index: 2;\n  width: 8px; height: 8px; border-radius: 50%; background: var(--yd-accent);\n  box-shadow: 0 0 0 2px var(--yd-bg), 0 0 8px var(--yd-accent); pointer-events: none;\n}\n#yd-floating-root .yd-pill-update-dot::after {\n  content: \"\"; position: absolute; inset: -2px; border-radius: 50%;\n  border: 1.5px solid var(--yd-accent); opacity: 0; pointer-events: none;\n}\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot { display: block; }\n#yd-floating-root .yd-pill.has-update .yd-pill-update-dot::after { animation: yd-update-pulse 2.6s ease-out infinite; }\n#yd-floating-root .yd-drawer {\n  position: fixed; width: min(360px, calc(100vw - 16px)); height: min(490px, calc(100dvh - 24px));\n  display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden;\n  background: var(--yd-canvas-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.34), 0 0 20px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root.is-open .yd-drawer {\n  opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root.is-open .yd-pill { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.86); transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms; }\n#yd-floating-root.is-open .yd-pill-orbit { animation: none; }\n#yd-floating-root .yd-head {\n  position: relative; z-index: 2; flex-shrink: 0;\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 14%, transparent), color-mix(in srgb, var(--yd-accent) 5%, transparent));\n  border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 68%, transparent);\n}\n#yd-floating-root .yd-head-title { font-weight: 700; font-size: 13px; color: var(--yd-accent); display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-ver-badge { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; font-size: 10.5px; font-weight: 500; padding: 0 2px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--yd-muted); opacity: 0.78; letter-spacing: 0.02em; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease), border-color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-ver-badge:hover { opacity: 1; color: var(--yd-accent); }\n#yd-floating-root .yd-ver-badge.is-update { opacity: 1; font-weight: 600; padding: 1px 6px; background: var(--yd-accent-soft); border-color: var(--yd-accent); color: var(--yd-fg); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-head-btns, #yd-floating-root .yd-rx-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-icon-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 25px; padding: 0 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 11%, transparent); background: var(--yd-surface); color: var(--yd-muted);\n  border-radius: var(--yd-radius-sm); font-size: 11.5px; cursor: pointer; font-family: inherit;\n  white-space: nowrap; flex-shrink: 0;\n  transition: transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-icon-btn.is-icon-only { width: 25px; height: 25px; padding: 0; }\n#yd-floating-root .yd-icon-btn.is-unsaved { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-icon-btn.is-unsaved:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-icon-btn svg, #yd-floating-root .yd-icon-action svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n#yd-floating-root .yd-icon-btn:hover, #yd-floating-root .yd-icon-action:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-chip:active { transform: scale(0.97); }\n#yd-floating-root .yd-icon-btn:disabled, #yd-floating-root .yd-chip:disabled { opacity: 0.58; cursor: not-allowed; }\n#yd-floating-root .yd-tabs { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--yd-border); background: transparent; flex-shrink: 0; }\n#yd-floating-root .yd-tab { position: relative; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: none; background: transparent; color: var(--yd-muted); border-radius: 0; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); text-align: center; }\n#yd-floating-root .yd-tab:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-tab.is-active { color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-tab.is-active::after { content: \"\"; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--yd-accent); }\n#yd-floating-root .yd-content-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }\n#yd-floating-root .yd-scheme-handle {\n  position: absolute; z-index: 26; width: 30px; height: 30px; padding: 0;\n  display: inline-flex; align-items: center; justify-content: center;\n  border: 1px solid color-mix(in srgb, var(--yd-fg) 18%, transparent); border-radius: 999px;\n  background: color-mix(in srgb, var(--yd-bg) 38%, transparent); color: var(--yd-muted); opacity: 0.48;\n  cursor: grab; user-select: none; touch-action: none;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 12px rgba(0,0,0,0.12);\n  backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%);\n  transition: left 200ms var(--yd-ease), top 200ms var(--yd-ease), opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), visibility 0s linear 0s;\n}\n#yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:focus-visible {\n  opacity: 0.96; border-color: var(--yd-accent-border); color: var(--yd-accent); transform: scale(1.05);\n  background: color-mix(in srgb, var(--yd-accent) 14%, var(--yd-glass-bg));\n  box-shadow: var(--yd-glass-shadow);\n}\n#yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging {\n  opacity: 0.98; cursor: grabbing; color: var(--yd-accent); border-color: var(--yd-accent); transform: scale(1.08);\n  background: var(--yd-glass-bg); transition: none; box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n}\n#yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle {\n  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.84);\n  transition: opacity 160ms var(--yd-ease), transform 160ms var(--yd-ease), visibility 0s linear 160ms;\n}\n#yd-floating-root .yd-fab {\n  position: absolute; right: 12px; bottom: 12px; z-index: 20;\n  width: 34px; height: 34px; padding: 0; border-radius: 999px;\n  border: 1px solid color-mix(in srgb, var(--yd-accent) 62%, rgba(255,255,255,0.45));\n  background: color-mix(in srgb, var(--yd-accent) 76%, transparent); color: var(--yd-accent-fg, #ffffff); opacity: 0.84;\n  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;\n  backdrop-filter: blur(8px) saturate(130%); -webkit-backdrop-filter: blur(8px) saturate(130%);\n  box-shadow: 0 5px 14px rgba(0,0,0,0.22), 0 0 10px var(--yd-glow);\n  transition: transform 160ms var(--yd-ease), opacity 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-fab svg { width: 16px; height: 16px; display: block; pointer-events: none; }\n#yd-floating-root .yd-fab:hover:not(.is-disabled) { opacity: 1; background: var(--yd-accent); border-color: color-mix(in srgb, var(--yd-accent) 82%, #fff); transform: scale(1.06); }\n#yd-floating-root .yd-fab:active:not(.is-disabled) { opacity: 1; transform: scale(0.96); }\n#yd-floating-root .yd-fab:focus-visible { outline: 2px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-fab.is-disabled { opacity: 0.35; cursor: not-allowed; box-shadow: 0 2px 6px rgba(0,0,0,0.14); }\n#yd-floating-root .yd-content-stage.has-fab .yd-body { padding-bottom: 56px; }\n#yd-floating-root .yd-scheme-handle-icon { width: 15px; height: 15px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-layer {\n  position: absolute; inset: 0; z-index: 25; overflow: hidden;\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity 180ms var(--yd-ease), visibility 0s linear 180ms;\n}\n#yd-floating-root .yd-scheme-layer.is-open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 180ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-scheme-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.28); }\n#yd-floating-root .yd-scheme-sheet {\n  position: absolute; top: 50%; left: 50%; width: calc(100% - 20px); max-width: 340px; max-height: calc(100% - 16px);\n  display: flex; flex-direction: column; overflow: hidden;\n  border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-accent-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg);\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 36px rgba(0,0,0,0.42), 0 0 18px var(--yd-glow);\n  transform: translate(-50%, -50%) scale(0.97);\n  transition: transform 180ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-layer.is-open .yd-scheme-sheet { transform: translate(-50%, -50%) scale(1); }\n#yd-floating-root .yd-scheme-head {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px 7px 12px;\n  border-bottom: 1px solid var(--yd-border);\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-accent) 10%, transparent), color-mix(in srgb, var(--yd-accent) 3%, transparent));\n  flex-shrink: 0;\n}\n#yd-floating-root .yd-scheme-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-scheme-title { font-size: 12.5px; font-weight: 700; color: var(--yd-accent); white-space: nowrap; }\n#yd-floating-root .yd-scheme-controls { display: flex; flex-direction: column; gap: 7px; padding: 9px 12px; border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-select-row { display: flex; align-items: center; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-select.yd-scheme-select { flex: 1; width: auto; min-width: 0; height: 28px; font-size: 12px; font-weight: 600; transition: border-color 150ms var(--yd-ease), background-color 150ms var(--yd-ease); }\n#yd-floating-root .yd-select.yd-scheme-select.is-dirty { border-color: var(--yd-warn); background-color: var(--yd-warn-soft); }\n#yd-floating-root .yd-btn-primary.yd-scheme-apply-btn { height: 28px; padding: 0 11px; font-size: 12px; }\n#yd-floating-root .yd-scheme-toolbar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-scheme-icon-btn {\n  height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;\n  border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  cursor: pointer; transition: background 150ms var(--yd-ease), border-color 150ms var(--yd-ease), color 150ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-icon-btn svg { width: 14px; height: 14px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-icon-btn:hover:not(:disabled) { border-color: var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:not(:disabled) { border-color: var(--yd-warn); background: var(--yd-warn-soft); color: var(--yd-warn); }\n#yd-floating-root .yd-scheme-icon-btn.is-primary:hover:not(:disabled) { background: var(--yd-warn); border-color: var(--yd-warn); color: var(--yd-warn-fg, #16131a); }\n#yd-floating-root .yd-scheme-icon-btn.is-danger:hover:not(:disabled) { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); }\n#yd-floating-root .yd-scheme-icon-btn:disabled { opacity: 0.34; cursor: not-allowed; }\n#yd-floating-root .yd-scheme-err { margin: 8px 12px 0; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-empty { padding: 14px 12px; font-size: 11px; color: var(--yd-muted); text-align: center; flex-shrink: 0; }\n#yd-floating-root .yd-scheme-config-box { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }\n#yd-floating-root .yd-scheme-config-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 4px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-scheme-status-text { font-size: 10px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }\n#yd-floating-root .yd-scheme-status-text.is-dirty { color: var(--yd-warn); font-weight: 600; }\n#yd-floating-root .yd-scheme-editor-body {\n  flex: 1 1 auto; min-height: 0; min-width: 0; padding: 2px 8px 10px;\n  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;\n  display: flex; flex-direction: column; gap: 2px;\n}\n#yd-floating-root .yd-scheme-cat { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-scheme-cat + .yd-scheme-cat { margin-top: 3px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 52%, transparent); padding-top: 3px; }\n#yd-floating-root .yd-scheme-cat-head {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  padding: 5px 6px 3px; border: none; border-radius: var(--yd-radius-sm); background: transparent;\n  cursor: pointer; font-family: inherit; text-align: left; min-width: 0;\n  transition: background 140ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4%, transparent); }\n#yd-floating-root .yd-scheme-cat-title { font-size: 10.5px; font-weight: 700; color: var(--yd-accent); opacity: 0.9; letter-spacing: 0.03em; }\n#yd-floating-root .yd-scheme-cat-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n#yd-floating-root .yd-scheme-cat.is-collapsed .yd-scheme-chev { transform: rotate(-90deg); opacity: 0.6; }\n#yd-floating-root .yd-scheme-kv-row {\n  padding: 3px 6px; border-radius: var(--yd-radius-sm); min-width: 0; flex-shrink: 0;\n  transition: background 140ms var(--yd-ease);\n}\n#yd-floating-root .yd-scheme-kv-row:hover { background: color-mix(in srgb, var(--yd-fg) 3.5%, transparent); }\n#yd-floating-root .yd-scheme-single-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }\n#yd-floating-root .yd-scheme-param-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-scheme-kv-row.is-keep .yd-scheme-field-label,\n#yd-floating-root .yd-scheme-multi-item.is-keep .yd-scheme-field-label { color: var(--yd-muted); font-weight: 500; }\n#yd-floating-root .yd-scheme-field-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }\n#yd-floating-root .yd-scheme-field-label { font-size: 11.5px; font-weight: 500; color: var(--yd-fg); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-scheme-field-note { font-size: 10px; color: var(--yd-muted); line-height: 1.25; }\n#yd-floating-root .yd-select.yd-scheme-field-select { width: 100%; max-width: 100%; min-width: 0; height: 24px; padding: 0 22px 0 7px; font-size: 11.5px; line-height: 22px; background-position: right 6px center; }\n#yd-floating-root .yd-scheme-multi-item { display: flex; flex-direction: column; border-radius: var(--yd-radius-sm); flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-scheme-chev { width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--yd-muted); flex-shrink: 0; transition: transform 160ms var(--yd-ease), color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-scheme-chev svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-scheme-multi-grid { padding: 4px 6px 6px 90px; gap: 5px 10px; }\n#yd-floating-root .yd-select.yd-scheme-param-select { width: 108px; height: 24px; padding: 0 22px 0 7px; font-size: 11.5px; line-height: 22px; background-position: right 6px center; }\n#yd-floating-root .yd-num-input.yd-scheme-param-num { width: 92px; height: 24px; }\n#yd-floating-root .yd-notice-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--yd-fg); opacity: 0.94; }\n#yd-floating-root .yd-notice-import-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); }\n#yd-floating-root .yd-notice-import-text { font-size: 11.5px; line-height: 1.45; color: var(--yd-muted); min-width: 0; flex: 1; }\n#yd-floating-root .yd-notice-changelog-link { font-size: 11.5px; font-weight: 600; color: var(--yd-accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }\n#yd-floating-root .yd-notice-changelog-link svg { width: 13px; height: 13px; flex-shrink: 0; display: block; pointer-events: none; }\n#yd-floating-root .yd-notice-changelog-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-pref-item-icon.is-right-chevron svg { transform: rotate(-90deg); }\n#yd-floating-root .yd-pref-list { display: flex; flex-direction: column; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-pref-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }\n#yd-floating-root .yd-pref-row + .yd-pref-row { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-row-inline, #yd-floating-root .yd-pref-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }\n#yd-floating-root .yd-pref-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }\n#yd-floating-root .yd-pref-title { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.35; }\n#yd-floating-root .yd-pref-desc { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; word-break: break-word; }\n#yd-floating-root .yd-pref-value { font-size: 11px; font-weight: 500; color: var(--yd-muted); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }\n#yd-floating-root .yd-pref-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--yd-fg) 6%, transparent); color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-pref-badge.is-update { background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-pref-subrow { padding-top: 2px; }\n#yd-floating-root .yd-pref-item {\n  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;\n  padding: 9px 12px; border: none; background: transparent; color: var(--yd-fg);\n  text-decoration: none; text-align: left; font-family: inherit; font-size: 12px;\n  cursor: pointer; min-width: 0; transition: background 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-pref-item + .yd-pref-item { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-pref-item:hover { background: color-mix(in srgb, var(--yd-fg) 5%, transparent); }\n#yd-floating-root .yd-pref-item:active { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); }\n#yd-floating-root .yd-pref-item-label { font-size: 12px; font-weight: 500; color: var(--yd-fg); flex-shrink: 0; }\n#yd-floating-root .yd-pref-item-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 68%; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-pref-item-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-pref-item-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--yd-muted); opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; transition: color 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-pref-item-icon svg { width: 12.5px; height: 12.5px; display: block; pointer-events: none; }\n#yd-floating-root .yd-pref-item:hover .yd-pref-item-icon, #yd-floating-root .yd-pref-item.is-copied .yd-pref-item-icon { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-pref-danger-card {\n  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;\n  border-radius: var(--yd-radius-md); border: 1px solid color-mix(in srgb, var(--yd-danger) 28%, var(--yd-border));\n  background: color-mix(in srgb, var(--yd-danger) 4.5%, var(--yd-surface)); min-width: 0;\n}\n#yd-floating-root .yd-pref-footer {\n  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;\n  padding: 2px 8px; font-size: 10.5px; line-height: 1.5; color: var(--yd-muted); opacity: 0.84;\n}\n#yd-floating-root .yd-pref-footer strong { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--yd-fg) 84%, transparent); }\n#yd-floating-root .yd-sec-stack, #yd-floating-root .yd-mem-feed { display: flex; flex-direction: column; gap: 7px; }\n#yd-floating-root .yd-muted { font-size: 11.5px; color: var(--yd-muted); line-height: 1.45; }\n#yd-floating-root .yd-body { flex: 1; min-width: 0; min-height: 0; padding: 10px 9px 16px 12px; overflow-x: clip; overflow-y: auto; overflow-anchor: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; }\n#yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group { animation: yd-sec-enter 200ms var(--yd-ease) both; }\n#yd-floating-root .yd-body::-webkit-scrollbar, #yd-floating-root .yd-modal-body::-webkit-scrollbar, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar, #yd-floating-root .yd-help-popover::-webkit-scrollbar, #yd-floating-root .yd-floor-list::-webkit-scrollbar, #yd-floating-root .yd-mem-preview-pre::-webkit-scrollbar, #yd-floating-root .yd-rx-test-output::-webkit-scrollbar { width: 3px; }\n#yd-floating-root .yd-body::-webkit-scrollbar-track, #yd-floating-root .yd-modal-body::-webkit-scrollbar-track, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-track, #yd-floating-root .yd-help-popover::-webkit-scrollbar-track, #yd-floating-root .yd-floor-list::-webkit-scrollbar-track, #yd-floating-root .yd-mem-preview-pre::-webkit-scrollbar-track, #yd-floating-root .yd-rx-test-output::-webkit-scrollbar-track { background: transparent; margin: 5px 0; }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb, #yd-floating-root .yd-mem-preview-pre::-webkit-scrollbar-thumb, #yd-floating-root .yd-rx-test-output::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }\n#yd-floating-root .yd-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-modal-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-scheme-editor-body.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-help-popover.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-floor-list.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-mem-preview-pre.is-scrolling::-webkit-scrollbar-thumb, #yd-floating-root .yd-rx-test-output.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--yd-accent) 48%, transparent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-mem-preview-pre::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-rx-test-output::-webkit-scrollbar-thumb:hover, #yd-floating-root .yd-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-modal-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-help-popover::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-floor-list::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-mem-preview-pre::-webkit-scrollbar-thumb:active, #yd-floating-root .yd-rx-test-output::-webkit-scrollbar-thumb:active { background: var(--yd-accent); }\n#yd-floating-root .yd-body::-webkit-scrollbar-button, #yd-floating-root .yd-modal-body::-webkit-scrollbar-button, #yd-floating-root .yd-scheme-editor-body::-webkit-scrollbar-button, #yd-floating-root .yd-help-popover::-webkit-scrollbar-button, #yd-floating-root .yd-floor-list::-webkit-scrollbar-button, #yd-floating-root .yd-mem-preview-pre::-webkit-scrollbar-button, #yd-floating-root .yd-rx-test-output::-webkit-scrollbar-button { display: none; height: 0; width: 0; }\n#yd-floating-root .yd-cat-group { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; min-width: 0; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-md); background: var(--yd-surface); overflow: hidden; }\n#yd-floating-root .yd-cat-group.is-collapsed > .yd-sec { display: none; }\n#yd-floating-root .yd-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 11px; margin: 0; border: none; border-radius: 0; background: transparent; cursor: pointer; user-select: none; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-head:hover { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); }\n#yd-floating-root .yd-cat-group:not(.is-collapsed) > .yd-cat-head { border-bottom: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-fg) 2.5%, transparent); }\n#yd-floating-root .yd-cat-group > .yd-sec { padding: 9px 11px; }\n#yd-floating-root .yd-cat-group > .yd-sec + .yd-sec { border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-cat-head:focus-visible, #yd-floating-root .yd-icon-action:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-cat-title { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); letter-spacing: 0.03em; flex-shrink: 0; transition: color 160ms var(--yd-ease); }\n#yd-floating-root .yd-cat-right { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; justify-content: flex-end; }\n#yd-floating-root .yd-cat-chevron { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; color: var(--yd-muted); opacity: 0.85; flex-shrink: 0; transition: transform 180ms ease, color 160ms ease, opacity 160ms ease; }\n#yd-floating-root .yd-cat-chevron svg { width: 12px; height: 12px; display: block; pointer-events: none; }\n#yd-floating-root .yd-cat-head:hover .yd-cat-title, #yd-floating-root .yd-cat-head:hover .yd-cat-chevron { color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-cat-group.is-collapsed .yd-cat-chevron { transform: rotate(-90deg); opacity: 0.62; }\n#yd-floating-root .yd-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-sec-title { font-size: 11.5px; font-weight: 700; color: var(--yd-accent); letter-spacing: 0.03em; }\n#yd-floating-root .yd-sec-head, #yd-floating-root .yd-mem-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }\n#yd-floating-root .yd-sec-head-left { display: flex; align-items: center; gap: 5px; min-width: 0; }\n#yd-floating-root .yd-sec-head-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }\n#yd-floating-root .yd-sec-count { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-sec-rule { font-size: 10.5px; line-height: 1.3; color: var(--yd-muted); white-space: nowrap; opacity: 0.82; }\n#yd-floating-root .yd-sec-rule.is-required { color: var(--yd-accent); font-weight: 600; opacity: 0.96; }\n#yd-floating-root .yd-help-btn { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--yd-fg) 22%, transparent); background: transparent; color: var(--yd-muted); font-size: 10px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; transition: background 160ms ease, color 160ms ease, border-color 160ms ease; }\n#yd-floating-root .yd-help-btn:hover, #yd-floating-root .yd-help-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-help-close:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mini-link { display: inline-flex; align-items: center; justify-content: center; height: 24px; line-height: 1; border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); border-radius: var(--yd-radius-sm); padding: 0 8px; font-size: 11px; cursor: pointer; font-family: inherit; opacity: 0.88; white-space: nowrap; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-mini-link:hover:not(:disabled) { border-color: var(--yd-accent-border); color: var(--yd-accent); opacity: 1; }\n#yd-floating-root .yd-mini-link.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; opacity: 1; }\n#yd-floating-root .yd-mini-link.is-danger { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); opacity: 0.96; }\n#yd-floating-root .yd-mini-link.is-danger:hover:not(:disabled) { background: var(--yd-danger); border-color: var(--yd-danger); color: #fff; opacity: 1; }\n#yd-floating-root .yd-mini-link:disabled { opacity: 0.42; cursor: not-allowed; }\n#yd-floating-root .yd-help-popover {\n  position: absolute; z-index: 30; display: none; flex-direction: column; gap: 6px;\n  padding: 9px 11px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border); background: var(--yd-glass-bg);\n  color: color-mix(in srgb, var(--yd-fg) 94%, transparent); box-shadow: var(--yd-glass-shadow);\n  font-size: 11.5px; line-height: 1.5; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain;\n  animation: yd-sec-enter 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-help-popover.is-open, #yd-floating-root .yd-floor-dropdown.is-open { display: flex; }\n#yd-floating-root .yd-help-popover strong { color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }\n#yd-floating-root .yd-help-title { font-size: 12px; font-weight: 700; color: var(--yd-accent); }\n#yd-floating-root .yd-help-close { border: none; background: transparent; color: var(--yd-muted); width: 18px; height: 18px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; transition: background 160ms ease, color 160ms ease; }\n#yd-floating-root .yd-help-overview { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.48; flex-shrink: 0; }\n#yd-floating-root .yd-help-divider { height: 1px; background: var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-subhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--yd-muted); flex-shrink: 0; }\n#yd-floating-root .yd-help-opts, #yd-floating-root .yd-rx-list, #yd-floating-root .yd-mem-note-list, #yd-floating-root .yd-param-row { display: flex; flex-direction: column; gap: 5px; }\n#yd-floating-root .yd-help-opt { padding: 5px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); background: color-mix(in srgb, var(--yd-fg) 4%, transparent); display: flex; flex-direction: column; gap: 2px; }\n#yd-floating-root .yd-help-opt.is-active { border-color: var(--yd-accent-border); background: color-mix(in srgb, var(--yd-accent) 10%, transparent); }\n#yd-floating-root .yd-help-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-help-opt-name { font-size: 11px; font-weight: 600; color: var(--yd-fg); min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-help-opt.is-active .yd-help-opt-name, #yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron, #yd-floating-root .yd-floor-option.is-selected .yd-floor-opt-head { color: var(--yd-accent); }\n#yd-floating-root .yd-help-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 999px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-help-opt-desc { font-size: 11px; line-height: 1.44; color: color-mix(in srgb, var(--yd-fg) 88%, transparent); word-break: break-word; }\n#yd-floating-root .yd-error-banner { display: flex; flex-direction: column; gap: 6px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-warn-banner { display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--yd-warn-border); background: color-mix(in srgb, var(--yd-warn) 12%, var(--yd-surface)); color: var(--yd-fg); font-size: 11.5px; line-height: 1.45; }\n#yd-floating-root .yd-rx-test-box { border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); overflow: hidden; min-width: 0; }\n#yd-floating-root .yd-rx-test-summary { padding: 8px 11px; font-size: 11.5px; font-weight: 600; color: var(--yd-accent); cursor: pointer; user-select: none; list-style: none; }\n#yd-floating-root .yd-rx-test-summary::-webkit-details-marker { display: none; }\n#yd-floating-root .yd-rx-test-summary::before { content: \"▸ \"; opacity: 0.78; }\n#yd-floating-root .yd-rx-test-box[open] > .yd-rx-test-summary::before { content: \"▾ \"; }\n#yd-floating-root .yd-rx-test-body { display: flex; flex-direction: column; gap: 7px; padding: 0 11px 10px; min-width: 0; }\n#yd-floating-root .yd-rx-test-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-rx-test-controls .yd-select { flex: 1; min-width: 140px; height: 26px; font-size: 11.5px; line-height: 24px; }\n#yd-floating-root .yd-rx-test-sub { display: flex; align-items: center; gap: 6px; width: 100%; }\n#yd-floating-root .yd-rx-test-sub .yd-select { flex: 1; min-width: 90px; }\n#yd-floating-root .yd-rx-test-sub .yd-num-input { width: 64px; height: 26px; text-align: center; }\n#yd-floating-root .yd-rx-test-output { margin: 0; min-height: 44px; max-height: 140px; overflow: auto; padding: 7px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 52%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-rx-test-output.is-error { border-color: var(--yd-danger-border); color: var(--yd-danger); }\n#yd-floating-root .yd-mem-api-row { display: flex; align-items: center; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-mem-api-row .yd-input, #yd-floating-root .yd-mem-api-row .yd-select { flex: 1; min-width: 0; }\n#yd-floating-root .yd-mem-ctx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }\n#yd-floating-root .yd-mem-search-bar { display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }\n#yd-floating-root .yd-mem-search-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }\n#yd-floating-root .yd-mem-search-input { width: 100%; padding-right: 24px; height: 28px; font-size: 11.5px; }\n#yd-floating-root .yd-mem-search-clear { position: absolute; right: 4px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--yd-muted); font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }\n#yd-floating-root .yd-mem-search-clear:hover { color: var(--yd-fg); background: color-mix(in srgb, var(--yd-fg) 10%, transparent); }\n#yd-floating-root .yd-mem-filter-select { flex: 0 0 108px; width: 108px; height: 28px; font-size: 11.5px; }\n#yd-floating-root .yd-mem-kw-row, #yd-floating-root .yd-mem-kw-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }\n#yd-floating-root .yd-mem-kw-pill { border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); border-radius: 999px; padding: 1px 7px; font-size: 10.5px; font-weight: 500; line-height: 1.45; cursor: pointer; font-family: inherit; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; }\n#yd-floating-root .yd-mem-kw-pill:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-kw-pill.is-active { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); border-color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-mem-adv-box { border-top: 1px solid color-mix(in srgb, var(--yd-border) 78%, transparent); }\n#yd-floating-root .yd-mem-adv-summary { padding: 9px 12px; font-size: 11.5px; font-weight: 600; color: var(--yd-muted); cursor: pointer; user-select: none; list-style: none; }\n#yd-floating-root .yd-mem-adv-summary::-webkit-details-marker { display: none; }\n#yd-floating-root .yd-mem-adv-summary::before { content: \"▸ \"; opacity: 0.78; }\n#yd-floating-root .yd-mem-adv-box[open] > .yd-mem-adv-summary::before { content: \"▾ \"; }\n#yd-floating-root .yd-mem-adv-body { display: flex; flex-direction: column; border-top: 1px solid color-mix(in srgb, var(--yd-border) 48%, transparent); }\n#yd-floating-root .yd-confirm-msg { white-space: pre-line; }\n#yd-floating-root .yd-rx-toolbar, #yd-floating-root .yd-param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-rx-param-ctrl { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-rx-param-input { width: 52px; height: 24px; margin: 0; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-rx-param-unit { font-size: 11px; color: var(--yd-muted); white-space: nowrap; }\n#yd-floating-root .yd-rx-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-rx-row.is-enabled { border-color: color-mix(in srgb, var(--yd-accent) 36%, var(--yd-border)); background: color-mix(in srgb, var(--yd-accent) 7%, var(--yd-surface)); }\n#yd-floating-root .yd-switch { position: relative; display: inline-flex; align-items: center; width: 32px; height: 18px; padding: 2px; border-radius: 999px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 14%, transparent); cursor: pointer; flex-shrink: 0; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }\n#yd-floating-root .yd-switch:focus-visible, #yd-floating-root .yd-rx-info:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n#yd-floating-root .yd-switch-thumb { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--yd-fg) 76%, transparent); transform: translateX(0); transition: transform 200ms var(--yd-ease), background 180ms ease; pointer-events: none; }\n#yd-floating-root .yd-switch.is-checked { border-color: var(--yd-accent); background: var(--yd-accent); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-switch.is-checked .yd-switch-thumb { background: var(--yd-accent-fg, #ffffff); transform: translateX(14px); }\n#yd-floating-root .yd-rx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 4px; }\n#yd-floating-root .yd-rx-name { font-size: 12px; font-weight: 600; color: var(--yd-fg); line-height: 1.38; white-space: normal; word-break: break-word; }\n#yd-floating-root .yd-rx-meta { font-size: 10.5px; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-toolbar, #yd-floating-root .yd-param-inline-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-toolbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-settings-pane { display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; min-width: 0; }\n#yd-floating-root .yd-mem-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }\n#yd-floating-root .yd-mem-filter-btn { border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color 150ms ease, color 150ms ease, background 150ms ease; }\n#yd-floating-root .yd-mem-filter-btn:hover { border-color: var(--yd-accent-border); color: var(--yd-fg); }\n#yd-floating-root .yd-mem-filter-btn.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-check-item input[type=\"checkbox\"], #yd-floating-root .yd-mem-check { -webkit-appearance: none; appearance: none; outline: none; box-shadow: none; transform: none; filter: none; width: 15px; height: 15px; min-width: 15px; min-height: 15px; margin: 0; padding: 0; border-radius: 4px; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 32%, transparent); background: color-mix(in srgb, var(--yd-bg) 56%, transparent); display: inline-grid; place-content: center; flex-shrink: 0; cursor: pointer; vertical-align: middle; transition: background 140ms var(--yd-ease), border-color 140ms var(--yd-ease); }\n#yd-floating-root .yd-check-item input[type=\"checkbox\"]::before, #yd-floating-root .yd-mem-check::before { content: \"\"; box-shadow: none; clip-path: none; transform-origin: center; width: 4px; height: 8px; border: solid var(--yd-accent-fg, #ffffff); border-width: 0 2px 2px 0; margin-top: -1.5px; transform: rotate(45deg) scale(0); transition: transform 120ms var(--yd-ease); }\n#yd-floating-root .yd-check-item input[type=\"checkbox\"]:hover:not(:disabled), #yd-floating-root .yd-mem-check:hover:not(:disabled) { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-check-item input[type=\"checkbox\"]:checked, #yd-floating-root .yd-mem-check:checked { background: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-check-item input[type=\"checkbox\"]:checked::before, #yd-floating-root .yd-mem-check:checked::before { transform: rotate(45deg) scale(1); }\n#yd-floating-root .yd-check-item input[type=\"checkbox\"]:disabled, #yd-floating-root .yd-mem-check:disabled { opacity: 0.45; cursor: not-allowed; }\n#yd-floating-root .yd-mem-divider { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; font-weight: 600; color: var(--yd-danger); }\n#yd-floating-root .yd-mem-divider::before, #yd-floating-root .yd-mem-divider::after { content: \"\"; flex: 1; height: 0; border-top: 1px dashed var(--yd-danger-border); }\n#yd-floating-root .yd-mem-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-mem-card.is-far { border-style: dashed; opacity: 0.86; }\n#yd-floating-root .yd-mem-card.is-archived { opacity: 0.68; }\n#yd-floating-root .yd-mem-card.is-archived .yd-mem-text { text-decoration: line-through; }\n#yd-floating-root .yd-mem-card.is-selectable { cursor: pointer; }\n#yd-floating-root .yd-mem-card.is-selected { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-accent) 8%, var(--yd-surface)); opacity: 1; }\n#yd-floating-root .yd-mem-card-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; flex: 1; }\n#yd-floating-root .yd-mem-card-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n#yd-floating-root .yd-mem-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--yd-border) 56%, transparent); }\n#yd-floating-root .yd-mem-floor-title, #yd-floating-root .yd-mem-vol-title { font-size: 12px; font-weight: 700; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-badge { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); flex-shrink: 0; }\n#yd-floating-root .yd-mem-badge.is-summary { background: color-mix(in srgb, var(--yd-fg) 8%, transparent); color: var(--yd-fg); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-badge.is-recap { background: color-mix(in srgb, var(--yd-accent) 18%, transparent); color: var(--yd-accent); border-color: var(--yd-accent); }\n#yd-floating-root .yd-mem-floor { font-size: 10.5px; color: var(--yd-muted); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-cat-pill { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--yd-accent-soft); color: var(--yd-accent); border: 1px solid var(--yd-accent-border); }\n#yd-floating-root .yd-mem-cat-pill.is-warn { background: var(--yd-warn-soft); color: var(--yd-warn); border-color: var(--yd-warn-border); }\n#yd-floating-root .yd-mem-arch-pill { font-size: 10px; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); }\n#yd-floating-root .yd-mem-floor-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: var(--yd-radius-sm); border: 1px solid color-mix(in srgb, var(--yd-border) 72%, transparent); background: color-mix(in srgb, var(--yd-surface) 78%, transparent); min-width: 0; }\n#yd-floating-root .yd-mem-floor-row.is-far { border-style: dashed; border-color: var(--yd-warn-border); }\n#yd-floating-root .yd-mem-floor-row.is-volume { background: color-mix(in srgb, var(--yd-fg) 4.5%, transparent); border-style: dashed; opacity: 0.66; }\n#yd-floating-root .yd-mem-floor-row.is-hidden { opacity: 0.56; }\n#yd-floating-root .yd-mem-floor-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; overflow: hidden; }\n#yd-floating-root .yd-mem-floor-row-id { font-size: 10.5px; font-weight: 600; color: var(--yd-muted); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-floor-row-preview { flex: 1; min-width: 0; font-size: 11px; color: color-mix(in srgb, var(--yd-fg) 76%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-mem-floor-row-add { width: 22px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid var(--yd-border); background: transparent; color: var(--yd-muted); font-size: 14px; line-height: 1; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 140ms var(--yd-ease), color 140ms var(--yd-ease), background 140ms var(--yd-ease); }\n#yd-floating-root .yd-mem-floor-row-add:hover { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-mem-floor-row-add:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 1px; }\n#yd-floating-root .yd-mem-load-more { width: 100%; margin-top: 2px; }\n#yd-floating-root .yd-mem-text { font-size: 11.5px; line-height: 1.5; color: var(--yd-fg); opacity: 0.92; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-empty { padding: 16px 12px; text-align: center; font-size: 11.5px; line-height: 1.55; color: var(--yd-muted); border: 1px dashed var(--yd-border); border-radius: var(--yd-radius-md); }\n#yd-floating-root .yd-mem-mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); flex-shrink: 0; }\n#yd-floating-root .yd-mem-mode-btn { min-width: 0; border: 0; background: transparent; color: var(--yd-muted); font-size: 11.5px; font-weight: 600; padding: 5px 6px; border-radius: var(--yd-radius-sm); cursor: pointer; font-family: inherit; transition: background 150ms ease, color 150ms ease; }\n#yd-floating-root .yd-mem-mode-btn:hover { color: var(--yd-fg); }\n#yd-floating-root .yd-mem-mode-btn.is-active { background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 700; }\n#yd-floating-root .yd-mem-op-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--yd-fg); opacity: 0.92; padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--yd-bg) 30%, transparent); }\n#yd-floating-root .yd-mem-op-tag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-mem-op-tag.is-archive { background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border-color: var(--yd-border); }\n#yd-floating-root .yd-mem-op-tag.is-blocked { background: var(--yd-danger-soft); color: var(--yd-danger); border-color: var(--yd-danger-border); }\n#yd-floating-root .yd-mem-op-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }\n#yd-floating-root .yd-mem-preview-pre { margin: 0; padding: 9px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 42%, transparent); font-size: 11px; line-height: 1.55; color: var(--yd-fg); white-space: pre-wrap; word-break: break-word; font-family: inherit; }\n#yd-floating-root .yd-mem-banner-muted { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--yd-radius-sm); border: 1px dashed var(--yd-border); font-size: 11px; line-height: 1.45; color: var(--yd-muted); }\n#yd-floating-root .yd-mem-banner-link { flex-shrink: 0; border: none; background: transparent; padding: 0 2px; font-size: 11px; font-weight: 600; color: var(--yd-accent); cursor: pointer; font-family: inherit; white-space: nowrap; }\n#yd-floating-root .yd-mem-banner-link:hover { text-decoration: underline; }\n#yd-floating-root .yd-mem-batch-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); flex-shrink: 0; }\n#yd-floating-root .yd-mem-batch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n#yd-floating-root .yd-mem-batch-count { font-size: 11px; font-weight: 600; color: var(--yd-fg); font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-mem-batch-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }\n#yd-floating-root .yd-mem-vol-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 2px; }\n#yd-floating-root .yd-mem-range-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n#yd-floating-root .yd-mem-range-stack { display: flex; flex-direction: column; gap: 7px; min-width: 0; }\n#yd-floating-root .yd-mem-vol-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }\n#yd-floating-root .yd-icon-action.is-locked { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-icon-action { width: 26px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--yd-border); background: var(--yd-surface); color: color-mix(in srgb, var(--yd-fg) 78%, transparent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-icon-action.is-danger:hover { border-color: var(--yd-danger-border); color: var(--yd-danger); background: var(--yd-danger-soft); }\n#yd-floating-root .yd-icon-action:active { transform: scale(0.94); }\n#yd-floating-root .yd-modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10090; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--yd-modal-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n#yd-floating-root .yd-modal-backdrop.is-confirm { z-index: 10095; background: rgba(8, 7, 11, 0.62); }\n#yd-floating-root .yd-modal { width: min(440px, 100%); max-height: min(86dvh, 680px); display: flex; flex-direction: column; border-radius: var(--yd-radius-lg); overflow: hidden; background: var(--yd-modal-bg); color: var(--yd-fg); border: 1px solid var(--yd-accent-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 18px 46px rgba(0,0,0,0.44), 0 0 22px var(--yd-glow); animation: yd-modal-pop 160ms var(--yd-ease); }\n#yd-floating-root .yd-modal.is-confirm { width: min(360px, 100%); }\n#yd-floating-root .yd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: color-mix(in srgb, var(--yd-accent) 8%, transparent); border-bottom: 1px solid var(--yd-border); flex-shrink: 0; }\n#yd-floating-root .yd-modal-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--yd-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-modal-body { flex: 1; min-width: 0; min-height: 0; padding: 12px 13px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }\n#yd-floating-root .yd-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-fg) 3%, transparent); flex-shrink: 0; }\n#yd-floating-root .yd-modal-foot-right { display: flex; align-items: center; gap: 7px; margin-left: auto; }\n#yd-floating-root .yd-confirm-msg { font-size: 12.5px; line-height: 1.58; color: var(--yd-fg); opacity: 0.92; word-break: break-word; }\n#yd-floating-root .yd-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }\n#yd-floating-root .yd-field > .yd-input { flex: 0 0 auto; width: 100%; }\n#yd-floating-root .yd-field-label, #yd-floating-root .yd-param-label { font-size: 11.5px; font-weight: 600; color: var(--yd-fg); opacity: 0.9; }\n#yd-floating-root .yd-field-hint { font-size: 10.5px; color: var(--yd-muted); line-height: 1.4; }\n#yd-floating-root .yd-textarea { width: 100%; margin: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; resize: vertical; outline: none; transition: border-color 160ms ease; }\n#yd-floating-root .yd-textarea::placeholder, #yd-floating-root .yd-input::placeholder { color: var(--yd-muted) !important; opacity: 0.72; }\n#yd-floating-root .yd-select { width: 100%; max-width: 100%; min-width: 0; height: 28px; margin: 0; vertical-align: middle; -moz-appearance: none !important; -webkit-appearance: none !important; appearance: none !important; text-align: left; text-align-last: left; padding: 0 24px 0 8px; border-radius: 6px; border: 1px solid var(--yd-border); background-color: color-mix(in srgb, var(--yd-bg) 75%, transparent); background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238c8c94' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\"); background-repeat: no-repeat; background-position: right 7px center; background-size: 12px 12px; color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; cursor: pointer; transition: border-color 160ms var(--yd-ease), background-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-select::-ms-expand { display: none; }\n#yd-floating-root .yd-select::picker-icon { display: none; }\n#yd-floating-root .yd-select:hover:not(:disabled) { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-select:disabled { opacity: 0.56; cursor: not-allowed; }\n#yd-floating-root .yd-select option, #yd-floating-root .yd-select option:not(:checked) { background-color: var(--yd-bg-solid, #1c181f); color: var(--yd-fg); }\n#yd-floating-root .yd-select option:checked { background-color: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }\n#yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }\n#yd-floating-root .yd-floor-trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#yd-floating-root .yd-floor-chevron { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--yd-muted); flex-shrink: 0; transition: color 160ms ease; }\n#yd-floating-root .yd-floor-chevron svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform 180ms ease; }\n#yd-floating-root .yd-floor-picker.is-open .yd-floor-chevron svg { transform: rotate(180deg); }\n#yd-floating-root .yd-floor-dropdown { display: none; flex-direction: column; gap: 6px; padding: 7px; border-radius: 8px; border: 1px solid var(--yd-accent-border); background: color-mix(in srgb, var(--yd-bg) 82%, transparent); min-width: 0; }\n#yd-floating-root .yd-input.yd-floor-search { flex: 0 0 auto; width: 100%; background: color-mix(in srgb, var(--yd-bg) 60%, transparent); }\n#yd-floating-root .yd-floor-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--yd-muted); padding: 0 2px; font-variant-numeric: tabular-nums; }\n#yd-floating-root .yd-floor-list { display: flex; flex-direction: column; gap: 3px; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }\n#yd-floating-root .yd-floor-option { width: 100%; min-width: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--yd-fg); font-family: inherit; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }\n#yd-floating-root .yd-floor-option:hover, #yd-floating-root .yd-floor-option.is-active { background: var(--yd-surface); border-color: var(--yd-border); }\n#yd-floating-root .yd-floor-option.is-selected { background: var(--yd-accent-soft); border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-floor-opt-head-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }\n#yd-floating-root .yd-floor-opt-head { font-size: 11px; font-weight: 600; color: var(--yd-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-opt-badge { font-size: 9.5px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--yd-fg) 10%, transparent); color: var(--yd-muted); border: 1px solid var(--yd-border); flex-shrink: 0; white-space: nowrap; }\n#yd-floating-root .yd-floor-opt-badge.is-warn { background: var(--yd-warn-soft); color: var(--yd-warn); border-color: var(--yd-warn-border); }\n#yd-floating-root .yd-floor-locked-box { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 52%, transparent); font-size: 11.5px; line-height: 1.4; color: var(--yd-fg); word-break: break-word; }\n#yd-floating-root .yd-floor-opt-preview { font-size: 11px; line-height: 1.35; color: var(--yd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n#yd-floating-root .yd-floor-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--yd-muted); }\n#yd-floating-root .yd-check-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; }\n#yd-floating-root .yd-check-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; cursor: pointer; user-select: none; }\n#yd-floating-root .yd-btn-primary { height: 28px; padding: 0 12px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent); background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: opacity 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-primary:hover { opacity: 0.9; }\n#yd-floating-root .yd-btn-danger { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-danger-border); background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-danger:hover { background: var(--yd-danger); color: #fff; }\n#yd-floating-root .yd-btn-primary:disabled, #yd-floating-root .yd-btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: border-color 160ms var(--yd-ease), color 160ms var(--yd-ease), background 160ms var(--yd-ease), transform 140ms var(--yd-ease); }\n#yd-floating-root .yd-btn-secondary:hover:not(:disabled) { border-color: var(--yd-accent-border); color: var(--yd-accent); background: var(--yd-accent-soft); }\n#yd-floating-root .yd-btn-secondary:active:not(:disabled) { transform: scale(0.97); }\n#yd-floating-root .yd-btn-secondary.is-active { border-color: var(--yd-accent); background: var(--yd-accent-soft); color: var(--yd-accent); font-weight: 600; }\n#yd-floating-root .yd-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }\n#yd-floating-root .yd-input { flex: 1; min-width: 0; height: 28px; margin: 0; padding: 3px 8px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg); font-family: inherit; font-size: 12px; outline: none; transition: border-color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm { height: 28px; padding: 0 10px; border-radius: var(--yd-radius-sm); border: 1px solid var(--yd-accent-border); background: var(--yd-accent-soft); color: var(--yd-accent); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; transition: background 160ms var(--yd-ease), color 160ms var(--yd-ease); }\n#yd-floating-root .yd-btn-sm:hover { background: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }\n#yd-floating-root .yd-btn-sm.is-disabled { opacity: 0.52; cursor: not-allowed; }\n#yd-floating-root .yd-btn-sm.is-disabled:hover { background: var(--yd-accent-soft); color: var(--yd-accent); }\n#yd-floating-root .yd-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }\n#yd-floating-root .yd-effort-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }\n#yd-floating-root .yd-param-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }\n#yd-floating-root .yd-chip {\n  display: inline-flex; align-items: center; justify-content: center; gap: 4px;\n  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-fg);\n  border-radius: var(--yd-radius-md); padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit;\n  transition: transform 160ms var(--yd-ease), background 160ms var(--yd-ease), border-color 160ms var(--yd-ease), box-shadow 160ms var(--yd-ease), color 160ms var(--yd-ease);\n}\n#yd-floating-root .yd-switch:hover, #yd-floating-root .yd-floor-trigger:hover, #yd-floating-root .yd-chip:hover { border-color: var(--yd-accent-border); }\n#yd-floating-root .yd-chip:disabled:hover { border-color: var(--yd-border); }\n#yd-floating-root .yd-chip:disabled:active { transform: none; }\n#yd-floating-root .yd-chip.is-active {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--yd-accent) 20%, transparent), color-mix(in srgb, var(--yd-accent) 10%, transparent));\n  border-color: var(--yd-accent); color: var(--yd-accent); font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);\n}\n#yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }\n#yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n#yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }\n#yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }\n#yd-floating-root .yd-swatch:active { transform: scale(0.95); }\n#yd-floating-root .yd-swatch.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); box-shadow: 0 0 8px var(--yd-glow); }\n#yd-floating-root .yd-color-wrap { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1.5px solid var(--yd-border); display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#d46b94, #c69352, #59a985, #3b9eff, #9575d8, #d46b94); cursor: pointer; transition: transform 180ms var(--yd-ease); }\n#yd-floating-root .yd-color-wrap.is-active { border: 2px solid var(--yd-fg); transform: scale(1.06); }\n#yd-floating-root .yd-color-input { position: absolute; inset: -4px; width: 34px; height: 34px; opacity: 0; cursor: pointer; border: none; padding: 0; }\n#yd-floating-root .yd-param-card { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border-radius: var(--yd-radius-md); border: 1px solid var(--yd-border); background: var(--yd-surface); min-width: 0; }\n#yd-floating-root .yd-param-slider-wrap { display: flex; align-items: center; gap: 8px; }\n#yd-floating-root .yd-range {\n  flex: 1; min-width: 0; height: 4px; margin: 0; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; accent-color: var(--yd-accent); filter: none;\n  background: linear-gradient(to right, var(--yd-accent) var(--yd-pct, 50%), color-mix(in srgb, var(--yd-fg) 14%, transparent) var(--yd-pct, 50%));\n}\n#yd-floating-root .yd-range:hover { filter: none; }\n#yd-floating-root .yd-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; transition: transform 140ms ease; }\n#yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: scale(1.12); }\n#yd-floating-root .yd-range::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--yd-accent); border: 2px solid var(--yd-bg); box-shadow: 0 1px 4px rgba(0,0,0,0.34); cursor: pointer; }\n#yd-floating-root .yd-num-input { width: 78px; height: 26px; margin: 0; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 55%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 11.5px; text-align: right; outline: none; font-variant-numeric: tabular-nums; transition: border-color 160ms ease; }\n#yd-floating-root .yd-input:focus, #yd-floating-root .yd-textarea:focus, #yd-floating-root .yd-select:focus, #yd-floating-root .yd-num-input:focus, #yd-floating-root .yd-rx-param-input:focus, #yd-floating-root .yd-floor-option.is-selected.is-active, #yd-floating-root .yd-chip.is-active:disabled:hover { border-color: var(--yd-accent); }\n#yd-floating-root .yd-param-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }\n#yd-floating-root .yd-param-field { display: flex; align-items: center; justify-content: space-between; gap: 5px; }\n#yd-floating-root .yd-param-field .yd-param-label { font-size: 11px; font-weight: 500; opacity: 0.84; }\n#yd-floating-root .yd-param-field .yd-num-input { width: 64px; }\n#yd-floating-root .yd-toast {\n  position: fixed; left: 50vw; top: calc(100vh - 20px); top: calc(100dvh - 20px); z-index: 10099; width: max-content; max-width: calc(100vw - 24px);\n  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.4;\n  padding: 7px 12px; border-radius: var(--yd-radius-lg); border: 1px solid var(--yd-glass-border);\n  background: var(--yd-modal-bg); color: var(--yd-fg); box-shadow: var(--yd-glass-shadow), 0 0 14px var(--yd-glow);\n  backdrop-filter: var(--yd-glass-blur); -webkit-backdrop-filter: var(--yd-glass-blur);\n  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, calc(-100% + 8px)) scale(0.97);\n  transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 200ms;\n}\n#yd-floating-root .yd-toast.is-error { border-color: var(--yd-danger-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-danger)); color: var(--yd-danger); }\n#yd-floating-root .yd-toast.is-warn { border-color: var(--yd-warn-border); background: color-mix(in srgb, var(--yd-bg) 92%, var(--yd-warn)); color: var(--yd-fg); }\n#yd-floating-root .yd-toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -100%) scale(1); transition: opacity 200ms var(--yd-ease), transform 200ms var(--yd-ease), visibility 0s linear 0s; }\n#yd-floating-root .yd-toast.show.has-action { pointer-events: auto; }\n#yd-floating-root .yd-toast-msg { min-width: 0; word-break: break-word; }\n#yd-floating-root .yd-toast-action { flex-shrink: 0; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; border-radius: var(--yd-radius-sm); padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 160ms var(--yd-ease); }\n#yd-floating-root .yd-toast-action:hover { background: color-mix(in srgb, currentColor 24%, transparent); }\n#yd-floating-root .yd-pill:focus-visible,\n#yd-floating-root .yd-ver-badge:focus-visible,\n#yd-floating-root .yd-tab:focus-visible,\n#yd-floating-root .yd-chip:focus-visible,\n#yd-floating-root .yd-icon-btn:focus-visible,\n#yd-floating-root .yd-help-btn:focus-visible,\n#yd-floating-root .yd-help-close:focus-visible,\n#yd-floating-root .yd-mini-link:focus-visible,\n#yd-floating-root .yd-pref-item:focus-visible,\n#yd-floating-root .yd-btn-sm:focus-visible,\n#yd-floating-root .yd-btn-secondary:focus-visible,\n#yd-floating-root .yd-btn-primary:focus-visible,\n#yd-floating-root .yd-btn-danger:focus-visible,\n#yd-floating-root .yd-check-item input[type=\"checkbox\"]:focus-visible,\n#yd-floating-root .yd-swatch:focus-visible,\n#yd-floating-root .yd-color-wrap:focus-within,\n#yd-floating-root .yd-mem-filter-btn:focus-visible,\n#yd-floating-root .yd-mem-mode-btn:focus-visible,\n#yd-floating-root .yd-mem-banner-link:focus-visible,\n#yd-floating-root .yd-mem-check:focus-visible,\n#yd-floating-root .yd-toast-action:focus-visible,\n#yd-floating-root .yd-floor-trigger:focus-visible,\n#yd-floating-root .yd-floor-option:focus-visible,\n#yd-floating-root .yd-scheme-handle:focus-visible,\n#yd-floating-root .yd-scheme-select:focus-visible,\n#yd-floating-root .yd-scheme-icon-btn:focus-visible,\n#yd-floating-root .yd-scheme-cat-head:focus-visible,\n#yd-floating-root .yd-scheme-field-select:focus-visible,\n#yd-floating-root .yd-scheme-param-select:focus-visible,\n#yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }\n@media (max-width: 600px) {\n  #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }\n  #yd-floating-root .yd-toast { top: calc(100vh - 14px); top: calc(100dvh - 14px); max-width: calc(100vw - 20px); }\n  #yd-floating-root .yd-modal-backdrop { padding: 10px; }\n  #yd-floating-root .yd-modal { max-height: calc(100dvh - 20px); }\n  #yd-floating-root .yd-icon-action { width: 32px; height: 32px; }\n  #yd-floating-root .yd-rx-row-actions, #yd-floating-root .yd-mem-card-actions { gap: 6px; }\n  #yd-floating-root .yd-switch { width: 36px; height: 22px; }\n  #yd-floating-root .yd-switch-thumb { width: 14px; height: 14px; }\n  #yd-floating-root .yd-switch.is-checked .yd-switch-thumb { transform: translateX(16px); }\n  #yd-floating-root .yd-swatch, #yd-floating-root .yd-color-wrap { width: 26px; height: 26px; }\n  #yd-floating-root .yd-chip { min-height: 32px; padding: 6px 10px; }\n  #yd-floating-root .yd-tab { min-height: 32px; padding: 7px 2px; font-size: 11px; }\n  #yd-floating-root .yd-icon-btn { min-height: 28px; padding: 0 10px; }\n  #yd-floating-root .yd-icon-btn.is-icon-only { width: 28px; height: 28px; padding: 0; }\n  #yd-floating-root .yd-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-textarea { font-size: 16px; }\n  #yd-floating-root .yd-select { height: 32px; font-size: 16px; line-height: 30px; }\n  #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }\n  #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }\n  #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }\n  #yd-floating-root .yd-floor-list { max-height: 180px; }\n  #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }\n  #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }\n  #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }\n  #yd-floating-root .yd-mem-mode-btn { min-height: 30px; }\n  #yd-floating-root .yd-mem-search-input { height: 32px; font-size: 16px; }\n  #yd-floating-root .yd-mem-filter-select { flex-basis: 116px; width: 116px; height: 32px; font-size: 16px; line-height: 30px; }\n  #yd-floating-root .yd-mem-kw-pill { min-height: 24px; padding: 2px 8px; }\n  #yd-floating-root .yd-mem-banner-link { min-height: 28px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-mem-floor-row-add { width: 28px; height: 28px; font-size: 15px; }\n  #yd-floating-root .yd-mem-check { width: 17px; height: 17px; min-width: 17px; min-height: 17px; }\n  #yd-floating-root .yd-check-item input[type=\"checkbox\"] { width: 17px; height: 17px; min-width: 17px; min-height: 17px; }\n  #yd-floating-root .yd-mini-link { min-height: 28px; padding: 3px 9px; display: inline-flex; align-items: center; }\n  #yd-floating-root .yd-ver-badge { min-height: 24px; padding: 2px 4px; }\n  #yd-floating-root .yd-btn-sm, #yd-floating-root .yd-btn-secondary, #yd-floating-root .yd-btn-primary, #yd-floating-root .yd-btn-danger { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-body { padding: 10px 12px 18px; }\n  #yd-floating-root .yd-content-stage.has-fab .yd-body { padding-bottom: 58px; }\n  #yd-floating-root .yd-scheme-handle { width: 36px; height: 36px; }\n  #yd-floating-root .yd-scheme-icon-btn { height: 32px; }\n  #yd-floating-root .yd-btn-primary.yd-scheme-apply-btn { height: 32px; padding: 0 12px; }\n  #yd-floating-root .yd-select.yd-scheme-select { height: 32px; font-size: 16px; line-height: 30px; }\n  #yd-floating-root .yd-select.yd-scheme-field-select { height: 30px; font-size: 16px; line-height: 28px; }\n  #yd-floating-root .yd-select.yd-scheme-param-select { height: 30px; font-size: 16px; width: 108px; line-height: 28px; }\n  #yd-floating-root .yd-num-input.yd-scheme-param-num { height: 30px; width: 88px; font-size: 16px; }\n  #yd-floating-root .yd-scheme-single-row { grid-template-columns: 74px minmax(0, 1fr); }\n  #yd-floating-root .yd-scheme-multi-grid { padding-left: 88px; }\n  #yd-floating-root .yd-pref-item { min-height: 38px; padding: 10px 12px; }\n  #yd-floating-root .yd-help-btn { width: 26px; height: 26px; font-size: 12px; }\n  #yd-floating-root .yd-help-close { width: 26px; height: 26px; font-size: 16px; }\n}\n@media (max-width: 390px) {\n  #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }\n  #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }\n  #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot::after, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }\n  #yd-floating-root * { transition-duration: 0.01ms !important; }\n  #yd-floating-root .yd-drawer, #yd-floating-root.is-open .yd-pill, #yd-floating-root .yd-drawer.is-scheme-open .yd-scheme-handle, #yd-floating-root .yd-scheme-handle:hover, #yd-floating-root .yd-scheme-handle:active, #yd-floating-root .yd-scheme-handle.is-dragging, #yd-floating-root .yd-pill:hover, #yd-floating-root .yd-pill:active, #yd-floating-root .yd-pill.is-dragging, #yd-floating-root .yd-icon-btn:active, #yd-floating-root .yd-btn-secondary:active:not(:disabled), #yd-floating-root .yd-chip:active, #yd-floating-root .yd-icon-action:active, #yd-floating-root .yd-swatch, #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-swatch:active, #yd-floating-root .yd-swatch.is-active, #yd-floating-root .yd-color-wrap:hover, #yd-floating-root .yd-color-wrap.is-active, #yd-floating-root .yd-range::-webkit-slider-thumb:hover { transform: none !important; }\n  #yd-floating-root .yd-scheme-sheet { transform: translate(-50%, -50%) !important; }\n  #yd-floating-root .yd-toast { transform: translate(-50%, -100%) !important; }\n}";
+  var CARD_CSS_TEXT = ":root {\n  --yd-card-bg: rgba(23, 23, 28, 0.95);\n  --yd-card-surface: rgba(238, 233, 242, 0.055);\n  --yd-card-fg: #eee9f2;\n  --yd-card-muted: #b2aeb6;\n  --yd-card-border: rgba(238, 233, 242, 0.16);\n  --yd-card-accent: #c69352;\n  --yd-card-accent-fg: #16131a;\n  --yd-card-accent-soft: rgba(198, 147, 82, 0.14);\n}\n\n.yd-card,\n.custom-yd-card {\n  margin: 0.65em 0 0.85em 0;\n  border: 1px solid var(--yd-card-border);\n  border-radius: 12px;\n  background: var(--yd-card-bg);\n  color: var(--yd-card-fg);\n  overflow: hidden;\n  font-family: var(--mainFontFamily, \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 0.92em;\n  line-height: 1.7;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);\n}\n.yd-card,\n.custom-yd-card,\n.yd-fold-bar,\n.custom-yd-fold-bar,\n.yd-fold-body,\n.custom-yd-fold-body,\n.yd-scene-card,\n.custom-yd-scene-card,\n.yd-scene-badge,\n.custom-yd-scene-badge,\n.yd-scene-text,\n.custom-yd-scene-text,\n.yd-note-op-list,\n.yd-note-op-item,\n.yd-note-op-tag,\n.yd-note-op-text,\n.yd-note-kw-row,\n.yd-note-kw-pill,\n.yd-opt-controls,\n.yd-opt-modes,\n.yd-mode-btn,\n.yd-opt-list,\n.yd-opt-item,\n.yd-opt-item-top,\n.yd-opt-badge,\n.yd-opt-label,\n.yd-opt-desc,\n.yd-opt-empty,\n.yd-opt-toast {\n  box-sizing: border-box;\n}\n.yd-card ::selection,\n.custom-yd-card ::selection {\n  background: var(--yd-card-accent);\n  color: var(--yd-card-accent-fg);\n}\n\n.yd-think-box,\n.custom-yd-think-box { margin: 0.65em 0 0.95em 0; }\n.yd-recap-box,\n.custom-yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }\n.yd-opt-box,\n.custom-yd-opt-box { position: relative; }\n.yd-opt-box .yd-fold-bar,\n.custom-yd-opt-box .custom-yd-fold-bar { flex-wrap: wrap; }\n\n.yd-fold-bar,\n.custom-yd-fold-bar {\n  list-style: none;\n  cursor: pointer;\n  padding: 9px 13px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: linear-gradient(180deg, var(--yd-card-accent-soft), var(--yd-card-surface));\n  user-select: none;\n  transition: background 0.2s ease;\n}\n.yd-fold-bar::-webkit-details-marker,\n.custom-yd-fold-bar::-webkit-details-marker,\n.yd-fold-bar::marker,\n.custom-yd-fold-bar::marker {\n  display: none;\n  content: \"\";\n}\n.yd-fold-bar:hover,\n.custom-yd-fold-bar:hover {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--yd-card-accent) 22%, transparent), var(--yd-card-surface));\n}\n\n.yd-fold-dot,\n.custom-yd-fold-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  flex-shrink: 0;\n  background: var(--yd-card-accent);\n}\n\n.yd-fold-title,\n.custom-yd-fold-title {\n  font-weight: 600;\n  color: var(--yd-card-accent);\n  letter-spacing: 0.03em;\n  font-size: 0.93em;\n}\n\n.yd-fold-arrow,\n.custom-yd-fold-arrow {\n  margin-left: auto;\n  display: inline-flex !important;\n  align-items: center;\n  justify-content: center;\n  color: var(--yd-card-muted);\n  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;\n}\n.yd-fold-default-btn {\n  margin-left: auto;\n  padding: 2px 7px;\n  border-radius: 6px;\n  font-size: 0.75em;\n  line-height: 1.4;\n  font-family: inherit;\n  cursor: pointer;\n  border: 1px solid var(--yd-card-border);\n  background: transparent;\n  color: var(--yd-card-muted);\n  opacity: 0.72;\n  flex-shrink: 0;\n  transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease, background 0.16s ease;\n}\n.yd-fold-bar:hover .yd-fold-default-btn,\n.custom-yd-fold-bar:hover .yd-fold-default-btn,\n.yd-fold-default-btn:hover,\n.yd-fold-default-btn:focus-visible {\n  opacity: 1;\n}\n.yd-fold-default-btn:hover {\n  color: var(--yd-card-fg);\n  border-color: color-mix(in srgb, var(--yd-card-accent) 44%, transparent);\n  background: var(--yd-card-accent-soft);\n}\n.yd-fold-default-btn.is-open {\n  color: var(--yd-card-accent);\n  border-color: color-mix(in srgb, var(--yd-card-accent) 36%, transparent);\n  background: var(--yd-card-accent-soft);\n}\n.yd-fold-default-btn:focus-visible {\n  outline: 1.5px solid var(--yd-card-accent);\n  outline-offset: 2px;\n}\n.yd-fold-default-btn + .yd-fold-arrow,\n.yd-fold-default-btn + .custom-yd-fold-arrow {\n  margin-left: 0;\n}\n.yd-fold-box[open] .yd-fold-arrow,\n.custom-yd-fold-box[open] .custom-yd-fold-arrow {\n  transform: rotate(180deg);\n  color: var(--yd-card-accent);\n}\nhtml[data-yd-fold-notes=\"0\"] .yd-notes-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-body,\nhtml[data-yd-fold-notes=\"0\"] .custom-yd-notes-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-body,\nhtml[data-yd-fold-summary=\"0\"] .yd-summary-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-body,\nhtml[data-yd-fold-summary=\"0\"] .custom-yd-summary-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-body,\nhtml[data-yd-fold-recap=\"0\"] .yd-recap-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-body,\nhtml[data-yd-fold-recap=\"0\"] .custom-yd-recap-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-body,\nhtml[data-yd-fold-options=\"0\"] .yd-opt-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-body,\nhtml[data-yd-fold-options=\"0\"] .custom-yd-opt-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-body {\n  display: none;\n}\nhtml[data-yd-fold-notes=\"0\"] .yd-notes-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-arrow,\nhtml[data-yd-fold-notes=\"0\"] .custom-yd-notes-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-arrow,\nhtml[data-yd-fold-summary=\"0\"] .yd-summary-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-arrow,\nhtml[data-yd-fold-summary=\"0\"] .custom-yd-summary-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-arrow,\nhtml[data-yd-fold-recap=\"0\"] .yd-recap-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-arrow,\nhtml[data-yd-fold-recap=\"0\"] .custom-yd-recap-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-arrow,\nhtml[data-yd-fold-options=\"0\"] .yd-opt-box:not([data-yd-fold-enhanced=\"1\"]) .yd-fold-arrow,\nhtml[data-yd-fold-options=\"0\"] .custom-yd-opt-box:not([data-yd-fold-enhanced=\"1\"]) .custom-yd-fold-arrow {\n  transform: none;\n  color: var(--yd-card-muted);\n}\n\n.yd-fold-body,\n.custom-yd-fold-body {\n  padding: 11px 14px 13px 14px;\n  border-top: 1px solid var(--yd-card-border);\n  white-space: normal;\n  word-break: break-word;\n  line-height: 1.72;\n}\n.yd-think-body,\n.custom-yd-think-body,\n.yd-recap-body,\n.custom-yd-recap-body {\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.yd-think-body,\n.custom-yd-think-body {\n  max-height: 360px;\n}\n.yd-recap-body,\n.custom-yd-recap-body {\n  max-height: 520px;\n}\n.yd-think-body::-webkit-scrollbar,\n.custom-yd-think-body::-webkit-scrollbar,\n.yd-recap-body::-webkit-scrollbar,\n.custom-yd-recap-body::-webkit-scrollbar {\n  width: 3px;\n}\n.yd-think-body::-webkit-scrollbar-track,\n.custom-yd-think-body::-webkit-scrollbar-track,\n.yd-recap-body::-webkit-scrollbar-track,\n.custom-yd-recap-body::-webkit-scrollbar-track {\n  background: transparent;\n  margin: 5px 0;\n}\n.yd-think-body::-webkit-scrollbar-thumb,\n.custom-yd-think-body::-webkit-scrollbar-thumb,\n.yd-recap-body::-webkit-scrollbar-thumb,\n.custom-yd-recap-body::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 999px;\n}\n.yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n.custom-yd-think-body.is-scrolling::-webkit-scrollbar-thumb,\n.yd-recap-body.is-scrolling::-webkit-scrollbar-thumb,\n.custom-yd-recap-body.is-scrolling::-webkit-scrollbar-thumb {\n  background: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n}\n.yd-think-body::-webkit-scrollbar-thumb:hover,\n.custom-yd-think-body::-webkit-scrollbar-thumb:hover,\n.yd-recap-body::-webkit-scrollbar-thumb:hover,\n.custom-yd-recap-body::-webkit-scrollbar-thumb:hover,\n.yd-think-body::-webkit-scrollbar-thumb:active,\n.custom-yd-think-body::-webkit-scrollbar-thumb:active,\n.yd-recap-body::-webkit-scrollbar-thumb:active,\n.custom-yd-recap-body::-webkit-scrollbar-thumb:active {\n  background: var(--yd-card-accent);\n}\n.yd-think-body::-webkit-scrollbar-button,\n.custom-yd-think-body::-webkit-scrollbar-button,\n.yd-recap-body::-webkit-scrollbar-button,\n.custom-yd-recap-body::-webkit-scrollbar-button {\n  display: none;\n  height: 0;\n  width: 0;\n}\n\n.yd-fold-body p,\n.custom-yd-fold-body p {\n  margin: 0.34em 0;\n}\n.yd-fold-body p:empty,\n.custom-yd-fold-body p:empty,\n.yd-fold-body br + br,\n.custom-yd-fold-body br + br,\n.yd-fold-body > br:first-child,\n.custom-yd-fold-body > br:first-child,\n.yd-fold-body > br:last-child,\n.custom-yd-fold-body > br:last-child {\n  display: none;\n}\n.yd-fold-body ul,\n.custom-yd-fold-body ul,\n.yd-fold-body ol,\n.custom-yd-fold-body ol {\n  margin: 0.3em 0;\n  padding-left: 1.35em;\n}\n.yd-fold-body li,\n.custom-yd-fold-body li {\n  margin: 0.17em 0;\n}\n.yd-fold-body li p,\n.custom-yd-fold-body li p {\n  margin: 0;\n}\n.yd-fold-body h1,\n.custom-yd-fold-body h1,\n.yd-fold-body h2,\n.custom-yd-fold-body h2,\n.yd-fold-body h3,\n.custom-yd-fold-body h3,\n.yd-fold-body h4,\n.custom-yd-fold-body h4 {\n  margin: 0.45em 0 0.22em 0;\n  font-size: 0.98em;\n  font-weight: 600;\n  line-height: 1.45;\n}\n.yd-fold-body blockquote,\n.custom-yd-fold-body blockquote {\n  margin: 0.35em 0;\n  padding-left: 0.75em;\n  border-left: 2px solid color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n  color: var(--yd-card-muted);\n}\n.yd-fold-body hr,\n.custom-yd-fold-body hr {\n  margin: 0.5em 0;\n  border: none;\n  border-top: 1px solid var(--yd-card-border);\n}\n.yd-fold-body > :first-child,\n.custom-yd-fold-body > :first-child {\n  margin-top: 0;\n}\n.yd-fold-body > :last-child,\n.custom-yd-fold-body > :last-child {\n  margin-bottom: 0;\n}\n\n.yd-scene-card,\n.custom-yd-scene-card {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  margin: 0.45em 0 0.85em 0;\n  padding: 7px 12px;\n  background: linear-gradient(90deg, var(--yd-card-accent-soft), transparent 70%), var(--yd-card-bg);\n  font-size: 0.86em;\n  line-height: 1.5;\n}\n.yd-scene-badge,\n.custom-yd-scene-badge {\n  flex-shrink: 0;\n  font-size: 0.78em;\n  font-weight: 600;\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 34%, transparent);\n  letter-spacing: 0.03em;\n}\n.yd-scene-text,\n.custom-yd-scene-text {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-text.is-segmented,\n.custom-yd-scene-text.is-segmented {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0 7px;\n}\n.yd-scene-seg {\n  min-width: 0;\n  word-break: break-word;\n}\n.yd-scene-sep {\n  display: inline-block;\n  width: 1px;\n  height: 0.85em;\n  background: var(--yd-card-border);\n  flex-shrink: 0;\n}\n\n.yd-note-op-list {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n.yd-note-op-item {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 4px;\n  padding: 6px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--yd-card-border);\n  background: var(--yd-card-surface);\n}\n.yd-note-op-tag {\n  display: inline-block;\n  padding: 0.05em 0.45em;\n  border-radius: 4px;\n  font-size: 0.8em;\n  font-weight: 700;\n  line-height: 1.4;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 42%, transparent);\n}\n.yd-note-op-tag.is-edit {\n  background: transparent;\n  color: var(--yd-card-accent);\n  border-color: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n}\n.yd-note-op-tag.is-delete,\n.yd-note-op-tag.is-archive {\n  background: transparent;\n  color: var(--yd-card-muted);\n  border-color: var(--yd-card-border);\n}\n.yd-note-op-text {\n  width: 100%;\n  white-space: pre-line;\n  word-break: break-word;\n}\n.yd-note-kw-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n  margin-bottom: 5px;\n}\n.yd-note-op-item .yd-note-kw-row {\n  margin-bottom: 0;\n}\n.yd-note-kw-pill {\n  display: inline-block;\n  padding: 0.04em 0.48em;\n  border-radius: 999px;\n  font-size: 0.78em;\n  font-weight: 500;\n  line-height: 1.45;\n  color: var(--yd-card-accent);\n  background: var(--yd-card-accent-soft);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 30%, transparent);\n}\n\n.yd-opt-count {\n  font-size: 0.74em;\n  padding: 1px 7px;\n  border-radius: 999px;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 34%, transparent);\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n}\n.yd-opt-controls {\n  margin-left: auto;\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  flex-shrink: 0;\n}\n.yd-opt-controls .yd-opt-modes,\n.yd-opt-controls .yd-fold-default-btn,\n.yd-opt-controls .yd-fold-arrow,\n.yd-opt-controls .custom-yd-fold-arrow {\n  margin-left: 0;\n}\n.yd-opt-modes {\n  margin-left: auto;\n  display: inline-flex;\n  padding: 2px;\n  border-radius: 8px;\n  background: var(--yd-card-surface);\n  border: 1px solid var(--yd-card-border);\n  gap: 2px;\n  flex-shrink: 0;\n}\n.yd-opt-modes + .yd-fold-default-btn,\n.yd-opt-modes + .yd-fold-arrow,\n.yd-opt-modes + .custom-yd-fold-arrow {\n  margin-left: 0;\n}\n.yd-mode-btn {\n  background: transparent;\n  border: none;\n  color: var(--yd-card-muted);\n  font-size: 0.78em;\n  line-height: 1.35;\n  padding: 3px 9px;\n  border-radius: 6px;\n  cursor: pointer;\n  font-family: inherit;\n  transition: color 0.16s ease, background 0.16s ease;\n}\n.yd-mode-btn:hover {\n  color: var(--yd-card-fg);\n  background: var(--yd-card-accent-soft);\n}\n.yd-mode-btn.active {\n  background: var(--yd-card-accent);\n  color: var(--yd-card-accent-fg);\n  font-weight: 600;\n}\n.yd-mode-btn:active {\n  transform: scale(0.97);\n}\n.yd-opt-body,\n.custom-yd-opt-body {\n  padding: 11px 13px 12px 13px;\n}\n.yd-opt-list {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));\n  gap: 8px;\n}\n.yd-opt-item {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 5px;\n  width: 100%;\n  text-align: left;\n  background: var(--yd-card-surface);\n  border: 1px solid var(--yd-card-border);\n  border-radius: 9px;\n  padding: 9px 11px;\n  color: var(--yd-card-fg);\n  font-size: 0.91em;\n  line-height: 1.56;\n  cursor: pointer;\n  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;\n  font-family: inherit;\n}\n.yd-opt-item:focus-visible,\n.yd-mode-btn:focus-visible {\n  outline: 1.5px solid var(--yd-card-accent);\n  outline-offset: 2px;\n}\n.yd-opt-item:hover {\n  background: var(--yd-card-accent-soft);\n  border-color: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n  box-shadow: 0 2px 8px var(--yd-card-accent-soft);\n}\n.yd-opt-item:active {\n  transform: scale(0.988);\n}\n.yd-opt-item.is-picked {\n  border-color: var(--yd-card-accent);\n  background: var(--yd-card-accent-soft);\n}\n.yd-opt-item-top {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  width: 100%;\n  flex-wrap: wrap;\n}\n.yd-opt-badge {\n  flex-shrink: 0;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 6px;\n  border-radius: 6px;\n  background: var(--yd-card-accent-soft);\n  color: var(--yd-card-accent);\n  font-size: 0.8em;\n  font-weight: 700;\n}\n.yd-opt-label {\n  font-weight: 600;\n  font-size: 0.9em;\n  color: var(--yd-card-accent);\n  word-break: break-word;\n}\n.yd-opt-desc {\n  width: 100%;\n  white-space: pre-line;\n  word-break: break-word;\n  color: var(--yd-card-fg);\n}\n.yd-opt-empty {\n  grid-column: 1 / -1;\n  padding: 8px 10px;\n  border-radius: 6px;\n  border: 1px dashed var(--yd-card-border);\n  font-size: 0.91em;\n  color: var(--yd-card-muted);\n}\n.yd-opt-toast {\n  position: absolute;\n  left: 50%;\n  bottom: 10px;\n  z-index: 20;\n  width: max-content;\n  max-width: calc(100% - 20px);\n  padding: 6px 12px;\n  border-radius: 9px;\n  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 48%, transparent);\n  background: var(--yd-card-bg);\n  color: var(--yd-card-fg);\n  font-size: 0.8em;\n  line-height: 1.4;\n  word-break: break-word;\n  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transform: translate(-50%, 6px) scale(0.97);\n  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.2s;\n}\n.yd-opt-toast.show {\n  opacity: 1;\n  visibility: visible;\n  transform: translate(-50%, 0) scale(1);\n  transition-delay: 0s;\n}\n\n@media (max-width: 600px) {\n  .yd-fold-bar,\n.custom-yd-fold-bar {\n    padding: 8px 11px;\n    gap: 7px;\n  }\n  .yd-fold-default-btn {\n    opacity: 0.92;\n    padding: 2px 6px;\n    font-size: 0.73em;\n  }\n  .yd-fold-body,\n.custom-yd-fold-body {\n    padding: 10px 12px 11px 12px;\n  }\n  .yd-opt-body,\n.custom-yd-opt-body {\n    padding: 9px 10px 10px 10px;\n  }\n  .yd-opt-list {\n    grid-template-columns: 1fr;\n  }\n  .yd-mode-btn {\n    padding: 4px 9px;\n  }\n  .yd-think-body,\n.custom-yd-think-body { max-height: 280px; }\n  .yd-recap-body,\n.custom-yd-recap-body { max-height: 360px; }\n  .yd-scene-card,\n.custom-yd-scene-card {\n    padding: 6px 10px;\n    gap: 7px;\n    font-size: 0.84em;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .yd-fold-arrow,\n.custom-yd-fold-arrow,\n.yd-fold-bar,\n.custom-yd-fold-bar,\n.yd-fold-default-btn,\n.yd-mode-btn,\n.yd-opt-item,\n.yd-opt-toast {\n    transition: none;\n  }\n}";
   var OPTIONS_MODE_STORAGE_KEY = "yd_assistant_options_mode_v1";
+  var OPTIONS_FOLD_STORAGE_KEY = "yd_assistant_options_fold_v1";
   var cachedPrefsRaw = null;
   var cachedPrefsObj = null;
   function getHostWin() {
@@ -6060,15 +6854,159 @@ var __YD_PANEL_BUNDLE__ = (() => {
       loadPreset: typeof loadPreset === "function" ? loadPreset : null
     };
   }
+  function resolveConnectionManagerContext() {
+    try {
+      const hw = getHostWin();
+      const st = hw && hw.SillyTavern || window.SillyTavern || null;
+      const stCtx = st && typeof st.getContext === "function" ? st.getContext() : null;
+      if (!stCtx || typeof stCtx !== "object") {
+        return { stCtx: null, service: null, disabled: false, reason: "未检测到 SillyTavern 上下文" };
+      }
+      const ext = stCtx.extensionSettings && typeof stCtx.extensionSettings === "object" ? stCtx.extensionSettings : null;
+      const disabledList = ext && Array.isArray(ext.disabledExtensions) ? ext.disabledExtensions : [];
+      const disabled = disabledList.indexOf("connection-manager") !== -1;
+      const service = stCtx.ConnectionManagerRequestService || null;
+      if (disabled) {
+        return { stCtx, service: null, disabled: true, reason: "连接管理器扩展已禁用" };
+      }
+      if (!service || typeof service !== "object") {
+        return { stCtx, service: null, disabled: false, reason: "未检测到 ConnectionManagerRequestService" };
+      }
+      return { stCtx, service, disabled: false, reason: "" };
+    } catch (e) {
+      return { stCtx: null, service: null, disabled: false, reason: e && e.message ? e.message : String(e) };
+    }
+  }
   function resolveVolumeGenHelpers() {
-    const getProxyPresetNames = resolveHostGlobal("getProxyPresetNames");
     const getModelList = resolveHostGlobal("getModelList");
     const stopGenerationById = resolveHostGlobal("stopGenerationById");
     return {
-      getProxyPresetNames: typeof getProxyPresetNames === "function" ? getProxyPresetNames : null,
+      getConnectionProfiles: function() {
+        const cm = resolveConnectionManagerContext();
+        if (!cm.stCtx || cm.disabled) {
+          return { available: false, reason: cm.reason, profiles: [] };
+        }
+        let list = [];
+        let usedSupportedApi = false;
+        if (cm.service && typeof cm.service.getSupportedProfiles === "function") {
+          try {
+            const res = cm.service.getSupportedProfiles();
+            if (Array.isArray(res)) {
+              list = res;
+              usedSupportedApi = true;
+            }
+          } catch (e) {
+            usedSupportedApi = false;
+          }
+        }
+        if (!usedSupportedApi) {
+          try {
+            const ext = cm.stCtx.extensionSettings;
+            const rawProfiles = ext && ext.connectionManager && Array.isArray(ext.connectionManager.profiles) ? ext.connectionManager.profiles : [];
+            list = rawProfiles.filter(function(p) {
+              return p && typeof p === "object" && String(p.id || "").trim() && String(p.name || "").trim() && String(p.api || "").trim();
+            });
+          } catch (e) {
+          }
+        }
+        const mapped = list.map(function(p) {
+          return {
+            id: String(p && p.id || "").trim(),
+            name: String(p && p.name || "").trim(),
+            api: String(p && p.api || "").trim(),
+            model: String(p && p.model || "").trim(),
+            preset: String(p && p.preset || "").trim()
+          };
+        }).filter(function(p) {
+          return Boolean(p.id && p.name);
+        }).sort(function(a, b) {
+          return a.name.localeCompare(b.name);
+        });
+        const canSend = Boolean(cm.service && typeof cm.service.sendRequest === "function");
+        return {
+          available: canSend,
+          reason: canSend ? "" : cm.reason || "未检测到 ConnectionManagerRequestService",
+          profiles: mapped
+        };
+      },
+      hasProfileService: function() {
+        const cm = resolveConnectionManagerContext();
+        return Boolean(cm.service && typeof cm.service.sendRequest === "function");
+      },
       getModelList: typeof getModelList === "function" ? getModelList : null,
       stopGenerationById: typeof stopGenerationById === "function" ? stopGenerationById : null
     };
+  }
+  async function executeVolumeSummaryGeneration(reqPayload, apiCfg, options) {
+    const opts = options && typeof options === "object" ? options : {};
+    const cfg = normalizeVolumeApiConfig(apiCfg);
+    if (cfg.mode === "profile") {
+      const cm = resolveConnectionManagerContext();
+      if (!cm.service || typeof cm.service.sendRequest !== "function") {
+        throw new Error("当前环境未检测到酒馆连接管理器（ConnectionManagerRequestService），请确认已启用 Connection Manager 扩展");
+      }
+      const profReq = buildVolumeProfileRequest(cfg, reqPayload);
+      let effectiveMaxTokens = profReq.maxTokens;
+      if (effectiveMaxTokens === void 0) {
+        let profileObj = null;
+        if (typeof cm.service.getProfile === "function") {
+          try {
+            profileObj = cm.service.getProfile(profReq.profileId);
+          } catch (e) {
+          }
+        }
+        if (!(profileObj && profileObj.preset)) {
+          const ccMax = cm.stCtx && cm.stCtx.chatCompletionSettings && Number(cm.stCtx.chatCompletionSettings.openai_max_tokens);
+          effectiveMaxTokens = isFinite(ccMax) && ccMax >= 1 ? Math.floor(ccMax) : 4096;
+        }
+      }
+      const hw = getHostWin();
+      const AbortCtor = typeof AbortController === "function" ? AbortController : hw && hw.AbortController;
+      const abortCtrl = typeof AbortCtor === "function" ? new AbortCtor() : null;
+      if (abortCtrl && typeof opts.onRegisterCancel === "function") {
+        opts.onRegisterCancel(function() {
+          try {
+            abortCtrl.abort();
+          } catch (e) {
+          }
+        });
+      }
+      const res = await cm.service.sendRequest(
+        profReq.profileId,
+        profReq.messages,
+        effectiveMaxTokens,
+        {
+          stream: false,
+          signal: abortCtrl ? abortCtrl.signal : null,
+          extractData: true,
+          includePreset: true
+        },
+        profReq.overridePayload
+      );
+      const text = typeof res === "string" ? res : res && typeof res.content === "string" ? res.content : "";
+      return String(text || "").trim();
+    }
+    const genApi = resolveGenerateRawApi();
+    if (!genApi) {
+      throw new Error("当前环境未检测到 TavernHelper.generateRaw API");
+    }
+    const payload = Object.assign({}, reqPayload);
+    if (opts.generationId) {
+      payload.generation_id = opts.generationId;
+      if (typeof opts.onRegisterCancel === "function") {
+        opts.onRegisterCancel(function() {
+          const helpers = resolveVolumeGenHelpers();
+          if (helpers.stopGenerationById) {
+            try {
+              helpers.stopGenerationById(opts.generationId);
+            } catch (e) {
+            }
+          }
+        });
+      }
+    }
+    const rawRes = await Promise.resolve(genApi(payload));
+    return (typeof rawRes === "string" ? rawRes : String(rawRes || "")).trim();
   }
   function resolveChatMessagesApi() {
     const getChatMessages = resolveHostGlobal("getChatMessages");
@@ -6162,11 +7100,22 @@ var __YD_PANEL_BUNDLE__ = (() => {
       collapsedSections: collapsed
     };
   }
+  function normalizeCardFoldSlice(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    return {
+      think: typeof src.think === "boolean" ? src.think : DEFAULT_CARD_FOLD_CONFIG.think,
+      notes: typeof src.notes === "boolean" ? src.notes : DEFAULT_CARD_FOLD_CONFIG.notes,
+      summary: typeof src.summary === "boolean" ? src.summary : DEFAULT_CARD_FOLD_CONFIG.summary,
+      recap: typeof src.recap === "boolean" ? src.recap : DEFAULT_CARD_FOLD_CONFIG.recap,
+      options: typeof src.options === "boolean" ? src.options : DEFAULT_CARD_FOLD_CONFIG.options
+    };
+  }
   function normalizeMemoryPrefsSlice(raw) {
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     return {
       autoVolumeEnabled: typeof src.autoVolumeEnabled === "boolean" ? src.autoVolumeEnabled : DEFAULT_AUTO_VOLUME_ENABLED,
       volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
+      floorDisplayMode: src.floorDisplayMode === "depth" ? "depth" : DEFAULT_FLOOR_DISPLAY_MODE,
       summaryApi: normalizeVolumeApiConfig(src.summaryApi),
       summaryContext: normalizeVolumeContextConfig(src.summaryContext),
       summaryPrompt: normalizeVolumeSummaryPrompt(src.summaryPrompt)
@@ -6183,6 +7132,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       panel: normalizePanelStateSlice(src.panel),
       panelAccent,
       cardTheme,
+      cardFold: normalizeCardFoldSlice(src.cardFold),
       autoUpdate: typeof src.autoUpdate === "boolean" ? src.autoUpdate : true,
       pillEdgeTuck: typeof src.pillEdgeTuck === "boolean" ? src.pillEdgeTuck : false,
       lastSeenVersion: typeof src.lastSeenVersion === "string" ? src.lastSeenVersion.trim() : "",
@@ -6195,6 +7145,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       panel: Object.assign({}, p.panel, { collapsedSections: Object.assign({}, p.panel.collapsedSections) }),
       panelAccent: p.panelAccent,
       cardTheme: p.cardTheme.resolvedTokens ? Object.assign({}, p.cardTheme, { resolvedTokens: Object.assign({}, p.cardTheme.resolvedTokens) }) : Object.assign({}, p.cardTheme),
+      cardFold: normalizeCardFoldSlice(p.cardFold),
       autoUpdate: p.autoUpdate,
       pillEdgeTuck: p.pillEdgeTuck,
       lastSeenVersion: p.lastSeenVersion,
@@ -6246,6 +7197,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       panel: basePanel,
       panelAccent: DEFAULT_PANEL_ACCENT,
       cardTheme: Object.assign({}, resolved.config, { resolvedTokens: resolved.tokens }),
+      cardFold: normalizeCardFoldSlice(DEFAULT_CARD_FOLD_CONFIG),
       autoUpdate: true,
       pillEdgeTuck: false,
       lastSeenVersion: typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION) ? PRESET_VERSION : "",
@@ -6254,6 +7206,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     saveAssistantPrefs(nextPrefs);
     try {
       getHostWin().localStorage.removeItem(OPTIONS_MODE_STORAGE_KEY);
+      getHostWin().localStorage.removeItem(OPTIONS_FOLD_STORAGE_KEY);
     } catch (e) {
     }
     return nextPrefs;
@@ -6289,6 +7242,31 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const norm = normalizeCardThemeConfig(cfg);
     prefs.cardTheme = resolvedTokens && typeof resolvedTokens === "object" ? Object.assign({}, norm, { resolvedTokens }) : norm;
     saveAssistantPrefs(prefs);
+  }
+  function loadCardFoldPrefs() {
+    return normalizeCardFoldSlice(loadAssistantPrefs().cardFold);
+  }
+  function saveCardFoldPrefs(patch) {
+    const prefs = loadAssistantPrefs();
+    prefs.cardFold = normalizeCardFoldSlice(Object.assign({}, prefs.cardFold, patch && typeof patch === "object" ? patch : {}));
+    saveAssistantPrefs(prefs);
+    return prefs.cardFold;
+  }
+  function loadOptionsModePref() {
+    try {
+      const saved = getHostWin().localStorage.getItem(OPTIONS_MODE_STORAGE_KEY);
+      if (saved === "send" || saved === "fill") return saved;
+    } catch (e) {
+    }
+    return "fill";
+  }
+  function saveOptionsModePref(mode) {
+    const next = mode === "send" ? "send" : "fill";
+    try {
+      getHostWin().localStorage.setItem(OPTIONS_MODE_STORAGE_KEY, next);
+    } catch (e) {
+    }
+    return next;
   }
   function loadAutoUpdatePref() {
     return Boolean(loadAssistantPrefs().autoUpdate);
@@ -6433,45 +7411,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
   function ensureCardStyles(hd) {
     injectStyleElement(hd, CARD_STYLE_EL_ID, CARD_CSS_TEXT);
-  }
-
-  // raw_data_cache/ui/panel/app/draft_sanitizer.js
-  function createDraftSanitizer(deps) {
-    const { store, queues } = deps;
-    async function run(targetIdHint) {
-      if (store.isCleaned() || isHostGenerating()) return false;
-      const chatApi = resolveChatMessagesApi();
-      if (!chatApi) return false;
-      const target = readLatestAssistantMessage(chatApi, targetIdHint);
-      if (!target || !target.text) return false;
-      const nextText = sanitizeDraftInnerTags(target.text);
-      if (nextText === target.text) return false;
-      store.beginSelfUpdate();
-      try {
-        await Promise.resolve(
-          chatApi.setChatMessages([{ message_id: target.messageId, message: nextText }], { refresh: "affected" })
-        );
-        return true;
-      } finally {
-        store.endSelfUpdate();
-      }
-    }
-    function queue(targetIdHint) {
-      if (store.isCleaned()) return;
-      const id = Number.isFinite(targetIdHint) && targetIdHint >= 0 ? Math.floor(targetIdHint) : null;
-      const key = id !== null ? String(id) : "__latest__";
-      const pending = queues.enqueueDraft(key, function() {
-        return run(id);
-      });
-      if (!pending || typeof pending.catch !== "function") return pending;
-      return pending.catch(function(err) {
-        if (typeof console !== "undefined" && typeof console.warn === "function") {
-          console.warn("[ST-PresetAssistant] draft sanitize failed:", err);
-        }
-        return false;
-      });
-    }
-    return { run, queue };
   }
 
   // raw_data_cache/ui/panel/app/notes_ops.js
@@ -6667,15 +7606,26 @@ var __YD_PANEL_BUNDLE__ = (() => {
         const volId = generateVolumeId(scan.volumes);
         const cleanTitle = String(p.title || "").replace(/[\r\n]+/g, " ").trim() || "第 " + scan.nextVolumeSeq + " 卷";
         const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text, p.keywords);
-        const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0 ? p.targetMessageIds.slice().sort(function(a, b) {
-          return a - b;
-        }) : plainMsgs.filter(function(m, idx) {
-          if (!m || isVolumeMessage(m) || isMessageHiddenFlag(m)) return false;
-          const mid = typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
-          return mid >= p.startFloor && mid <= p.endFloor;
-        }).map(function(m, idx) {
-          return typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
-        });
+        let targetIds;
+        if (Array.isArray(p.targetFingerprints) && p.targetFingerprints.length > 0) {
+          const resolved = resolveAnchoredVolumeTargets(plainMsgs, p.targetFingerprints);
+          if (!resolved.ok) {
+            return { ok: false, error: resolved.error };
+          }
+          targetIds = resolved.targetIds;
+        } else if (Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0) {
+          targetIds = p.targetMessageIds.slice().sort(function(a, b) {
+            return a - b;
+          });
+        } else {
+          targetIds = plainMsgs.filter(function(m, idx) {
+            if (!m || isVolumeMessage(m) || isMessageHiddenFlag(m)) return false;
+            const mid = typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
+            return mid >= p.startFloor && mid <= p.endFloor;
+          }).map(function(m, idx) {
+            return typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
+          });
+        }
         const insertBefore = targetIds.length > 0 ? targetIds[targetIds.length - 1] + 1 : Math.floor(Number(p.endFloor) || 0) + 1;
         const shouldHide = p.hideFloors !== false;
         const hiddenRollback = [];
@@ -6763,8 +7713,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
         const memPrefs = loadMemoryPrefs();
         if (!memPrefs.autoVolumeEnabled) return;
         const chatApi = resolveChatMessagesApi();
-        const genApi = resolveGenerateRawApi();
-        if (!chatApi || !chatApi.createChatMessages || !genApi) return;
+        const apiCfg = normalizeVolumeApiConfig(memPrefs.summaryApi);
+        const canGenerate = apiCfg.mode === "profile" ? resolveVolumeGenHelpers().hasProfileService() : Boolean(resolveGenerateRawApi());
+        if (!chatApi || !chatApi.createChatMessages || !canGenerate) return;
         const chatState = resolveActiveChatId();
         if (chatState.known && !chatState.chatId) return;
         const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
@@ -6783,6 +7734,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
           const mid = m && typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
           return Boolean(targetSet[mid]);
         });
+        const targetFingerprints = pickedMsgs.map(function(m, idx) {
+          return buildMessageFingerprint(m, idx);
+        });
         let srcMsgs = [];
         try {
           srcMsgs = extractVolumeSourceMessages(pickedMsgs, plan.startFloor, plan.endFloor);
@@ -6792,7 +7746,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         if (!srcMsgs.length) return;
         const snapChatId = chatState.chatId;
         const ui = getUi();
-        if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
+        if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 层）…");
         try {
           if (isHostGenerating()) return;
           const hostContext = await collectVolumeHostContext(srcMsgs, memPrefs.summaryContext);
@@ -6806,14 +7760,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
           }), {
             should_silence: true
           });
-          const rawRes = await Promise.resolve(genApi(reqPayload));
+          const outText = await executeVolumeSummaryGeneration(reqPayload, memPrefs.summaryApi);
           if (store.isCleaned()) return;
           const curChat = resolveActiveChatId();
           if (snapChatId !== null && curChat.known && curChat.chatId !== snapChatId) {
             if (ui && ui.showToast) ui.showToast("聊天已切换，自动总结结果已丢弃");
             return;
           }
-          const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
           if (!outText) {
             if (ui && ui.showToast) ui.showToast("自动总结返回为空，未隐藏原楼层", true);
             return;
@@ -6838,6 +7791,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
             startFloor: safeTargetIds[0],
             endFloor: safeTargetIds[safeTargetIds.length - 1],
             targetMessageIds: safeTargetIds,
+            targetFingerprints: targetFingerprints.filter(function(fp) {
+              return safeTargetIds.indexOf(fp.messageId) !== -1;
+            }),
             text: extractRecapInnerText(outText),
             hideFloors: true,
             expectedChatId: snapChatId,
@@ -7239,7 +8195,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         verMeta.appendChild(statusEl);
         const updateActionBtn = hd.createElement("button");
         updateActionBtn.type = "button";
-        updateActionBtn.className = "yd-chip";
+        updateActionBtn.className = "yd-btn-secondary";
         updateActionBtn.setAttribute("data-yd-action", "update-action");
         updateActionBtn.textContent = "检查更新";
         updateActionBtn.title = "立即连接更新源检查是否有新版本";
@@ -7380,7 +8336,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       dangerTitle.textContent = "恢复出厂默认";
       const dangerDesc = hd.createElement("span");
       dangerDesc.className = "yd-pref-desc";
-      dangerDesc.textContent = "重置预设、方案与外观，保留自建提示词、第三方正则与总结接口";
+      dangerDesc.textContent = "重置预设、方案与外观，保留自建提示词、第三方正则与总结 API";
       dangerMeta.appendChild(dangerTitle);
       dangerMeta.appendChild(dangerDesc);
       const factoryResetBtn = hd.createElement("button");
@@ -7392,7 +8348,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       factoryResetBtn.addEventListener("click", function() {
         openConfirmModal({
           title: "恢复出厂默认",
-          message: "将会重置：功能开关、模型参数、全部 19 条内置正则、功能/参数方案（含自建方案）、外观与常规记忆偏好。\n将会保留：自建提示词、第三方正则，以及本机总结接口配置（URL / 密钥 / 代理）。\n确认继续？",
+          message: "将会重置：功能开关、模型参数、全部 20 条内置正则、功能/参数方案（含自建方案）、外观与常规记忆偏好。\n将会保留：自建提示词、第三方正则，以及本机总结 API 配置（API 预设 / URL / Key）。\n确认继续？",
           confirmLabel: "确认重置",
           cancelLabel: "取消",
           danger: true,
@@ -7509,7 +8465,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (!enabled) {
         setBannerWithLink(
           view.notesDisabledBanner,
-          !toggleOn ? "当前已关闭「启用笔记」，发送时不会附带笔记，也不会自动记录更新。" : "当前处于非「续写故事」模式，发送时不会附带笔记，也不会自动记录更新。",
+          !toggleOn ? "笔记已关闭，不会发送或自动更新。" : "非「续写故事」模式，暂不发送或更新笔记。",
           !toggleOn
         );
         view.notesDisabledBanner.style.display = "";
@@ -7651,7 +8607,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         if (!floors.length) {
           const emptyEl = hd.createElement("div");
           emptyEl.className = "yd-mem-empty";
-          emptyEl.textContent = searchQuery.trim() || subView !== "active" ? "未找到匹配的笔记条目。" : "当前暂无笔记；开启「启用笔记」后会在回复中自动维护，也可点击右下角 + 新增。";
+          emptyEl.textContent = searchQuery.trim() || subView !== "active" ? "未找到匹配的笔记条目。" : "暂无笔记，开启「启用笔记」后自动维护，或点右下角 + 新增。";
           view.feed.appendChild(emptyEl);
           return;
         }
@@ -7837,7 +8793,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (!list.length) {
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-mem-empty";
-        emptyEl.textContent = searchQuery.trim() ? "未找到匹配的已归档笔记。" : "暂无已归档笔记。手动归档或被 AI 删除的笔记都会暂存在这里（对 AI 不可见）。";
+        emptyEl.textContent = searchQuery.trim() ? "未找到匹配的已归档笔记。" : "暂无已归档笔记，归档或被 AI 删除的笔记会暂存于此（对 AI 不可见）。";
         view.feed.appendChild(emptyEl);
         return;
       }
@@ -7931,6 +8887,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
 
   // raw_data_cache/ui/panel/tabs/memory/summary_view.js
+  var SUMMARY_FEED_PAGE_SIZE = 60;
   function createSummaryViewRenderer(deps) {
     const {
       hd,
@@ -7957,30 +8914,65 @@ var __YD_PANEL_BUNDLE__ = (() => {
     } = deps;
     const SEND_MODE_LABEL = {
       summary_only: "仅发摘要",
-      prose_only: "近层暂不发",
-      both: "原文+摘要",
+      prose_only: "仅发正文",
+      both: "正文+摘要",
       hidden: "已隐藏"
     };
-    function matchesSummaryQuery(entry, query) {
+    let lastPageKey = "";
+    let visibleRowLimit = SUMMARY_FEED_PAGE_SIZE;
+    function formatDepthTag(row, displayMode) {
+      return formatFloorDisplayTag(row.floorNumber, row.depth, row.isHidden, displayMode, {
+        showLatest: true,
+        hiddenLabel: "未计深度"
+      });
+    }
+    function countUniqueFloors(rows) {
+      const seen = {};
+      let total = 0;
+      rows.forEach(function(r) {
+        if (!seen[r.messageId]) {
+          seen[r.messageId] = true;
+          total += 1;
+        }
+      });
+      return total;
+    }
+    function matchesSummaryQuery(row, query) {
       const q = String(query || "").trim().toLowerCase();
       if (!q) return true;
-      const kws = Array.isArray(entry.blk.keywords) ? entry.blk.keywords.join(" ") : "";
-      const hay = [
-        "#" + entry.floor.floorNumber,
-        String(entry.floor.floorNumber),
-        entry.floor.depth >= 0 ? "d" + entry.floor.depth : "已隐藏",
-        kws,
-        String(entry.blk.body || entry.blk.inner || "")
-      ].join(" ").toLowerCase();
+      const parts = [
+        "#" + row.floorNumber,
+        String(row.floorNumber),
+        row.isHidden ? "已隐藏" : "d" + row.depth,
+        row.depth === 0 && !row.isHidden ? "最新" : "",
+        String(row.senderName || ""),
+        row.isUser ? "用户" : "ai"
+      ];
+      if (row.rowKind === "summary") {
+        const blk = row.block;
+        parts.push(Array.isArray(blk.keywords) ? blk.keywords.join(" ") : "");
+        parts.push(String(blk.body !== void 0 ? blk.body : blk.inner || ""));
+      } else if (row.rowKind === "volume") {
+        parts.push("总结");
+        parts.push(String(row.volumeTitle || ""));
+        parts.push(Array.isArray(row.keywords) ? row.keywords.join(" ") : "");
+        parts.push(String(row.preview || ""));
+      } else {
+        parts.push("无摘要");
+        parts.push(String(row.preview || ""));
+      }
+      const hay = parts.join(" ").toLowerCase();
       return q.split(/\s+/).filter(Boolean).every(function(tok) {
         return hay.indexOf(tok) !== -1;
       });
     }
-    function matchesSummaryFilter(floor, filterVal) {
+    function matchesSummaryFilter(row, filterVal) {
       if (filterVal === "all") return true;
-      if (filterVal === "hidden") return floor.sendMode === "hidden";
-      if (filterVal === "sending") return floor.sendMode === "summary_only" || floor.sendMode === "both";
-      return floor.sendMode !== "hidden";
+      if (filterVal === "hidden") return row.isHidden;
+      if (filterVal === "has_summary") return !row.isHidden && row.rowKind === "summary";
+      if (filterVal === "no_summary") return !row.isHidden && row.rowKind === "empty";
+      if (filterVal === "sending") return row.rowKind === "summary" && (row.sendMode === "summary_only" || row.sendMode === "both");
+      return !row.isHidden;
     }
     function renderSummarySection(view, preset, depthCfg) {
       syncSectionVisibility(view, "summary");
@@ -7989,7 +8981,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (!toggleOn && view.summaryDisabledBanner && typeof setBannerWithLink === "function") {
         setBannerWithLink(
           view.summaryDisabledBanner,
-          "当前已关闭「启用摘要」，新回复不会生成摘要；已有摘要仍按当前正则规则生效。",
+          "摘要已关闭，新回复不再生成；已有摘要仍照常生效。",
           true
         );
         view.summaryDisabledBanner.style.display = "";
@@ -8042,34 +9034,32 @@ var __YD_PANEL_BUNDLE__ = (() => {
         return;
       }
       const summaryDepth = depthCfg && typeof depthCfg.memoryDepth === "number" ? depthCfg.memoryDepth : 0;
+      const floorDisplayMode = loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor";
       const filterVal = typeof getFilterValue === "function" ? getFilterValue() : "visible";
       const searchQuery = typeof getSearchQuery === "function" ? String(getSearchQuery() || "") : "";
-      const volMsgIdSet = {};
-      view.latestMessages.forEach(function(m, idx) {
-        if (m && typeof m === "object" && isVolumeMessage(m)) {
-          volMsgIdSet[getMsgFloorId(m, idx)] = true;
-        }
+      const pageKey = String(view.latestChatId || "") + "|" + filterVal + "|" + searchQuery.trim();
+      if (pageKey !== lastPageKey) {
+        lastPageKey = pageKey;
+        visibleRowLimit = SUMMARY_FEED_PAGE_SIZE;
+      }
+      const allRows = buildSummaryFloorTimeline(view.latestMessages, summaryDepth, depthCfg);
+      const filteredRows = allRows.filter(function(row) {
+        return matchesSummaryFilter(row, filterVal) && matchesSummaryQuery(row, searchQuery);
       });
-      const timeline = buildMemoryTimeline(view.latestMessages, summaryDepth, depthCfg);
-      const allCards = [];
-      timeline.forEach(function(floor) {
-        if (volMsgIdSet[floor.messageId]) return;
-        floor.blocks.forEach(function(blk) {
-          if (blk.kind !== "summary") return;
-          allCards.push({
-            key: blk.kind + ":" + floor.messageId + ":" + blk.blockIndex,
-            floor,
-            blk
-          });
-        });
+      const totalFloorCount = countUniqueFloors(allRows);
+      const visFloorCount = countUniqueFloors(filteredRows);
+      const visSummaryCount = filteredRows.filter(function(r) {
+        return r.rowKind === "summary";
+      }).length;
+      const depthLabel = depthCfg && depthCfg.farEnabled ? summaryDepth === 0 ? "全部发摘要" : "近 " + summaryDepth + " 层发正文" : depthCfg && depthCfg.nearEnabled ? "近层仅发正文" : "自定义规则";
+      view.summaryStatsEl.textContent = searchQuery.trim() || filterVal !== "visible" ? "匹配 " + visFloorCount + " / " + totalFloorCount + " 层（含摘要 " + visSummaryCount + " 条）· " + depthLabel : "共 " + visFloorCount + " 层（含摘要 " + visSummaryCount + " 条）· " + depthLabel;
+      const renderedRows = filteredRows.slice(0, visibleRowLimit);
+      const remainingCount = Math.max(0, filteredRows.length - renderedRows.length);
+      const selectableSummaryRows = renderedRows.filter(function(r) {
+        return r.rowKind === "summary";
       });
-      const visibleCards = allCards.filter(function(entry) {
-        return matchesSummaryFilter(entry.floor, filterVal) && matchesSummaryQuery(entry, searchQuery);
-      });
-      const depthLabel = depthCfg && depthCfg.farEnabled ? "留原文 " + summaryDepth + " 层" : depthCfg && depthCfg.nearEnabled ? "近层去摘要" : "按正则现状";
-      view.summaryStatsEl.textContent = searchQuery.trim() || filterVal !== "visible" ? "匹配 " + visibleCards.length + " / " + allCards.length + " 条 · " + depthLabel : "共 " + visibleCards.length + " 条 · " + depthLabel;
-      const selectableKeys = visibleCards.map(function(c) {
-        return c.key;
+      const selectableKeys = selectableSummaryRows.map(function(r) {
+        return r.key;
       });
       selection.pruneToKeys(selectableKeys);
       const selectMode = selectableKeys.length > 0 && selection.isActive();
@@ -8080,8 +9070,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       syncSummaryFab(selectMode);
       if (selectMode) {
         const byKey = {};
-        visibleCards.forEach(function(c) {
-          byKey[c.key] = c;
+        selectableSummaryRows.forEach(function(r) {
+          byKey[r.key] = r;
         });
         renderBatchBar(view.batchBar, selectableKeys, [
           {
@@ -8091,8 +9081,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
             onClick: function(keys) {
               const targets = keys.map(function(k) {
                 return byKey[k];
-              }).filter(Boolean).map(function(c) {
-                return { messageId: c.floor.messageId, kind: c.blk.kind, blockIndex: c.blk.blockIndex };
+              }).filter(Boolean).map(function(r) {
+                return { messageId: r.messageId, kind: r.block.kind, blockIndex: r.block.blockIndex };
               });
               if (!targets.length) return;
               const snapChatId = view.latestChatId;
@@ -8115,52 +9105,119 @@ var __YD_PANEL_BUNDLE__ = (() => {
         view.batchBar.style.display = "none";
       }
       view.feed.innerHTML = "";
-      if (!visibleCards.length) {
+      if (!renderedRows.length) {
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-mem-empty";
-        emptyEl.textContent = view.latestMessages.length === 0 ? "当前会话暂无消息，发送或生成对话后可在此查看和编辑摘要。" : searchQuery.trim() || filterVal !== "visible" ? "未找到匹配的摘要条目。" : "当前暂无摘要；开启「启用摘要」后会在回复末尾生成，也可点击右下角 + 新增。";
+        emptyEl.textContent = view.latestMessages.length === 0 ? "暂无聊天消息，开始对话后可在此管理摘要。" : searchQuery.trim() || filterVal !== "visible" ? "未找到匹配的楼层或摘要。" : "暂无可显示的楼层。";
         view.feed.appendChild(emptyEl);
         return;
       }
       let dividerInserted = false;
       const showDivider = Boolean(
-        summaryDepth > 0 && depthCfg && depthCfg.farEnabled && !searchQuery.trim() && (filterVal === "visible" || filterVal === "all")
+        summaryDepth > 0 && depthCfg && depthCfg.farEnabled && !searchQuery.trim() && (filterVal === "visible" || filterVal === "all" || filterVal === "has_summary" || filterVal === "no_summary")
       );
-      visibleCards.forEach(function(entry) {
-        const floor = entry.floor;
-        const blk = entry.blk;
-        if (showDivider && !dividerInserted && !floor.isHidden && floor.depth >= summaryDepth) {
+      renderedRows.forEach(function(row) {
+        if (showDivider && !dividerInserted && !row.isHidden && row.depth >= summaryDepth) {
           dividerInserted = true;
           const divEl = hd.createElement("div");
           divEl.className = "yd-mem-divider";
           divEl.setAttribute("data-yd-mem-divider", "true");
-          divEl.textContent = "以下超出最近 " + summaryDepth + " 层原文范围";
+          divEl.textContent = "以下仅发摘要（超出最近 " + summaryDepth + " 层）";
           view.feed.appendChild(divEl);
         }
-        const isSelected = selectMode && selection.has(entry.key);
+        if (row.rowKind === "volume") {
+          const volRow = hd.createElement("div");
+          volRow.className = "yd-mem-floor-row is-volume" + (row.isHidden ? " is-hidden" : "");
+          volRow.setAttribute("data-yd-mem-row-kind", "volume");
+          volRow.setAttribute("data-yd-mem-floor", String(row.floorNumber));
+          const main = hd.createElement("div");
+          main.className = "yd-mem-floor-row-main";
+          const pill = hd.createElement("span");
+          pill.className = "yd-mem-arch-pill";
+          pill.textContent = row.isHidden ? "总结·已停用" : "总结";
+          const idSpan = hd.createElement("span");
+          idSpan.className = "yd-mem-floor-row-id";
+          idSpan.textContent = formatDepthTag(row, floorDisplayMode);
+          const titleSpan = hd.createElement("span");
+          titleSpan.className = "yd-mem-floor-row-preview";
+          titleSpan.textContent = row.volumeTitle + (row.preview ? " — " + row.preview : "");
+          main.appendChild(pill);
+          main.appendChild(idSpan);
+          main.appendChild(titleSpan);
+          volRow.appendChild(main);
+          view.feed.appendChild(volRow);
+          return;
+        }
+        if (row.rowKind === "empty") {
+          const emptyRow = hd.createElement("div");
+          emptyRow.className = "yd-mem-floor-row" + (row.isHidden ? " is-hidden" : "") + (row.isFarLayer ? " is-far" : "");
+          emptyRow.setAttribute("data-yd-mem-row-kind", "empty");
+          emptyRow.setAttribute("data-yd-mem-floor", String(row.floorNumber));
+          const main = hd.createElement("div");
+          main.className = "yd-mem-floor-row-main";
+          const idSpan = hd.createElement("span");
+          idSpan.className = "yd-mem-floor-row-id";
+          idSpan.textContent = formatDepthTag(row, floorDisplayMode) + " · " + row.senderName;
+          const prevSpan = hd.createElement("span");
+          prevSpan.className = "yd-mem-floor-row-preview";
+          prevSpan.textContent = row.preview || "（空白消息）";
+          const statusPill = hd.createElement("span");
+          statusPill.className = row.isFarLayer ? "yd-mem-cat-pill is-warn" : "yd-mem-arch-pill";
+          statusPill.textContent = row.isHidden ? "已隐藏" : row.isFarLayer ? "无摘要·仍发正文" : "无摘要";
+          main.appendChild(idSpan);
+          main.appendChild(statusPill);
+          main.appendChild(prevSpan);
+          emptyRow.appendChild(main);
+          if (!selectMode) {
+            const addBtn = hd.createElement("button");
+            addBtn.type = "button";
+            addBtn.className = "yd-mem-floor-row-add";
+            addBtn.setAttribute("data-yd-action", "quick-add-summary");
+            addBtn.setAttribute("data-yd-quick-add-floor", String(row.floorNumber));
+            addBtn.title = "在此层补写摘要";
+            addBtn.setAttribute("aria-label", "在 #" + row.floorNumber + " 层补写摘要");
+            addBtn.textContent = "+";
+            addBtn.addEventListener("click", function() {
+              openMemoryModal({
+                mode: "create",
+                lockFloor: true,
+                messageId: row.messageId,
+                fingerprint: row.fingerprint,
+                messages: view.latestMessages,
+                chatId: view.latestChatId,
+                existingKeywords: typeof collectExistingChatKeywords === "function" ? collectExistingChatKeywords() : []
+              });
+            });
+            emptyRow.appendChild(addBtn);
+          }
+          view.feed.appendChild(emptyRow);
+          return;
+        }
+        const blk = row.block;
+        const isSelected = selectMode && selection.has(row.key);
         const card = hd.createElement("div");
-        card.className = "yd-mem-card" + (floor.isFarLayer || floor.isHidden ? " is-far" : "") + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
+        card.className = "yd-mem-card" + (row.isFarLayer || row.isHidden ? " is-far" : "") + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
+        card.setAttribute("data-yd-mem-row-kind", "summary");
         card.setAttribute("data-yd-mem-kind", blk.kind);
-        card.setAttribute("data-yd-mem-floor", String(floor.floorNumber));
-        card.setAttribute("data-yd-mem-send-mode", floor.sendMode || "");
+        card.setAttribute("data-yd-mem-floor", String(row.floorNumber));
+        card.setAttribute("data-yd-mem-send-mode", row.sendMode || "");
         const cardHead = hd.createElement("div");
         cardHead.className = "yd-mem-card-head";
         const metaLeft = hd.createElement("div");
         metaLeft.className = "yd-mem-card-meta";
         if (selectMode) {
-          metaLeft.appendChild(createSelectCheckbox(entry.key, isSelected));
+          metaLeft.appendChild(createSelectCheckbox(row.key, isSelected));
           card.addEventListener("click", function(ev) {
             if (ev.target && ev.target.closest && ev.target.closest("input, button")) return;
-            selection.toggle(entry.key);
+            selection.toggle(row.key);
           });
         }
         const floorSpan = hd.createElement("span");
         floorSpan.className = "yd-mem-floor-title";
-        const depthTag = floor.isHidden ? "已隐藏" : floor.depth === 0 ? "最新" : "D" + floor.depth;
-        floorSpan.textContent = "#" + floor.floorNumber + " · " + depthTag;
+        floorSpan.textContent = formatDepthTag(row, floorDisplayMode);
         const layerPill = hd.createElement("span");
-        layerPill.className = floor.sendMode === "summary_only" || floor.sendMode === "both" ? "yd-mem-cat-pill" : "yd-mem-arch-pill";
-        layerPill.textContent = SEND_MODE_LABEL[floor.sendMode] || "原文+摘要";
+        layerPill.className = row.sendMode === "summary_only" || row.sendMode === "both" ? "yd-mem-cat-pill" : "yd-mem-arch-pill";
+        layerPill.textContent = SEND_MODE_LABEL[row.sendMode] || "正文+摘要";
         metaLeft.appendChild(floorSpan);
         metaLeft.appendChild(layerPill);
         cardHead.appendChild(metaLeft);
@@ -8171,7 +9228,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           editBlkBtn.type = "button";
           editBlkBtn.className = "yd-icon-action";
           editBlkBtn.title = "编辑";
-          editBlkBtn.setAttribute("data-yd-mem-edit-block", blk.kind + ":" + floor.floorNumber + ":" + blk.blockIndex);
+          editBlkBtn.setAttribute("data-yd-mem-edit-block", blk.kind + ":" + row.floorNumber + ":" + blk.blockIndex);
           editBlkBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
             fill: "none",
             stroke: "currentColor",
@@ -8182,7 +9239,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
           editBlkBtn.addEventListener("click", function() {
             openMemoryModal({
               mode: "edit-block",
-              messageId: floor.messageId,
+              messageId: row.messageId,
+              floorDisplayLabel: formatDepthTag(row, floorDisplayMode),
+              fingerprint: row.fingerprint,
               blockIndex: blk.blockIndex,
               rawInner: blk.inner,
               chatId: view.latestChatId,
@@ -8193,7 +9252,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           delBlkBtn.type = "button";
           delBlkBtn.className = "yd-icon-action is-danger";
           delBlkBtn.title = "删除";
-          delBlkBtn.setAttribute("data-yd-mem-del-block", blk.kind + ":" + floor.floorNumber + ":" + blk.blockIndex);
+          delBlkBtn.setAttribute("data-yd-mem-del-block", blk.kind + ":" + row.floorNumber + ":" + blk.blockIndex);
           delBlkBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
             fill: "none",
             stroke: "currentColor",
@@ -8205,15 +9264,15 @@ var __YD_PANEL_BUNDLE__ = (() => {
             const snapChatId = view.latestChatId;
             openConfirmModal({
               title: "确认删除摘要",
-              message: "确认从第 #" + floor.floorNumber + " 楼删除该摘要？正文叙述将保留，该操作会同步改写聊天消息。",
+              message: "确认从 #" + row.floorNumber + " 层删除该摘要？正文叙述将保留，该操作会同步改写聊天消息。",
               confirmLabel: "确认删除",
               cancelLabel: "取消",
               danger: true,
               isMemoryConfirm: true,
               onConfirm: function() {
-                return applyChatMemoryUpdate(floor.messageId, function(raw) {
+                return applyChatMemoryUpdate(row.messageId, function(raw) {
                   return deleteMemoryBlockInText(raw, blk.kind, blk.blockIndex);
-                }, "已从第 #" + floor.floorNumber + " 楼移除摘要", snapChatId);
+                }, "已从 #" + row.floorNumber + " 层移除摘要", snapChatId, row.fingerprint);
               }
             });
           });
@@ -8231,6 +9290,18 @@ var __YD_PANEL_BUNDLE__ = (() => {
         card.appendChild(textDiv);
         view.feed.appendChild(card);
       });
+      if (remainingCount > 0) {
+        const moreBtn = hd.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "yd-btn-secondary yd-mem-load-more";
+        moreBtn.setAttribute("data-yd-action", "summary-load-more");
+        moreBtn.textContent = "展开更早楼层（还有 " + remainingCount + " 条）";
+        moreBtn.addEventListener("click", function() {
+          visibleRowLimit += SUMMARY_FEED_PAGE_SIZE;
+          renderSummarySection(view, preset, depthCfg);
+        });
+        view.feed.appendChild(moreBtn);
+      }
     }
     return renderSummarySection;
   }
@@ -8269,6 +9340,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         String(vol.title || ""),
         "#" + vol.messageId,
         String(vol.messageId),
+        vol.isHidden ? "已隐藏" : typeof vol.depth === "number" && vol.depth >= 0 ? "d" + vol.depth : "",
         Array.isArray(vol.keywords) ? vol.keywords.join(" ") : "",
         String(vol.text || "")
       ].join(" ").toLowerCase();
@@ -8285,7 +9357,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (!toggleOn || isIdle) {
         setBannerWithLink(
           view.volumesDisabledBanner,
-          !toggleOn ? "当前已关闭「启用总结」，已暂停自动总结与新增操作；已有总结楼层维持原样。" : "当前处于「空载模式」，已暂停自动总结；已有总结楼层维持原样。",
+          !toggleOn ? "总结已关闭，已暂停新增与自动总结；已有总结不受影响。" : "空载模式下暂停自动总结；已有总结不受影响。",
           !toggleOn
         );
         view.volumesDisabledBanner.style.display = "";
@@ -8348,7 +9420,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       });
       const eligible = Math.max(0, scan.unrolledFloors.length - Math.max(0, keepRawFloors || 0));
       const memPrefs = loadMemoryPrefs();
-      view.volumesStatsEl.textContent = searchQuery.trim() || filterVal !== "all" ? "匹配 " + vols.length + " / " + allVols.length + " 条 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼" : "共 " + allVols.length + " 条 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼";
+      const floorDisplayMode = memPrefs.floorDisplayMode === "depth" ? "depth" : "floor";
+      view.volumesStatsEl.textContent = searchQuery.trim() || filterVal !== "all" ? "匹配 " + vols.length + " / " + allVols.length + " 条 · 待总结 " + eligible + "/" + memPrefs.volumeBatchSize + " 层" : "共 " + allVols.length + " 条 · 待总结 " + eligible + "/" + memPrefs.volumeBatchSize + " 层";
       const selectableIds = vols.map(function(v) {
         return v.id;
       });
@@ -8435,7 +9508,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (!vols.length) {
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-mem-empty";
-        emptyEl.textContent = searchQuery.trim() || filterVal !== "all" ? "未找到匹配的总结条目。" : "当前暂无总结楼层。点击右下角 + 新增，或使用输入栏快捷按钮「生成总结」即可生成并插入。";
+        emptyEl.textContent = searchQuery.trim() || filterVal !== "all" ? "未找到匹配的总结条目。" : "暂无总结，点右下角 + 新增或点击输入栏「生成总结」。";
         view.feed.appendChild(emptyEl);
         return;
       }
@@ -8477,7 +9550,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
         titleEl.textContent = vol.title;
         const floorSpan = hd.createElement("span");
         floorSpan.className = "yd-mem-floor";
-        floorSpan.textContent = "#" + vol.messageId;
+        floorSpan.textContent = formatFloorDisplayTag(vol.messageId, vol.depth, vol.isHidden, floorDisplayMode, {
+          showLatest: true,
+          hiddenLabel: "未计深度"
+        });
         metaLeft.appendChild(titleEl);
         metaLeft.appendChild(floorSpan);
         if (vol.coveredCount > 0) {
@@ -8661,7 +9737,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     switchList.className = "yd-pref-list yd-sec-body";
     const notesRow = createPrefSwitchRow(
       "启用笔记",
-      "随预设保存；独立存会话变量，仅「续写故事」时发送",
+      "记录待续事项与创作方向，仅在「续写故事」时发给 AI",
       "notes",
       function() {
         togglePresetMemoryModule(NOTES_MODULE_ID, "启用笔记");
@@ -8669,7 +9745,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     );
     const summaryRow = createPrefSwitchRow(
       "启用摘要",
-      "随预设保存；随回复写入楼层，与总结彼此独立",
+      "随 AI 回复记录当轮事件，超出保留层数后替代正文发送",
       "summary",
       function() {
         togglePresetMemoryModule(SUMMARY_MODULE_ID, "启用摘要");
@@ -8677,7 +9753,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     );
     const volumesRow = createPrefSwitchRow(
       "启用总结",
-      "随预设保存；独立楼层插在区间后并隐藏原楼层",
+      "将多轮剧情整理为独立总结，并隐藏对应原楼层",
       "volumes",
       function() {
         togglePresetMemoryModule(VOLUMES_MODULE_ID, "启用总结");
@@ -8685,7 +9761,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     );
     const autoVolRow = createPrefSwitchRow(
       "启用自动总结",
-      "仅存本机；待归卷达间隔时自动总结并隐藏原楼",
+      "待总结楼层达到间隔时自动生成总结，并隐藏原楼层",
       "auto-volume",
       function() {
         const cur = loadMemoryPrefs();
@@ -8702,33 +9778,65 @@ var __YD_PANEL_BUNDLE__ = (() => {
     switchSec.appendChild(switchList);
     const paramSec = hd.createElement("div");
     paramSec.className = "yd-sec";
-    buildHelpHead(paramSec, "分层与阈值", null, "", null);
+    buildHelpHead(paramSec, "层数设置", null, "", null);
     const paramList = hd.createElement("div");
     paramList.className = "yd-pref-list yd-sec-body";
     const layerRow = createPrefNumberRow(
-      "记忆分层楼层",
-      "随预设保存；保留最近 N 层原文（0 表示全部有摘要楼层仅发摘要）",
+      "保留正文层数",
+      "最近 N 层仅发正文，更早的有摘要楼层改为仅发摘要",
       "memory-depth",
-      "记忆分层楼层（层数）",
+      "保留正文层数（层）",
       "层",
       0,
       999
     );
     const batchRow = createPrefNumberRow(
       "自动总结间隔",
-      "仅存本机；超出分层达此值时触发自动总结",
+      "待总结楼层达到此数量时自动触发",
       "volume-batch-size",
-      "自动总结间隔（楼数）",
-      "楼",
+      "自动总结间隔（层）",
+      "层",
       MIN_VOLUME_BATCH_SIZE,
       MAX_VOLUME_BATCH_SIZE
     );
+    const floorModeRow = hd.createElement("div");
+    floorModeRow.className = "yd-pref-row";
+    floorModeRow.setAttribute("data-yd-mem-display-row", "floor-mode");
+    const floorModeInline = hd.createElement("div");
+    floorModeInline.className = "yd-pref-row-inline";
+    const floorModeMeta = hd.createElement("div");
+    floorModeMeta.className = "yd-pref-meta";
+    const floorModeTitle = hd.createElement("span");
+    floorModeTitle.className = "yd-pref-title";
+    floorModeTitle.textContent = "楼层编号显示";
+    const floorModeDesc = hd.createElement("span");
+    floorModeDesc.className = "yd-pref-desc";
+    floorModeDesc.textContent = "切换记忆列表与楼层选择器中的编号方式，搜索框同时兼容两种写法";
+    floorModeMeta.appendChild(floorModeTitle);
+    floorModeMeta.appendChild(floorModeDesc);
+    const floorModeSelect = hd.createElement("select");
+    floorModeSelect.className = "yd-select";
+    floorModeSelect.setAttribute("data-yd-mem-display", "floor-mode");
+    floorModeSelect.setAttribute("aria-label", "楼层编号显示");
+    [
+      { value: "floor", label: "楼层号 (#x)" },
+      { value: "depth", label: "倒数深度 (Dx)" }
+    ].forEach(function(opt) {
+      const o = hd.createElement("option");
+      o.value = opt.value;
+      o.textContent = opt.label;
+      floorModeSelect.appendChild(o);
+    });
+    floorModeInline.appendChild(floorModeMeta);
+    floorModeInline.appendChild(floorModeSelect);
+    floorModeRow.appendChild(floorModeInline);
     paramList.appendChild(layerRow.row);
     paramList.appendChild(batchRow.row);
+    paramList.appendChild(floorModeRow);
     paramSec.appendChild(paramList);
     const apiSec = hd.createElement("div");
     apiSec.className = "yd-sec";
-    buildHelpHead(apiSec, "总结接口配置", null, "", null, {
+    buildHelpHead(apiSec, "总结 API 配置", null, "", null, {
       ruleBadge: "仅存本机",
       ruleTone: "multi"
     });
@@ -8740,15 +9848,15 @@ var __YD_PANEL_BUNDLE__ = (() => {
     modeHead.className = "yd-pref-row-head";
     const modeTitle = hd.createElement("span");
     modeTitle.className = "yd-pref-title";
-    modeTitle.textContent = "接口来源";
+    modeTitle.textContent = "API 来源";
     const modeSelect = hd.createElement("select");
     modeSelect.className = "yd-select";
     modeSelect.setAttribute("data-yd-mem-api", "mode");
-    modeSelect.setAttribute("aria-label", "总结接口来源");
+    modeSelect.setAttribute("aria-label", "总结 API 来源");
     [
-      { value: "current", label: "当前酒馆连接" },
-      { value: "proxy", label: "酒馆代理预设" },
-      { value: "custom", label: "独立自定义接口" }
+      { value: "current", label: "跟随酒馆主API" },
+      { value: "profile", label: "酒馆API预设" },
+      { value: "custom", label: "自定义" }
     ].forEach(function(opt) {
       const o = hd.createElement("option");
       o.value = opt.value;
@@ -8758,39 +9866,44 @@ var __YD_PANEL_BUNDLE__ = (() => {
     modeHead.appendChild(modeTitle);
     modeRow.appendChild(modeHead);
     modeRow.appendChild(modeSelect);
-    const proxyRow = hd.createElement("div");
-    proxyRow.className = "yd-pref-row";
-    proxyRow.style.display = "none";
-    const proxyTitle = hd.createElement("span");
-    proxyTitle.className = "yd-pref-title";
-    proxyTitle.textContent = "代理预设";
-    const proxyCtrl = hd.createElement("div");
-    proxyCtrl.className = "yd-mem-api-row";
-    const proxySelect = hd.createElement("select");
-    proxySelect.className = "yd-select";
-    proxySelect.setAttribute("data-yd-mem-api", "proxyPreset");
-    proxySelect.setAttribute("aria-label", "酒馆代理预设");
-    const proxyRefreshBtn = hd.createElement("button");
-    proxyRefreshBtn.type = "button";
-    proxyRefreshBtn.className = "yd-mini-link";
-    proxyRefreshBtn.setAttribute("data-yd-action", "mem-refresh-proxies");
-    proxyRefreshBtn.textContent = "刷新";
-    proxyCtrl.appendChild(proxySelect);
-    proxyCtrl.appendChild(proxyRefreshBtn);
-    proxyRow.appendChild(proxyTitle);
-    proxyRow.appendChild(proxyCtrl);
+    const profileRow = hd.createElement("div");
+    profileRow.className = "yd-pref-row";
+    profileRow.style.display = "none";
+    const profileTitle = hd.createElement("span");
+    profileTitle.className = "yd-pref-title";
+    profileTitle.textContent = "API 预设";
+    const profileCtrl = hd.createElement("div");
+    profileCtrl.className = "yd-mem-api-row";
+    const profileSelect = hd.createElement("select");
+    profileSelect.className = "yd-select";
+    profileSelect.setAttribute("data-yd-mem-api", "profileId");
+    profileSelect.setAttribute("aria-label", "酒馆 API 预设");
+    const profileRefreshBtn = hd.createElement("button");
+    profileRefreshBtn.type = "button";
+    profileRefreshBtn.className = "yd-mini-link";
+    profileRefreshBtn.setAttribute("data-yd-action", "mem-refresh-profiles");
+    profileRefreshBtn.textContent = "刷新";
+    const legacyProxyHint = hd.createElement("div");
+    legacyProxyHint.className = "yd-pref-desc";
+    legacyProxyHint.style.display = "none";
+    profileCtrl.appendChild(profileSelect);
+    profileCtrl.appendChild(profileRefreshBtn);
+    profileRow.appendChild(profileTitle);
+    profileRow.appendChild(profileCtrl);
+    profileRow.appendChild(legacyProxyHint);
+    let profileNameById = {};
     const customUrlRow = hd.createElement("div");
     customUrlRow.className = "yd-pref-row";
     customUrlRow.style.display = "none";
     const customUrlTitle = hd.createElement("span");
     customUrlTitle.className = "yd-pref-title";
-    customUrlTitle.textContent = "接口地址 (API URL)";
+    customUrlTitle.textContent = "API URL";
     const apiUrlInput = hd.createElement("input");
     apiUrlInput.type = "url";
     apiUrlInput.className = "yd-input";
     apiUrlInput.placeholder = "https://api.example.com/v1";
     apiUrlInput.setAttribute("data-yd-mem-api", "apiurl");
-    apiUrlInput.setAttribute("aria-label", "自定义接口地址");
+    apiUrlInput.setAttribute("aria-label", "自定义 API URL");
     customUrlRow.appendChild(customUrlTitle);
     customUrlRow.appendChild(apiUrlInput);
     const customKeyRow = hd.createElement("div");
@@ -8798,14 +9911,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
     customKeyRow.style.display = "none";
     const customKeyTitle = hd.createElement("span");
     customKeyTitle.className = "yd-pref-title";
-    customKeyTitle.textContent = "接口密钥 (API Key)";
+    customKeyTitle.textContent = "API Key";
     const apiKeyInput = hd.createElement("input");
     apiKeyInput.type = "password";
     apiKeyInput.autocomplete = "off";
     apiKeyInput.className = "yd-input";
-    apiKeyInput.placeholder = "留空表示无需密钥";
+    apiKeyInput.placeholder = "留空表示无需 Key";
     apiKeyInput.setAttribute("data-yd-mem-api", "key");
-    apiKeyInput.setAttribute("aria-label", "自定义接口密钥");
+    apiKeyInput.setAttribute("aria-label", "自定义 API Key");
     customKeyRow.appendChild(customKeyTitle);
     customKeyRow.appendChild(apiKeyInput);
     const customSourceRow = hd.createElement("div");
@@ -8813,11 +9926,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
     customSourceRow.style.display = "none";
     const customSourceTitle = hd.createElement("span");
     customSourceTitle.className = "yd-pref-title";
-    customSourceTitle.textContent = "协议类型";
+    customSourceTitle.textContent = "API 类型";
     const sourceSelect = hd.createElement("select");
     sourceSelect.className = "yd-select";
     sourceSelect.setAttribute("data-yd-mem-api", "source");
-    sourceSelect.setAttribute("aria-label", "自定义接口协议类型");
+    sourceSelect.setAttribute("aria-label", "自定义 API 类型");
     VOLUME_API_SOURCES.forEach(function(src) {
       const o = hd.createElement("option");
       o.value = src;
@@ -8893,14 +10006,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
     sampleGrid.appendChild(maxTokWrap);
     const apiHint = hd.createElement("div");
     apiHint.className = "yd-pref-desc";
-    apiHint.textContent = "仅保存在当前浏览器本地，恢复出厂默认时会保留接口配置，不随预设或对话导出。";
+    apiHint.textContent = "API 与 Key 仅存本机浏览器，恢复出厂默认时保留。";
     sampleRow.appendChild(sampleGrid);
     const apiAdvBox = hd.createElement("details");
     apiAdvBox.className = "yd-mem-adv-box";
     apiAdvBox.setAttribute("data-yd-mem-api-adv", "true");
     const apiAdvSummary = hd.createElement("summary");
     apiAdvSummary.className = "yd-mem-adv-summary";
-    apiAdvSummary.textContent = "覆盖模型与参数（可选）";
+    apiAdvSummary.textContent = "自定义模型与参数（可选）";
     const apiAdvBody = hd.createElement("div");
     apiAdvBody.className = "yd-mem-adv-body";
     apiAdvBox.appendChild(apiAdvSummary);
@@ -8909,7 +10022,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     apiHintRow.className = "yd-pref-row";
     apiHintRow.appendChild(apiHint);
     apiList.appendChild(modeRow);
-    apiList.appendChild(proxyRow);
+    apiList.appendChild(profileRow);
     apiList.appendChild(customUrlRow);
     apiList.appendChild(customKeyRow);
     apiList.appendChild(customSourceRow);
@@ -8958,7 +10071,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     });
     const ctxHint = hd.createElement("div");
     ctxHint.className = "yd-pref-desc";
-    ctxHint.textContent = "基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时。";
+    ctxHint.textContent = "生成总结时按所选范围单独附带，不影响当前对话进度。";
     ctxRow.appendChild(ctxGrid);
     ctxRow.appendChild(ctxHint);
     ctxList.appendChild(ctxRow);
@@ -8991,12 +10104,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
     summaryPromptArea.placeholder = "留空则沿用内置默认总结提示词…";
     summaryPromptArea.setAttribute("data-yd-mem-summary-prompt", "true");
     summaryPromptArea.setAttribute("aria-label", "自定义总结提示词");
-    const promptDesc = hd.createElement("div");
-    promptDesc.className = "yd-pref-desc";
-    promptDesc.textContent = "留空时自动沿用内置默认指令；自定义内容仅保存在当前浏览器本地。";
     promptRow.appendChild(promptHead);
     promptRow.appendChild(summaryPromptArea);
-    promptRow.appendChild(promptDesc);
     ctxList.appendChild(promptRow);
     ctxSec.appendChild(ctxList);
     pane.appendChild(switchSec);
@@ -9012,7 +10121,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const fallbackDepth = typeof state.prevMemoryDepth === "number" ? state.prevMemoryDepth : DEFAULT_MEMORY_DEPTH;
       let nextDepth;
       try {
-        nextDepth = parseDepthInt(rawStr, "记忆分层楼层");
+        nextDepth = parseDepthInt(rawStr, "保留正文层数");
       } catch (err) {
         layerRow.input.value = String(fallbackDepth);
         showToast(err && err.message ? err.message : String(err), true);
@@ -9027,10 +10136,10 @@ var __YD_PANEL_BUNDLE__ = (() => {
         });
         if (isCleaned()) return;
         await renderFromPreset({ preserveScroll: true, reposition: false });
-        showToast(nextDepth === 0 ? "已设为保留最近 0 层原文（有摘要楼层均仅发摘要）" : "已设记忆分层楼层为最近 " + nextDepth + " 层");
+        showToast(nextDepth === 0 ? "已设为 0 层（有摘要楼层均仅发摘要）" : "已设保留正文层数为最近 " + nextDepth + " 层");
       } catch (err) {
         layerRow.input.value = String(fallbackDepth);
-        showToast("更新记忆分层楼层失败：" + (err && err.message ? err.message : String(err)), true);
+        showToast("更新保留正文层数失败：" + (err && err.message ? err.message : String(err)), true);
       }
     }
     function commitBatchSizeChange(rawStr) {
@@ -9045,7 +10154,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (n === fallback) return;
       saveMemoryPrefs({ volumeBatchSize: n });
       state.prevBatchSize = n;
-      showToast("已设自动总结间隔为 " + n + " 楼");
+      showToast("已设自动总结间隔为 " + n + " 层");
       renderMemoryTab(resolveCurrentPresetSafe());
     }
     layerRow.input.addEventListener("change", function() {
@@ -9066,8 +10175,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         batchRow.input.blur();
       }
     });
+    floorModeSelect.addEventListener("change", function() {
+      const nextMode = floorModeSelect.value === "depth" ? "depth" : "floor";
+      saveMemoryPrefs({ floorDisplayMode: nextMode });
+      renderMemoryTab(resolveCurrentPresetSafe());
+      showToast(nextMode === "depth" ? "已切换为倒数深度 (Dx)" : "已切换为楼层号 (#x)");
+    });
     function updateSummaryApiVisibility(mode, apiCfg) {
-      proxyRow.style.display = mode === "proxy" ? "" : "none";
+      profileRow.style.display = mode === "profile" ? "" : "none";
       const isCustom = mode === "custom";
       customUrlRow.style.display = isCustom ? "" : "none";
       customKeyRow.style.display = isCustom ? "" : "none";
@@ -9075,8 +10190,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       fetchModelsBtn.style.display = isCustom ? "" : "none";
       modelTitle.textContent = isCustom ? "模型名称" : "模型名称（可选）";
       modelInput.placeholder = isCustom ? "填写目标模型名，或点击右侧拉取" : "留空沿用默认模型";
-      if (mode === "current") {
-        apiAdvSummary.textContent = "覆盖模型与参数（可选）";
+      if (mode === "current" || mode === "profile") {
+        apiAdvSummary.textContent = "自定义模型与参数（可选）";
         if (modelRow.parentNode !== apiAdvBody) {
           apiAdvBody.insertBefore(modelRow, sampleRow);
         }
@@ -9084,7 +10199,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           apiAdvBox.open = true;
         }
       } else {
-        apiAdvSummary.textContent = "采样参数覆盖（可选）";
+        apiAdvSummary.textContent = "自定义采样参数（可选）";
         if (modelRow.parentNode !== apiList) {
           apiList.insertBefore(modelRow, apiAdvBox);
         }
@@ -9092,41 +10207,51 @@ var __YD_PANEL_BUNDLE__ = (() => {
           apiAdvBox.open = true;
         }
       }
-    }
-    function populateProxyOptions(selectedName) {
-      const helpers = resolveVolumeGenHelpers();
-      let names = [];
-      if (helpers.getProxyPresetNames) {
-        try {
-          const raw = helpers.getProxyPresetNames();
-          if (Array.isArray(raw)) {
-            names = raw.map(function(n) {
-              return String(n || "").trim();
-            }).filter(function(n) {
-              return n && n.toLowerCase() !== "none";
-            });
-          }
-        } catch (e) {
-        }
+      if (mode === "profile" && apiCfg && apiCfg.legacyProxyName && !apiCfg.profileId) {
+        legacyProxyHint.textContent = "原代理预设「" + apiCfg.legacyProxyName + "」已升级为酒馆 API 预设，请重新选择。";
+        legacyProxyHint.style.display = "";
+      } else {
+        legacyProxyHint.textContent = "";
+        legacyProxyHint.style.display = "none";
       }
-      proxySelect.innerHTML = "";
+    }
+    function populateProfileOptions(apiCfg) {
+      const cfg = normalizeVolumeApiConfig(apiCfg);
+      const selectedId = cfg.profileId;
+      const helpers = resolveVolumeGenHelpers();
+      const res = helpers.getConnectionProfiles ? helpers.getConnectionProfiles() : { available: false, reason: "未检测到连接管理器", profiles: [] };
+      const list = Array.isArray(res.profiles) ? res.profiles : [];
+      profileNameById = {};
+      profileSelect.innerHTML = "";
       const emptyOpt = hd.createElement("option");
       emptyOpt.value = "";
-      emptyOpt.textContent = names.length ? "请选择代理预设" : "未检测到代理预设";
-      proxySelect.appendChild(emptyOpt);
-      names.forEach(function(nm) {
-        const o = hd.createElement("option");
-        o.value = nm;
-        o.textContent = nm;
-        proxySelect.appendChild(o);
-      });
-      if (selectedName && names.indexOf(selectedName) === -1) {
-        const extra = hd.createElement("option");
-        extra.value = selectedName;
-        extra.textContent = selectedName + "（当前列表未找到）";
-        proxySelect.appendChild(extra);
+      if (!res.available && !list.length) {
+        emptyOpt.textContent = res.reason && res.reason.indexOf("禁用") !== -1 ? "连接管理器未启用" : "未检测到酒馆 API 预设";
+      } else {
+        emptyOpt.textContent = list.length ? "请选择酒馆 API 预设" : "未检测到酒馆 API 预设";
       }
-      proxySelect.value = selectedName || "";
+      profileSelect.appendChild(emptyOpt);
+      let found = false;
+      list.forEach(function(p) {
+        if (!p || !p.id) return;
+        profileNameById[p.id] = p.name;
+        if (p.id === selectedId) found = true;
+        const o = hd.createElement("option");
+        o.value = p.id;
+        o.textContent = p.model ? p.name + " · " + p.model : p.name;
+        o.setAttribute("data-profile-name", p.name);
+        profileSelect.appendChild(o);
+      });
+      if (selectedId && !found) {
+        const missingLabel = cfg.profileName || selectedId;
+        profileNameById[selectedId] = missingLabel;
+        const extra = hd.createElement("option");
+        extra.value = selectedId;
+        extra.textContent = missingLabel + "（当前列表未找到）";
+        extra.setAttribute("data-profile-name", missingLabel);
+        profileSelect.appendChild(extra);
+      }
+      profileSelect.value = selectedId || "";
     }
     function patchSummaryApi(patch) {
       const cur = normalizeVolumeApiConfig(loadMemoryPrefs().summaryApi);
@@ -9137,15 +10262,22 @@ var __YD_PANEL_BUNDLE__ = (() => {
     modeSelect.addEventListener("change", function() {
       const next = patchSummaryApi({ mode: modeSelect.value });
       updateSummaryApiVisibility(next.mode, next);
-      if (next.mode === "proxy") populateProxyOptions(next.proxyPreset);
+      if (next.mode === "profile") populateProfileOptions(next);
     });
-    proxySelect.addEventListener("change", function() {
-      patchSummaryApi({ proxyPreset: proxySelect.value });
+    profileSelect.addEventListener("change", function() {
+      const id = profileSelect.value;
+      const name = id ? profileNameById[id] || "" : "";
+      const next = patchSummaryApi({
+        profileId: id,
+        profileName: name,
+        legacyProxyName: id ? "" : normalizeVolumeApiConfig(loadMemoryPrefs().summaryApi).legacyProxyName
+      });
+      updateSummaryApiVisibility(next.mode, next);
     });
-    proxyRefreshBtn.addEventListener("click", function() {
+    profileRefreshBtn.addEventListener("click", function() {
       const cur = normalizeVolumeApiConfig(loadMemoryPrefs().summaryApi);
-      populateProxyOptions(cur.proxyPreset);
-      showToast("已刷新代理预设列表");
+      populateProfileOptions(cur);
+      showToast("已刷新酒馆 API 预设列表");
     });
     apiUrlInput.addEventListener("change", function() {
       const next = patchSummaryApi({ apiurl: apiUrlInput.value });
@@ -9178,7 +10310,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
       const curUrl = String(apiUrlInput.value || "").trim();
       if (!curUrl) {
-        showToast("请先填写接口地址 (API URL)", true);
+        showToast("请先填写 API URL", true);
         return;
       }
       fetchModelsBtn.disabled = true;
@@ -9192,7 +10324,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           opt.value = String(m);
           modelDatalist.appendChild(opt);
         });
-        showToast(list.length ? "已拉取 " + list.length + " 个模型，可在输入框选择" : "接口未返回可用模型");
+        showToast(list.length ? "已拉取 " + list.length + " 个模型，可在输入框选择" : "该 API 未返回可用模型");
       } catch (err) {
         showToast("拉取模型失败：" + (err && err.message ? err.message : String(err)), true);
       } finally {
@@ -9232,10 +10364,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (hd.activeElement !== batchRow.input && batchRow.input.value !== String(memPrefs.volumeBatchSize)) {
         batchRow.input.value = String(memPrefs.volumeBatchSize);
       }
+      const nextFloorMode = memPrefs.floorDisplayMode === "depth" ? "depth" : "floor";
+      if (hd.activeElement !== floorModeSelect && floorModeSelect.value !== nextFloorMode) {
+        floorModeSelect.value = nextFloorMode;
+      }
       const apiCfg = normalizeVolumeApiConfig(memPrefs.summaryApi);
       if (hd.activeElement !== modeSelect) modeSelect.value = apiCfg.mode;
       updateSummaryApiVisibility(apiCfg.mode, apiCfg);
-      if (hd.activeElement !== proxySelect) populateProxyOptions(apiCfg.proxyPreset);
+      if (hd.activeElement !== profileSelect) populateProfileOptions(apiCfg);
       if (hd.activeElement !== apiUrlInput) apiUrlInput.value = apiCfg.apiurl;
       if (hd.activeElement !== apiKeyInput) apiKeyInput.value = apiCfg.key;
       if (hd.activeElement !== sourceSelect) sourceSelect.value = apiCfg.source;
@@ -9302,7 +10438,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
       ],
       summary: [
         { value: "visible", label: "未隐藏" },
-        { value: "sending", label: "发送中" },
+        { value: "has_summary", label: "仅有摘要" },
+        { value: "no_summary", label: "无摘要" },
+        { value: "sending", label: "摘要生效中" },
         { value: "hidden", label: "已隐藏" },
         { value: "all", label: "全部" }
       ],
@@ -9977,6 +11115,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
             title: payload.title,
             startFloor: payload.startFloor,
             endFloor: payload.endFloor,
+            targetMessageIds: payload.targetMessageIds,
+            targetFingerprints: payload.targetFingerprints,
             keywords: payload.keywords,
             text: payload.text,
             hideFloors: payload.hideFloors,
@@ -9985,7 +11125,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         }
       });
     }
-    function applyChatMemoryUpdate(messageId, updaterFn, okToast, expectedChatId) {
+    function applyChatMemoryUpdate(messageId, updaterFn, okToast, expectedChatId, expectedFingerprint) {
       memoryQueue = memoryQueue.then(async function() {
         if (isCleaned()) return;
         const chatApi = resolveChatMessagesApi();
@@ -10006,11 +11146,20 @@ var __YD_PANEL_BUNDLE__ = (() => {
           showToast("聊天会话已切换，操作已取消", true);
           return;
         }
+        let targetMsgId = messageId;
+        if (expectedFingerprint && typeof expectedFingerprint === "object") {
+          targetMsgId = resolveAnchoredMessageId(loaded.messages, expectedFingerprint);
+          if (targetMsgId < 0) {
+            showToast("目标楼层内容已变动或被删除，操作已取消", true);
+            if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
+            return;
+          }
+        }
         const targetMsg = loaded.messages.find(function(m, idx) {
-          return getMsgFloorId(m, idx) === messageId;
+          return getMsgFloorId(m, idx) === targetMsgId;
         });
         if (!targetMsg) {
-          showToast("未找到第 #" + messageId + " 楼消息，可能已被删除", true);
+          showToast("未找到 #" + messageId + " 层消息，可能已被删除", true);
           if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
           return;
         }
@@ -10019,9 +11168,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
         if (nextText === rawText) return;
         beginSelfUpdate();
         try {
-          await Promise.resolve(chatApi.setChatMessages([{ message_id: messageId, message: nextText }], { refresh: "affected" }));
+          await Promise.resolve(chatApi.setChatMessages([{ message_id: targetMsgId, message: nextText }], { refresh: "affected" }));
           if (isCleaned()) return;
-          const undoSnap = { chatId: loaded.chatId, messageId, prevText: rawText, nextText };
+          const undoSnap = { chatId: loaded.chatId, messageId: targetMsgId, prevText: rawText, nextText };
           lastUndoRecord = undoSnap;
           if (memoryView) renderMemoryTab(resolveCurrentPresetSafe());
           if (okToast) {
@@ -12464,13 +13613,16 @@ var __YD_PANEL_BUNDLE__ = (() => {
   function createFloorMemoryModalHelpers(deps) {
     const { hd, ctx, ICON_SPECS, createStrokeIcon, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField: createKeywordsField2, setActiveModal } = deps;
     let activeMemoryModal = null;
+    let pickerSeq = 0;
     function trackModal(shell) {
       activeMemoryModal = shell;
       if (setActiveModal) setActiveModal(shell);
     }
-    function createFloorPickerControl(messages, initialFloorId, onSelectFloor, shell) {
-      const floorEntries = buildFloorPickerEntries(messages);
-      let currentFloorId = initialFloorId;
+    function createFloorPickerControl(messages, initialFloorId, onSelectFloor, shell, pickerOpts) {
+      const opts = pickerOpts && typeof pickerOpts === "object" ? pickerOpts : {};
+      const floorDisplayMode = opts.floorDisplayMode === "depth" || opts.floorDisplayMode === "floor" ? opts.floorDisplayMode : loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor";
+      let floorEntries = Array.isArray(opts.entries) ? opts.entries.slice() : buildFloorPickerEntries(messages, { floorDisplayMode });
+      let currentFloorId = typeof initialFloorId === "number" && isFinite(initialFloorId) ? initialFloorId : -1;
       let isFloorOpen = false;
       let searchQuery = "";
       let filteredEntries = floorEntries.slice();
@@ -12478,17 +13630,25 @@ var __YD_PANEL_BUNDLE__ = (() => {
       let optionRefs = [];
       let suppressEnterTriggerClick = false;
       let suppressEnterTimer = null;
+      pickerSeq += 1;
+      const listId = "yd-floor-picker-list-" + pickerSeq;
+      const placeholderText = opts.placeholderText || "当前没有可选楼层";
+      const fieldAttr = opts.fieldAttr || "data-yd-mem-field";
+      const fieldValue = opts.fieldValue || "floor";
+      const ariaLabel = opts.ariaLabel || "写入目标楼层";
+      const searchPlaceholder = opts.searchPlaceholder || "搜楼层编号或内容…";
+      const emptyText = opts.emptyText || (floorEntries.length ? "未找到匹配的楼层" : "当前没有可写入的聊天楼层");
       const picker = hd.createElement("div");
       picker.className = "yd-floor-picker";
-      picker.setAttribute("data-yd-mem-field", "floor");
+      picker.setAttribute(fieldAttr, fieldValue);
       const triggerBtn = hd.createElement("button");
       triggerBtn.type = "button";
       triggerBtn.className = "yd-floor-trigger";
       triggerBtn.setAttribute("role", "combobox");
       triggerBtn.setAttribute("aria-haspopup", "listbox");
       triggerBtn.setAttribute("aria-expanded", "false");
-      triggerBtn.setAttribute("aria-controls", "yd-floor-picker-list");
-      triggerBtn.setAttribute("aria-label", "写入目标楼层");
+      triggerBtn.setAttribute("aria-controls", listId);
+      triggerBtn.setAttribute("aria-label", ariaLabel);
       const triggerText = hd.createElement("span");
       triggerText.className = "yd-floor-trigger-text";
       const triggerChevron = hd.createElement("span");
@@ -12501,15 +13661,15 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const searchInput = hd.createElement("input");
       searchInput.type = "text";
       searchInput.className = "yd-input yd-floor-search";
-      searchInput.placeholder = "搜楼层号、D深度或关键词…";
-      searchInput.setAttribute("aria-label", "筛选目标楼层");
+      searchInput.placeholder = searchPlaceholder;
+      searchInput.setAttribute("aria-label", "筛选" + ariaLabel);
       const metaEl = hd.createElement("div");
       metaEl.className = "yd-floor-meta";
       const listEl = hd.createElement("div");
-      listEl.id = "yd-floor-picker-list";
+      listEl.id = listId;
       listEl.className = "yd-floor-list";
       listEl.setAttribute("role", "listbox");
-      listEl.setAttribute("aria-label", "目标楼层列表");
+      listEl.setAttribute("aria-label", ariaLabel + "列表");
       dropdown.appendChild(searchInput);
       dropdown.appendChild(metaEl);
       dropdown.appendChild(listEl);
@@ -12549,7 +13709,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         } else if (floorEntries.length > 0 && currentFloorId >= 0) {
           triggerText.textContent = "#" + currentFloorId;
         } else {
-          triggerText.textContent = "当前没有可选楼层";
+          triggerText.textContent = placeholderText;
         }
       }
       function syncActiveOption(shouldScroll) {
@@ -12570,7 +13730,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           searchInput.removeAttribute("aria-activedescendant");
         }
       }
-      function closeDropdown(opts) {
+      function closeDropdown(opts2) {
         if (!isFloorOpen) return;
         isFloorOpen = false;
         picker.classList.remove("is-open");
@@ -12578,7 +13738,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         triggerBtn.setAttribute("aria-expanded", "false");
         triggerBtn.removeAttribute("aria-activedescendant");
         searchInput.removeAttribute("aria-activedescendant");
-        if (opts && opts.restoreFocus) safeFocus(triggerBtn);
+        if (opts2 && opts2.restoreFocus) safeFocus(triggerBtn);
       }
       function selectEntry(entry) {
         if (!entry) return;
@@ -12637,14 +13797,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
       function renderOptions(scrollSelected) {
         filteredEntries = filterFloorPickerEntries(floorEntries, searchQuery);
         const hasQuery = Boolean(String(searchQuery || "").trim());
-        metaEl.textContent = hasQuery ? "匹配 " + filteredEntries.length + " / " + floorEntries.length + " 楼" : "共 " + floorEntries.length + " 楼";
+        metaEl.textContent = hasQuery ? "匹配 " + filteredEntries.length + " / " + floorEntries.length + " 层" : "共 " + floorEntries.length + " 层";
         listEl.innerHTML = "";
         optionRefs = [];
         if (!filteredEntries.length) {
           activeIndex = -1;
           const emptyEl = hd.createElement("div");
           emptyEl.className = "yd-floor-empty";
-          emptyEl.textContent = floorEntries.length ? "未找到匹配的楼层" : "当前没有可写入的聊天楼层";
+          emptyEl.textContent = floorEntries.length ? "未找到匹配的楼层" : emptyText;
           listEl.appendChild(emptyEl);
           syncActiveOption(false);
           return;
@@ -12658,14 +13818,28 @@ var __YD_PANEL_BUNDLE__ = (() => {
           const optBtn = hd.createElement("button");
           optBtn.type = "button";
           optBtn.className = "yd-floor-option" + (isSelected ? " is-selected" : "");
-          optBtn.id = "yd-floor-opt-" + entry.messageId;
+          optBtn.id = listId + "-opt-" + entry.messageId;
           optBtn.setAttribute("role", "option");
           optBtn.setAttribute("aria-selected", String(isSelected));
           optBtn.setAttribute("data-yd-floor-opt", String(entry.messageId));
+          const headRow = hd.createElement("span");
+          headRow.className = "yd-floor-opt-head-row";
           const headSpan = hd.createElement("span");
           headSpan.className = "yd-floor-opt-head";
-          headSpan.textContent = "#" + entry.messageId + " · " + (entry.isUser ? "用户" : "AI") + " · D" + entry.depth + (entry.depth === 0 ? " 最新" : "");
-          optBtn.appendChild(headSpan);
+          const roleText = entry.senderName || (entry.isUser ? "用户" : "AI");
+          const idTag = formatFloorDisplayTag(entry.messageId, entry.depth, entry.isHidden, floorDisplayMode, {
+            showLatest: true,
+            hiddenLabel: "未计深度"
+          });
+          headSpan.textContent = idTag + " · " + roleText;
+          headRow.appendChild(headSpan);
+          if (entry.badge) {
+            const badgeEl = hd.createElement("span");
+            badgeEl.className = "yd-floor-opt-badge" + (entry.badgeTone === "warn" ? " is-warn" : "");
+            badgeEl.textContent = entry.badge;
+            headRow.appendChild(badgeEl);
+          }
+          optBtn.appendChild(headRow);
           if (entry.preview) {
             const prevSpan = hd.createElement("span");
             prevSpan.className = "yd-floor-opt-preview";
@@ -12683,6 +13857,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
       function openDropdown() {
         if (isFloorOpen) return;
+        if (typeof opts.onOpen === "function") opts.onOpen();
         isFloorOpen = true;
         searchQuery = "";
         searchInput.value = "";
@@ -12731,6 +13906,34 @@ var __YD_PANEL_BUNDLE__ = (() => {
       syncTriggerDisplay();
       return {
         el: picker,
+        getValue: function() {
+          return currentFloorId;
+        },
+        getSelectedEntry: function() {
+          return floorEntries.find(function(e) {
+            return e.messageId === currentFloorId;
+          }) || null;
+        },
+        setValue: function(nextId) {
+          currentFloorId = typeof nextId === "number" && isFinite(nextId) ? nextId : -1;
+          syncTriggerDisplay();
+          if (isFloorOpen) renderOptions(false);
+        },
+        setEntries: function(nextEntries, nextId) {
+          floorEntries = Array.isArray(nextEntries) ? nextEntries.slice() : [];
+          if (nextId !== void 0) {
+            currentFloorId = typeof nextId === "number" && isFinite(nextId) ? nextId : -1;
+          } else if (currentFloorId >= 0 && !floorEntries.some(function(e) {
+            return e.messageId === currentFloorId;
+          })) {
+            currentFloorId = -1;
+          }
+          syncTriggerDisplay();
+          if (isFloorOpen) renderOptions(false);
+        },
+        close: function() {
+          closeDropdown({ restoreFocus: false });
+        },
         handleEsc: function() {
           if (!isFloorOpen) return false;
           closeDropdown({ restoreFocus: true });
@@ -12750,25 +13953,32 @@ var __YD_PANEL_BUNDLE__ = (() => {
       closeMemoryModal();
       const mode = opts && opts.mode || "create";
       const isCreate = mode === "create";
+      const lockFloor = Boolean(isCreate && opts && opts.lockFloor && typeof opts.messageId === "number" && opts.messageId >= 0);
       const messages = opts && Array.isArray(opts.messages) ? opts.messages : [];
+      const floorDisplayMode = loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor";
+      const candidateEntries = buildFloorPickerEntries(messages, { floorDisplayMode });
       let selectedFloorId = opts && typeof opts.messageId === "number" ? opts.messageId : -1;
-      if (selectedFloorId < 0 && messages.length > 0) {
-        for (let i = messages.length - 1; i >= 0; i--) {
-          const msg = messages[i];
-          const isUsr = Boolean(msg && (msg.is_user || String(msg.role || "").toLowerCase() === "user"));
-          if (!isUsr) {
-            selectedFloorId = typeof msg.message_id === "number" && isFinite(msg.message_id) ? msg.message_id : i;
-            break;
-          }
-        }
-        if (selectedFloorId < 0) {
-          const lastMsg = messages[messages.length - 1];
-          selectedFloorId = lastMsg && typeof lastMsg.message_id === "number" && isFinite(lastMsg.message_id) ? lastMsg.message_id : messages.length - 1;
-        }
+      let selectedFingerprint = opts && opts.fingerprint || null;
+      if (isCreate && selectedFloorId < 0 && candidateEntries.length > 0) {
+        const preferredAi = candidateEntries.find(function(e) {
+          return !e.isHidden && !e.isUser;
+        });
+        const preferredVis = candidateEntries.find(function(e) {
+          return !e.isHidden;
+        });
+        const picked = preferredAi || preferredVis || candidateEntries[0];
+        selectedFloorId = picked.messageId;
+        selectedFingerprint = picked.fingerprint || null;
+      } else if (isCreate && !selectedFingerprint && selectedFloorId >= 0) {
+        const matched = candidateEntries.find(function(e) {
+          return e.messageId === selectedFloorId;
+        });
+        if (matched) selectedFingerprint = matched.fingerprint || null;
       }
       const parsedInit = isCreate ? { keywords: [], body: "" } : parseKeywordsHeader(String(opts && opts.rawInner || ""));
+      const editTitleLabel = opts && opts.floorDisplayLabel ? opts.floorDisplayLabel : "#" + (opts && opts.messageId);
       const shell = createModalShell({
-        title: isCreate ? "新增摘要" : "编辑摘要 · #" + (opts && opts.messageId),
+        title: isCreate ? "新增摘要" : "编辑摘要 · " + editTitleLabel,
         role: "dialog",
         modalKey: "memory-editor",
         onClose: function() {
@@ -12799,15 +14009,39 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (isCreate) {
         const metaCard = hd.createElement("div");
         metaCard.className = "yd-param-card";
-        floorPickerCtrl = createFloorPickerControl(
-          messages,
-          selectedFloorId,
-          function(nextFloorId) {
-            selectedFloorId = nextFloorId;
-          },
-          shell
-        );
-        metaCard.appendChild(createEditorField("写入目标楼层", floorPickerCtrl.el));
+        if (lockFloor) {
+          const matched = candidateEntries.find(function(e) {
+            return e.messageId === selectedFloorId;
+          });
+          const lockedBox = hd.createElement("div");
+          lockedBox.className = "yd-floor-locked-box";
+          lockedBox.setAttribute("data-yd-mem-locked-floor", String(selectedFloorId));
+          if (matched) {
+            const idTag = formatFloorDisplayTag(matched.messageId, matched.depth, matched.isHidden, floorDisplayMode, {
+              showLatest: true,
+              hiddenLabel: "未计深度"
+            });
+            const headText = idTag + " · " + (matched.senderName || (matched.isUser ? "用户" : "AI"));
+            const prevText = matched.preview || extractFloorPreviewText("", 28);
+            lockedBox.textContent = prevText ? headText + " — " + prevText : headText;
+          } else {
+            lockedBox.textContent = "#" + selectedFloorId;
+          }
+          metaCard.appendChild(createEditorField("目标楼层", lockedBox));
+        } else {
+          floorPickerCtrl = createFloorPickerControl(
+            messages,
+            selectedFloorId,
+            function(nextFloorId) {
+              selectedFloorId = nextFloorId;
+              const picked = floorPickerCtrl ? floorPickerCtrl.getSelectedEntry() : null;
+              selectedFingerprint = picked ? picked.fingerprint || null : null;
+            },
+            shell,
+            { entries: candidateEntries }
+          );
+          metaCard.appendChild(createEditorField("写入目标楼层", floorPickerCtrl.el));
+        }
         modalBody.appendChild(metaCard);
       }
       const contentCard = hd.createElement("div");
@@ -12832,7 +14066,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       rightBtns.className = "yd-modal-foot-right";
       const cancelBtn = hd.createElement("button");
       cancelBtn.type = "button";
-      cancelBtn.className = "yd-chip";
+      cancelBtn.className = "yd-btn-secondary";
       cancelBtn.setAttribute("data-yd-action", "memory-cancel");
       cancelBtn.textContent = "取消";
       cancelBtn.addEventListener("click", shell.close);
@@ -12862,11 +14096,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
           if (isCreate) {
             await ctx.applyChatMemoryUpdate(selectedFloorId, function(raw) {
               return upsertMemoryBlockInText(raw, "summary", composed, -1);
-            }, "已将新摘要写入第 #" + selectedFloorId + " 楼", expectedChatId);
+            }, "已将新摘要写入 #" + selectedFloorId + " 层", expectedChatId, selectedFingerprint);
           } else {
             await ctx.applyChatMemoryUpdate(opts.messageId, function(raw) {
               return upsertMemoryBlockInText(raw, "summary", composed, opts.blockIndex);
-            }, composed ? "已更新摘要" : "已移除空白摘要", expectedChatId);
+            }, composed ? "已更新摘要" : "已移除空白摘要", expectedChatId, opts && opts.fingerprint);
           }
           shell.close();
         } catch (err) {
@@ -12955,7 +14189,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       rightBtns.className = "yd-modal-foot-right";
       const cancelBtn = hd.createElement("button");
       cancelBtn.type = "button";
-      cancelBtn.className = "yd-chip";
+      cancelBtn.className = "yd-btn-secondary";
       cancelBtn.textContent = "取消";
       cancelBtn.addEventListener("click", shell.close);
       const saveBtn = hd.createElement("button");
@@ -13190,7 +14424,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
 
   // raw_data_cache/ui/panel/modals/memory/volume.js
   function createVolumeModalOpener(deps) {
-    const { hd, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField: createKeywordsField2, copyTextToClipboard, trackModal, clearModal } = deps;
+    const { hd, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField: createKeywordsField2, copyTextToClipboard, trackModal, clearModal, createFloorPickerControl } = deps;
     function openVolumeModal(opts) {
       closeMemoryModal();
       const o = opts && typeof opts === "object" ? opts : {};
@@ -13201,36 +14435,36 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const keepRawFloors = typeof o.keepRawFloors === "number" && isFinite(o.keepRawFloors) ? Math.max(0, Math.floor(o.keepRawFloors)) : DEFAULT_MEMORY_DEPTH;
       const batchSize = normalizeVolumeBatchSize(o.batchSize);
       const scan = scanChatVolumes(messages);
-      const lastId = messages.reduce(function(acc, m, idx) {
-        const mid = m && typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
-        return mid > acc ? mid : acc;
-      }, -1);
-      const suggested = isCreate ? suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize) : {
-        available: true,
-        startFloor: initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0 ? Math.min.apply(null, initVol.coveredMessageIds) : 0,
-        endFloor: initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0 ? Math.max.apply(null, initVol.coveredMessageIds) : Math.max(0, initVol ? initVol.messageId - 1 : lastId),
-        title: initVol ? initVol.title : "第 " + scan.nextVolumeSeq + " 卷",
-        unrolledCount: scan.unrolledFloors.length,
-        reason: ""
-      };
+      const hasFixedCovered = Boolean(!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0);
+      const floorDisplayMode = loadMemoryPrefs().floorDisplayMode === "depth" ? "depth" : "floor";
+      const rangePool = buildVolumeRangeCandidates(messages, keepRawFloors, { floorDisplayMode });
+      const allCandidates = rangePool.candidates;
+      let startId = -1;
+      let endId = -1;
+      if (!hasFixedCovered && rangePool.eligibleCount > 0) {
+        const takeCount = Math.min(rangePool.eligibleCount, batchSize);
+        startId = allCandidates[0].messageId;
+        endId = allCandidates[takeCount - 1].messageId;
+      }
       let generating = false;
       let saving = false;
       let modalClosed = false;
-      let activeGenId = "";
+      let cancelActiveGen = null;
       let cancelledByUser = false;
+      let startPickerCtrl = null;
+      let endPickerCtrl = null;
       const shell = createModalShell({
         title: isCreate ? "生成总结" : "编辑总结",
         role: "dialog",
         modalKey: "volume-editor",
         onClose: function() {
           modalClosed = true;
-          if (generating && activeGenId) {
-            const helpers = resolveVolumeGenHelpers();
-            if (helpers.stopGenerationById) {
-              try {
-                helpers.stopGenerationById(activeGenId);
-              } catch (e) {
-              }
+          if (startPickerCtrl && typeof startPickerCtrl.destroy === "function") startPickerCtrl.destroy();
+          if (endPickerCtrl && typeof endPickerCtrl.destroy === "function") endPickerCtrl.destroy();
+          if (generating && typeof cancelActiveGen === "function") {
+            try {
+              cancelActiveGen();
+            } catch (e) {
             }
           }
           clearModal(controller);
@@ -13252,40 +14486,166 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const titleInput = hd.createElement("input");
       titleInput.type = "text";
       titleInput.className = "yd-input";
-      titleInput.value = initVol ? String(initVol.title || "") : String(suggested.title || "第 1 卷");
+      titleInput.value = initVol ? String(initVol.title || "") : "第 " + scan.nextVolumeSeq + " 卷";
       titleInput.placeholder = "例如：第 1 卷";
       titleInput.setAttribute("data-yd-vol-field", "title");
       card.appendChild(createEditorField("名称", titleInput));
-      const rangeGrid = hd.createElement("div");
-      rangeGrid.className = "yd-mem-range-grid";
-      const startInput = hd.createElement("input");
-      startInput.type = "number";
-      startInput.min = "0";
-      startInput.step = "1";
-      startInput.className = "yd-input";
-      startInput.value = String(suggested.startFloor >= 0 ? suggested.startFloor : 0);
-      startInput.setAttribute("data-yd-vol-field", "startFloor");
-      const endInput = hd.createElement("input");
-      endInput.type = "number";
-      endInput.min = "0";
-      endInput.step = "1";
-      endInput.className = "yd-input";
-      const fallbackEnd = suggested.endFloor >= 0 ? suggested.endFloor : Math.max(0, lastId);
-      endInput.value = String(Math.max(Number(startInput.value) || 0, fallbackEnd));
-      endInput.setAttribute("data-yd-vol-field", "endFloor");
-      rangeGrid.appendChild(createEditorField("起始楼层", startInput));
-      rangeGrid.appendChild(createEditorField("截止楼层", endInput));
-      if (isCreate || !initVol || !Array.isArray(initVol.coveredMessageIds) || initVol.coveredMessageIds.length === 0) {
-        card.appendChild(rangeGrid);
-      }
       const hintEl = hd.createElement("div");
       hintEl.className = "yd-field-hint";
-      if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
-        hintEl.textContent = "本卷已关联 " + initVol.coveredMessageIds.length + " 条原楼层；修改正文不会改动原楼层位置。";
-      } else if (lastId >= 0) {
-        hintEl.textContent = "当前未总结可见 " + scan.unrolledFloors.length + " 楼（分层缓冲 " + keepRawFloors + " 楼）。保存后将作为独立总结楼层插入截止楼层之后。" + (suggested.reason ? " " + suggested.reason : "");
-      } else {
-        hintEl.textContent = "当前暂无可总结的楼层。";
+      function getEndCandidates(curStartId) {
+        if (typeof curStartId === "number" && curStartId >= 0) {
+          return allCandidates.filter(function(c) {
+            return c.messageId >= curStartId;
+          });
+        }
+        return allCandidates.slice();
+      }
+      function getCurrentSelection() {
+        return summarizeVolumeRangeSelection(messages, allCandidates, startId, endId);
+      }
+      function updateRangeHint() {
+        if (hasFixedCovered) {
+          const sortedIds = initVol.coveredMessageIds.slice().sort(function(a, b) {
+            return a - b;
+          });
+          const msgById = {};
+          messages.forEach(function(m, idx) {
+            msgById[getMsgFloorId(m, idx)] = m;
+          });
+          const firstMsg = msgById[sortedIds[0]];
+          const lastMsg = msgById[sortedIds[sortedIds.length - 1]];
+          const firstPrev = firstMsg ? extractFloorPreviewText(getMsgRawText(firstMsg), 16) : "";
+          const lastPrev = lastMsg ? extractFloorPreviewText(getMsgRawText(lastMsg), 16) : "";
+          const rangeText = firstPrev || lastPrev ? "（起：" + (firstPrev || "#" + sortedIds[0]) + " → 止：" + (lastPrev || "#" + sortedIds[sortedIds.length - 1]) + "）" : "";
+          hintEl.textContent = "已关联 " + sortedIds.length + " 条原对话" + rangeText + "；修改正文不影响原楼层位置。";
+          return;
+        }
+        if (!allCandidates.length) {
+          hintEl.textContent = "当前没有未总结的可见对话楼层。";
+          return;
+        }
+        const sel = getCurrentSelection();
+        if (!sel.valid) {
+          if (startId < 0 && endId < 0 && rangePool.eligibleCount === 0) {
+            hintEl.textContent = "当前未总结的 " + rangePool.totalUnrolled + " 层均在最近保留层内，请手动选择起止消息或点上方快捷按钮。";
+          } else {
+            hintEl.textContent = "请同时选择「开始于」与「结束于」消息以确定总结区间。";
+          }
+          return;
+        }
+        const startTag = formatFloorDisplayTag(sel.startId, sel.startEntry ? sel.startEntry.depth : -1, false, floorDisplayMode);
+        const endTag = formatFloorDisplayTag(sel.endId, sel.endEntry ? sel.endEntry.depth : -1, false, floorDisplayMode);
+        const parts = [
+          "已选 " + sel.includedCount + " 条对话（" + startTag + " 至 " + endTag + "），保存后插在所选末尾之后"
+        ];
+        if (sel.skippedCount > 0) parts.push("自动跳过 " + sel.skippedCount + " 条已隐藏/总结层");
+        if (sel.keepWindowOverlapCount > 0) parts.push("含保留层内 " + sel.keepWindowOverlapCount + " 层");
+        hintEl.textContent = parts.join(" · ");
+      }
+      function applyRangeSelection(nextStart, nextEnd) {
+        startId = typeof nextStart === "number" && isFinite(nextStart) ? nextStart : -1;
+        endId = typeof nextEnd === "number" && isFinite(nextEnd) ? nextEnd : -1;
+        if (startPickerCtrl) startPickerCtrl.setValue(startId);
+        if (endPickerCtrl) endPickerCtrl.setEntries(getEndCandidates(startId), endId);
+        updateRangeHint();
+        refreshHistoryRefVisibility();
+      }
+      if (!hasFixedCovered) {
+        if (allCandidates.length > 0) {
+          const quickRow = hd.createElement("div");
+          quickRow.className = "yd-mem-vol-quick";
+          const batchTake = rangePool.eligibleCount > 0 ? Math.min(rangePool.eligibleCount, batchSize) : batchSize;
+          const quickBatchBtn = hd.createElement("button");
+          quickBatchBtn.type = "button";
+          quickBatchBtn.className = "yd-mini-link";
+          quickBatchBtn.setAttribute("data-yd-action", "vol-quick-batch");
+          quickBatchBtn.textContent = "待总结前 " + batchTake + " 层";
+          quickBatchBtn.disabled = rangePool.eligibleCount <= 0;
+          quickBatchBtn.addEventListener("click", function() {
+            if (rangePool.eligibleCount <= 0) return;
+            const cnt = Math.min(rangePool.eligibleCount, batchSize);
+            applyRangeSelection(allCandidates[0].messageId, allCandidates[cnt - 1].messageId);
+          });
+          quickRow.appendChild(quickBatchBtn);
+          const quickEligBtn = hd.createElement("button");
+          quickEligBtn.type = "button";
+          quickEligBtn.className = "yd-mini-link";
+          quickEligBtn.setAttribute("data-yd-action", "vol-quick-eligible");
+          quickEligBtn.textContent = "全部待总结 (" + rangePool.eligibleCount + ")";
+          quickEligBtn.disabled = rangePool.eligibleCount <= 0;
+          quickEligBtn.addEventListener("click", function() {
+            if (rangePool.eligibleCount <= 0) return;
+            applyRangeSelection(allCandidates[0].messageId, allCandidates[rangePool.eligibleCount - 1].messageId);
+          });
+          quickRow.appendChild(quickEligBtn);
+          if (rangePool.totalUnrolled > rangePool.eligibleCount) {
+            const quickAllBtn = hd.createElement("button");
+            quickAllBtn.type = "button";
+            quickAllBtn.className = "yd-mini-link";
+            quickAllBtn.setAttribute("data-yd-action", "vol-quick-all-unrolled");
+            quickAllBtn.textContent = "全部未总结 (" + rangePool.totalUnrolled + ")";
+            quickAllBtn.addEventListener("click", function() {
+              applyRangeSelection(allCandidates[0].messageId, allCandidates[allCandidates.length - 1].messageId);
+            });
+            quickRow.appendChild(quickAllBtn);
+          }
+          card.appendChild(quickRow);
+        }
+        const rangeStack = hd.createElement("div");
+        rangeStack.className = "yd-mem-range-stack";
+        startPickerCtrl = createFloorPickerControl(
+          messages,
+          startId,
+          function(nextId) {
+            startId = nextId;
+            const nextEndPool = getEndCandidates(startId);
+            if (endId >= 0 && endId < startId) {
+              endId = startId;
+            }
+            if (endPickerCtrl) endPickerCtrl.setEntries(nextEndPool, endId);
+            updateRangeHint();
+            refreshHistoryRefVisibility();
+          },
+          shell,
+          {
+            entries: allCandidates,
+            floorDisplayMode,
+            fieldAttr: "data-yd-vol-field",
+            fieldValue: "startFloor",
+            ariaLabel: "起始消息",
+            placeholderText: "请选择起始消息",
+            searchPlaceholder: "搜发言者、编号或正文…",
+            emptyText: "当前没有未总结的可见对话",
+            onOpen: function() {
+              if (endPickerCtrl) endPickerCtrl.close();
+            }
+          }
+        );
+        endPickerCtrl = createFloorPickerControl(
+          messages,
+          endId,
+          function(nextId) {
+            endId = nextId;
+            updateRangeHint();
+          },
+          shell,
+          {
+            entries: getEndCandidates(startId),
+            floorDisplayMode,
+            fieldAttr: "data-yd-vol-field",
+            fieldValue: "endFloor",
+            ariaLabel: "结束消息",
+            placeholderText: "请选择结束消息",
+            searchPlaceholder: "搜发言者、编号或正文…",
+            emptyText: "当前没有可选的结束消息",
+            onOpen: function() {
+              if (startPickerCtrl) startPickerCtrl.close();
+            }
+          }
+        );
+        rangeStack.appendChild(createEditorField("开始于", startPickerCtrl.el));
+        rangeStack.appendChild(createEditorField("结束于", endPickerCtrl.el));
+        card.appendChild(rangeStack);
       }
       card.appendChild(hintEl);
       const initMemPrefs = loadMemoryPrefs();
@@ -13296,7 +14656,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       prevRefChk.checked = Boolean(initMemPrefs.summaryContext && initMemPrefs.summaryContext.historyVolumes);
       prevRefChk.setAttribute("data-yd-vol-field", "includePrev");
       prevRefLabel.appendChild(prevRefChk);
-      prevRefLabel.appendChild(hd.createTextNode("本次参考已有总结（默认随「记忆 → 设置」）"));
+      prevRefLabel.appendChild(hd.createTextNode("参考已有总结"));
       card.appendChild(prevRefLabel);
       const genRow = hd.createElement("div");
       genRow.className = "yd-mem-vol-actions";
@@ -13307,9 +14667,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
       genBtn.textContent = isCreate ? "生成总结" : "重新生成总结";
       const previewBtn = hd.createElement("button");
       previewBtn.type = "button";
-      previewBtn.className = "yd-chip";
+      previewBtn.className = "yd-btn-secondary";
       previewBtn.setAttribute("data-yd-action", "volume-preview-prompt");
-      previewBtn.textContent = "发包预览";
+      previewBtn.textContent = "提示词预览";
       const cancelGenBtn = hd.createElement("button");
       cancelGenBtn.type = "button";
       cancelGenBtn.className = "yd-btn-danger";
@@ -13319,7 +14679,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const genStatus = hd.createElement("span");
       genStatus.className = "yd-field-hint";
       genStatus.setAttribute("data-yd-vol-status", "true");
-      genStatus.textContent = "当前接口：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
+      genStatus.textContent = "当前 API：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
       genRow.appendChild(genBtn);
       genRow.appendChild(previewBtn);
       genRow.appendChild(cancelGenBtn);
@@ -13380,42 +14740,27 @@ var __YD_PANEL_BUNDLE__ = (() => {
       hideChk.checked = true;
       hideChk.setAttribute("data-yd-vol-field", "hideFloors");
       hideLabel.appendChild(hideChk);
-      hideLabel.appendChild(hd.createTextNode("保存后隐藏原楼层（保留存档，可在卡片随时恢复）"));
+      hideLabel.appendChild(hd.createTextNode("保存后隐藏原楼层（可随时恢复）"));
       if (isCreate) card.appendChild(hideLabel);
       modalBody.appendChild(card);
-      function parseCurrentRange() {
-        const s = Number(String(startInput.value || "").trim());
-        const e = Number(String(endInput.value || "").trim());
-        if (!isFinite(s) || !isFinite(e) || Math.floor(s) !== s || Math.floor(e) !== e || s < 0 || e < 0) {
-          return { ok: false, error: "起止楼层必须是非负整数" };
-        }
-        if (e < s) {
-          return { ok: false, error: "截止楼层不能小于起始楼层" };
-        }
-        return { ok: true, startFloor: s, endFloor: e };
-      }
       function refreshHistoryRefVisibility() {
-        const refLimit = !isCreate && initVol ? initVol.messageId : parseCurrentRange().ok ? parseCurrentRange().startFloor : Number.MAX_SAFE_INTEGER;
+        const refLimit = !isCreate && initVol ? initVol.messageId : startId >= 0 ? startId : Number.MAX_SAFE_INTEGER;
         const hasHistory = scan.allRecapTexts.some(function(r) {
           if (initVol && r.messageId === initVol.messageId) return false;
           return r.messageId < refLimit;
         });
         prevRefLabel.style.display = hasHistory ? "" : "none";
       }
-      startInput.addEventListener("input", refreshHistoryRefVisibility);
-      endInput.addEventListener("input", refreshHistoryRefVisibility);
+      updateRangeHint();
       refreshHistoryRefVisibility();
       cancelGenBtn.addEventListener("click", function() {
-        if (!generating || !activeGenId) return;
+        if (!generating || typeof cancelActiveGen !== "function") return;
         cancelledByUser = true;
         cancelGenBtn.disabled = true;
         genStatus.textContent = "正在取消生成…";
-        const helpers = resolveVolumeGenHelpers();
-        if (helpers.stopGenerationById) {
-          try {
-            helpers.stopGenerationById(activeGenId);
-          } catch (e) {
-          }
+        try {
+          cancelActiveGen();
+        } catch (e) {
         }
         genStatus.textContent = "已取消生成";
       });
@@ -13423,13 +14768,13 @@ var __YD_PANEL_BUNDLE__ = (() => {
         const pOpts = opts2 && typeof opts2 === "object" ? opts2 : {};
         let srcMsgs = [];
         let refLimit = Number.MAX_SAFE_INTEGER;
-        if (!isCreate && initVol && Array.isArray(initVol.coveredMessageIds) && initVol.coveredMessageIds.length > 0) {
+        if (hasFixedCovered) {
           const idSet = {};
           initVol.coveredMessageIds.forEach(function(cid) {
             idSet[cid] = true;
           });
           const picked = messages.filter(function(m, idx) {
-            const mid = m && typeof m.message_id === "number" && isFinite(m.message_id) ? Math.floor(m.message_id) : idx;
+            const mid = getMsgFloorId(m, idx);
             return Boolean(idSet[mid]);
           });
           const minId = Math.min.apply(null, initVol.coveredMessageIds);
@@ -13437,12 +14782,19 @@ var __YD_PANEL_BUNDLE__ = (() => {
           srcMsgs = extractVolumeSourceMessages(picked, minId, maxId, { includeHidden: true });
           refLimit = initVol.messageId;
         } else {
-          const range = parseCurrentRange();
-          if (!range.ok) {
-            throw new Error(range.error);
+          const sel = getCurrentSelection();
+          if (!sel.valid) {
+            throw new Error("请先选择「开始于」与「结束于」消息确定总结范围");
           }
-          srcMsgs = extractVolumeSourceMessages(messages, range.startFloor, range.endFloor);
-          refLimit = range.startFloor;
+          const idSet = {};
+          sel.selectedTargets.forEach(function(c) {
+            idSet[c.messageId] = true;
+          });
+          const picked = messages.filter(function(m, idx) {
+            return Boolean(idSet[getMsgFloorId(m, idx)]);
+          });
+          srcMsgs = extractVolumeSourceMessages(picked, sel.startId, sel.endId);
+          refLimit = sel.startId;
         }
         if (!srcMsgs.length) {
           throw new Error("所选范围内没有可用于总结的对话正文");
@@ -13466,6 +14818,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
           buildOpts.apiConfig = memPrefs.summaryApi;
         }
         const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, buildOpts));
+        if (!pOpts.forPreview && normalizeVolumeApiConfig(memPrefs.summaryApi).mode === "profile") {
+          buildVolumeProfileRequest(memPrefs.summaryApi, reqPayload);
+        }
         return {
           reqPayload,
           srcMsgs,
@@ -13479,7 +14834,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       previewCopyBtn.addEventListener("click", async function() {
         if (!lastPreviewText || typeof copyTextToClipboard !== "function") return;
         const ok = await copyTextToClipboard(lastPreviewText);
-        showToast(ok ? "已复制实际发包预览" : "复制失败", !ok);
+        showToast(ok ? "已复制提示词预览" : "复制失败", !ok);
       });
       previewBtn.addEventListener("click", async function() {
         if (generating || previewBtn.disabled) return;
@@ -13490,7 +14845,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           if (modalClosed) return;
           const formatted = formatVolumePromptPreview(prepared.reqPayload);
           lastPreviewText = formatted.text;
-          previewMeta.textContent = "实际发包预览 · " + formatted.messageCount + " 条消息 · " + formatted.charCount + " 字";
+          previewMeta.textContent = "实际提示词预览 · " + formatted.messageCount + " 条消息 · " + formatted.charCount + " 字";
           previewPre.textContent = formatted.text;
           previewBox.style.display = "";
         } catch (err) {
@@ -13501,11 +14856,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
       });
       genBtn.addEventListener("click", async function() {
         if (generating || saving) return;
-        const genApi = resolveGenerateRawApi();
-        if (!genApi) {
-          setErr("当前环境未检测到 TavernHelper.generateRaw 接口");
-          return;
-        }
         let prepared;
         try {
           prepared = await prepareVolumeRequest({ forPreview: false });
@@ -13518,8 +14868,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
         const srcMsgs = prepared.srcMsgs;
         const historyVolumes = prepared.historyVolumes;
         const memPrefs = prepared.memPrefs;
-        activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 1e5);
-        reqPayload.generation_id = activeGenId;
+        const activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 1e5);
+        cancelActiveGen = null;
         cancelledByUser = false;
         setErr("");
         generating = true;
@@ -13527,9 +14877,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
         previewBtn.disabled = true;
         cancelGenBtn.disabled = false;
         cancelGenBtn.style.display = "";
-        genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · 参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
+        genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 层对话）…";
         try {
-          const rawRes = await Promise.resolve(genApi(reqPayload));
+          const outText = await executeVolumeSummaryGeneration(reqPayload, memPrefs.summaryApi, {
+            generationId: activeGenId,
+            onRegisterCancel: function(fn) {
+              cancelActiveGen = fn;
+            }
+          });
           if (modalClosed) return;
           if (cancelledByUser) {
             genStatus.textContent = "已取消生成";
@@ -13541,7 +14896,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
             genStatus.textContent = "";
             return;
           }
-          const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
           if (!outText) {
             setErr("返回内容为空，请重试");
             genStatus.textContent = "";
@@ -13553,7 +14907,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
             kwCtrl.setKeywords(parsedKw.keywords);
           }
           textArea.value = parsedKw.body;
-          genStatus.textContent = "已生成（" + textArea.value.length + " 字），确认后点击「" + (isCreate ? "插入总结楼层" : "保存修改") + "」";
+          genStatus.textContent = "已生成 " + textArea.value.length + " 字";
           showToast("已生成总结草稿，确认后保存");
         } catch (err) {
           if (modalClosed) return;
@@ -13565,7 +14919,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
           genStatus.textContent = "";
         } finally {
           generating = false;
-          activeGenId = "";
+          cancelActiveGen = null;
           genBtn.disabled = false;
           previewBtn.disabled = false;
           cancelGenBtn.style.display = "none";
@@ -13576,7 +14930,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       rightBtns.className = "yd-modal-foot-right";
       const cancelBtn = hd.createElement("button");
       cancelBtn.type = "button";
-      cancelBtn.className = "yd-chip";
+      cancelBtn.className = "yd-btn-secondary";
       cancelBtn.textContent = "取消";
       cancelBtn.addEventListener("click", shell.close);
       const saveBtn = hd.createElement("button");
@@ -13593,14 +14947,20 @@ var __YD_PANEL_BUNDLE__ = (() => {
         }
         let startFloor = 0;
         let endFloor = 0;
+        let targetMessageIds = [];
+        let targetFingerprints = [];
         if (isCreate) {
-          const range = parseCurrentRange();
-          if (!range.ok) {
-            setErr(range.error);
+          const sel = getCurrentSelection();
+          if (!sel.valid) {
+            setErr("请先选择「开始于」与「结束于」消息确定总结范围");
             return;
           }
-          startFloor = range.startFloor;
-          endFloor = range.endFloor;
+          startFloor = sel.startId;
+          endFloor = sel.endId;
+          targetMessageIds = sel.selectedTargets.map(function(c) {
+            return c.messageId;
+          });
+          targetFingerprints = sel.targetFingerprints;
         }
         const nextTitle = String(titleInput.value || "").replace(/[\r\n]+/g, " ").trim() || (initVol ? initVol.title : "第 " + scan.nextVolumeSeq + " 卷");
         saving = true;
@@ -13613,6 +14973,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
               title: nextTitle,
               startFloor,
               endFloor,
+              targetMessageIds,
+              targetFingerprints,
               keywords: kwCtrl.getKeywords(),
               text: bodyVal,
               hideFloors: isCreate ? Boolean(hideChk.checked) : false,
@@ -13637,6 +14999,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       const controller = {
         close: shell.close,
         handleEsc: function() {
+          if (startPickerCtrl && startPickerCtrl.handleEsc()) return true;
+          if (endPickerCtrl && endPickerCtrl.handleEsc()) return true;
           return false;
         }
       };
@@ -13778,7 +15142,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       createKeywordsField,
       copyTextToClipboard,
       trackModal,
-      clearModal
+      clearModal,
+      createFloorPickerControl: floorHelpers.createFloorPickerControl
     });
     return {
       getActiveModal: function() {
@@ -14023,7 +15388,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       triggerCard.appendChild(depthGrid);
       const depthHint = hd.createElement("div");
       depthHint.className = "yd-field-hint";
-      depthHint.textContent = "0 表示最新消息；例如起始深度填 8 代表倒数第 8 层及更早生效，填 -1 可匹配续写中的半截回复。";
+      depthHint.textContent = "0 为最新消息，数值越大越早；起始填 -1 可匹配续写中的回复。";
       triggerCard.appendChild(depthHint);
       modalBody.appendChild(triggerCard);
       const formatApi = resolveFormatRegexStringApi();
@@ -14133,7 +15498,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
           const srcKey = pickPlacementSourceKey();
           try {
             const out = formatApi(sampleVal, srcKey, destVal, { depth: depthVal });
-            testMeta.textContent = "仅运行酒馆已保存规则（不含上方未保存草稿，受预设正则权限影响 · " + srcKey + " · " + (destVal === "display" ? "显示" : "提示词") + " · D" + depthVal + "）";
+            const srcLabels = { ai_output: "AI输出", user_input: "用户输入", slash_command: "斜杠命令", world_info: "世界书", reasoning: "思考内容" };
+            const srcLabel = srcLabels[srcKey] || srcKey;
+            testMeta.textContent = "已保存规则预览（不含上方草稿）· " + srcLabel + " · " + (destVal === "display" ? "显示" : "提示词") + " · D" + depthVal;
             testOutput.textContent = typeof out === "string" ? out : String(out === null || out === void 0 ? "" : out);
           } catch (err) {
             testMeta.textContent = "调用酒馆正则失败";
@@ -14172,7 +15539,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       rightBtns.className = "yd-modal-foot-right";
       const cancelRxBtn = hd.createElement("button");
       cancelRxBtn.type = "button";
-      cancelRxBtn.className = "yd-chip";
+      cancelRxBtn.className = "yd-btn-secondary";
       cancelRxBtn.setAttribute("data-yd-action", "cancel-regex");
       cancelRxBtn.textContent = "取消";
       cancelRxBtn.addEventListener("click", shell.close);
@@ -14867,7 +16234,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       rightBtns.className = "yd-modal-foot-right";
       const cancelBtn = hd.createElement("button");
       cancelBtn.type = "button";
-      cancelBtn.className = "yd-chip";
+      cancelBtn.className = "yd-btn-secondary";
       cancelBtn.setAttribute("data-yd-action", "profile-modal-cancel");
       cancelBtn.textContent = "取消";
       cancelBtn.addEventListener("click", shell.close);
@@ -14958,7 +16325,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       rightBtns.className = "yd-modal-foot-right";
       const cancelBtn = hd.createElement("button");
       cancelBtn.type = "button";
-      cancelBtn.className = "yd-chip";
+      cancelBtn.className = "yd-btn-secondary";
       cancelBtn.setAttribute("data-yd-action", "confirm-cancel");
       cancelBtn.textContent = opts.cancelLabel || "取消";
       cancelBtn.addEventListener("click", shell.close);
@@ -15169,6 +16536,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
   }
 
   // raw_data_cache/ui/panel/app/main.js
+  var CARD_FOLD_ROOT_KEYS = ["think", "notes", "summary", "recap", "options"];
   function mountPanel() {
     const hw = getHostWin();
     const hd = getHostDoc();
@@ -15183,6 +16551,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     if (existing) existing.remove();
     ensureStyles(hd);
     ensureCardStyles(hd);
+    syncCardFoldRootAttrs(hd, loadCardFoldPrefs());
     const state = loadPanelState();
     const rootEl = hd.createElement("div");
     rootEl.id = ROOT_EL_ID;
@@ -15646,6 +17015,41 @@ var __YD_PANEL_BUNDLE__ = (() => {
         memoryTab.refreshMemoryTab();
       }
     }
+    function syncCardFoldRootAttrs(docObj, foldPrefs) {
+      const docEl = docObj && docObj.documentElement;
+      if (!docEl || typeof docEl.setAttribute !== "function") return;
+      const prefs = foldPrefs && typeof foldPrefs === "object" ? foldPrefs : {};
+      CARD_FOLD_ROOT_KEYS.forEach(function(key) {
+        const openFlag = typeof prefs[key] === "boolean" ? prefs[key] : key !== "think";
+        docEl.setAttribute("data-yd-fold-" + key, openFlag ? "1" : "0");
+      });
+    }
+    function handleToggleCardFoldDefault(cardType, nextOpen, label) {
+      if (store.isCleaned()) return;
+      const patch = {};
+      patch[cardType] = Boolean(nextOpen);
+      const savedFold = saveCardFoldPrefs(patch);
+      syncCardFoldRootAttrs(hd, savedFold);
+      syncFoldableCardsState(hd, cardType, Boolean(nextOpen), null);
+      ui.showToast("「" + label + "」已设为" + (nextOpen ? "默认展开" : "默认折叠"));
+    }
+    function handleOptionsModeChange(nextMode) {
+      if (store.isCleaned()) return;
+      const savedMode = saveOptionsModePref(nextMode);
+      syncOptionsModeState(hd, savedMode, null);
+    }
+    function getFoldEnhanceOpts() {
+      return {
+        getFoldPrefs: loadCardFoldPrefs,
+        onToggleFoldDefault: handleToggleCardFoldDefault
+      };
+    }
+    function getOptionsEnhanceOpts() {
+      return {
+        getMode: loadOptionsModePref,
+        onModeChange: handleOptionsModeChange
+      };
+    }
     function flushCardEnhancements() {
       enhanceRaf = 0;
       if (store.isCleaned()) {
@@ -15659,10 +17063,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
       pendingEnhanceIds.clear();
       const chatEl = hd.getElementById("chat");
       if (!chatEl) return;
+      const foldOpts = getFoldEnhanceOpts();
+      const optOpts = getOptionsEnhanceOpts();
       if (full || !ids || !ids.length) {
         enhanceSceneCards(hd, chatEl);
         enhanceNotesCards(hd, chatEl);
         enhanceMemoryCards(hd, chatEl);
+        enhanceFoldableCards(hd, chatEl, foldOpts);
+        enhanceOptionsCards(hd, chatEl, optOpts);
         return;
       }
       for (let i = 0; i < ids.length; i++) {
@@ -15671,6 +17079,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
           enhanceSceneCards(hd, floorEl);
           enhanceNotesCards(hd, floorEl);
           enhanceMemoryCards(hd, floorEl);
+          enhanceFoldableCards(hd, floorEl, foldOpts);
+          enhanceOptionsCards(hd, floorEl, optOpts);
         }
       }
     }
@@ -15699,7 +17109,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
     function enhanceMemoryCards2(rootNode) {
       enhanceMemoryCards(hd, rootNode);
     }
-    const draftSanitizer = createDraftSanitizer({ store, queues });
+    function enhanceFoldableCards2(rootNode) {
+      enhanceFoldableCards(hd, rootNode, getFoldEnhanceOpts());
+    }
+    function enhanceOptionsCards2(rootNode) {
+      enhanceOptionsCards(hd, rootNode, getOptionsEnhanceOpts());
+    }
     const notesOps = createNotesOps({
       store,
       queues,
@@ -15723,7 +17138,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
     const commitVolumeOperation = volumeOps.commitVolumeOperation;
     const commitNewVolumeFloor = volumeOps.commitNewVolumeFloor;
     const queueAutoVolumeCheck = volumeOps.queueAutoVolumeCheck;
-    const queueDraftTagSanitize = draftSanitizer.queue;
     function getCurrentBaseVerTag() {
       let curVer = PRESET_VERSION;
       try {
@@ -15962,10 +17376,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
             rootEl.style.setProperty("--yd-glass-bg", formatMinAlphaRgba(parsed, 0.92));
             rootEl.style.setProperty("--yd-modal-bg", formatMinAlphaRgba(parsed, 0.96));
             lastHostBgHex = "#" + ((1 << 24) + (parsed.r << 16) + (parsed.g << 8) + parsed.b).toString(16).slice(1);
+            rootEl.style.setProperty("--yd-bg-solid", lastHostBgHex);
           } else {
             rootEl.style.removeProperty("--yd-canvas-bg");
             rootEl.style.removeProperty("--yd-glass-bg");
             rootEl.style.removeProperty("--yd-modal-bg");
+            rootEl.style.removeProperty("--yd-bg-solid");
             lastHostBgHex = "";
           }
         }
@@ -15995,6 +17411,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       if (themeKey === lastAppliedThemeKey) return;
       lastAppliedThemeKey = themeKey;
       const pal = resolveHostPanelPalette(cleanAccent, lastHostBgHex);
+      rootEl.style.colorScheme = pal.isLightHost ? "light" : "dark";
       rootEl.style.setProperty("--yd-accent", pal.accent);
       rootEl.style.setProperty("--yd-accent-fg", pal.accentFg);
       rootEl.style.setProperty("--yd-accent-soft", pal.accentSoft);
@@ -16037,21 +17454,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
           try {
             busApi.eventEmit("yd:card-theme", resolved.tokens);
           } catch (e) {
-          }
-        } else {
-          const chatHost = hd.getElementById("chat");
-          if (chatHost) {
-            const locOrigin = hw && hw.location && hw.location.origin;
-            const targetOrigin = locOrigin && locOrigin !== "null" ? locOrigin : "*";
-            const frames = chatHost.querySelectorAll("iframe");
-            frames.forEach(function(fr) {
-              try {
-                if (fr && fr.contentWindow && typeof fr.contentWindow.postMessage === "function") {
-                  fr.contentWindow.postMessage({ type: "yd-card-theme", tokens: resolved.tokens }, targetOrigin);
-                }
-              } catch (e) {
-              }
-            });
           }
         }
       }
@@ -16251,6 +17653,9 @@ var __YD_PANEL_BUNDLE__ = (() => {
         lastCardResolved = null;
         lastCardThemeJson = "";
         if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
+        syncCardFoldRootAttrs(hd, DEFAULT_CARD_FOLD_CONFIG);
+        syncFoldableCardsState(hd, null, DEFAULT_CARD_FOLD_CONFIG, null);
+        syncOptionsModeState(hd, "fill", null);
         applyRelativePosition();
         await renderFromPreset({ preserveScroll: false, reposition: true });
         syncUpdateIndicators(getCurrentBaseVerTag());
@@ -16663,7 +18068,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
         ev.stopPropagation();
       }
     }
-    const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-editor-body", "yd-modal-body", "yd-floor-list", "yd-help-popover"];
+    const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-editor-body", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-mem-preview-pre", "yd-rx-test-output"];
     const scrollResetTargets = /* @__PURE__ */ new Set();
     function markElementScrolling(el) {
       if (!el || !el.classList || store.isCleaned()) return;
@@ -16826,6 +18231,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
           rootDocStyle.removeProperty(name);
         });
       }
+      if (hd.documentElement && typeof hd.documentElement.removeAttribute === "function") {
+        CARD_FOLD_ROOT_KEYS.forEach(function(key) {
+          hd.documentElement.removeAttribute("data-yd-fold-" + key);
+        });
+      }
       if (hw && hw.__ydPanelCleanup === cleanupPanel) {
         try {
           delete hw.__ydPanelCleanup;
@@ -16887,9 +18297,6 @@ var __YD_PANEL_BUNDLE__ = (() => {
         registerHostEvent(tev[evName], function(evArg, evSourceType) {
           const isIgnoredMsgReceived = evName === "MESSAGE_RECEIVED" && (evSourceType === "extension" || evSourceType === "first_message");
           const numericId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? Math.floor(evArg) : null;
-          if (!store.isCleaned() && !isIgnoredMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
-            queueDraftTagSanitize(numericId);
-          }
           if (!store.isCleaned() && !isIgnoredMsgReceived && evName === "MESSAGE_RECEIVED") {
             queueNotesSettlement(numericId);
             if (isHostGenerating()) {
@@ -16974,6 +18381,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
     enhanceSceneCards2();
     enhanceNotesCards2();
     enhanceMemoryCards2();
+    enhanceFoldableCards2();
+    enhanceOptionsCards2();
     schedulePillTuck();
     renderFromPreset({ preserveScroll: false, reposition: true }).then(function() {
       if (!store.isCleaned() && state.open) maybeShowReleaseNotice();

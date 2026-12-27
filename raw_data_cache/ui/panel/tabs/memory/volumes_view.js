@@ -1,4 +1,4 @@
-import { isVolumesModuleToggleOn, scanChatVolumes } from "../../core/memory/index.js";
+import { formatFloorDisplayTag, isVolumesModuleToggleOn, scanChatVolumes } from "../../core/memory/index.js";
 import { loadMemoryPrefs } from "../../host/adapters.js";
 import { resolveActiveCoreTask } from "../../core/prompts_tasks.js";
 
@@ -36,6 +36,7 @@ function createVolumesViewRenderer(deps) {
       String(vol.title || ""),
       "#" + vol.messageId,
       String(vol.messageId),
+      vol.isHidden ? "已隐藏" : (typeof vol.depth === "number" && vol.depth >= 0 ? ("d" + vol.depth) : ""),
       (Array.isArray(vol.keywords) ? vol.keywords.join(" ") : ""),
       String(vol.text || ""),
     ].join(" ").toLowerCase();
@@ -53,8 +54,8 @@ function createVolumesViewRenderer(deps) {
       setBannerWithLink(
         view.volumesDisabledBanner,
         !toggleOn
-          ? "当前已关闭「启用总结」，已暂停自动总结与新增操作；已有总结楼层维持原样。"
-          : "当前处于「空载模式」，已暂停自动总结；已有总结楼层维持原样。",
+          ? "总结已关闭，已暂停新增与自动总结；已有总结不受影响。"
+          : "空载模式下暂停自动总结；已有总结不受影响。",
         !toggleOn
       );
       view.volumesDisabledBanner.style.display = "";
@@ -120,9 +121,10 @@ function createVolumesViewRenderer(deps) {
     });
     const eligible = Math.max(0, scan.unrolledFloors.length - Math.max(0, keepRawFloors || 0));
     const memPrefs = loadMemoryPrefs();
+    const floorDisplayMode = memPrefs.floorDisplayMode === "depth" ? "depth" : "floor";
     view.volumesStatsEl.textContent = (searchQuery.trim() || filterVal !== "all")
-      ? ("匹配 " + vols.length + " / " + allVols.length + " 条 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼")
-      : ("共 " + allVols.length + " 条 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼");
+      ? ("匹配 " + vols.length + " / " + allVols.length + " 条 · 待总结 " + eligible + "/" + memPrefs.volumeBatchSize + " 层")
+      : ("共 " + allVols.length + " 条 · 待总结 " + eligible + "/" + memPrefs.volumeBatchSize + " 层");
 
     const selectableIds = vols.map(function (v) { return v.id; });
     selection.pruneToKeys(selectableIds);
@@ -205,7 +207,7 @@ function createVolumesViewRenderer(deps) {
       emptyEl.className = "yd-mem-empty";
       emptyEl.textContent = (searchQuery.trim() || filterVal !== "all")
         ? "未找到匹配的总结条目。"
-        : "当前暂无总结楼层。点击右下角 + 新增，或使用输入栏快捷按钮「生成总结」即可生成并插入。";
+        : "暂无总结，点右下角 + 新增或点击输入栏「生成总结」。";
       view.feed.appendChild(emptyEl);
       return;
     }
@@ -251,7 +253,10 @@ function createVolumesViewRenderer(deps) {
       titleEl.textContent = vol.title;
       const floorSpan = hd.createElement("span");
       floorSpan.className = "yd-mem-floor";
-      floorSpan.textContent = "#" + vol.messageId;
+      floorSpan.textContent = formatFloorDisplayTag(vol.messageId, vol.depth, vol.isHidden, floorDisplayMode, {
+        showLatest: true,
+        hiddenLabel: "未计深度",
+      });
       metaLeft.appendChild(titleEl);
       metaLeft.appendChild(floorSpan);
 

@@ -23,7 +23,7 @@ const RELEASE_NOTICE = {
   highlights: [
     "三层记忆系统重构：「记忆」页签拆分为笔记 / 摘要 / 总结 / 设置四子页签，笔记改为无分类编号楼层（#1/#2…），总结改为独立楼层并支持「生成总结」与自动总结。",
     "方案管理重构：切换下拉框仅加载草稿，点击「应用」才写入预设；功能方案按预设分组排序，支持「保持预设设置 / 不启用 / 使用勾选项」；参数方案统一为简洁表单行并全量保存 13 项参数。",
-    "面板与正则精简：移除高频套话禁词清洗、「美化渲染楼层」开关与旧全文总结任务，内置正则精简至 19 条（默认启用 16 条），升级前请重新导入 V2.0.0 预设。",
+    "面板与正则精简：移除高频套话禁词清洗、「美化渲染楼层」开关与旧全文总结任务，精简过度防御正则补丁并前置思考块内标签净化，内置正则共 20 条（默认启用 17 条），升级前请重新导入 V2.0.0 预设。",
   ],
 };
 const CARD_TOKEN_NAMES = [
@@ -50,6 +50,14 @@ const DEFAULT_CARD_THEME_CONFIG = {
   syncAccent: true,
   customAccentHex: "#c69352",
 };
+const DEFAULT_CARD_FOLD_CONFIG = {
+  think: false,
+  notes: true,
+  summary: true,
+  recap: true,
+  options: true,
+};
+const DEFAULT_FLOOR_DISPLAY_MODE = "floor";
 const RENDER_MODULE_IDS = ["yd_writing_spec_render", "yd_add_settings_render", "yd_exec_rules_render"];
 const DEFAULT_EXPANDED_PRESET_CATEGORY = "core_settings";
 const DEFAULT_CORE_TASK_ID = "yd_task_continue";
@@ -258,11 +266,11 @@ const HELP_TOPICS = {
   ],
   advanced: [
     { k: "本组功能", v: "配置次级采样截断（Top-K / Min-P / Top-A）与重复词惩罚参数（频率 / 存在 / 重复惩罚）。" },
-    { k: "报错处理", v: "部分接口不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" },
+    { k: "报错处理", v: "部分 API 不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。" },
   ],
   regex_beautify: [
     { k: "本组功能", v: "将正文中的结构化标签在聊天界面渲染为折叠面板、信息卡片或交互选项。" },
-    { k: "作用边界", v: "只改界面显示，不改聊天记录；5 张静态卡片全楼层生效，剧情选项固定只显示最近 2 层，先于隐藏规则执行。" },
+    { k: "作用边界", v: "只改界面显示，不改聊天记录；其余 5 张卡片全楼层生效，剧情选项固定只显示最近 2 层，先于隐藏规则执行。" },
   ],
   regex_hide: [
     { k: "本组功能", v: "在界面中隐藏未被美化规则处理的原始结构化标签区块。" },
@@ -273,14 +281,14 @@ const HELP_TOPICS = {
     { k: "作用边界", v: "只在发送前清理历史消息，不改界面显示与聊天记录。" },
   ],
   regex_other: [
-    { k: "本组功能", v: "存放双端完结标记清理规则，以及第三方扩展或用户新建正则。" },
+    { k: "本组功能", v: "存放思考块内标签写入净化、双端完结标记清理，以及第三方扩展或用户新建正则。" },
     { k: "维护操作", v: "支持逐条开关、编辑参数或删除。" },
   ],
   memory_panel: [
     { k: "笔记", v: "保存在当前会话变量中，按编号（#1、#2…）管理，支持可选「关键词：」首行、锁定与玩家侧归档（归档内容对 AI 不可见）；开启后仅在「续写故事」时附带发送。" },
-    { k: "摘要", v: "随 AI 回复写在楼层末尾（<summary>），支持可选「关键词：」首行；与总结彼此独立，仅管同一楼层发送原文还是摘要。" },
-    { k: "总结", v: "以独立总结楼层（<recap>）插在对应区间之后并隐藏原楼层，支持可选「关键词：」首行；手动生成支持取消请求。" },
-    { k: "设置", v: "「功能开关」与「记忆分层楼层」（0 表示保留最近 0 层原文）随预设保存；「自动总结」、间隔、三档总结接口与上下文勾选仅存本机浏览器。" },
+    { k: "摘要", v: "随 AI 回复写在楼层末尾（<summary>），支持可选「关键词：」首行；与总结彼此独立，配合「保留正文层数」决定发给 AI 时是「仅发正文」「仅发摘要」还是「正文+摘要」。" },
+    { k: "总结", v: "以独立总结楼层（<recap>）插在对应区间之后并隐藏原楼层，支持可选「关键词：」首行；生成时基于本卷目标楼层原生只读采集，不干扰实时对话状态与世界书计时，手动生成支持取消请求。" },
+    { k: "存储归属", v: "「启用笔记 / 启用摘要 / 启用总结」与「保留正文层数」（0 表示全部有摘要楼层均仅发摘要）随预设保存；「启用自动总结」、间隔、楼层编号显示、卡片默认展开/折叠偏好、总结 API 配置、上下文勾选与自定义提示词仅存本机浏览器，恢复出厂默认时会保留 API 配置。" },
   ],
 };
 
@@ -295,18 +303,18 @@ const ITEM_TOOLTIPS = {
   yd_pov_2nd: "以第二人称“你”指代 {{user}} 叙述，只写“你”的当下见闻，他人心理通过外在言行侧面呈现。",
   yd_pov_3rd_limited: "以 {{user}} 的姓名为主、“他/她”为辅展开第三人称限知叙述，仅写其亲见亲闻，不透视他人心理。",
   yd_pov_omniscient: "采用第三人称全知视角，可在不同地点、势力与人物间切换聚焦并展现各角色私下行动与心理。",
-  yd_style_natural: "平实自然的现代白话，温和松弛如平视讲故事，借寻常物象带出生活气，对白像真人平时搭腔。",
-  yd_style_light_novel: "轻快活泼、以自然舒爽短段落为主（不硬拆一行一句），口语鲜活，借短段对话来回展现各自脾气与语气分寸。",
-  yd_style_delicate: "细腻准确的心理描写，从具体由头切入写出心思转折与情绪起伏，长短句配比随心境变化。",
-  yd_style_web_brisk: "好读爽快、直奔眼前焦点，短句短段因果直推，省去客套闲笔而保留鲜活互动与扎实过招。",
-  yd_style_light_literature: "介于通俗与纯文学之间，清雅干净、好读有余味，光影与事态自然相映，照人物性情写足情绪与力度。",
-  yd_style_classical: "以清朗白话为骨、融入古典白话语脉，句拍顿挫分明，讲究身份称谓、礼数分寸与起手神态。",
-  yd_style_western_trans: "经典外国文学译本语感，依场景需要呈现空间光影与器物质感，长短句衔接典雅，对白带西式礼节与机锋。",
-  yd_style_slice_of_life: "冷静实在的白描路子，短句顺叙、动词准确，重现场质感、实在分量与口语分寸，少做抒情点题。",
-  yd_style_erotica: "中文现当代文学情色笔调，语言考究、画面浓郁，日常写清身段神韵，欢爱过程直白浓烈而有文采余韵。",
-  yd_style_sensual: "现代情感小说笔调，重人物魅力吸引、眼神与距离试探、心动拉扯与情意流转，亲密时把欢愉与情意自然揉在一处。",
-  yd_style_pulp_smut: "地道中文通俗成人大白话，直来直去不端文艺架子，痛快写透肉感细节、贴身动作、水声爽感与鲜活口语荤话。",
-  yd_style_fervor: "日系 Galgame 与成人轻小说官能笔调，重贴身情绪沉浸、羞耻心动与快感交织、细腻敏感反应与自然喘息对白。",
+  yd_style_natural: "平实自然的现代白话，从容平视讲故事，用寻常鲜活的细节带出现场实感，对白像真人平时搭腔。",
+  yd_style_light_novel: "轻快明朗、顺畅好读的现代轻小说笔调，舒爽短段与鲜活口语往来，带出轻巧活泼的互动与反差。",
+  yd_style_delicate: "细腻敏锐的心理叙事笔调，从具体由头一层层写出念头转折与情绪起伏，长短句配比衬托心境变化。",
+  yd_style_web_brisk: "明快爽利的中文网文笔调，直切焦点、短句轻段因果直推，同时把交手阻碍与互动实感写扎实。",
+  yd_style_light_literature: "清朗顺畅、富有文学美感的现代小说笔调，画面层次细腻、景物自然照应人物，情绪与冲突照样写足。",
+  yd_style_classical: "以清朗白话为骨、融入古典白话语感与章法，句拍顿挫分明，讲究身份称谓、礼数分寸与举止神态。",
+  yd_style_western_trans: "经典外国文学译本语感，重视空间光影与器物质感，长短句层次从容，对白带西式礼节与机锋。",
+  yd_style_slice_of_life: "冷静实在的白描路子，短句顺叙、动词准确，重现场实感与平实口语，不由旁白抒情点题。",
+  yd_style_erotica: "中文现当代文学情色笔调，语言讲究、画面饱满鲜明，日常具体生动，亲密性爱直白浓烈。",
+  yd_style_sensual: "现代情感小说笔调，重人物魅力吸引、试探进退与感情变化，亲密性爱把肉体反应与情意波动揉在一处。",
+  yd_style_pulp_smut: "地道中文通俗成人大白话，直来直去不端文艺架子，痛快写透色气肉感、性爱交合、水声热汗与鲜活荤话。",
+  yd_style_fervor: "日系 Galgame 与成人轻小说官能笔调，重贴身情绪沉浸、细腻直白体感、色气肉感与鲜活喘息对白。",
   yd_pace_slow: "放慢时间行进，停留在当下这一刻细写神情、停顿、语气起伏与细微变化。",
   yd_pace_auto: "按事件分量自动调节详略：关系、认知、线索、策略或日常滋味有新动向或值得细品时从容展开，纯赶路等无新动向的过场简略带过。",
   yd_pace_fast: "略去静态环境铺陈与无效寒暄，直接聚焦核心目的、意图交锋与事件结果。",
@@ -383,14 +391,14 @@ const ITEM_TOOLTIPS = {
 const PARAM_TOOLTIPS = {
   effort: {
     min: "启用最低档 API 原生思考投入，响应耗时最短，推理深度最浅。",
-    auto: "由接口或模型自行决定 API 原生思考投入深度。",
+    auto: "由 API 或模型自行决定 API 原生思考投入深度。",
     low: "启用低档 API 原生思考投入，耗时与输出 Token 消耗较低。",
     medium: "启用中档 API 原生思考投入，在响应耗时与推理深度间取中间值。",
     high: "启用高档 API 原生思考投入，分配更多推理步骤与 Token 额度。",
     max: "启用最高档 API 原生思考投入，分配上限级推理额度，响应耗时最长。",
   },
   switches: {
-    request_thoughts: "控制是否请求接口返回模型原生推理过程，与预设正文前的 draft 思考面板相互独立。",
+    request_thoughts: "控制是否请求 API 返回模型原生思考过程，与预设正文前的 draft 思考面板相互独立。",
     should_stream: "开启时流式逐段输出回复，关闭时等待整条回复生成完毕后一次性返回。",
   },
   inputs: {
@@ -401,13 +409,14 @@ const PARAM_TOOLTIPS = {
     top_k: "每步采样仅保留概率最高的 K 个候选词，填 0 表示关闭限制。",
     min_p: "过滤概率低于「最高词概率 × Min-P」的候选词，填 0 表示关闭。",
     top_a: "按当前最高候选词概率动态收紧采样阈值，填 0 表示关闭。",
-    frequency_penalty: "按词频施加惩罚：同一词在上下文中出现次数越多，再次生成的概率越低（仅部分接口支持，默认 0）。",
-    presence_penalty: "按是否出现过施加惩罚：对已出现过的词统一降权以增加新词出现概率（仅部分接口支持，默认 0）。",
+    frequency_penalty: "按词频施加惩罚：同一词在上下文中出现次数越多，再次生成的概率越低（仅部分 API 支持，默认 0）。",
+    presence_penalty: "按是否出现过施加惩罚：对已出现过的词统一降权以增加新词出现概率（仅部分 API 支持，默认 0）。",
     repetition_penalty: "对重复词句按倍率降低生成概率，默认 1.0 表示不施加额外惩罚。",
   },
 };
 
 const REGEX_TOOLTIPS = {
+  "净化思考内标签": "写入存档：将 draft 与 think 系思考块内的非预期 XML/HTML 标签转为反引号文本，避免下游与角色卡正则误捕获",
   "[美化] 折叠思考面板": "界面显示：将 draft 区块渲染为默认收起的折叠面板",
   "[美化] 渲染场景状态栏": "界面显示：将 scene 标签渲染为横条式状态栏",
   "[美化] 渲染笔记更新": "界面显示：将 update_notes 更新块渲染为默认展开卡片",
@@ -424,7 +433,7 @@ const REGEX_TOOLTIPS = {
   "[历史清洗] 清理原生思考标签": "发前清理：移除历史正文外泄的原生思考标签",
   "[历史清洗] 清理场景状态栏": "发前清理：移除超出保留范围的旧 scene 标签",
   "[历史清洗] 清理笔记更新": "发前清理：移除历史消息中的 update_notes 更新块",
-  "[历史清洗] 近层不发摘要": "发前清理：保留最近原文楼层时不发送 summary 区块",
+  "[历史清洗] 近层不发摘要": "发前清理：保留最近正文楼层时不发送 summary 区块",
   "[历史清洗] 远层不发正文": "发前清理：超出保留正文楼层且有摘要或旧总结时移除正文",
   "清理 </ToBeContinue> 标记": "双端清理：移除 AI 楼层结尾的 ToBeContinue 完结标记",
 };
@@ -797,12 +806,19 @@ const VOLUME_MSG_NAME = "总结";
 const VOLUME_EXTRA_KEY = "yd_volume";
 const VOLUME_COVER_EXTRA_KEY = "yd_volume_id";
 const DEFAULT_VOLUME_SUMMARY_PROMPT = [
-  "请依据下方提供的本卷剧情原文，整理一份连贯自然的前情概要。",
-  "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
-  "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
-  "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
-  "- 可在开头另起一行附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件，便于检索），下一行直接写连贯概要正文。",
-  "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释。",
+  "请依据下方提供的本卷剧情原文，整理一份连贯、清晰、便于后续长程承接的分卷前情概要。本卷可能跨越多段场景、篇幅较长，请着眼于整段剧情的来龙去脉与长期有效影响，而非记录某一刻的瞬时状态或逐轮流水账。",
+  "",
+  "整理要点：",
+  "- 梳理完整阶段脉络与因果：按剧情发展顺次交代本卷主要事件与重要支线因何而起、经过了哪些关键决定与互动节点、最终落到了什么结果；原文篇幅长、信息密时充分展开前因后果，让未读原文者也能顺畅接续，过渡性的日常琐节与随场景结束即失效的临时状态自然略过。",
+  "- 交代人物关系与互动演进：写清主要人物之间态度、情感、信任、立场或亲疏关系的实质变化，保留对后续相处有长远影响的关键对话、表态、矛盾、默契或亲密进展。",
+  "- 保留跨卷仍具效力的事实与待续事项：准确记下本卷之后依然成立的长期变化（如身份处境变化、关键物件的归属去向、长远伤病或条件变更、已立下的重要约定与交易，以及确仍悬而未决的线索或分歧）；已了结的经过交代结果即可，已自然收尾的篇章不必强留悬念。",
+  "- 守住事实层级与信息差边界：区分已落地的事实结果、未遂行动、角色口头说辞（承诺、敷衍、试探或谎言）与主观推测；若关键事件或真相仅部分人物知情，写清各方知情与不知情、隐瞒或误判的边界。",
+  "- 贴合原文原本重心：无论本卷侧重日常相处、情感升温、亲密互动、调查探索还是行动冲突，均按原文实际分量客观记述，不把平实段落拔高成“重大转折”，也不替角色脑补原文未体现的动机或推测后续走向。",
+  "- 衔接历史前情：若上方附有历史前情纲要，仅用于对齐人物称谓、过往背景与因果承接，只整理本卷新展开的内容，不重写旧卷情节。",
+  "",
+  "输出格式：",
+  "- 开头第一行可附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件），次行起按阶段或事件脉络自然分段输出概要正文。",
+  "- 采用中立、直白的记事叙事口吻，随本卷体量详略得当，不列状态清单或表格，不加总标题前缀、评论感言或 XML 标签。",
 ].join("\n");
 const MEMORY_NOTE_CATEGORIES = ["主线", "关系", "伏笔", "线索", "约定", "状态"];
 const DEFAULT_MEMORY_NOTE_CATEGORY = "备忘";
@@ -865,4 +881,4 @@ const PROFILE_SETTING_KEYS = [
 const MAX_PARAM_PROFILES = 30;
 const MAX_PARAM_PROFILE_NAME_LEN = 24;
 
-export { CARD_BG_SWATCHES, CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, CORE_TASK_SPECS, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_THEME_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_EXPANDED_PRESET_CATEGORY, DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY, DEFAULT_PANEL_ACCENT, DEFAULT_PARAM_SETTINGS, DEFAULT_VOLUME_BATCH_SIZE, DEFAULT_VOLUME_SUMMARY_PROMPT, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, FEATURE_PROFILES, GITHUB_CHANGELOG_URL, GITHUB_PACKAGE_URLS, GITHUB_REPO, GITHUB_REPO_URL, GLOBAL_PROFILES_VAR, HELP_TOPICS, ITEM_TOOLTIPS, LICENSE_NAME, MAX_NOTES_HISTORY, MAX_PARAM_PROFILES, MAX_PARAM_PROFILE_NAME_LEN, MAX_VOLUME_BATCH_SIZE, MEMORY_MANAGED_GROUP_KEY, MEMORY_NOTE_CATEGORIES, MIN_VOLUME_BATCH_SIZE, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, NOTES_MODULE_ID, NOTES_PROMPT_VAR, NOTES_STORE_SCHEMA_VERSION, NOTES_STORE_VAR, PANEL_TABS, PARAM_BOUNDS, PARAM_PROFILES, PARAM_TOOLTIPS, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_CATEGORIES, PRESET_HELP_MAP, PRESET_VERSION, PROFILES_SCHEMA_VERSION, PROFILE_SETTING_KEYS, REASONING_EFFORT_OPTIONS, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_TOOLTIPS, RELEASE_NOTICE, RENDER_MODULE_IDS, REQUIRED_SINGLE_GROUPS, ROOT_EL_ID, STYLE_EL_ID, SUMMARY_MODULE_ID, VALID_REASONING_EFFORTS, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME };
+export { CARD_BG_SWATCHES, CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, CORE_TASK_SPECS, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CARD_THEME_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_EXPANDED_PRESET_CATEGORY, DEFAULT_FLOOR_DISPLAY_MODE, DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY, DEFAULT_PANEL_ACCENT, DEFAULT_PARAM_SETTINGS, DEFAULT_VOLUME_BATCH_SIZE, DEFAULT_VOLUME_SUMMARY_PROMPT, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, FEATURE_PROFILES, GITHUB_CHANGELOG_URL, GITHUB_PACKAGE_URLS, GITHUB_REPO, GITHUB_REPO_URL, GLOBAL_PROFILES_VAR, HELP_TOPICS, ITEM_TOOLTIPS, LICENSE_NAME, MAX_NOTES_HISTORY, MAX_PARAM_PROFILES, MAX_PARAM_PROFILE_NAME_LEN, MAX_VOLUME_BATCH_SIZE, MEMORY_MANAGED_GROUP_KEY, MEMORY_NOTE_CATEGORIES, MIN_VOLUME_BATCH_SIZE, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, NOTES_MODULE_ID, NOTES_PROMPT_VAR, NOTES_STORE_SCHEMA_VERSION, NOTES_STORE_VAR, PANEL_TABS, PARAM_BOUNDS, PARAM_PROFILES, PARAM_TOOLTIPS, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_CATEGORIES, PRESET_HELP_MAP, PRESET_VERSION, PROFILES_SCHEMA_VERSION, PROFILE_SETTING_KEYS, REASONING_EFFORT_OPTIONS, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_TOOLTIPS, RELEASE_NOTICE, RENDER_MODULE_IDS, REQUIRED_SINGLE_GROUPS, ROOT_EL_ID, STYLE_EL_ID, SUMMARY_MODULE_ID, VALID_REASONING_EFFORTS, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME };

@@ -32,7 +32,18 @@
 .yd-note-op-tag,
 .yd-note-op-text,
 .yd-note-kw-row,
-.yd-note-kw-pill {
+.yd-note-kw-pill,
+.yd-opt-controls,
+.yd-opt-modes,
+.yd-mode-btn,
+.yd-opt-list,
+.yd-opt-item,
+.yd-opt-item-top,
+.yd-opt-badge,
+.yd-opt-label,
+.yd-opt-desc,
+.yd-opt-empty,
+.yd-opt-toast {
   box-sizing: border-box;
 }
 .yd-card ::selection {
@@ -40,13 +51,10 @@
   color: var(--yd-card-accent-fg);
 }
 
-@keyframes yd-card-reveal {
-  from { opacity: 0; transform: translateY(-3px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 .yd-think-box { margin: 0.65em 0 0.95em 0; }
 .yd-recap-box { margin: 0.65em 0 0.9em 0; font-size: 0.93em; line-height: 1.72; }
+.yd-opt-box { position: relative; }
+.yd-opt-box .yd-fold-bar { flex-wrap: wrap; }
 
 .yd-fold-bar {
   list-style: none;
@@ -91,12 +99,59 @@
   color: var(--yd-card-muted);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
 }
+.yd-fold-default-btn {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.75em;
+  line-height: 1.4;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--yd-card-border);
+  background: transparent;
+  color: var(--yd-card-muted);
+  opacity: 0.72;
+  flex-shrink: 0;
+  transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.yd-fold-bar:hover .yd-fold-default-btn,
+.yd-fold-default-btn:hover,
+.yd-fold-default-btn:focus-visible {
+  opacity: 1;
+}
+.yd-fold-default-btn:hover {
+  color: var(--yd-card-fg);
+  border-color: color-mix(in srgb, var(--yd-card-accent) 44%, transparent);
+  background: var(--yd-card-accent-soft);
+}
+.yd-fold-default-btn.is-open {
+  color: var(--yd-card-accent);
+  border-color: color-mix(in srgb, var(--yd-card-accent) 36%, transparent);
+  background: var(--yd-card-accent-soft);
+}
+.yd-fold-default-btn:focus-visible {
+  outline: 1.5px solid var(--yd-card-accent);
+  outline-offset: 2px;
+}
+.yd-fold-default-btn + .yd-fold-arrow {
+  margin-left: 0;
+}
 .yd-fold-box[open] .yd-fold-arrow {
   transform: rotate(180deg);
   color: var(--yd-card-accent);
 }
-.yd-fold-box[open] .yd-fold-body {
-  animation: yd-card-reveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+html[data-yd-fold-notes="0"] .yd-notes-box:not([data-yd-fold-enhanced="1"]) .yd-fold-body,
+html[data-yd-fold-summary="0"] .yd-summary-box:not([data-yd-fold-enhanced="1"]) .yd-fold-body,
+html[data-yd-fold-recap="0"] .yd-recap-box:not([data-yd-fold-enhanced="1"]) .yd-fold-body,
+html[data-yd-fold-options="0"] .yd-opt-box:not([data-yd-fold-enhanced="1"]) .yd-fold-body {
+  display: none;
+}
+html[data-yd-fold-notes="0"] .yd-notes-box:not([data-yd-fold-enhanced="1"]) .yd-fold-arrow,
+html[data-yd-fold-summary="0"] .yd-summary-box:not([data-yd-fold-enhanced="1"]) .yd-fold-arrow,
+html[data-yd-fold-recap="0"] .yd-recap-box:not([data-yd-fold-enhanced="1"]) .yd-fold-arrow,
+html[data-yd-fold-options="0"] .yd-opt-box:not([data-yd-fold-enhanced="1"]) .yd-fold-arrow {
+  transform: none;
+  color: var(--yd-card-muted);
 }
 
 .yd-fold-body {
@@ -302,13 +357,200 @@
   border: 1px solid color-mix(in srgb, var(--yd-card-accent) 30%, transparent);
 }
 
+.yd-opt-count {
+  font-size: 0.74em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--yd-card-accent-soft);
+  color: var(--yd-card-accent);
+  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 34%, transparent);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.yd-opt-controls {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.yd-opt-controls .yd-opt-modes,
+.yd-opt-controls .yd-fold-default-btn,
+.yd-opt-controls .yd-fold-arrow {
+  margin-left: 0;
+}
+.yd-opt-modes {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--yd-card-surface);
+  border: 1px solid var(--yd-card-border);
+  gap: 2px;
+  flex-shrink: 0;
+}
+.yd-opt-modes + .yd-fold-default-btn,
+.yd-opt-modes + .yd-fold-arrow {
+  margin-left: 0;
+}
+.yd-mode-btn {
+  background: transparent;
+  border: none;
+  color: var(--yd-card-muted);
+  font-size: 0.78em;
+  line-height: 1.35;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+.yd-mode-btn:hover {
+  color: var(--yd-card-fg);
+  background: var(--yd-card-accent-soft);
+}
+.yd-mode-btn.active {
+  background: var(--yd-card-accent);
+  color: var(--yd-card-accent-fg);
+  font-weight: 600;
+}
+.yd-mode-btn:active {
+  transform: scale(0.97);
+}
+.yd-opt-body {
+  padding: 11px 13px 12px 13px;
+}
+.yd-opt-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.yd-opt-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
+  text-align: left;
+  background: var(--yd-card-surface);
+  border: 1px solid var(--yd-card-border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  color: var(--yd-card-fg);
+  font-size: 0.91em;
+  line-height: 1.56;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  font-family: inherit;
+}
+.yd-opt-item:focus-visible,
+.yd-mode-btn:focus-visible {
+  outline: 1.5px solid var(--yd-card-accent);
+  outline-offset: 2px;
+}
+.yd-opt-item:hover {
+  background: var(--yd-card-accent-soft);
+  border-color: color-mix(in srgb, var(--yd-card-accent) 48%, transparent);
+  box-shadow: 0 2px 8px var(--yd-card-accent-soft);
+}
+.yd-opt-item:active {
+  transform: scale(0.988);
+}
+.yd-opt-item.is-picked {
+  border-color: var(--yd-card-accent);
+  background: var(--yd-card-accent-soft);
+}
+.yd-opt-item-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.yd-opt-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--yd-card-accent-soft);
+  color: var(--yd-card-accent);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.yd-opt-label {
+  font-weight: 600;
+  font-size: 0.9em;
+  color: var(--yd-card-accent);
+  word-break: break-word;
+}
+.yd-opt-desc {
+  width: 100%;
+  white-space: pre-line;
+  word-break: break-word;
+  color: var(--yd-card-fg);
+}
+.yd-opt-empty {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--yd-card-border);
+  font-size: 0.91em;
+  color: var(--yd-card-muted);
+}
+.yd-opt-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 48%, transparent);
+  background: var(--yd-card-bg);
+  color: var(--yd-card-fg);
+  font-size: 0.8em;
+  line-height: 1.4;
+  word-break: break-word;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 6px) scale(0.97);
+  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.2s;
+}
+.yd-opt-toast.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1);
+  transition-delay: 0s;
+}
+
 @media (max-width: 600px) {
   .yd-fold-bar {
     padding: 8px 11px;
     gap: 7px;
   }
+  .yd-fold-default-btn {
+    opacity: 0.92;
+    padding: 2px 6px;
+    font-size: 0.73em;
+  }
   .yd-fold-body {
     padding: 10px 12px 11px 12px;
+  }
+  .yd-opt-body {
+    padding: 9px 10px 10px 10px;
+  }
+  .yd-opt-list {
+    grid-template-columns: 1fr;
+  }
+  .yd-mode-btn {
+    padding: 4px 9px;
   }
   .yd-think-body { max-height: 280px; }
   .yd-recap-body { max-height: 360px; }
@@ -320,11 +562,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .yd-fold-box[open] .yd-fold-body {
-    animation: none;
-  }
   .yd-fold-arrow,
-  .yd-fold-bar {
+  .yd-fold-bar,
+  .yd-fold-default-btn,
+  .yd-mode-btn,
+  .yd-opt-item,
+  .yd-opt-toast {
     transition: none;
   }
 }

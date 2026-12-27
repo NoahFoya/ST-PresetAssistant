@@ -1,7 +1,7 @@
 import { VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "../core/constants.js";
-import { buildSwipeExtraUpdatePayload, buildVolumeSummaryPrompt, computeAutoVolumeBatch, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeRecapMessage, generateVolumeId, getMessageVolumeCoverId, isMessageHiddenFlag, isVolumeMessage, isVolumesModuleEnabled, scanChatVolumes } from "../core/memory/index.js";
+import { buildMessageFingerprint, buildSwipeExtraUpdatePayload, buildVolumeSummaryPrompt, computeAutoVolumeBatch, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeRecapMessage, generateVolumeId, getMessageVolumeCoverId, isMessageHiddenFlag, isVolumeMessage, isVolumesModuleEnabled, normalizeVolumeApiConfig, resolveAnchoredVolumeTargets, scanChatVolumes } from "../core/memory/index.js";
 import { normalizeRegexList, resolveSummaryDepthConfig } from "../core/regex.js";
-import { collectVolumeHostContext, isHostGenerating, loadMemoryPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolvePresetApi, resolveRegexApi } from "../host/adapters.js";
+import { collectVolumeHostContext, executeVolumeSummaryGeneration, isHostGenerating, loadMemoryPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolvePresetApi, resolveRegexApi, resolveVolumeGenHelpers } from "../host/adapters.js";
 
 // Volume summary insertion, swipe-safe hiding/rollback, and automatic batch trigger.
 function createVolumeOps(deps) {
@@ -86,15 +86,24 @@ function createVolumeOps(deps) {
       const cleanTitle = String(p.title || "").replace(/[\r\n]+/g, " ").trim() || ("第 " + scan.nextVolumeSeq + " 卷");
       const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text, p.keywords);
 
-      const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
-        ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
-        : plainMsgs.filter(function (m, idx) {
+      let targetIds;
+      if (Array.isArray(p.targetFingerprints) && p.targetFingerprints.length > 0) {
+        const resolved = resolveAnchoredVolumeTargets(plainMsgs, p.targetFingerprints);
+        if (!resolved.ok) {
+          return { ok: false, error: resolved.error };
+        }
+        targetIds = resolved.targetIds;
+      } else if (Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0) {
+        targetIds = p.targetMessageIds.slice().sort(function (a, b) { return a - b; });
+      } else {
+        targetIds = plainMsgs.filter(function (m, idx) {
           if (!m || isVolumeMessage(m) || isMessageHiddenFlag(m)) return false;
           const mid = (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
           return mid >= p.startFloor && mid <= p.endFloor;
         }).map(function (m, idx) {
           return (typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
         });
+      }
 
       const insertBefore = targetIds.length > 0 ? (targetIds[targetIds.length - 1] + 1) : (Math.floor(Number(p.endFloor) || 0) + 1);
       const shouldHide = p.hideFloors !== false;
@@ -180,8 +189,11 @@ function createVolumeOps(deps) {
       const memPrefs = loadMemoryPrefs();
       if (!memPrefs.autoVolumeEnabled) return;
       const chatApi = resolveChatMessagesApi();
-      const genApi = resolveGenerateRawApi();
-      if (!chatApi || !chatApi.createChatMessages || !genApi) return;
+      const apiCfg = normalizeVolumeApiConfig(memPrefs.summaryApi);
+      const canGenerate = apiCfg.mode === "profile"
+        ? resolveVolumeGenHelpers().hasProfileService()
+        : Boolean(resolveGenerateRawApi());
+      if (!chatApi || !chatApi.createChatMessages || !canGenerate) return;
       const chatState = resolveActiveChatId();
       if (chatState.known && !chatState.chatId) return;
       const plainMsgs = loadAllChatMessagesPlainSafe(chatApi);
@@ -197,6 +209,9 @@ function createVolumeOps(deps) {
         const mid = (m && typeof m.message_id === "number" && isFinite(m.message_id)) ? Math.floor(m.message_id) : idx;
         return Boolean(targetSet[mid]);
       });
+      const targetFingerprints = pickedMsgs.map(function (m, idx) {
+        return buildMessageFingerprint(m, idx);
+      });
       let srcMsgs = [];
       try {
         srcMsgs = extractVolumeSourceMessages(pickedMsgs, plan.startFloor, plan.endFloor);
@@ -207,7 +222,7 @@ function createVolumeOps(deps) {
 
       const snapChatId = chatState.chatId;
       const ui = getUi();
-      if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
+      if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 层）…");
       try {
         if (isHostGenerating()) return;
         const hostContext = await collectVolumeHostContext(srcMsgs, memPrefs.summaryContext);
@@ -221,14 +236,13 @@ function createVolumeOps(deps) {
         }), {
           should_silence: true,
         });
-        const rawRes = await Promise.resolve(genApi(reqPayload));
+        const outText = await executeVolumeSummaryGeneration(reqPayload, memPrefs.summaryApi);
         if (store.isCleaned()) return;
         const curChat = resolveActiveChatId();
         if (snapChatId !== null && curChat.known && curChat.chatId !== snapChatId) {
           if (ui && ui.showToast) ui.showToast("聊天已切换，自动总结结果已丢弃");
           return;
         }
-        const outText = typeof rawRes === "string" ? rawRes.trim() : String(rawRes || "").trim();
         if (!outText) {
           if (ui && ui.showToast) ui.showToast("自动总结返回为空，未隐藏原楼层", true);
           return;
@@ -250,6 +264,7 @@ function createVolumeOps(deps) {
           startFloor: safeTargetIds[0],
           endFloor: safeTargetIds[safeTargetIds.length - 1],
           targetMessageIds: safeTargetIds,
+          targetFingerprints: targetFingerprints.filter(function (fp) { return safeTargetIds.indexOf(fp.messageId) !== -1; }),
           text: extractRecapInnerText(outText),
           hideFloors: true,
           expectedChatId: snapChatId,

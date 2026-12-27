@@ -413,7 +413,7 @@ function createAssistantTab(ctx) {
 
       const updateActionBtn = hd.createElement("button");
       updateActionBtn.type = "button";
-      updateActionBtn.className = "yd-chip";
+      updateActionBtn.className = "yd-btn-secondary";
       updateActionBtn.setAttribute("data-yd-action", "update-action");
       updateActionBtn.textContent = "检查更新";
       updateActionBtn.title = "立即连接更新源检查是否有新版本";
@@ -567,7 +567,7 @@ function createAssistantTab(ctx) {
     dangerTitle.textContent = "恢复出厂默认";
     const dangerDesc = hd.createElement("span");
     dangerDesc.className = "yd-pref-desc";
-    dangerDesc.textContent = "重置预设、方案与外观，保留自建提示词、第三方正则与总结接口";
+    dangerDesc.textContent = "重置预设、方案与外观，保留自建提示词、第三方正则与总结 API";
     dangerMeta.appendChild(dangerTitle);
     dangerMeta.appendChild(dangerDesc);
 
@@ -580,7 +580,7 @@ function createAssistantTab(ctx) {
     factoryResetBtn.addEventListener("click", function () {
       openConfirmModal({
         title: "恢复出厂默认",
-        message: "将会重置：功能开关、模型参数、全部 19 条内置正则、功能/参数方案（含自建方案）、外观与常规记忆偏好。\n将会保留：自建提示词、第三方正则，以及本机总结接口配置（URL / 密钥 / 代理）。\n确认继续？",
+        message: "将会重置：功能开关、模型参数、全部 20 条内置正则、功能/参数方案（含自建方案）、外观与常规记忆偏好。\n将会保留：自建提示词、第三方正则，以及本机总结 API 配置（API 预设 / URL / Key）。\n确认继续？",
         confirmLabel: "确认重置",
         cancelLabel: "取消",
         danger: true,

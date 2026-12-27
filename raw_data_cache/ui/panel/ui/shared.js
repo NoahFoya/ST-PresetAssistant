@@ -700,7 +700,7 @@ function createUiShared(ctx) {
     rightBtns.className = "yd-modal-foot-right";
     const cancelBtn = hd.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.className = "yd-chip";
+    cancelBtn.className = "yd-btn-secondary";
     cancelBtn.setAttribute("data-yd-action", "profile-modal-cancel");
     cancelBtn.textContent = "取消";
     cancelBtn.addEventListener("click", shell.close);
@@ -802,7 +802,7 @@ function createUiShared(ctx) {
     rightBtns.className = "yd-modal-foot-right";
     const cancelBtn = hd.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.className = "yd-chip";
+    cancelBtn.className = "yd-btn-secondary";
     cancelBtn.setAttribute("data-yd-action", "confirm-cancel");
     cancelBtn.textContent = opts.cancelLabel || "取消";
     cancelBtn.addEventListener("click", shell.close);

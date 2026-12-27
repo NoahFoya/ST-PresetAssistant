@@ -1,6 +1,6 @@
 import { DEFAULT_VOLUME_BATCH_SIZE, DEFAULT_VOLUME_SUMMARY_PROMPT, MAX_VOLUME_BATCH_SIZE, MIN_VOLUME_BATCH_SIZE, SUMMARY_MODULE_ID, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../constants.js";
 import { getPromptId, resolveActiveCoreTask } from "../prompts_tasks.js";
-import { composeTextWithKeywords, formatKeywordsHeader, normalizeKeywordsList, parseKeywordsHeader, parseMessageMemoryBlocks, stripMaskedTagBlocks } from "./blocks.js";
+import { buildMessageFingerprint, composeTextWithKeywords, extractFloorPreviewText, formatKeywordsHeader, normalizeKeywordsList, parseKeywordsHeader, parseMessageMemoryBlocks, resolveAnchoredMessageId, stripMaskedTagBlocks } from "./blocks.js";
 
 function isVolumesModuleToggleOn(prompts) {
   const list = Array.isArray(prompts) ? prompts : [];
@@ -160,6 +160,16 @@ function generateVolumeId(existingVolumes) {
 
 function scanChatVolumes(messages) {
   const list = Array.isArray(messages) ? messages : [];
+  const depthByIndex = new Array(list.length);
+  let visDepth = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    if (!m || typeof m !== "object" || isMessageHiddenFlag(m)) {
+      depthByIndex[i] = -1;
+    } else {
+      depthByIndex[i] = visDepth++;
+    }
+  }
   const volumes = [];
   const coveredMap = {};
   const unrolledFloors = [];
@@ -184,6 +194,7 @@ function scanChatVolumes(messages) {
         id: volId,
         title: title,
         messageId: messageId,
+        depth: depthByIndex[i],
         isHidden: hidden,
         rawMessage: rawMessage,
         keywords: parsedKw.keywords,
@@ -276,12 +287,12 @@ function suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize) 
   if (eligibleCount <= 0) {
     return {
       available: false,
-      startFloor: 0,
+      startFloor: -1,
       endFloor: -1,
       title: title,
       unrolledCount: scan.unrolledFloors.length,
       eligibleCount: 0,
-      reason: "当前未总结且超出分层缓冲的楼层不足，仍可手动填写起止楼层。",
+      reason: "当前可总结楼层不足。",
     };
   }
   const takeCount = Math.min(eligibleCount, batch);
@@ -295,6 +306,185 @@ function suggestNextVolumeRangeFromMessages(messages, keepRawFloors, batchSize) 
     eligibleCount: eligibleCount,
     reason: "",
   };
+}
+
+function buildVolumeRangeCandidates(messages, keepRawFloors, options) {
+  const list = Array.isArray(messages) ? messages : [];
+  const opts = options && typeof options === "object" ? options : {};
+  const floorDisplayMode = opts.floorDisplayMode === "depth" ? "depth" : "floor";
+  const keepRaw = Math.max(0, Math.floor(Number(keepRawFloors) || 0));
+  const depthByIndex = new Array(list.length);
+  let visDepth = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    if (!m || typeof m !== "object" || isMessageHiddenFlag(m)) {
+      depthByIndex[i] = -1;
+    } else {
+      depthByIndex[i] = visDepth++;
+    }
+  }
+  const rawEntries = [];
+  for (let i = 0; i < list.length; i++) {
+    const msg = list[i];
+    if (!msg || typeof msg !== "object") continue;
+    if (isVolumeMessage(msg) || isMessageHiddenFlag(msg) || getMessageVolumeCoverId(msg)) continue;
+    const messageId = getMsgFloorId(msg, i);
+    const depth = depthByIndex[i];
+    const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
+    const roleLabel = isUser ? "用户" : "AI";
+    const senderName = String(msg.name || roleLabel).trim() || roleLabel;
+    const rawContent = getMsgRawText(msg);
+    const preview = extractFloorPreviewText(rawContent, 36);
+    const searchBody = extractFloorPreviewText(rawContent, 200);
+    rawEntries.push({
+      origIdx: i,
+      messageId: messageId,
+      depth: depth,
+      isUser: isUser,
+      roleLabel: roleLabel,
+      senderName: senderName,
+      rawContent: rawContent,
+      preview: preview,
+      searchBody: searchBody,
+      fingerprint: buildMessageFingerprint(msg, i),
+    });
+  }
+  const totalUnrolled = rawEntries.length;
+  const eligibleCount = Math.max(0, totalUnrolled - keepRaw);
+  const candidates = rawEntries.map(function (item, idx) {
+    const inKeepWindow = idx >= eligibleCount;
+    const idTag = floorDisplayMode === "depth"
+      ? (item.depth === 0 ? "D0 最新" : ("D" + item.depth))
+      : ("#" + item.messageId + (item.depth === 0 ? " 最新" : ""));
+    const label = idTag + " (" + item.senderName + (inKeepWindow ? " · 保留层" : "") + ")";
+    const searchText = [
+      "#" + item.messageId,
+      String(item.messageId),
+      "d" + item.depth,
+      item.isUser ? "用户" : "ai",
+      item.senderName,
+      inKeepWindow ? "保留层" : "",
+      item.depth === 0 ? "最新" : "",
+      item.searchBody,
+    ].filter(Boolean).join(" ").toLowerCase();
+    return {
+      messageId: item.messageId,
+      depth: item.depth,
+      isUser: item.isUser,
+      roleLabel: item.roleLabel,
+      senderName: item.senderName,
+      label: label,
+      badge: inKeepWindow ? "保留层" : "",
+      badgeTone: inKeepWindow ? "warn" : "",
+      inKeepWindow: inKeepWindow,
+      preview: item.preview,
+      fingerprint: item.fingerprint,
+      searchText: searchText,
+    };
+  });
+  return {
+    candidates: candidates,
+    eligibleCount: eligibleCount,
+    keepRawFloors: keepRaw,
+    totalUnrolled: totalUnrolled,
+  };
+}
+
+function summarizeVolumeRangeSelection(messages, candidates, startId, endId) {
+  const list = Array.isArray(messages) ? messages : [];
+  const pool = Array.isArray(candidates) ? candidates : [];
+  if (typeof startId !== "number" || typeof endId !== "number" || startId < 0 || endId < 0) {
+    return {
+      valid: false,
+      startId: startId,
+      endId: endId,
+      startEntry: null,
+      endEntry: null,
+      includedCount: 0,
+      skippedCount: 0,
+      keepWindowOverlapCount: 0,
+      selectedTargets: [],
+      targetFingerprints: [],
+    };
+  }
+  const sEntryRaw = pool.find(function (c) { return c.messageId === startId; }) || null;
+  const eEntryRaw = pool.find(function (c) { return c.messageId === endId; }) || null;
+  if (!sEntryRaw || !eEntryRaw) {
+    return {
+      valid: false,
+      startId: startId,
+      endId: endId,
+      startEntry: sEntryRaw,
+      endEntry: eEntryRaw,
+      includedCount: 0,
+      skippedCount: 0,
+      keepWindowOverlapCount: 0,
+      selectedTargets: [],
+      targetFingerprints: [],
+    };
+  }
+  const lo = Math.min(startId, endId);
+  const hi = Math.max(startId, endId);
+  const selectedTargets = pool.filter(function (c) { return c.messageId >= lo && c.messageId <= hi; });
+  const targetIdSet = {};
+  let keepWindowOverlapCount = 0;
+  selectedTargets.forEach(function (c) {
+    targetIdSet[c.messageId] = true;
+    if (c.inKeepWindow) keepWindowOverlapCount += 1;
+  });
+  let skippedCount = 0;
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    if (!m || typeof m !== "object") continue;
+    const mid = getMsgFloorId(m, i);
+    if (mid > lo && mid < hi && !targetIdSet[mid]) skippedCount += 1;
+  }
+  return {
+    valid: selectedTargets.length > 0,
+    startId: lo,
+    endId: hi,
+    startEntry: lo === startId ? sEntryRaw : eEntryRaw,
+    endEntry: hi === endId ? eEntryRaw : sEntryRaw,
+    includedCount: selectedTargets.length,
+    skippedCount: skippedCount,
+    keepWindowOverlapCount: keepWindowOverlapCount,
+    selectedTargets: selectedTargets,
+    targetFingerprints: selectedTargets.map(function (c) { return c.fingerprint; }),
+  };
+}
+
+function resolveAnchoredVolumeTargets(liveMessages, targetFingerprints) {
+  const list = Array.isArray(liveMessages) ? liveMessages : [];
+  const fps = Array.isArray(targetFingerprints) ? targetFingerprints : [];
+  if (!fps.length) {
+    return { ok: false, error: "未指定目标总结楼层", targetIds: [] };
+  }
+  const resolvedIds = [];
+  const seen = {};
+  for (let i = 0; i < fps.length; i++) {
+    const id = resolveAnchoredMessageId(list, fps[i]);
+    if (id < 0) {
+      return {
+        ok: false,
+        error: "所选楼层在生成期间已变动或被删除，为防止误藏已中止操作，请重新打开弹窗确认范围",
+        targetIds: [],
+      };
+    }
+    const targetMsg = list.find(function (m, idx) { return getMsgFloorId(m, idx) === id; });
+    if (!targetMsg || isVolumeMessage(targetMsg) || isMessageHiddenFlag(targetMsg)) {
+      return {
+        ok: false,
+        error: "所选楼层在生成期间已变动或被删除，为防止误藏已中止操作，请重新打开弹窗确认范围",
+        targetIds: [],
+      };
+    }
+    if (!seen[id]) {
+      seen[id] = true;
+      resolvedIds.push(id);
+    }
+  }
+  resolvedIds.sort(function (a, b) { return a - b; });
+  return { ok: true, targetIds: resolvedIds };
 }
 
 function buildSwipeExtraUpdatePayload(msg, patchExtraFn, isHiddenOpt) {
@@ -382,7 +572,9 @@ const VOLUME_API_SOURCES = [
 
 const DEFAULT_VOLUME_API_CONFIG = {
   mode: "current",
-  proxyPreset: "",
+  profileId: "",
+  profileName: "",
+  legacyProxyName: "",
   apiurl: "",
   key: "",
   model: "",
@@ -425,12 +617,25 @@ function normalizeOptionalParamStr(rawVal, minVal, maxVal, isInt) {
 
 function normalizeVolumeApiConfig(raw) {
   const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const mode = (src.mode === "proxy" || src.mode === "custom") ? src.mode : "current";
+  const isLegacyProxy = src.mode === "proxy";
+  const mode = (src.mode === "profile" || isLegacyProxy)
+    ? "profile"
+    : (src.mode === "custom" ? "custom" : "current");
+  const profileId = isLegacyProxy ? "" : (typeof src.profileId === "string" ? src.profileId.trim() : "");
+  const profileName = isLegacyProxy ? "" : (typeof src.profileName === "string" ? src.profileName.trim() : "");
+  const rawLegacyProxy = isLegacyProxy
+    ? (src.proxyPreset || src.legacyProxyName || "")
+    : (src.legacyProxyName || "");
+  const legacyProxyName = (mode === "profile" && !profileId)
+    ? String(rawLegacyProxy || "").trim()
+    : "";
   const rawSource = typeof src.source === "string" ? src.source.trim().toLowerCase() : "openai";
   const source = VOLUME_API_SOURCES.indexOf(rawSource) !== -1 ? rawSource : "openai";
   return {
     mode: mode,
-    proxyPreset: typeof src.proxyPreset === "string" ? src.proxyPreset.trim() : "",
+    profileId: profileId,
+    profileName: profileName,
+    legacyProxyName: legacyProxyName,
     apiurl: typeof src.apiurl === "string" ? src.apiurl.trim() : "",
     key: typeof src.key === "string" ? src.key.trim() : "",
     model: typeof src.model === "string" ? src.model.trim() : "",
@@ -454,15 +659,13 @@ function normalizeVolumeContextConfig(raw) {
 
 function buildVolumeCustomApiConfig(apiCfg) {
   const cfg = normalizeVolumeApiConfig(apiCfg);
+  if (cfg.mode === "profile") {
+    return undefined;
+  }
   const out = {};
-  if (cfg.mode === "proxy") {
-    if (!cfg.proxyPreset) {
-      throw new Error("请先在「记忆 → 设置」选择酒馆代理预设");
-    }
-    out.proxy_preset = cfg.proxyPreset;
-  } else if (cfg.mode === "custom") {
+  if (cfg.mode === "custom") {
     if (!cfg.apiurl) {
-      throw new Error("请先在「记忆 → 设置」填写自定义接口地址 (API URL)");
+      throw new Error("请先在「记忆 → 设置」填写自定义 API URL");
     }
     out.apiurl = cfg.apiurl;
     if (cfg.key) out.key = cfg.key;
@@ -480,17 +683,56 @@ function buildVolumeCustomApiConfig(apiCfg) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function buildVolumeProfileRequest(apiCfg, reqPayload) {
+  const cfg = normalizeVolumeApiConfig(apiCfg);
+  if (!cfg.profileId) {
+    throw new Error("请先在「记忆 → 设置」选择酒馆 API 预设");
+  }
+  const payload = reqPayload && typeof reqPayload === "object" ? reqPayload : {};
+  const messages = [];
+  if (Array.isArray(payload.ordered_prompts)) {
+    payload.ordered_prompts.forEach(function (item) {
+      if (!item || typeof item !== "object") return;
+      const content = String(item.content || "");
+      if (!content.trim()) return;
+      messages.push({ role: String(item.role || "system"), content: content });
+    });
+  }
+  if (typeof payload.user_input === "string" && payload.user_input.trim()) {
+    messages.push({ role: "user", content: payload.user_input.trim() });
+  }
+  if (!messages.length) {
+    throw new Error("所选范围内没有可用于总结的对话正文");
+  }
+  const overridePayload = {};
+  if (cfg.model) overridePayload.model = cfg.model;
+  if (cfg.temperature !== "") {
+    const t = Number(cfg.temperature);
+    if (isFinite(t) && t >= 0 && t <= 2) overridePayload.temperature = t;
+  }
+  if (cfg.maxTokens !== "") {
+    const mt = Math.floor(Number(cfg.maxTokens));
+    if (isFinite(mt) && mt >= 1) overridePayload.max_tokens = mt;
+  }
+  return {
+    profileId: cfg.profileId,
+    messages: messages,
+    maxTokens: overridePayload.max_tokens,
+    overridePayload: overridePayload,
+  };
+}
+
 function formatVolumeApiSummary(apiCfg) {
   const cfg = normalizeVolumeApiConfig(apiCfg);
-  if (cfg.mode === "proxy") {
-    if (!cfg.proxyPreset) return "代理预设（未选择）";
-    return "代理：" + cfg.proxyPreset + (cfg.model ? (" · " + cfg.model) : "");
+  if (cfg.mode === "profile") {
+    if (!cfg.profileId) return "酒馆API预设（未选择）";
+    return "API预设：" + (cfg.profileName || cfg.profileId) + (cfg.model ? (" · " + cfg.model) : "");
   }
   if (cfg.mode === "custom") {
-    if (!cfg.apiurl) return "自定义接口（未配置）";
+    if (!cfg.apiurl) return "自定义 API（未配置）";
     return "自定义" + (cfg.model ? (" · " + cfg.model) : "");
   }
-  return cfg.model ? ("当前酒馆 · " + cfg.model) : "当前酒馆连接";
+  return cfg.model ? ("跟随酒馆主API · " + cfg.model) : "跟随酒馆主API";
 }
 
 function joinContextLines(raw) {
@@ -539,7 +781,7 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
   const instruction = resolveEffectiveVolumeSummaryPrompt(opts.summaryPrompt);
 
   const histBlockText = historyList.length > 0
-    ? ("【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + historyList.map(function (hv, idx) {
+    ? ("【历史前情纲要（仅用于对齐称谓、背景与因果承接，勿重写旧卷情节）】\n" + historyList.map(function (hv, idx) {
       const head = hv.title ? ("【" + hv.title + "】") : ("【历史前情 " + (idx + 1) + "】");
       const kwLine = formatKeywordsHeader(hv.keywords);
       return head + "\n" + (kwLine ? (kwLine + "\n") : "") + hv.text;
@@ -613,7 +855,7 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
       dialogue_examples: "",
       chat_history: { with_depth_entries: false, author_note: "", prompts: [] },
     },
-    user_input: "请根据上方本卷待整理原文，按要求直接输出连贯准确的前情概要正文。",
+    user_input: "请根据上方本卷待整理原文，按整理要点与输出格式直接输出连贯清晰的分卷前情概要。",
     should_stream: false,
   };
 
@@ -653,7 +895,7 @@ export {
   VOLUME_API_SOURCES, DEFAULT_VOLUME_API_CONFIG, DEFAULT_VOLUME_CONTEXT_CONFIG,
   DEFAULT_VOLUME_SUMMARY_PROMPT, normalizeVolumeSummaryPrompt, resolveEffectiveVolumeSummaryPrompt,
   formatVolumePromptPreview,
-  normalizeVolumeApiConfig, normalizeVolumeContextConfig, buildVolumeCustomApiConfig, formatVolumeApiSummary,
+  normalizeVolumeApiConfig, normalizeVolumeContextConfig, buildVolumeCustomApiConfig, buildVolumeProfileRequest, formatVolumeApiSummary,
   isVolumesModuleToggleOn, isVolumesModuleEnabled, isSummaryModuleToggleOn,
   parseNonNegFloorInt, normalizeVolumeBatchSize, getMsgFloorId, getMsgRawText,
   isMessageHiddenFlag, readMessageMetaField, getVolumeMeta, isVolumeMessage,
@@ -661,4 +903,5 @@ export {
   formatVolumeRecapMessage, generateVolumeId, scanChatVolumes,
   computeAutoVolumeBatch, suggestNextVolumeRangeFromMessages,
   buildSwipeExtraUpdatePayload, extractVolumeSourceMessages, buildVolumeSummaryPrompt,
+  buildVolumeRangeCandidates, summarizeVolumeRangeSelection, resolveAnchoredVolumeTargets,
 };

@@ -1,6 +1,6 @@
 import { DEFAULT_MEMORY_DEPTH, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_TOOLTIPS } from "./constants.js";
 
-// Pure regex normalization, CRUD, validation, depth sync, and draft inner-tag sanitization.
+// Pure regex normalization, CRUD, validation, and depth sync.
 function formatRegexDepthText(minDepth, maxDepth) {
   const hasMin = typeof minDepth === "number" && isFinite(minDepth);
   const hasMax = typeof maxDepth === "number" && isFinite(maxDepth);
@@ -592,7 +592,7 @@ const NEAR_SUMMARY_TARGET = { id: NEAR_SUMMARY_REGEX_ID, name: NEAR_SUMMARY_REGE
 const FAR_PROSE_TARGET = { id: FAR_PROSE_REGEX_ID, name: FAR_PROSE_REGEX_NAME };
 
 function resolveMemoryDepthPlan(list, rawDepth, isEnabledFn) {
-  const depth = parseDepthInt(rawDepth, "记忆分层楼层");
+  const depth = parseDepthInt(rawDepth, "保留正文层数");
   const nearIdx = findRegexTargetIndices(list, NEAR_SUMMARY_TARGET);
   const farIdx = findRegexTargetIndices(list, FAR_PROSE_TARGET);
   const farWasEnabled = farIdx.some(function (i) { return Boolean(list[i] && isEnabledFn(list[i])); });
@@ -626,137 +626,6 @@ function applyMemoryDepthToTavernList(list, rawDepth) {
     }
     return item;
   });
-}
-
-const DRAFT_TAG_NAME_SRC = "[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*";
-const DRAFT_ATTR_SRC = "(?:[ \\t]+(?:[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*=(?:\"[^\"\\r\\n<>]*\"|'[^'\\r\\n<>]*'|[^\\s\"'<>`]+)|open|hidden|disabled|checked|selected|readonly))";
-const DRAFT_INNER_TAG_RE = new RegExp(
-  "<(?:\\/" + DRAFT_TAG_NAME_SRC + "[ \\t]*|" + DRAFT_TAG_NAME_SRC + "(?:" + DRAFT_ATTR_SRC + "*[ \\t]*\\/?))>",
-  "g"
-);
-const DRAFT_KEEP_TAG_RE = /^<\/?(?:br|hr)(?:[ \t]*\/?)?>$/i;
-const RE_DRAFT_OPEN_ANY = /<draft(?=[\s>])/i;
-const RE_DRAFT_CLOSE_ANY = /<\/draft\b/i;
-const RE_FENCE_OPEN_Y = /[ \t]*(?:```[^`\r\n]*|~~~[^\r\n]*)(?=\r?\n|$)/y;
-const RE_DRAFT_OPEN_Y = /<draft(?=[\s>])[^<>]*>/iy;
-const RE_DRAFT_CLOSE_Y = /<\/draft\b[ \t]*>[ \t]*(?=\r?\n|$|<)/iy;
-const RE_BT_FENCE_CLOSE = /^`+$/;
-const RE_TD_FENCE_CLOSE = /^~+$/;
-
-function isDraftStartAnchor(src, idx) {
-  let k = idx - 1;
-  while (k >= 0 && (src[k] === " " || src[k] === "\t")) k -= 1;
-  if (k < 0 || src[k] === "\n") return true;
-  if (src[k] === ">") {
-    return /<\/[a-zA-Z_]+>$/.test(src.slice(Math.max(0, k - 63), k + 1));
-  }
-  return false;
-}
-
-function matchClosingFenceOffset(src, afterHeaderIdx, fenceChar) {
-  const n = src.length;
-  const closeRe = fenceChar === "`" ? RE_BT_FENCE_CLOSE : RE_TD_FENCE_CLOSE;
-  let pos = afterHeaderIdx;
-  while (pos < n) {
-    const nl = src.indexOf("\n", pos);
-    if (nl === -1) return -1;
-    const lineStart = nl + 1;
-    const nextNl = src.indexOf("\n", lineStart);
-    const lineEnd = nextNl === -1 ? n : (src[nextNl - 1] === "\r" ? nextNl - 1 : nextNl);
-    const trimmed = src.slice(lineStart, lineEnd).trim();
-    if (trimmed.length >= 3 && trimmed[0] === fenceChar && closeRe.test(trimmed)) {
-      return lineEnd;
-    }
-    pos = lineStart;
-  }
-  return -1;
-}
-
-function locateDraftBodies(src) {
-  if (typeof src !== "string" || !RE_DRAFT_OPEN_ANY.test(src) || !RE_DRAFT_CLOSE_ANY.test(src)) {
-    return [];
-  }
-  const n = src.length;
-  const spans = [];
-  let i = 0;
-
-  while (i < n) {
-    if (i === 0 || src[i - 1] === "\n") {
-      RE_FENCE_OPEN_Y.lastIndex = i;
-      const fenceHeader = RE_FENCE_OPEN_Y.exec(src);
-      if (fenceHeader) {
-        const closedEnd = matchClosingFenceOffset(src, i + fenceHeader[0].length, fenceHeader[0].trimStart()[0]);
-        if (closedEnd === -1) break;
-        i = closedEnd;
-        continue;
-      }
-    }
-    if (src[i] === "<" && isDraftStartAnchor(src, i)) {
-      RE_DRAFT_OPEN_Y.lastIndex = i;
-      const openMatch = RE_DRAFT_OPEN_Y.exec(src);
-      if (openMatch) {
-        const bodyStart = i + openMatch[0].length;
-        let j = bodyStart;
-        let closedDraft = false;
-
-        while (j < n) {
-          if (src[j - 1] === "\n") {
-            RE_FENCE_OPEN_Y.lastIndex = j;
-            const innerFence = RE_FENCE_OPEN_Y.exec(src);
-            if (innerFence) {
-              const innerFenceEnd = matchClosingFenceOffset(src, j + innerFence[0].length, innerFence[0].trimStart()[0]);
-              if (innerFenceEnd === -1) break;
-              j = innerFenceEnd;
-              continue;
-            }
-          }
-          if (src[j] === "<" && (j === 0 || src[j - 1] !== "`")) {
-            RE_DRAFT_CLOSE_Y.lastIndex = j;
-            const closeMatch = RE_DRAFT_CLOSE_Y.exec(src);
-            if (closeMatch) {
-              spans.push({ start: bodyStart, end: j });
-              i = j + closeMatch[0].length;
-              closedDraft = true;
-              break;
-            }
-          }
-          j += 1;
-        }
-        if (closedDraft) {
-          if (!RE_DRAFT_OPEN_ANY.test(src.slice(i))) break;
-          continue;
-        }
-        break;
-      }
-    }
-    i += 1;
-  }
-  return spans;
-}
-
-function sanitizeDraftInnerTags(messageText) {
-  if (typeof messageText !== "string" || !RE_DRAFT_OPEN_ANY.test(messageText) || !RE_DRAFT_CLOSE_ANY.test(messageText)) {
-    return messageText;
-  }
-  const spans = locateDraftBodies(messageText);
-  if (!spans.length) return messageText;
-
-  let out = "";
-  let cursor = 0;
-  let changed = false;
-  for (let sIdx = 0; sIdx < spans.length; sIdx++) {
-    const sp = spans[sIdx];
-    const body = messageText.slice(sp.start, sp.end);
-    const next = body.replace(DRAFT_INNER_TAG_RE, function (m) {
-      if (DRAFT_KEEP_TAG_RE.test(m)) return m;
-      return "‹" + m.slice(1, -1) + "›";
-    });
-    if (next !== body) changed = true;
-    out += messageText.slice(cursor, sp.start) + next;
-    cursor = sp.end;
-  }
-  if (!changed) return messageText;
-  return out + messageText.slice(cursor);
 }
 
 function applyTrimStrings(text, trimList) {
@@ -844,4 +713,4 @@ function simulateRegexDraft(draft, sampleText) {
   return { ok: true, error: "", output: out, matchCount: count, truncated: count >= MAX_MATCHES };
 }
 
-export { applyMemoryDepthToTavernList, applyRegexToggleToTavernList, classifyRegexSections, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexDepthText, formatRegexEffectLabel, formatRegexLabel, formatRegexPlacementSummary, formatRegexScopeClause, formatRegexSummary, locateDraftBodies, normalizeRegexEntry, normalizeRegexList, parseDepthInt, parseRegexLiteral, resolveRegexTooltip, resolveSummaryDepthConfig, restoreFactoryRegexesInPreset, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags, simulateRegexDraft, upsertRegexInTavernList, validateAndBuildRegexPayload };
+export { applyMemoryDepthToTavernList, applyRegexToggleToTavernList, classifyRegexSections, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexDepthText, formatRegexEffectLabel, formatRegexLabel, formatRegexPlacementSummary, formatRegexScopeClause, formatRegexSummary, normalizeRegexEntry, normalizeRegexList, parseDepthInt, parseRegexLiteral, resolveRegexTooltip, resolveSummaryDepthConfig, restoreFactoryRegexesInPreset, restoreFactoryRegexesInTavernList, simulateRegexDraft, upsertRegexInTavernList, validateAndBuildRegexPayload };

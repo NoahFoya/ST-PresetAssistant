@@ -94,6 +94,7 @@ function resolveHostPanelPalette(accentHex, hostBgHex) {
   const effWarn = bgHex ? ensureAccentLegible("#c9862c", bgHex, refFg, bgLum) : "#c9862c";
   const effDanger = bgHex ? ensureAccentLegible("#d9535f", bgHex, refFg, bgLum) : "#d9535f";
   return {
+    isLightHost: isLightHost,
     accent: effAccent,
     accentFg: pickHigherContrastForeground(effAccent),
     accentSoft: hexToRgba(effAccent, isLightHost ? 0.14 : 0.16),

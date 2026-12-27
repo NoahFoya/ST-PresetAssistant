@@ -1,10 +1,9 @@
 import { createPanelStore } from "./store.js";
 import { createBackgroundQueues } from "./queues.js";
-import { enhanceSceneCards as runEnhanceSceneCards, enhanceNotesCards as runEnhanceNotesCards, enhanceMemoryCards as runEnhanceMemoryCards } from "./scene_enhancers.js";
-import { createDraftSanitizer } from "./draft_sanitizer.js";
+import { enhanceSceneCards as runEnhanceSceneCards, enhanceNotesCards as runEnhanceNotesCards, enhanceMemoryCards as runEnhanceMemoryCards, enhanceFoldableCards as runEnhanceFoldableCards, syncFoldableCardsState as runSyncFoldableCardsState, enhanceOptionsCards as runEnhanceOptionsCards, syncOptionsModeState as runSyncOptionsModeState } from "./scene_enhancers.js";
 import { createNotesOps } from "./notes_ops.js";
 import { createVolumeOps } from "./volume_ops.js";
-import { CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_PANEL_ACCENT, FACTORY_BASELINE, GITHUB_CHANGELOG_URL, GLOBAL_PROFILES_VAR, PANEL_TABS, PRESET_VERSION, PROFILES_SCHEMA_VERSION, RENDER_MODULE_IDS, ROOT_EL_ID, STYLE_EL_ID } from "../core/constants.js";
+import { CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_PANEL_ACCENT, FACTORY_BASELINE, GITHUB_CHANGELOG_URL, GLOBAL_PROFILES_VAR, PANEL_TABS, PRESET_VERSION, PROFILES_SCHEMA_VERSION, RENDER_MODULE_IDS, ROOT_EL_ID, STYLE_EL_ID } from "../core/constants.js";
 import { isNotesModuleEnabled, renderNotesModuleBlock } from "../core/memory/index.js";
 import { CoreEngine, applyFactoryResetToPreset, applyParamProfile, clampNumber, computeDrawerPosition, computePillPosition, getDefaultParamProfiles, posToRatio, readPresetSettings } from "../core/params.js";
 import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState } from "../core/profiles.js";
@@ -12,7 +11,7 @@ import { applyFeatureProfile, captureFeatureSnapshot, getPromptId, resolveActive
 import { normalizeRegexEntry, restoreFactoryRegexesInTavernList } from "../core/regex.js";
 import { normalizeHex, parseRgbaColor, resolveCardThemeTokens, resolveHostPanelPalette } from "../core/theme.js";
 import { checkRemoteUpdateOnce, downloadRemotePresetOnce, formatVerTag, resolveRemotePresetImportName, resolveVersionLabel } from "../core/updater.js";
-import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, resetAssistantPrefs, resolveActiveChatId, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, savePanelAccent, savePanelState, savePillEdgeTuckPref } from "../host/adapters.js";
+import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardFoldPrefs, loadCardTheme, loadLastSeenVersion, loadOptionsModePref, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, resetAssistantPrefs, resolveActiveChatId, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardFoldPrefs, saveCardTheme, saveLastSeenVersion, saveOptionsModePref, savePanelAccent, savePanelState, savePillEdgeTuckPref } from "../host/adapters.js";
 import { createAssistantTab } from "../tabs/assistant.js";
 import { createMemoryTab } from "../tabs/memory/index.js";
 import { createParamsTab } from "../tabs/params.js";
@@ -20,6 +19,8 @@ import { createPresetTab } from "../tabs/preset.js";
 import { createRegexTab } from "../tabs/regex.js";
 import { createSchemeDrawer } from "../ui/scheme_drawer.js";
 import { createUiShared } from "../ui/shared.js";
+
+const CARD_FOLD_ROOT_KEYS = ["think", "notes", "summary", "recap", "options"];
 
 // Panel main shell, mount lifecycle, shared context wiring, event listeners, and module/browser bootstrap.
 function mountPanel() {
@@ -34,6 +35,7 @@ function mountPanel() {
   if (existing) existing.remove();
   ensureStyles(hd);
   ensureCardStyles(hd);
+  syncCardFoldRootAttrs(hd, loadCardFoldPrefs());
 
   const state = loadPanelState();
   const rootEl = hd.createElement("div");
@@ -539,6 +541,46 @@ function mountPanel() {
       memoryTab.refreshMemoryTab();
     }
   }
+  function syncCardFoldRootAttrs(docObj, foldPrefs) {
+    const docEl = docObj && docObj.documentElement;
+    if (!docEl || typeof docEl.setAttribute !== "function") return;
+    const prefs = foldPrefs && typeof foldPrefs === "object" ? foldPrefs : {};
+    CARD_FOLD_ROOT_KEYS.forEach(function (key) {
+      const openFlag = typeof prefs[key] === "boolean" ? prefs[key] : (key !== "think");
+      docEl.setAttribute("data-yd-fold-" + key, openFlag ? "1" : "0");
+    });
+  }
+
+  function handleToggleCardFoldDefault(cardType, nextOpen, label) {
+    if (store.isCleaned()) return;
+    const patch = {};
+    patch[cardType] = Boolean(nextOpen);
+    const savedFold = saveCardFoldPrefs(patch);
+    syncCardFoldRootAttrs(hd, savedFold);
+    runSyncFoldableCardsState(hd, cardType, Boolean(nextOpen), null);
+    ui.showToast("「" + label + "」已设为" + (nextOpen ? "默认展开" : "默认折叠"));
+  }
+
+  function handleOptionsModeChange(nextMode) {
+    if (store.isCleaned()) return;
+    const savedMode = saveOptionsModePref(nextMode);
+    runSyncOptionsModeState(hd, savedMode, null);
+  }
+
+  function getFoldEnhanceOpts() {
+    return {
+      getFoldPrefs: loadCardFoldPrefs,
+      onToggleFoldDefault: handleToggleCardFoldDefault,
+    };
+  }
+
+  function getOptionsEnhanceOpts() {
+    return {
+      getMode: loadOptionsModePref,
+      onModeChange: handleOptionsModeChange,
+    };
+  }
+
   function flushCardEnhancements() {
     enhanceRaf = 0;
     if (store.isCleaned()) {
@@ -552,10 +594,14 @@ function mountPanel() {
     pendingEnhanceIds.clear();
     const chatEl = hd.getElementById("chat");
     if (!chatEl) return;
+    const foldOpts = getFoldEnhanceOpts();
+    const optOpts = getOptionsEnhanceOpts();
     if (full || !ids || !ids.length) {
       runEnhanceSceneCards(hd, chatEl);
       runEnhanceNotesCards(hd, chatEl);
       runEnhanceMemoryCards(hd, chatEl);
+      runEnhanceFoldableCards(hd, chatEl, foldOpts);
+      runEnhanceOptionsCards(hd, chatEl, optOpts);
       return;
     }
     for (let i = 0; i < ids.length; i++) {
@@ -564,6 +610,8 @@ function mountPanel() {
         runEnhanceSceneCards(hd, floorEl);
         runEnhanceNotesCards(hd, floorEl);
         runEnhanceMemoryCards(hd, floorEl);
+        runEnhanceFoldableCards(hd, floorEl, foldOpts);
+        runEnhanceOptionsCards(hd, floorEl, optOpts);
       }
     }
   }
@@ -588,7 +636,8 @@ function mountPanel() {
   function enhanceSceneCards(rootNode) { runEnhanceSceneCards(hd, rootNode); }
   function enhanceNotesCards(rootNode) { runEnhanceNotesCards(hd, rootNode); }
   function enhanceMemoryCards(rootNode) { runEnhanceMemoryCards(hd, rootNode); }
-  const draftSanitizer = createDraftSanitizer({ store: store, queues: queues });
+  function enhanceFoldableCards(rootNode) { runEnhanceFoldableCards(hd, rootNode, getFoldEnhanceOpts()); }
+  function enhanceOptionsCards(rootNode) { runEnhanceOptionsCards(hd, rootNode, getOptionsEnhanceOpts()); }
   const notesOps = createNotesOps({
     store: store,
     queues: queues,
@@ -608,7 +657,6 @@ function mountPanel() {
   const commitVolumeOperation = volumeOps.commitVolumeOperation;
   const commitNewVolumeFloor = volumeOps.commitNewVolumeFloor;
   const queueAutoVolumeCheck = volumeOps.queueAutoVolumeCheck;
-  const queueDraftTagSanitize = draftSanitizer.queue;
 
   function getCurrentBaseVerTag() {
     let curVer = PRESET_VERSION;
@@ -860,10 +908,12 @@ function mountPanel() {
           rootEl.style.setProperty("--yd-glass-bg", formatMinAlphaRgba(parsed, 0.92));
           rootEl.style.setProperty("--yd-modal-bg", formatMinAlphaRgba(parsed, 0.96));
           lastHostBgHex = "#" + ((1 << 24) + (parsed.r << 16) + (parsed.g << 8) + parsed.b).toString(16).slice(1);
+          rootEl.style.setProperty("--yd-bg-solid", lastHostBgHex);
         } else {
           rootEl.style.removeProperty("--yd-canvas-bg");
           rootEl.style.removeProperty("--yd-glass-bg");
           rootEl.style.removeProperty("--yd-modal-bg");
+          rootEl.style.removeProperty("--yd-bg-solid");
           lastHostBgHex = "";
         }
       }
@@ -897,6 +947,7 @@ function mountPanel() {
     if (themeKey === lastAppliedThemeKey) return;
     lastAppliedThemeKey = themeKey;
     const pal = resolveHostPanelPalette(cleanAccent, lastHostBgHex);
+    rootEl.style.colorScheme = pal.isLightHost ? "light" : "dark";
     rootEl.style.setProperty("--yd-accent", pal.accent);
     rootEl.style.setProperty("--yd-accent-fg", pal.accentFg);
     rootEl.style.setProperty("--yd-accent-soft", pal.accentSoft);
@@ -938,20 +989,6 @@ function mountPanel() {
       const busApi = resolveHostEventsApi();
       if (busApi && typeof busApi.eventEmit === "function") {
         try { busApi.eventEmit("yd:card-theme", resolved.tokens); } catch (e) {}
-      } else {
-        const chatHost = hd.getElementById("chat");
-        if (chatHost) {
-          const locOrigin = hw && hw.location && hw.location.origin;
-          const targetOrigin = (locOrigin && locOrigin !== "null") ? locOrigin : "*";
-          const frames = chatHost.querySelectorAll("iframe");
-          frames.forEach(function (fr) {
-            try {
-              if (fr && fr.contentWindow && typeof fr.contentWindow.postMessage === "function") {
-                fr.contentWindow.postMessage({ type: "yd-card-theme", tokens: resolved.tokens }, targetOrigin);
-              }
-            } catch (e) {}
-          });
-        }
       }
     }
     return resolved;
@@ -1168,6 +1205,9 @@ function mountPanel() {
       lastCardResolved = null;
       lastCardThemeJson = "";
       if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
+      syncCardFoldRootAttrs(hd, DEFAULT_CARD_FOLD_CONFIG);
+      runSyncFoldableCardsState(hd, null, DEFAULT_CARD_FOLD_CONFIG, null);
+      runSyncOptionsModeState(hd, "fill", null);
       applyRelativePosition();
       await renderFromPreset({ preserveScroll: false, reposition: true });
       syncUpdateIndicators(getCurrentBaseVerTag());
@@ -1593,7 +1633,7 @@ function mountPanel() {
     }
   }
 
-  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-editor-body", "yd-modal-body", "yd-floor-list", "yd-help-popover"];
+  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-editor-body", "yd-modal-body", "yd-floor-list", "yd-help-popover", "yd-mem-preview-pre", "yd-rx-test-output"];
   const scrollResetTargets = new Set();
 
   function markElementScrolling(el) {
@@ -1762,6 +1802,11 @@ function mountPanel() {
         rootDocStyle.removeProperty(name);
       });
     }
+    if (hd.documentElement && typeof hd.documentElement.removeAttribute === "function") {
+      CARD_FOLD_ROOT_KEYS.forEach(function (key) {
+        hd.documentElement.removeAttribute("data-yd-fold-" + key);
+      });
+    }
     if (hw && hw.__ydPanelCleanup === cleanupPanel) {
       try { delete hw.__ydPanelCleanup; } catch (e) { hw.__ydPanelCleanup = undefined; }
     }
@@ -1825,9 +1870,6 @@ function mountPanel() {
         const isIgnoredMsgReceived = evName === "MESSAGE_RECEIVED"
           && (evSourceType === "extension" || evSourceType === "first_message");
         const numericId = (typeof evArg === "number" && isFinite(evArg) && evArg >= 0) ? Math.floor(evArg) : null;
-        if (!store.isCleaned() && !isIgnoredMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
-          queueDraftTagSanitize(numericId);
-        }
         if (!store.isCleaned() && !isIgnoredMsgReceived && evName === "MESSAGE_RECEIVED") {
           queueNotesSettlement(numericId);
           if (isHostGenerating()) {
@@ -1911,6 +1953,8 @@ function mountPanel() {
   enhanceSceneCards();
   enhanceNotesCards();
   enhanceMemoryCards();
+  enhanceFoldableCards();
+  enhanceOptionsCards();
   schedulePillTuck();
   renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
     if (!store.isCleaned() && state.open) maybeShowReleaseNotice();
