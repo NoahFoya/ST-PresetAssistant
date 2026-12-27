@@ -2,7 +2,7 @@
   "identifier": "yd_cot_multi_char",
   "name": "[前置思考] 群像演绎 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 叙事推理\n}}{{setvar::cot_multi_char::\n- 在场达三人及以上时，先排好这场戏的主次与各人位置举动，分清各人此刻的念头、立场与手上在做的事：定准谁主导眼前的话题或行动、谁在一旁观望或自顾忙着自己的事、谁只在紧要处插上一句或带过神态；兼顾众人之间的眼神来往、搭话呼应和各自反应，记清谁留意到了这些小动作、谁因站位遮挡或分神没有察觉，让在场人物按各自关系同时互动，别排着队轮流围着同一件事表态。\n}}",
+  "content": "{{setvar::cot_header::\n## 叙事推理\n}}{{setvar::cot_multi_char::\n- 三人及以上同场时，先排好这场戏的主次和各自手头的事：谁牵头眼前话题、谁在一旁忙自己的或冷眼旁观、谁只在合适处插一句；兼顾彼此间的眼神、搭话呼应与各自视线所及，让各人按关系自然互动。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

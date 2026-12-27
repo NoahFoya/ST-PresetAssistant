@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_detail_exaggerated",
   "name": "[NSFW增强] 夸张生理反应 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_exaggerated::\n- 在NSFW场景的刺激节点上，适度放大身体反应与感官实感（如紧绷突起的肌理、压不住的发抖发软、顶压下皮肉的凹陷起伏与浓烈湿热），紧贴动作进退、神色变化与彼此喘息写透反应，不孤立罗列身体部位。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_exaggerated::\n- NSFW场景中，放开采用漫画、本子式的强夸张生理表现，紧贴当下的碰触、挑逗与动作深入程度层层放大：前戏抚摸或挑弄敏感处（如乳头、耳垂、阴蒂、龟头）时，直接写出身体一碰便压不住地发颤发软、乳头迅速挺立、阴茎充血硬胀发紫与先走汁不断渗出、浑身泛起大片潮红与热汗，以及爱液淫水很快涌出湿透股间、拉丝滴落的直白反应。\n- 进入深入抽插、激烈交合与高潮阶段时，直接写出软肉在撞击挤压下的剧烈晃动、花穴内壁紧紧咬住吸吮、每一次深顶带来的饱胀感与小腹微隆、淫水随动作拍打飞溅等强烈肉感；推向高潮与射精时，痛快写出失神喘息、绷紧抽搐、眼神涣散或翻白眼、潮吹喷溅，以及滚烫浓稠、量足到满溢流出的精液。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

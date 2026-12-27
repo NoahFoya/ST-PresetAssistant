@@ -2,7 +2,7 @@
   "identifier": "yd_desc_climax",
   "name": "[描写增强] 关键特写 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_climax::\n- 仅当剧情冲突、情绪爆发或重要转折推至关键节点时，放缓笔触浓墨细写这一刻：依人物自身性情与当下场景，挑出最有分量的动作细节、神情变化或现场声响光影重点写透，常规过场保持正常节奏不滥用。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 描写增强\n}}{{setvar::nar_desc_climax::\n- 在场景里需要着力突出的关键瞬间，把笔墨集中落到这一刻，写清具体细节、神态姿态、动作变化与现场气氛。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

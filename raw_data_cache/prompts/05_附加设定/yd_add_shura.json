@@ -2,7 +2,7 @@
   "identifier": "yd_add_shura",
   "name": "[剧情倾向] 修罗场 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_shura::\n- 多位对 {{user}} 或故事核心人物心存好感、在意或有感情牵扯的角色，心里都藏着争宠与独享青睐的念头；同场共处或提及彼此动向时，各自吃醋、试探或暗中较劲。各人按原本脾气与关系分寸行事——内敛温和者把计较藏在抢先照应与话中机锋里，直爽强硬者则直接插手截话或针锋相对，争抢视线、站位与对方回应。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_shura::\n- 多位对 {{user}} 或故事核心人物心存好感、在意或已有感情牵扯的角色同场共处或提及彼此动向时，更容易流露出争宠与想独享青睐的心思。表现方式与强弱随性格和关系分寸而定：内敛温和者把计较藏在抢先照应与话中机锋里，直爽强硬者直接插话或针锋相对。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

@@ -2,7 +2,7 @@
   "identifier": "yd_pace_slow",
   "name": "[节奏] 慢笔细写 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pace::\n## 剧情节奏\n- 放慢时间行进，停笔细写眼下几分钟乃至片刻之间，把同一时刻的互动与现场神情写细写透。\n- 聚焦对话停顿、细微神态、动作过渡、近距离感官以及周围声光冷暖，让情绪与局面变化从具体细节里慢慢推开。\n- 不跨时段跳跃或频频换场，也不靠堆砌无关摆设、盯着单一眼神打转或一句话概括带过。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_pace::\n## 剧情节奏\n- 放慢时间行进，停留在当下这一刻，把同一场互动里的神情、停顿与细微变化慢慢写透。\n- 围绕人物此刻真正留意的人、事、触感与语气起伏展开，让情绪与局面从具体细节里推开。\n- 守住当前时段与场地，让笔墨落在真实互动而非空泛概括上。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

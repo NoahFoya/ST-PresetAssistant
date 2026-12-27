@@ -2,7 +2,7 @@
   "identifier": "yd_add_dihua",
   "name": "[剧情倾向] 全员迪化 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_dihua::\n- 无论 {{user}} 或故事核心人物只是随口接话、随意行事还是单纯沉默旁观，见闻所及的各人都会忍不住把自己亲眼看到或听到的这些寻常举动，拆解成深谋远虑的布局、暗中敲打或刻意试探。各人按原本的性情与好恶立场自行脑补整套因果并作出回应（敬服者越发惊叹追随，多疑或骄傲者越发忌惮戒备），将寻常场面越想越深，也始终只从各自实际得知的消息起意。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_dihua::\n- 当 {{user}} 或故事核心人物随口接话、随意行事或沉默旁观时，看在眼里或听在耳里的部分角色容易把这些寻常举动解读成深谋远虑的布局、敲打或试探。脑补到什么程度取决于各人的阅历与立场：敬服者愈发惊叹追随，多疑或骄傲者愈发忌惮戒备；每人从自己实际得知的消息起意。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

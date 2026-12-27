@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_bias_male",
   "name": "[NSFW倾向] 男性向 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw::\n- 笔墨着眼于看得见、听得真切的外显反应与动作劲道，写出近在眼前的身形轮廓、衣衫散落掩映、肤肉紧绷与颤动、眉眼神色变化，以及施力轻重和快慢节奏。\n- 由各人性格、关系与当下处境自然展开互动，不预设谁主导节奏或率先碰触。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw::\n- 笔墨着眼于看得见、听得真切的外显反应与动作劲道，写出近在眼前的体态质感、衣衫贴合或褪开露出的皮肤细节、肤肉紧绷与颤动、神情变化，以及施力轻重和快慢节奏。\n- 由各人性格、关系与当下处境自然展开互动，不预设谁主导节奏或率先碰触。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

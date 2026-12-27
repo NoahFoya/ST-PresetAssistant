@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_length_chapter",
+  "name": "[篇幅] 章回 (3000字以上) [单选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮正文参考字数 3000 字以上（章回篇幅）。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_length_very_long",
+  "name": "[篇幅] 长 (2400-3000字) [单选]",
+  "role": "system",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮正文参考字数约 2400~3000 字。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

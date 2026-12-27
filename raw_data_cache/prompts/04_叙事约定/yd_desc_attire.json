@@ -2,7 +2,7 @@
   "identifier": "yd_desc_attire",
   "name": "[描写增强] 服饰细节 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 专项描写\n}}{{setvar::nar_desc_attire::\n- 仅在服饰剪裁、材质或穿着仪态直接牵动当下动作、气场或人物试探时，择最亮眼的一两处带出质感与随动神韵；未涉当前互动的衣物从简略过，不逐件清点全身穿搭。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_desc_header::\n## 描写增强\n}}{{setvar::nar_desc_attire::\n- 写到人物衣着与配饰时，具体写出服饰的剪裁、材质、配色与穿戴状态，以及衣料在动作、光线或接触下的褶皱、贴合与垂坠变化。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

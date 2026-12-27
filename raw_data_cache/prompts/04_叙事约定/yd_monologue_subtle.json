@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_monologue_subtle",
+  "name": "[内心独白] 克制点缀 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_monologue::\n## 内心独白\n- 在人物念头一转、暗自权衡或心绪受触动的关键处，简短点出一两句贴合本人语气的心底念头，化入叙述段落，与口头对白自然区分。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

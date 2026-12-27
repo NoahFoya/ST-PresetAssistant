@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_monologue_balanced",
+  "name": "[内心独白] 适度穿插 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_monologue::\n## 内心独白\n- 伴随互动、观察与应对，适度穿插人物真实的想法、判断、顾虑与私心，顺着本人语气化入叙述段落，与口头对白自然区分。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

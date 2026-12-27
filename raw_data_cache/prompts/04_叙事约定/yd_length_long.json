@@ -1,8 +1,8 @@
 {
   "identifier": "yd_length_long",
-  "name": "[篇幅] 较长 (1200-1800字) [单选]",
+  "name": "[篇幅] 较长 (1800-2400字) [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮故事正文参考篇幅约 1200~1800 字，重在充分铺展：细致写出多轮对话交锋、动作层次、场景细节与各方应对；字数仅为参考范围，详略始终服从当前控制边界、剧情边界与自然停笔节点，情势到位即止，绝不为凑字数跨越节点强行编造后续。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_length::\n## 参考篇幅\n- 本轮正文参考字数约 1800~2400 字。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

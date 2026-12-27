@@ -2,7 +2,7 @@
   "identifier": "yd_focus_appearance",
   "name": "[描写侧重] 外貌神韵 [单选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_focus::\n## 描写侧重\n- 把笔墨落在光线与举手投足间鲜活的外貌神韵上，顺着明暗变化、彼此远近与转身抬眼的瞬间，写出五官轮廓、身姿体态、神色细节，以及衣料随动作带出的质感与线条。\n- 所有外貌笔触紧贴人物当下的举动与心情，从站姿、眼神和神态起伏里带出人物神采，只随互动自然点染几笔，不写成从头到脚挨个报清单的开头介绍。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_focus::\n## 描写侧重\n- 把笔墨重点放在人物的外貌与神韵上，紧扣眼前光线、距离与举手投足，具体写出相貌神态、身形体态与气质，以及衣着配饰随动作带出的质感与线条。\n- 让外貌刻画融进当下的互动、视线交汇与情绪变化之中，把人物的模样和精气神自然写活，不写成静止的从头到脚罗列。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
