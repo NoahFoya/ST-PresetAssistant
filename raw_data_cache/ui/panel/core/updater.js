@@ -60,6 +60,10 @@ function resolveRemotePresetFilename(remoteVersion, presetFile) {
   return "ST-PresetAssistant_V" + cleanVer + ".json";
 }
 
+function resolveRemotePresetImportName(remoteVersion, presetFile) {
+  return resolveRemotePresetFilename(remoteVersion, presetFile).replace(/\.json$/i, "");
+}
+
 function buildRemotePresetUrls(remoteVersion, presetFile, preferredSource) {
   const rel = normalizeRemotePresetFile(presetFile);
   if (!rel) {
@@ -250,13 +254,14 @@ function resolveUpdateButtonState(updateResult, opts) {
   if (res && res.hasUpdate && res.remoteVersion) {
     const nextVer = formatVerTag(res.remoteVersion);
     const filename = resolveRemotePresetFilename(res.remoteVersion, res.remotePresetFile);
+    const canImport = Boolean(options.canImportPreset);
     return {
       phase: "update",
       action: "download",
-      label: "下载更新",
+      label: canImport ? "获取更新" : "下载更新",
       disabled: false,
       highlighted: true,
-      title: "下载 " + filename,
+      title: (canImport ? "获取并导入 " : "下载 ") + filename,
       statusText: "当前版本：" + baseVer + " · 发现新版本 " + nextVer,
     };
   }
@@ -286,4 +291,4 @@ function resolveUpdateButtonState(updateResult, opts) {
   };
 }
 
-export { buildRemotePresetUrls, checkRemoteUpdateOnce, compareSemver, downloadRemotePresetOnce, formatVerTag, normalizeRemotePresetFile, resolveUpdateButtonState, resolveVersionLabel };
+export { buildRemotePresetUrls, checkRemoteUpdateOnce, compareSemver, downloadRemotePresetOnce, formatVerTag, normalizeRemotePresetFile, resolveRemotePresetImportName, resolveUpdateButtonState, resolveVersionLabel };

@@ -69,10 +69,11 @@ function formatRegexLabel(name) {
 }
 
 
-function normalizeOptionalDepth(val) {
+function normalizeOptionalDepth(val, minAllowed) {
   if (val === null || val === undefined || String(val).trim() === "") return null;
   const n = Number(val);
-  return isFinite(n) && n >= 0 ? Math.round(n) : null;
+  const floor = typeof minAllowed === "number" ? minAllowed : 0;
+  return isFinite(n) && n >= floor ? Math.round(n) : null;
 }
 
 function normalizePlacement(val) {
@@ -103,25 +104,39 @@ function normalizeTrimStrings(val) {
   return val.map(function (s) { return String(s === null || s === undefined ? "" : s); }).filter(function (s) { return s.length > 0; });
 }
 
-function normalizeSubstituteRegex(val) {
-  if (val === 1 || val === "1") return 1;
-  if (val === 2 || val === "2") return 2;
-  return 0;
-}
-
 function isTavernRegexShape(raw) {
   if (!raw || typeof raw !== "object") return false;
   return ("script_name" in raw) || ("source" in raw) || ("destination" in raw);
 }
 
+function isNormalizedRegexShape(raw) {
+  if (!raw || typeof raw !== "object") return false;
+  return ("name" in raw) && ("enabled" in raw) && !isTavernRegexShape(raw) && !("scriptName" in raw) && !("disabled" in raw);
+}
+
 function normalizeRegexEntry(raw) {
   if (!raw || typeof raw !== "object") return null;
   const id = String(raw.id || "").trim();
+  if (isNormalizedRegexShape(raw)) {
+    return {
+      id: id,
+      name: String(raw.name || id).trim(),
+      enabled: Boolean(raw.enabled),
+      findRegex: String(raw.findRegex || ""),
+      replaceString: String(raw.replaceString || ""),
+      trimStrings: normalizeTrimStrings(raw.trimStrings),
+      placement: normalizePlacement(raw.placement),
+      markdownOnly: Boolean(raw.markdownOnly),
+      promptOnly: Boolean(raw.promptOnly),
+      runOnEdit: typeof raw.runOnEdit === "boolean" ? raw.runOnEdit : true,
+      minDepth: normalizeOptionalDepth(raw.minDepth, -1),
+      maxDepth: normalizeOptionalDepth(raw.maxDepth, 0),
+    };
+  }
   if (isTavernRegexShape(raw)) {
     const dest = raw.destination && typeof raw.destination === "object" ? raw.destination : {};
     return {
       id: id,
-      presetId: "",
       name: String(raw.script_name || id).trim(),
       enabled: Boolean(raw.enabled),
       findRegex: String(raw.find_regex || ""),
@@ -131,14 +146,12 @@ function normalizeRegexEntry(raw) {
       markdownOnly: Boolean(dest.display),
       promptOnly: Boolean(dest.prompt),
       runOnEdit: typeof raw.run_on_edit === "boolean" ? raw.run_on_edit : true,
-      substituteRegex: 0,
-      minDepth: normalizeOptionalDepth(raw.min_depth),
-      maxDepth: normalizeOptionalDepth(raw.max_depth),
+      minDepth: normalizeOptionalDepth(raw.min_depth, -1),
+      maxDepth: normalizeOptionalDepth(raw.max_depth, 0),
     };
   }
   return {
     id: id,
-    presetId: id,
     name: String(raw.scriptName || id).trim(),
     enabled: !Boolean(raw.disabled),
     findRegex: String(raw.findRegex || ""),
@@ -148,69 +161,19 @@ function normalizeRegexEntry(raw) {
     markdownOnly: Boolean(raw.markdownOnly),
     promptOnly: Boolean(raw.promptOnly),
     runOnEdit: typeof raw.runOnEdit === "boolean" ? raw.runOnEdit : true,
-    substituteRegex: normalizeSubstituteRegex(raw.substituteRegex),
-    minDepth: normalizeOptionalDepth(raw.minDepth),
-    maxDepth: normalizeOptionalDepth(raw.maxDepth),
+    minDepth: normalizeOptionalDepth(raw.minDepth, -1),
+    maxDepth: normalizeOptionalDepth(raw.maxDepth, 0),
   };
 }
 
-function mergePresetRegexes(tavernList, presetScripts) {
-  const liveById = {};
-  const liveByName = {};
-  const order = [];
-  const liveArr = Array.isArray(tavernList) ? tavernList : [];
-  const presetArr = Array.isArray(presetScripts) ? presetScripts : [];
-
-  liveArr.forEach(function (item) {
+function normalizeRegexList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  list.forEach(function (item) {
     const norm = normalizeRegexEntry(item);
-    if (!norm) return;
-    const entry = { norm: norm, raw: item };
-    if (norm.id && !liveById[norm.id]) liveById[norm.id] = entry;
-    if (norm.name && !liveByName[norm.name]) liveByName[norm.name] = entry;
-    order.push(entry);
+    if (norm) out.push(norm);
   });
-
-  if (presetArr.length > 0) {
-    const result = [];
-    const used = [];
-    presetArr.forEach(function (item) {
-      const pNorm = normalizeRegexEntry(item);
-      if (!pNorm) return;
-      const found = (pNorm.id && liveById[pNorm.id]) || (pNorm.name && liveByName[pNorm.name]) || null;
-      if (found) {
-        const lRaw = found.raw;
-        const lNorm = found.norm;
-        const hasSource = Boolean(lRaw && "source" in lRaw);
-        const hasDest = Boolean(lRaw && "destination" in lRaw);
-        const merged = {
-          id: lNorm.id || pNorm.id,
-          presetId: pNorm.id || "",
-          name: lNorm.name || pNorm.name,
-          enabled: ("enabled" in lRaw) ? lNorm.enabled : pNorm.enabled,
-          findRegex: ("find_regex" in lRaw) ? lNorm.findRegex : pNorm.findRegex,
-          replaceString: ("replace_string" in lRaw) ? lNorm.replaceString : pNorm.replaceString,
-          trimStrings: ("trim_strings" in lRaw) ? lNorm.trimStrings : pNorm.trimStrings,
-          placement: hasSource ? lNorm.placement : pNorm.placement,
-          markdownOnly: hasDest ? lNorm.markdownOnly : pNorm.markdownOnly,
-          promptOnly: hasDest ? lNorm.promptOnly : pNorm.promptOnly,
-          runOnEdit: ("run_on_edit" in lRaw) ? lNorm.runOnEdit : pNorm.runOnEdit,
-          substituteRegex: pNorm.substituteRegex,
-          minDepth: ("min_depth" in lRaw) ? lNorm.minDepth : pNorm.minDepth,
-          maxDepth: ("max_depth" in lRaw) ? lNorm.maxDepth : pNorm.maxDepth,
-        };
-        if (used.indexOf(found) === -1) used.push(found);
-        result.push(merged);
-      } else {
-        result.push(pNorm);
-      }
-    });
-    order.forEach(function (entry) {
-      if (used.indexOf(entry) === -1) result.push(entry.norm);
-    });
-    return result;
-  }
-
-  return order.map(function (entry) { return entry.norm; });
+  return out;
 }
 
 function classifyRegexSections(regexList) {
@@ -222,7 +185,6 @@ function classifyRegexSections(regexList) {
 
   safeList.forEach(function (rx) {
     const name = String(rx.name || "").trim();
-    const id = String(rx.id || "").trim();
     if (name.indexOf(REGEX_BEAUTIFY_PREFIX) === 0) {
       beautifyItems.push(rx);
     } else if (name.indexOf(REGEX_HIDE_PREFIX) === 0) {
@@ -252,15 +214,11 @@ function classifyRegexSections(regexList) {
 
 function resolveRegexTarget(target) {
   if (target && typeof target === "object") {
-    const ids = [];
-    [target.id, target.presetId].forEach(function (v) {
-      const s = String(v || "").trim();
-      if (s && ids.indexOf(s) === -1) ids.push(s);
-    });
-    return { ids: ids, name: String(target.name || "").trim() };
+    const id = String(target.id || "").trim();
+    return { id: id, name: String(target.name || "").trim() };
   }
   const sid = String(target || "").trim();
-  return { ids: sid ? [sid] : [], name: "" };
+  return { id: sid, name: "" };
 }
 
 function findRegexTargetIndices(list, target) {
@@ -271,8 +229,8 @@ function findRegexTargetIndices(list, target) {
   arr.forEach(function (item, idx) {
     if (!item) return;
     const itemId = String(item.id || "").trim();
-    const itemName = String((isTavernRegexShape(item) ? item.script_name : item.scriptName) || "").trim();
-    if (itemId && spec.ids.indexOf(itemId) !== -1) {
+    const itemName = String((isTavernRegexShape(item) ? item.script_name : (item.scriptName || item.name)) || "").trim();
+    if (itemId && spec.id && itemId === spec.id) {
       byId.push(idx);
     } else if (spec.name && itemName === spec.name) {
       byName.push(idx);
@@ -281,40 +239,52 @@ function findRegexTargetIndices(list, target) {
   return byId.length > 0 ? byId : byName;
 }
 
-function applyRegexToggleToTavernList(list, target, nextEnabled) {
+function ensureTavernList(list) {
   if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-  const hitIndices = findRegexTargetIndices(list, target);
-  if (!hitIndices.length) return list.slice();
-  const enableFlag = Boolean(nextEnabled);
-  return list.map(function (item, idx) {
-    if (hitIndices.indexOf(idx) !== -1) {
-      return Object.assign({}, item, { enabled: enableFlag });
-    }
-    return item;
-  });
+  return list;
 }
 
-function applyRegexToggleToPreset(preset, target, nextEnabled) {
-  if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) return false;
-  const scripts = preset.extensions.regex_scripts;
-  const hitIndices = findRegexTargetIndices(scripts, target);
-  if (!hitIndices.length) return false;
+function getPresetRegexScripts(preset, createIfMissing) {
+  if (!preset || typeof preset !== "object") return null;
+  if (!preset.extensions) {
+    if (!createIfMissing) return null;
+    preset.extensions = {};
+  }
+  if (!Array.isArray(preset.extensions.regex_scripts)) {
+    if (!createIfMissing) return null;
+    preset.extensions.regex_scripts = [];
+  }
+  return preset.extensions.regex_scripts;
+}
+
+function applyRegexToggleToTavernList(list, target, nextEnabled, matchOut) {
+  const safeList = ensureTavernList(list);
+  const hitIndices = findRegexTargetIndices(safeList, target);
+  if (matchOut) matchOut.matched = hitIndices.length > 0;
+  if (!hitIndices.length) return safeList.slice();
   const enableFlag = Boolean(nextEnabled);
-  hitIndices.forEach(function (idx) {
-    scripts[idx].disabled = !enableFlag;
+  return safeList.map(function (item, idx) {
+    return hitIndices.indexOf(idx) !== -1 ? Object.assign({}, item, { enabled: enableFlag }) : item;
   });
-  return true;
 }
 
 function hasUnescapedSlash(body) {
   let escaped = false;
+  let inClass = false;
   for (let i = 0; i < body.length; i++) {
     const ch = body[i];
-    if (ch === "\\") {
-      escaped = !escaped;
-    } else {
-      if (!escaped && ch === "/") return true;
+    if (escaped) {
       escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+    } else if (ch === "[" && !inClass) {
+      inClass = true;
+    } else if (ch === "]" && inClass) {
+      inClass = false;
+    } else if (ch === "/" && !inClass) {
+      return true;
     }
   }
   return false;
@@ -364,12 +334,13 @@ function generateRegexUuid() {
   });
 }
 
-function parseOptionalDepthField(raw, labelText) {
+function parseOptionalDepthField(raw, labelText, minAllowed) {
   const s = raw === null || raw === undefined ? "" : String(raw).trim();
   if (!s) return { ok: true, value: null };
   const n = Number(s);
-  if (!isFinite(n) || n < 0 || Math.floor(n) !== n) {
-    return { ok: false, error: labelText + "须为不小于 0 的整数（留空表示不限）" };
+  const floor = typeof minAllowed === "number" ? minAllowed : 0;
+  if (!isFinite(n) || n < floor || Math.floor(n) !== n) {
+    return { ok: false, error: labelText + "须为不小于 " + floor + " 的整数（留空表示不限）" };
   }
   return { ok: true, value: n };
 }
@@ -387,9 +358,9 @@ function validateAndBuildRegexPayload(draft, existingRx) {
 
   const markdownOnly = Boolean(d.markdownOnly);
   const promptOnly = Boolean(d.promptOnly);
-  const minRes = parseOptionalDepthField(d.minDepth, "起始深度 (minDepth)");
+  const minRes = parseOptionalDepthField(d.minDepth, "起始深度 (minDepth)", -1);
   if (!minRes.ok) return minRes;
-  const maxRes = parseOptionalDepthField(d.maxDepth, "截止深度 (maxDepth)");
+  const maxRes = parseOptionalDepthField(d.maxDepth, "截止深度 (maxDepth)", 0);
   if (!maxRes.ok) return maxRes;
   if (minRes.value !== null && maxRes.value !== null && maxRes.value < minRes.value) {
     return { ok: false, error: "截止深度 (maxDepth) 不能小于起始深度 (minDepth)" };
@@ -400,13 +371,11 @@ function validateAndBuildRegexPayload(draft, existingRx) {
     : normalizeTrimStrings(String(d.trimStringsText || "").split(/\r?\n/));
 
   const id = String((existingRx && existingRx.id) || d.id || "").trim() || generateRegexUuid();
-  const presetId = String((existingRx && existingRx.presetId) || d.presetId || id).trim() || id;
 
   return {
     ok: true,
     data: {
       id: id,
-      presetId: presetId,
       name: name,
       enabled: typeof d.enabled === "boolean" ? d.enabled : true,
       findRegex: parsedRe.normalized,
@@ -416,41 +385,23 @@ function validateAndBuildRegexPayload(draft, existingRx) {
       markdownOnly: markdownOnly,
       promptOnly: promptOnly,
       runOnEdit: typeof d.runOnEdit === "boolean" ? d.runOnEdit : true,
-      substituteRegex: normalizeSubstituteRegex(d.substituteRegex),
       minDepth: minRes.value,
       maxDepth: maxRes.value,
     },
   };
 }
 
-function toPresetRegexRecord(data, existingRaw) {
-  const id = String((existingRaw && existingRaw.id) || data.presetId || data.id || "").trim() || generateRegexUuid();
-  return {
-    id: id,
-    scriptName: data.name,
-    disabled: !Boolean(data.enabled),
-    placement: normalizePlacement(data.placement),
-    findRegex: data.findRegex,
-    replaceString: data.replaceString,
-    trimStrings: normalizeTrimStrings(data.trimStrings),
-    runOnEdit: Boolean(data.runOnEdit),
-    markdownOnly: Boolean(data.markdownOnly),
-    promptOnly: Boolean(data.promptOnly),
-    substituteRegex: normalizeSubstituteRegex(data.substituteRegex),
-    minDepth: normalizeOptionalDepth(data.minDepth),
-    maxDepth: normalizeOptionalDepth(data.maxDepth),
-  };
-}
-
 function toTavernRegexRecord(data, existingRaw) {
-  const base = existingRaw && typeof existingRaw === "object" ? Object.assign({}, existingRaw) : {};
-  const p = normalizePlacement(data.placement);
+  const base = existingRaw && typeof existingRaw === "object" && isTavernRegexShape(existingRaw)
+    ? Object.assign({}, existingRaw)
+    : {};
+  const p = Array.isArray(data.placement) ? data.placement : normalizePlacement(data.placement);
   base.id = String((existingRaw && existingRaw.id) || data.id || "").trim() || generateRegexUuid();
   base.script_name = data.name;
   base.enabled = Boolean(data.enabled);
   base.find_regex = data.findRegex;
   base.replace_string = data.replaceString;
-  base.trim_strings = normalizeTrimStrings(data.trimStrings);
+  base.trim_strings = Array.isArray(data.trimStrings) ? data.trimStrings.slice() : normalizeTrimStrings(data.trimStrings);
   base.source = {
     user_input: p.indexOf(1) !== -1,
     ai_output: p.indexOf(2) !== -1,
@@ -463,73 +414,40 @@ function toTavernRegexRecord(data, existingRaw) {
     prompt: Boolean(data.promptOnly),
   };
   base.run_on_edit = Boolean(data.runOnEdit);
-  base.min_depth = normalizeOptionalDepth(data.minDepth);
-  base.max_depth = normalizeOptionalDepth(data.maxDepth);
+  base.min_depth = data.minDepth === null || typeof data.minDepth === "number" ? data.minDepth : normalizeOptionalDepth(data.minDepth, -1);
+  base.max_depth = data.maxDepth === null || typeof data.maxDepth === "number" ? data.maxDepth : normalizeOptionalDepth(data.maxDepth, 0);
   return base;
 }
 
-function upsertRegexInTavernList(list, data, matchTarget) {
-  if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-  const target = matchTarget || { id: data.id, presetId: data.presetId, name: data.name };
+function upsertRegexInList(list, data, target, toRecordFn) {
   const hitIndices = findRegexTargetIndices(list, target);
-  let out;
   if (!hitIndices.length) {
-    out = list.concat([toTavernRegexRecord(data, null)]);
-  } else {
-    const primary = hitIndices[0];
-    out = [];
-    list.forEach(function (item, idx) {
-      if (idx === primary) {
-        out.push(toTavernRegexRecord(data, item));
-      } else if (hitIndices.indexOf(idx) === -1) {
-        out.push(item);
-      }
-    });
+    return list.concat([toRecordFn(data, null)]);
   }
+  const primary = hitIndices[0];
+  const out = [];
+  list.forEach(function (item, idx) {
+    if (idx === primary) {
+      out.push(toRecordFn(data, item));
+    } else if (hitIndices.indexOf(idx) === -1) {
+      out.push(item);
+    }
+  });
   return out;
 }
 
-function upsertRegexInPreset(preset, data, matchTarget) {
-  if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
-  if (!preset.extensions) preset.extensions = {};
-  if (!Array.isArray(preset.extensions.regex_scripts)) preset.extensions.regex_scripts = [];
-  const scripts = preset.extensions.regex_scripts;
-  const target = matchTarget || { id: data.presetId || data.id, presetId: data.presetId, name: data.name };
-  const hitIndices = findRegexTargetIndices(scripts, target);
-  if (!hitIndices.length) {
-    scripts.push(toPresetRegexRecord(data, null));
-  } else {
-    const primary = hitIndices[0];
-    const updated = toPresetRegexRecord(data, scripts[primary]);
-    for (let i = scripts.length - 1; i >= 0; i--) {
-      if (i === primary) {
-        scripts[i] = updated;
-      } else if (hitIndices.indexOf(i) !== -1) {
-        scripts.splice(i, 1);
-      }
-    }
-  }
-  return true;
+function upsertRegexInTavernList(list, data, matchTarget) {
+  const safeList = ensureTavernList(list);
+  const target = matchTarget || { id: data.id, name: data.name };
+  return upsertRegexInList(safeList, data, target, toTavernRegexRecord);
 }
 
-function deleteRegexFromTavernList(list, target) {
-  if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-  const hitIndices = findRegexTargetIndices(list, target);
-  if (!hitIndices.length) return list.slice();
-  return list.filter(function (_item, idx) { return hitIndices.indexOf(idx) === -1; });
-}
-
-function deleteRegexFromPreset(preset, target) {
-  if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) {
-    throw new Error("预设缺少 extensions.regex_scripts 结构");
-  }
-  const scripts = preset.extensions.regex_scripts;
-  const hitIndices = findRegexTargetIndices(scripts, target);
-  if (!hitIndices.length) return false;
-  for (let i = hitIndices.length - 1; i >= 0; i--) {
-    scripts.splice(hitIndices[i], 1);
-  }
-  return true;
+function deleteRegexFromTavernList(list, target, matchOut) {
+  const safeList = ensureTavernList(list);
+  const hitIndices = findRegexTargetIndices(safeList, target);
+  if (matchOut) matchOut.matched = hitIndices.length > 0;
+  if (!hitIndices.length) return safeList.slice();
+  return safeList.filter(function (_item, idx) { return hitIndices.indexOf(idx) === -1; });
 }
 
 function buildFactoryMetaSpecs(baseline) {
@@ -548,11 +466,13 @@ function buildFactoryMetaSpecs(baseline) {
       id: norm.id,
       name: norm.name,
       enabled: norm.enabled,
+      findRegex: norm.findRegex,
+      replaceString: norm.replaceString,
+      trimStrings: norm.trimStrings.slice(),
       placement: norm.placement.slice(),
       markdownOnly: norm.markdownOnly,
       promptOnly: norm.promptOnly,
       runOnEdit: norm.runOnEdit,
-      substituteRegex: norm.substituteRegex,
       minDepth: norm.minDepth,
       maxDepth: norm.maxDepth,
     });
@@ -560,7 +480,7 @@ function buildFactoryMetaSpecs(baseline) {
   return specs;
 }
 
-function restoreFactoryRegexRecords(curList, baseline, fallbackList, toRecordFn) {
+function restoreFactoryRegexRecords(curList, baseline, fallbackList) {
   const safeCur = Array.isArray(curList) ? curList : [];
   const safeFallback = Array.isArray(fallbackList) ? fallbackList : [];
   const specs = buildFactoryMetaSpecs(baseline);
@@ -568,60 +488,68 @@ function restoreFactoryRegexRecords(curList, baseline, fallbackList, toRecordFn)
   const restored = [];
 
   specs.forEach(function (meta) {
-    const target = { id: meta.id, presetId: meta.id, name: meta.name };
+    const target = { id: meta.id, name: meta.name };
     const hitIndices = findRegexTargetIndices(safeCur, target);
     hitIndices.forEach(function (idx) { consumed[idx] = true; });
     const curRaw = hitIndices.length ? safeCur[hitIndices[0]] : null;
 
-    const fbIndices = (!curRaw && safeFallback.length) ? findRegexTargetIndices(safeFallback, target) : [];
-    const srcRaw = curRaw || (fbIndices.length ? safeFallback[fbIndices[0]] : null);
-    if (!srcRaw) return;
-    const srcNorm = normalizeRegexEntry(srcRaw);
-    if (!srcNorm || !srcNorm.findRegex) return;
+    let findRegex = meta.findRegex;
+    let replaceString = meta.replaceString;
+    let trimStrings = meta.trimStrings.slice();
+    if (!findRegex) {
+      // Legacy fallback when a custom/test baseline omits canonical regex bodies
+      const fbIndices = (!curRaw && safeFallback.length) ? findRegexTargetIndices(safeFallback, target) : [];
+      const srcRaw = curRaw || (fbIndices.length ? safeFallback[fbIndices[0]] : null);
+      const srcNorm = srcRaw ? normalizeRegexEntry(srcRaw) : null;
+      if (!srcNorm || !srcNorm.findRegex) return;
+      findRegex = srcNorm.findRegex;
+      replaceString = srcNorm.replaceString;
+      trimStrings = srcNorm.trimStrings.slice();
+    }
 
-    const mergedData = Object.assign({}, srcNorm, {
+    const mergedData = {
       id: (curRaw && curRaw.id) ? String(curRaw.id).trim() : meta.id,
-      presetId: meta.id,
       name: meta.name,
       enabled: meta.enabled,
+      findRegex: findRegex,
+      replaceString: replaceString,
+      trimStrings: trimStrings,
       placement: meta.placement.slice(),
       markdownOnly: meta.markdownOnly,
       promptOnly: meta.promptOnly,
       runOnEdit: meta.runOnEdit,
-      substituteRegex: meta.substituteRegex,
       minDepth: meta.minDepth,
       maxDepth: meta.maxDepth,
-    });
-    restored.push(toRecordFn(mergedData, curRaw));
+    };
+    restored.push(toTavernRegexRecord(mergedData, curRaw));
   });
 
   safeCur.forEach(function (item, idx) {
-    if (!consumed[idx]) restored.push(item);
+    if (consumed[idx]) return;
+    const norm = normalizeRegexEntry(item);
+    if (norm) restored.push(toTavernRegexRecord(norm, item));
   });
   return restored;
 }
 
 function restoreFactoryRegexesInTavernList(list, baseline, fallbackList) {
-  return restoreFactoryRegexRecords(list, baseline, fallbackList, toTavernRegexRecord);
+  return restoreFactoryRegexRecords(list, baseline, fallbackList);
 }
 
 function restoreFactoryRegexesInPreset(preset, baseline) {
-  if (!preset || typeof preset !== "object") throw new Error("预设对象无效");
-  if (!preset.extensions) preset.extensions = {};
-  const cur = Array.isArray(preset.extensions.regex_scripts) ? preset.extensions.regex_scripts : [];
-  preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, null, function (data, curRaw) {
-    const keepRaw = curRaw && curRaw.id === (data.presetId || data.id) ? curRaw : null;
-    return toPresetRegexRecord(data, keepRaw);
-  });
+  const cur = getPresetRegexScripts(preset, true);
+  if (!cur) throw new Error("预设对象无效");
+  preset.extensions.regex_scripts = restoreFactoryRegexRecords(cur, baseline, null);
   return true;
 }
 
-function parseDepthInt(rawDepth, label) {
+function parseDepthInt(rawDepth, label, minAllowed) {
   const str = String(rawDepth === null || rawDepth === undefined ? "" : rawDepth).trim();
   if (!str) throw new Error((label || "深度") + "不能为空");
   const n = Number(str);
-  if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > 999) {
-    throw new Error((label || "深度") + "须为 0~999 的整数");
+  const floor = typeof minAllowed === "number" ? minAllowed : 0;
+  if (!isFinite(n) || Math.floor(n) !== n || n < floor || n > 999) {
+    throw new Error((label || "深度") + "须为 " + floor + "~999 的整数");
   }
   return n;
 }
@@ -632,10 +560,10 @@ function resolveSummaryDepthConfig(regexList) {
   let farRx = null;
   safeList.forEach(function (rx) {
     if (!rx) return;
-    const n = normalizeRegexEntry(rx);
-    if (n.id === NEAR_SUMMARY_REGEX_ID || n.presetId === NEAR_SUMMARY_REGEX_ID || n.name === NEAR_SUMMARY_REGEX_NAME) {
+    const n = isNormalizedRegexShape(rx) ? rx : normalizeRegexEntry(rx);
+    if (n.id === NEAR_SUMMARY_REGEX_ID || n.name === NEAR_SUMMARY_REGEX_NAME) {
       nearRx = n;
-    } else if (n.id === FAR_PROSE_REGEX_ID || n.presetId === FAR_PROSE_REGEX_ID || n.name === FAR_PROSE_REGEX_NAME) {
+    } else if (n.id === FAR_PROSE_REGEX_ID || n.name === FAR_PROSE_REGEX_NAME) {
       farRx = n;
     }
   });
@@ -647,64 +575,57 @@ function resolveSummaryDepthConfig(regexList) {
   }
   return {
     memoryDepth: memoryDepth,
-    summaryDepth: memoryDepth,
     nearPresent: Boolean(nearRx),
     farPresent: Boolean(farRx),
-    tieringEnabled: Boolean((farRx && farRx.enabled) || (nearRx && nearRx.enabled)),
+    nearEnabled: Boolean(nearRx && nearRx.enabled),
+    nearMaxDepth: (nearRx && typeof nearRx.maxDepth === "number" && isFinite(nearRx.maxDepth))
+      ? Math.floor(nearRx.maxDepth)
+      : (memoryDepth > 0 ? memoryDepth - 1 : 0),
+    farEnabled: Boolean(farRx && farRx.enabled),
+    farMinDepth: (farRx && typeof farRx.minDepth === "number" && isFinite(farRx.minDepth))
+      ? Math.floor(farRx.minDepth)
+      : memoryDepth,
+  };
+}
+
+const NEAR_SUMMARY_TARGET = { id: NEAR_SUMMARY_REGEX_ID, name: NEAR_SUMMARY_REGEX_NAME };
+const FAR_PROSE_TARGET = { id: FAR_PROSE_REGEX_ID, name: FAR_PROSE_REGEX_NAME };
+
+function resolveMemoryDepthPlan(list, rawDepth, isEnabledFn) {
+  const depth = parseDepthInt(rawDepth, "记忆分层楼层");
+  const nearIdx = findRegexTargetIndices(list, NEAR_SUMMARY_TARGET);
+  const farIdx = findRegexTargetIndices(list, FAR_PROSE_TARGET);
+  const farWasEnabled = farIdx.some(function (i) { return Boolean(list[i] && isEnabledFn(list[i])); });
+  return {
+    depth: depth,
+    nearIdx: nearIdx,
+    farIdx: farIdx,
+    farWasEnabled: farWasEnabled,
+    nearMaxDepth: depth === 0 ? 0 : (depth - 1),
   };
 }
 
 function applyMemoryDepthToTavernList(list, rawDepth) {
-  if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-  const depth = parseDepthInt(rawDepth, "记忆分层楼层");
-  const nearTarget = { id: NEAR_SUMMARY_REGEX_ID, presetId: NEAR_SUMMARY_REGEX_ID, name: NEAR_SUMMARY_REGEX_NAME };
-  const farTarget = { id: FAR_PROSE_REGEX_ID, presetId: FAR_PROSE_REGEX_ID, name: FAR_PROSE_REGEX_NAME };
-  const nearIdx = findRegexTargetIndices(list, nearTarget);
-  const farIdx = findRegexTargetIndices(list, farTarget);
-  const farWasEnabled = farIdx.some(function (i) { return Boolean(list[i] && list[i].enabled); });
-  return list.map(function (item, idx) {
+  const safeList = ensureTavernList(list);
+  const plan = resolveMemoryDepthPlan(safeList, rawDepth, function (it) { return it.enabled; });
+  return safeList.map(function (item, idx) {
     if (!item) return item;
-    if (nearIdx.indexOf(idx) !== -1) {
-      const nextEnabled = depth === 0 ? false : (farWasEnabled ? true : Boolean(item.enabled));
+    if (plan.nearIdx.indexOf(idx) !== -1) {
+      const nextEnabled = plan.depth === 0 ? false : (plan.farWasEnabled ? true : Boolean(item.enabled));
       return Object.assign({}, item, {
         enabled: nextEnabled,
         min_depth: 0,
-        max_depth: depth === 0 ? 0 : (depth - 1),
+        max_depth: plan.nearMaxDepth,
       });
     }
-    if (farIdx.indexOf(idx) !== -1) {
+    if (plan.farIdx.indexOf(idx) !== -1) {
       return Object.assign({}, item, {
-        min_depth: depth,
+        min_depth: plan.depth,
         max_depth: null,
       });
     }
     return item;
   });
-}
-
-function applyMemoryDepthToPreset(preset, rawDepth) {
-  if (!preset || !preset.extensions || !Array.isArray(preset.extensions.regex_scripts)) return false;
-  const depth = parseDepthInt(rawDepth, "记忆分层楼层");
-  const scripts = preset.extensions.regex_scripts;
-  const nearTarget = { id: NEAR_SUMMARY_REGEX_ID, presetId: NEAR_SUMMARY_REGEX_ID, name: NEAR_SUMMARY_REGEX_NAME };
-  const farTarget = { id: FAR_PROSE_REGEX_ID, presetId: FAR_PROSE_REGEX_ID, name: FAR_PROSE_REGEX_NAME };
-  const nearIdx = findRegexTargetIndices(scripts, nearTarget);
-  const farIdx = findRegexTargetIndices(scripts, farTarget);
-  const farWasEnabled = farIdx.some(function (i) { return Boolean(scripts[i] && !scripts[i].disabled); });
-  let touched = false;
-  nearIdx.forEach(function (idx) {
-    const nextDisabled = depth === 0 ? true : (farWasEnabled ? false : Boolean(scripts[idx].disabled));
-    scripts[idx].disabled = nextDisabled;
-    scripts[idx].minDepth = 0;
-    scripts[idx].maxDepth = depth === 0 ? 0 : (depth - 1);
-    touched = true;
-  });
-  farIdx.forEach(function (idx) {
-    scripts[idx].minDepth = depth;
-    scripts[idx].maxDepth = null;
-    touched = true;
-  });
-  return touched;
 }
 
 const DRAFT_TAG_NAME_SRC = "[a-zA-Z_\\u4e00-\\u9fff][\\w:\\u4e00-\\u9fff-]*";
@@ -714,39 +635,27 @@ const DRAFT_INNER_TAG_RE = new RegExp(
   "g"
 );
 const DRAFT_KEEP_TAG_RE = /^<\/?(?:br|hr)(?:[ \t]*\/?)?>$/i;
+const RE_DRAFT_OPEN_ANY = /<draft(?=[\s>])/i;
+const RE_DRAFT_CLOSE_ANY = /<\/draft\b/i;
+const RE_FENCE_OPEN_Y = /[ \t]*(?:```[^`\r\n]*|~~~[^\r\n]*)(?=\r?\n|$)/y;
+const RE_DRAFT_OPEN_Y = /<draft(?=[\s>])[^<>]*>/iy;
+const RE_DRAFT_CLOSE_Y = /<\/draft\b[ \t]*>[ \t]*(?=\r?\n|$|<)/iy;
+const RE_BT_FENCE_CLOSE = /^`+$/;
+const RE_TD_FENCE_CLOSE = /^~+$/;
 
 function isDraftStartAnchor(src, idx) {
   let k = idx - 1;
   while (k >= 0 && (src[k] === " " || src[k] === "\t")) k -= 1;
   if (k < 0 || src[k] === "\n") return true;
   if (src[k] === ">") {
-    const tail = src.slice(Math.max(0, k - 63), k + 1);
-    return /<\/[a-zA-Z]+>$/.test(tail);
+    return /<\/[a-zA-Z_]+>$/.test(src.slice(Math.max(0, k - 63), k + 1));
   }
   return false;
 }
 
-function skipInlineBacktickSpan(src, startIdx, eolIdx) {
-  let tickLen = 0;
-  while (startIdx + tickLen < eolIdx && src[startIdx + tickLen] === "`") {
-    tickLen += 1;
-  }
-  let scan = startIdx + tickLen;
-  while (scan < eolIdx) {
-    if (src[scan] === "`") {
-      let run = 0;
-      while (scan + run < eolIdx && src[scan + run] === "`") run += 1;
-      if (run === tickLen) return { closed: true, next: scan + run };
-      scan += run;
-    } else {
-      scan += 1;
-    }
-  }
-  return { closed: false, next: eolIdx };
-}
-
-function matchClosingFenceOffset(src, afterHeaderIdx, marker) {
+function matchClosingFenceOffset(src, afterHeaderIdx, fenceChar) {
   const n = src.length;
+  const closeRe = fenceChar === "`" ? RE_BT_FENCE_CLOSE : RE_TD_FENCE_CLOSE;
   let pos = afterHeaderIdx;
   while (pos < n) {
     const nl = src.indexOf("\n", pos);
@@ -754,9 +663,8 @@ function matchClosingFenceOffset(src, afterHeaderIdx, marker) {
     const lineStart = nl + 1;
     const nextNl = src.indexOf("\n", lineStart);
     const lineEnd = nextNl === -1 ? n : (src[nextNl - 1] === "\r" ? nextNl - 1 : nextNl);
-    const line = src.slice(lineStart, lineEnd);
-    const trimmed = line.replace(/^[ \t]+|[ \t]+$/g, "");
-    if (trimmed.indexOf(marker) === 0 && trimmed.replace(new RegExp("^" + marker[0] + "+"), "") === "") {
+    const trimmed = src.slice(lineStart, lineEnd).trim();
+    if (trimmed.length >= 3 && trimmed[0] === fenceChar && closeRe.test(trimmed)) {
       return lineEnd;
     }
     pos = lineStart;
@@ -764,110 +672,61 @@ function matchClosingFenceOffset(src, afterHeaderIdx, marker) {
   return -1;
 }
 
-function matchClosingNativeThinkOffset(src, afterOpenIdx, tagName) {
-  const closeRe = new RegExp("</" + tagName + "\\b[^<>]*>", "gi");
-  closeRe.lastIndex = afterOpenIdx;
-  let m;
-  while ((m = closeRe.exec(src))) {
-    if (m.index === 0 || src[m.index - 1] !== "`") {
-      return m.index + m[0].length;
-    }
-  }
-  return -1;
-}
-
 function locateDraftBodies(src) {
+  if (typeof src !== "string" || !RE_DRAFT_OPEN_ANY.test(src) || !RE_DRAFT_CLOSE_ANY.test(src)) {
+    return [];
+  }
   const n = src.length;
   const spans = [];
   let i = 0;
 
   while (i < n) {
     if (i === 0 || src[i - 1] === "\n") {
-      const fenceHeader = src.slice(i).match(/^[ \t]*(```|~~~)[^\r\n]*/);
+      RE_FENCE_OPEN_Y.lastIndex = i;
+      const fenceHeader = RE_FENCE_OPEN_Y.exec(src);
       if (fenceHeader) {
-        const closedEnd = matchClosingFenceOffset(src, i + fenceHeader[0].length, fenceHeader[1]);
+        const closedEnd = matchClosingFenceOffset(src, i + fenceHeader[0].length, fenceHeader[0].trimStart()[0]);
         if (closedEnd === -1) break;
         i = closedEnd;
         continue;
       }
     }
-    if (src.startsWith("<!--", i)) {
-      const cEnd = src.indexOf("-->", i + 4);
-      if (cEnd === -1) break;
-      i = cEnd + 3;
-      continue;
-    }
-    if (src[i] === "`") {
-      const eol = src.indexOf("\n", i);
-      i = skipInlineBacktickSpan(src, i, eol === -1 ? n : eol).next;
-      continue;
-    }
-    if (src[i] === "<") {
-      const nativeOpen = src.slice(i).match(/^<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^<>]*>/i);
-      if (nativeOpen) {
-        const nativeEnd = matchClosingNativeThinkOffset(src, i + nativeOpen[0].length, nativeOpen[1]);
-        if (nativeEnd === -1) break;
-        i = nativeEnd;
-        continue;
-      }
-      if (isDraftStartAnchor(src, i)) {
-        const openMatch = src.slice(i).match(/^<draft(?=[\s>])[^<>]*>/i);
-        if (openMatch) {
-          const bodyStart = i + openMatch[0].length;
-          let j = bodyStart;
-          let closedDraft = false;
+    if (src[i] === "<" && isDraftStartAnchor(src, i)) {
+      RE_DRAFT_OPEN_Y.lastIndex = i;
+      const openMatch = RE_DRAFT_OPEN_Y.exec(src);
+      if (openMatch) {
+        const bodyStart = i + openMatch[0].length;
+        let j = bodyStart;
+        let closedDraft = false;
 
-          while (j < n) {
-            if (src[j - 1] === "\n") {
-              const innerFence = src.slice(j).match(/^[ \t]*(```|~~~)[^\r\n]*/);
-              if (innerFence) {
-                const innerFenceEnd = matchClosingFenceOffset(src, j + innerFence[0].length, innerFence[1]);
-                if (innerFenceEnd === -1) break;
-                j = innerFenceEnd;
-                continue;
-              }
-            }
-            if (src[j] === "`") {
-              const eol = src.indexOf("\n", j);
-              j = skipInlineBacktickSpan(src, j, eol === -1 ? n : eol).next;
+        while (j < n) {
+          if (src[j - 1] === "\n") {
+            RE_FENCE_OPEN_Y.lastIndex = j;
+            const innerFence = RE_FENCE_OPEN_Y.exec(src);
+            if (innerFence) {
+              const innerFenceEnd = matchClosingFenceOffset(src, j + innerFence[0].length, innerFence[0].trimStart()[0]);
+              if (innerFenceEnd === -1) break;
+              j = innerFenceEnd;
               continue;
             }
-            if (src[j] === "<") {
-              if (src.startsWith("<!--", j)) {
-                const cEnd = src.indexOf("-->", j + 4);
-                if (cEnd !== -1) {
-                  j = cEnd + 3;
-                  continue;
-                }
-              }
-              const innerNative = src.slice(j).match(/^<(think(?:ing)?|thought|reasoning|scratchpad|antThinking)(?=[\s>])[^<>]*>/i);
-              if (innerNative) {
-                const innerNativeEnd = matchClosingNativeThinkOffset(src, j + innerNative[0].length, innerNative[1]);
-                if (innerNativeEnd !== -1) {
-                  j = innerNativeEnd;
-                  continue;
-                }
-              }
-              const nestedInlineDraft = src.slice(j).match(/^<draft(?=[\s>])[^<>]*>(?:`[^`\r\n]*?`|[^\r\n<]|<(?!draft\b|\/draft\b[^<>]*>))*<\/draft\b[^<>]*>/i);
-              if (nestedInlineDraft) {
-                j += nestedInlineDraft[0].length;
-                continue;
-              }
-              if (j === 0 || src[j - 1] !== "`") {
-                const eolClose = src.slice(j).match(/^<\/draft\b[ \t]*>[ \t]*(?=\r?\n|$|<)/i);
-                if (eolClose) {
-                  spans.push({ start: bodyStart, end: j });
-                  i = j + eolClose[0].length;
-                  closedDraft = true;
-                  break;
-                }
-              }
-            }
-            j += 1;
           }
-          if (closedDraft) continue;
-          break;
+          if (src[j] === "<" && (j === 0 || src[j - 1] !== "`")) {
+            RE_DRAFT_CLOSE_Y.lastIndex = j;
+            const closeMatch = RE_DRAFT_CLOSE_Y.exec(src);
+            if (closeMatch) {
+              spans.push({ start: bodyStart, end: j });
+              i = j + closeMatch[0].length;
+              closedDraft = true;
+              break;
+            }
+          }
+          j += 1;
         }
+        if (closedDraft) {
+          if (!RE_DRAFT_OPEN_ANY.test(src.slice(i))) break;
+          continue;
+        }
+        break;
       }
     }
     i += 1;
@@ -876,7 +735,7 @@ function locateDraftBodies(src) {
 }
 
 function sanitizeDraftInnerTags(messageText) {
-  if (typeof messageText !== "string" || !/<draft(?=[\s>])/i.test(messageText)) {
+  if (typeof messageText !== "string" || !RE_DRAFT_OPEN_ANY.test(messageText) || !RE_DRAFT_CLOSE_ANY.test(messageText)) {
     return messageText;
   }
   const spans = locateDraftBodies(messageText);
@@ -900,4 +759,89 @@ function sanitizeDraftInnerTags(messageText) {
   return out + messageText.slice(cursor);
 }
 
-export { applyMemoryDepthToPreset, applyMemoryDepthToTavernList, applyRegexToggleToPreset, applyRegexToggleToTavernList, classifyRegexSections, deleteRegexFromPreset, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexDepthText, formatRegexEffectLabel, formatRegexLabel, formatRegexPlacementSummary, formatRegexScopeClause, formatRegexSummary, locateDraftBodies, mergePresetRegexes, normalizeRegexEntry, normalizeSubstituteRegex, parseDepthInt, parseRegexLiteral, resolveRegexTooltip, resolveSummaryDepthConfig, restoreFactoryRegexesInPreset, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags, upsertRegexInPreset, upsertRegexInTavernList, validateAndBuildRegexPayload };
+function applyTrimStrings(text, trimList) {
+  let out = String(text === null || text === undefined ? "" : text);
+  if (!out || !trimList || !trimList.length) return out;
+  for (let i = 0; i < trimList.length; i++) {
+    const t = trimList[i];
+    if (t) out = out.split(t).join("");
+  }
+  return out;
+}
+
+function simulateRegexDraft(draft, sampleText) {
+  const d = draft && typeof draft === "object" ? draft : {};
+  const parsed = parseRegexLiteral(d.findRegex);
+  if (!parsed.valid) {
+    return { ok: false, error: parsed.error, output: "", matchCount: 0 };
+  }
+  const src = String(sampleText === null || sampleText === undefined ? "" : sampleText);
+  const replaceTpl = String(d.replaceString === null || d.replaceString === undefined ? "" : d.replaceString);
+  const trimList = Array.isArray(d.trimStrings)
+    ? normalizeTrimStrings(d.trimStrings)
+    : normalizeTrimStrings(String(d.trimStringsText || "").split(/\r?\n/));
+
+  let re;
+  try {
+    re = new RegExp(parsed.pattern, parsed.flags);
+  } catch (err) {
+    return {
+      ok: false,
+      error: "正则表达式语法错误：" + (err && err.message ? err.message : String(err)),
+      output: "",
+      matchCount: 0,
+    };
+  }
+
+  function buildReplacement(matchArr) {
+    const rawMatch = matchArr[0] || "";
+    const trimmedMatch = applyTrimStrings(rawMatch, trimList);
+    const namedGroups = matchArr.groups && typeof matchArr.groups === "object" ? matchArr.groups : null;
+    return replaceTpl.replace(/\{\{match\}\}|\$\$|\$&|\$<([^>]+)>|\$(\d{1,2})/gi, function (tok, namedKey, numKey) {
+      if (tok.toLowerCase() === "{{match}}") return trimmedMatch;
+      if (tok === "$$") return "$";
+      if (tok === "$&") return trimmedMatch;
+      if (namedKey !== undefined) {
+        if (!namedGroups || !Object.prototype.hasOwnProperty.call(namedGroups, namedKey)) return "";
+        return applyTrimStrings(namedGroups[namedKey] || "", trimList);
+      }
+      if (numKey !== undefined) {
+        const idx = Number(numKey);
+        if (idx === 0) return trimmedMatch;
+        if (idx >= 1 && idx < matchArr.length) {
+          return applyTrimStrings(matchArr[idx] || "", trimList);
+        }
+        return "";
+      }
+      return tok;
+    });
+  }
+
+  if (!re.global) {
+    const m = re.exec(src);
+    if (!m) {
+      return { ok: true, error: "", output: src, matchCount: 0 };
+    }
+    const out = src.slice(0, m.index) + buildReplacement(m) + src.slice(m.index + m[0].length);
+    return { ok: true, error: "", output: out, matchCount: 1 };
+  }
+
+  const MAX_MATCHES = 1000;
+  let out = "";
+  let cursor = 0;
+  let count = 0;
+  let m;
+  while (count < MAX_MATCHES && (m = re.exec(src)) !== null) {
+    out += src.slice(cursor, m.index) + buildReplacement(m);
+    cursor = m.index + m[0].length;
+    count += 1;
+    if (m[0].length === 0) {
+      if (re.lastIndex >= src.length) break;
+      re.lastIndex += 1;
+    }
+  }
+  out += src.slice(cursor);
+  return { ok: true, error: "", output: out, matchCount: count, truncated: count >= MAX_MATCHES };
+}
+
+export { applyMemoryDepthToTavernList, applyRegexToggleToTavernList, classifyRegexSections, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexDepthText, formatRegexEffectLabel, formatRegexLabel, formatRegexPlacementSummary, formatRegexScopeClause, formatRegexSummary, locateDraftBodies, normalizeRegexEntry, normalizeRegexList, parseDepthInt, parseRegexLiteral, resolveRegexTooltip, resolveSummaryDepthConfig, restoreFactoryRegexesInPreset, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags, simulateRegexDraft, upsertRegexInTavernList, validateAndBuildRegexPayload };

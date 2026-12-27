@@ -1,18 +1,18 @@
 import { createPanelStore } from "./store.js";
 import { createBackgroundQueues } from "./queues.js";
-import { enhanceSceneCards as runEnhanceSceneCards, enhanceNotesCards as runEnhanceNotesCards } from "./scene_enhancers.js";
+import { enhanceSceneCards as runEnhanceSceneCards, enhanceNotesCards as runEnhanceNotesCards, enhanceMemoryCards as runEnhanceMemoryCards } from "./scene_enhancers.js";
 import { createDraftSanitizer } from "./draft_sanitizer.js";
 import { createNotesOps } from "./notes_ops.js";
 import { createVolumeOps } from "./volume_ops.js";
-import { CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_PANEL_ACCENT, FACTORY_BASELINE, GITHUB_CHANGELOG_URL, GLOBAL_PROFILES_VAR, PANEL_TABS, PRESET_VERSION, PROFILES_SCHEMA_VERSION, RENDER_MODULE_IDS, ROOT_EL_ID, STYLE_EL_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "../core/constants.js";
+import { CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_PANEL_ACCENT, FACTORY_BASELINE, GITHUB_CHANGELOG_URL, GLOBAL_PROFILES_VAR, PANEL_TABS, PRESET_VERSION, PROFILES_SCHEMA_VERSION, RENDER_MODULE_IDS, ROOT_EL_ID, STYLE_EL_ID } from "../core/constants.js";
 import { isNotesModuleEnabled, renderNotesModuleBlock } from "../core/memory/index.js";
-import { CoreEngine, applyFactoryResetToPreset, applyParamProfile, clampNumber, computeDrawerPosition, computePillPosition, getDefaultParamProfiles, posToRatio, profileMatchesSettings, readPresetSettings } from "../core/params.js";
-import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState, resolveDomainSelectionState } from "../core/profiles.js";
-import { applyFeatureProfile, captureFeatureSnapshot, featureSnapshotMatches, getPromptId, resolveActiveCoreTask, switchCoreTask, syncCoreTaskRenderModules } from "../core/prompts_tasks.js";
-import { mergePresetRegexes, normalizeSubstituteRegex, resolveSummaryDepthConfig, restoreFactoryRegexesInTavernList, sanitizeDraftInnerTags } from "../core/regex.js";
-import { hexToRgba, normalizeHex, parseCssColorToHex, resolveCardThemeTokens, resolveHostPanelPalette, resolvePanelTheme } from "../core/theme.js";
-import { checkRemoteUpdateOnce, downloadRemotePresetOnce, formatVerTag, resolveVersionLabel } from "../core/updater.js";
-import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readLatestAssistantMessage, resetAssistantPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt } from "../host/adapters.js";
+import { CoreEngine, applyFactoryResetToPreset, applyParamProfile, clampNumber, computeDrawerPosition, computePillPosition, getDefaultParamProfiles, posToRatio, readPresetSettings } from "../core/params.js";
+import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState } from "../core/profiles.js";
+import { applyFeatureProfile, captureFeatureSnapshot, getPromptId, resolveActiveCoreTask, switchCoreTask, syncCoreTaskRenderModules } from "../core/prompts_tasks.js";
+import { normalizeRegexEntry, restoreFactoryRegexesInTavernList } from "../core/regex.js";
+import { normalizeHex, parseRgbaColor, resolveCardThemeTokens, resolveHostPanelPalette } from "../core/theme.js";
+import { checkRemoteUpdateOnce, downloadRemotePresetOnce, formatVerTag, resolveRemotePresetImportName, resolveVersionLabel } from "../core/updater.js";
+import { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, resetAssistantPrefs, resolveActiveChatId, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, savePanelAccent, savePanelState, savePillEdgeTuckPref } from "../host/adapters.js";
 import { createAssistantTab } from "../tabs/assistant.js";
 import { createMemoryTab } from "../tabs/memory/index.js";
 import { createParamsTab } from "../tabs/params.js";
@@ -119,6 +119,42 @@ function mountPanel() {
   body.className = "yd-body";
   contentStage.appendChild(body);
 
+  let fabClickHandler = null;
+  const fabBtn = hd.createElement("button");
+  fabBtn.type = "button";
+  fabBtn.className = "yd-fab";
+  fabBtn.style.display = "none";
+  fabBtn.addEventListener("click", function () {
+    if (typeof fabClickHandler === "function") fabClickHandler();
+  });
+  contentStage.appendChild(fabBtn);
+
+  function setFloatingAddButton(cfg) {
+    if (!cfg || typeof cfg !== "object") {
+      fabClickHandler = null;
+      fabBtn.style.display = "none";
+      fabBtn.removeAttribute("data-yd-action");
+      fabBtn.removeAttribute("aria-label");
+      fabBtn.removeAttribute("aria-disabled");
+      fabBtn.classList.remove("is-disabled");
+      fabBtn.title = "";
+      contentStage.classList.remove("has-fab");
+      return;
+    }
+    fabClickHandler = typeof cfg.onClick === "function" ? cfg.onClick : null;
+    if (cfg.action) fabBtn.setAttribute("data-yd-action", cfg.action);
+    else fabBtn.removeAttribute("data-yd-action");
+    const lbl = String(cfg.label || "新增");
+    fabBtn.setAttribute("aria-label", lbl);
+    fabBtn.title = lbl;
+    const isDisabled = Boolean(cfg.disabled);
+    fabBtn.disabled = false;
+    fabBtn.classList.toggle("is-disabled", isDisabled);
+    fabBtn.setAttribute("aria-disabled", String(isDisabled));
+    fabBtn.style.display = "";
+    contentStage.classList.add("has-fab");
+  }
+
   const toast = hd.createElement("div");
   toast.className = "yd-toast";
   toast.setAttribute("role", "status");
@@ -185,8 +221,13 @@ function mountPanel() {
 
   const store = createPanelStore(state);
   const queues = createBackgroundQueues(store);
+  const rafFn = (hw && typeof hw.requestAnimationFrame === "function")
+    ? hw.requestAnimationFrame.bind(hw)
+    : (typeof requestAnimationFrame === "function" ? requestAnimationFrame : null);
+  const cancelRafFn = (hw && typeof hw.cancelAnimationFrame === "function")
+    ? hw.cancelAnimationFrame.bind(hw)
+    : (typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : null);
   let isAligningTaskRenders = false;
-  let globalProfileQueue = Promise.resolve();
   let updateCheckResult = null;
   let hasCheckedUpdateOnLoad = false;
   let isCheckingUpdate = false;
@@ -194,17 +235,23 @@ function mountPanel() {
   let activeRenderedTab = "";
   let lastTaskSpec = DEFAULT_CORE_TASK_SPEC;
   let lastPanelAccent = DEFAULT_PANEL_ACCENT;
+  let lastHostFg = "";
+  let lastHostBg = "";
   let lastHostBgHex = "";
+  let lastAppliedThemeKey = "";
+  let lastCardThemeInputKey = "";
+  let lastCardResolved = null;
   let lastCardThemeJson = "";
   let lastSavedPresetKey = "";
   let lastLoadedPresetName = "";
   let pillTuckTimer = null;
   let isPillTucked = false;
-  let chatEventSubs = [];
-  let presetChangedSub = null;
-  let recapAutoOffSub = null;
-  let notesGenStartSub = null;
-  let volumeButtonSub = null;
+  let themeSyncRaf = 0;
+  let enhanceRaf = 0;
+  let pendingEnhanceFull = false;
+  const pendingEnhanceIds = new Set();
+  const eventSubscriptions = [];
+  let lastKnownChatId = null;
   let ui = null;
   let schemeDrawer = null;
   let presetTab = null;
@@ -275,7 +322,7 @@ function mountPanel() {
       };
     }
     function mutateAll(transformFn) {
-      const next = globalProfileQueue.then(async function () {
+      return queues.enqueueProfile(async function () {
         const gApi = resolveGlobalVarsApi();
         if (!gApi) {
           throw new Error("未检测到方案存储接口，请确认已启用酒馆助手");
@@ -293,8 +340,6 @@ function mountPanel() {
         }, { type: "global" });
         return outcome;
       });
-      globalProfileQueue = next.catch(function () {});
-      return next;
     }
     function mutateDomain(domain, transformFn) {
       const key = domain === "feature" ? "features" : "params";
@@ -381,9 +426,7 @@ function mountPanel() {
   function untuckPill() {
     isPillTucked = false;
     pill.classList.remove("is-tucked", "is-tucked-left", "is-tucked-right");
-    if (pill.style && typeof pill.style.removeProperty === "function") {
-      pill.style.removeProperty("--yd-tuck-x");
-    }
+    pill.style.removeProperty("--yd-tuck-x");
   }
 
   function tuckPillNow() {
@@ -400,9 +443,7 @@ function mountPanel() {
     pill.classList.add("is-tucked");
     pill.classList.toggle("is-tucked-right", edge.onRight);
     pill.classList.toggle("is-tucked-left", !edge.onRight);
-    if (pill.style && typeof pill.style.setProperty === "function") {
-      pill.style.setProperty("--yd-tuck-x", tuckOffsetPx + "px");
-    }
+    pill.style.setProperty("--yd-tuck-x", tuckOffsetPx + "px");
   }
 
   function schedulePillTuck() {
@@ -438,21 +479,23 @@ function mountPanel() {
       ? presetObj.extensions.regex_scripts
       : [];
     const rxMeta = rxRaw.map(function (r) {
+      const norm = normalizeRegexEntry(r);
+      if (!norm) return null;
       return [
-        String((r && (r.id || r.scriptName)) || ""),
-        Boolean(r && r.disabled),
-        r && r.minDepth !== undefined ? r.minDepth : null,
-        r && r.maxDepth !== undefined ? r.maxDepth : null,
-        String((r && r.findRegex) || ""),
-        String((r && r.replaceString) || ""),
-        Array.isArray(r && r.trimStrings) ? r.trimStrings : [],
-        Array.isArray(r && r.placement) ? r.placement : [],
-        Boolean(r && r.markdownOnly),
-        Boolean(r && r.promptOnly),
-        Boolean(r && r.runOnEdit),
-        normalizeSubstituteRegex(r && r.substituteRegex),
+        norm.id || norm.name,
+        norm.name,
+        norm.enabled,
+        norm.minDepth,
+        norm.maxDepth,
+        norm.findRegex,
+        norm.replaceString,
+        norm.trimStrings,
+        norm.placement,
+        norm.markdownOnly,
+        norm.promptOnly,
+        norm.runOnEdit,
       ];
-    });
+    }).filter(Boolean);
     return JSON.stringify({ prompts: prompts, settings: settings, rxMeta: rxMeta });
   }
 
@@ -496,8 +539,55 @@ function mountPanel() {
       memoryTab.refreshMemoryTab();
     }
   }
-  function enhanceSceneCards() { runEnhanceSceneCards(hd); }
-  function enhanceNotesCards() { runEnhanceNotesCards(hd); }
+  function flushCardEnhancements() {
+    enhanceRaf = 0;
+    if (store.isCleaned()) {
+      pendingEnhanceFull = false;
+      pendingEnhanceIds.clear();
+      return;
+    }
+    const full = pendingEnhanceFull;
+    const ids = full ? null : Array.from(pendingEnhanceIds);
+    pendingEnhanceFull = false;
+    pendingEnhanceIds.clear();
+    const chatEl = hd.getElementById("chat");
+    if (!chatEl) return;
+    if (full || !ids || !ids.length) {
+      runEnhanceSceneCards(hd, chatEl);
+      runEnhanceNotesCards(hd, chatEl);
+      runEnhanceMemoryCards(hd, chatEl);
+      return;
+    }
+    for (let i = 0; i < ids.length; i++) {
+      const floorEl = chatEl.querySelector('.mes[mesid="' + ids[i] + '"]');
+      if (floorEl) {
+        runEnhanceSceneCards(hd, floorEl);
+        runEnhanceNotesCards(hd, floorEl);
+        runEnhanceMemoryCards(hd, floorEl);
+      }
+    }
+  }
+
+  function scheduleCardEnhance(mesId) {
+    if (store.isCleaned()) return;
+    if (mesId === null || mesId === undefined) {
+      pendingEnhanceFull = true;
+      pendingEnhanceIds.clear();
+    } else if (!pendingEnhanceFull) {
+      pendingEnhanceIds.add(mesId);
+    }
+    if (!rafFn) {
+      flushCardEnhancements();
+      return;
+    }
+    if (!enhanceRaf) {
+      enhanceRaf = rafFn(flushCardEnhancements);
+    }
+  }
+
+  function enhanceSceneCards(rootNode) { runEnhanceSceneCards(hd, rootNode); }
+  function enhanceNotesCards(rootNode) { runEnhanceNotesCards(hd, rootNode); }
+  function enhanceMemoryCards(rootNode) { runEnhanceMemoryCards(hd, rootNode); }
   const draftSanitizer = createDraftSanitizer({ store: store, queues: queues });
   const notesOps = createNotesOps({
     store: store,
@@ -640,11 +730,75 @@ function mountPanel() {
       );
       if (store.isCleaned()) return;
       if (res && res.ok) {
-        triggerJsonDownload(res.filename, res.text);
-        ui.showToast({
-          msg: "已开始下载 " + res.filename + "，请在酒馆预设栏导入",
-          durationMs: 3600,
-        });
+        const importApi = resolvePresetImportApi();
+        if (importApi && typeof importApi.importRawPreset === "function") {
+          const importName = resolveRemotePresetImportName(
+            updateCheckResult.remoteVersion,
+            updateCheckResult.remotePresetFile
+          );
+          ui.openConfirmModal({
+            title: "获取新版本预设",
+            message: "已获取新版本预设，将按版本号导入为「" + importName + "」（不会覆盖你改名的自用预设）。请选择直接导入或仅下载 JSON 文件。",
+            secondaryLabel: "仅下载文件",
+            onSecondary: function () {
+              triggerJsonDownload(res.filename, res.text);
+              ui.showToast({
+                msg: "已开始下载 " + res.filename + "，请在酒馆预设栏导入",
+                durationMs: 3600,
+              });
+            },
+            confirmLabel: "直接导入",
+            cancelLabel: "取消",
+            onConfirm: async function () {
+              try {
+                const imported = await Promise.resolve(importApi.importRawPreset(importName, res.text));
+                if (imported === false) {
+                  throw new Error("importRawPreset 返回 false");
+                }
+                if (store.isCleaned()) return;
+                if (typeof importApi.loadPreset === "function") {
+                  ui.showToast({
+                    msg: "已导入新预设「" + importName + "」",
+                    durationMs: 6500,
+                    actionLabel: "立即切换",
+                    onAction: function () {
+                      try {
+                        const loaded = importApi.loadPreset(importName);
+                        if (loaded === false) {
+                          ui.showToast("切换预设失败，请在酒馆预设栏手动切换", true);
+                        } else {
+                          ui.showToast("已切换至「" + importName + "」");
+                        }
+                      } catch (switchErr) {
+                        ui.showToast("切换预设失败：" + (switchErr && switchErr.message ? switchErr.message : String(switchErr)), true);
+                      }
+                    },
+                  });
+                } else {
+                  ui.showToast({
+                    msg: "已导入新预设「" + importName + "」，可在酒馆预设栏切换",
+                    durationMs: 4200,
+                  });
+                }
+              } catch (importErr) {
+                triggerJsonDownload(res.filename, res.text);
+                if (!store.isCleaned()) {
+                  ui.showToast({
+                    msg: "自动导入失败，已改为浏览器下载 " + res.filename + "，请在酒馆预设栏手动导入",
+                    tone: "warn",
+                    durationMs: 4500,
+                  });
+                }
+              }
+            },
+          });
+        } else {
+          triggerJsonDownload(res.filename, res.text);
+          ui.showToast({
+            msg: "已开始下载 " + res.filename + "，请在酒馆预设栏导入",
+            durationMs: 3600,
+          });
+        }
       } else {
         const reason = (res && res.error) ? res.error : "网络请求失败";
         ui.showToast({
@@ -670,61 +824,81 @@ function mountPanel() {
     }
   }
 
-  function toMinAlphaBg(colorStr, minAlpha) {
-    const raw = String(colorStr || "").trim();
-    const m = raw.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)$/i);
-    if (m) {
-      const r = Math.round(clampNumber(Number(m[1]), 0, 255));
-      const g = Math.round(clampNumber(Number(m[2]), 0, 255));
-      const b = Math.round(clampNumber(Number(m[3]), 0, 255));
-      let a = 1;
-      if (m[4] !== undefined) {
-        a = m[4].endsWith("%") ? Number(m[4].slice(0, -1)) / 100 : Number(m[4]);
-      }
-      if (!isFinite(a)) a = 1;
-      return "rgba(" + r + ", " + g + ", " + b + ", " + Math.max(clampNumber(a, 0, 1), minAlpha).toFixed(2) + ")";
-    }
-    const hex = normalizeHex(raw);
-    if (hex) return hexToRgba(hex, minAlpha);
-    return "";
+  function formatMinAlphaRgba(parsed, minAlpha) {
+    return "rgba(" + parsed.r + ", " + parsed.g + ", " + parsed.b + ", " + Math.max(parsed.a, minAlpha).toFixed(2) + ")";
   }
 
   function syncHostColors() {
-    const prevHostBgHex = lastHostBgHex;
+    if (store.isCleaned()) return;
+    let fg = "";
+    let bg = "";
     try {
       const rootStyle = hw.getComputedStyle(hd.documentElement);
       const bodyStyle = hw.getComputedStyle(hd.body);
-      const fg = bodyStyle.getPropertyValue("--SmartThemeBodyColor").trim() ||
+      fg = bodyStyle.getPropertyValue("--SmartThemeBodyColor").trim() ||
         rootStyle.getPropertyValue("--SmartThemeBodyColor").trim() ||
         bodyStyle.color || "#ece4ea";
-      const bg = bodyStyle.getPropertyValue("--SmartThemeBlurTintColor").trim() ||
+      bg = bodyStyle.getPropertyValue("--SmartThemeBlurTintColor").trim() ||
         rootStyle.getPropertyValue("--SmartThemeBlurTintColor").trim() ||
-        bodyStyle.backgroundColor;
-      if (fg) rootEl.style.setProperty("--yd-fg", fg);
+        bodyStyle.backgroundColor || "";
+    } catch (e) {
+      return;
+    }
+    if (fg === lastHostFg && bg === lastHostBg) return;
+    const prevHostBgHex = lastHostBgHex;
+    if (fg && fg !== lastHostFg) {
+      lastHostFg = fg;
+      rootEl.style.setProperty("--yd-fg", fg);
+    }
+    if (bg !== lastHostBg) {
+      lastHostBg = bg;
       if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
         rootEl.style.setProperty("--yd-bg", bg);
-        const canvasBg = toMinAlphaBg(bg, 0.94);
-        const glassBg = toMinAlphaBg(bg, 0.92);
-        const modalBg = toMinAlphaBg(bg, 0.96);
-        if (canvasBg) rootEl.style.setProperty("--yd-canvas-bg", canvasBg);
-        else rootEl.style.removeProperty("--yd-canvas-bg");
-        if (glassBg) rootEl.style.setProperty("--yd-glass-bg", glassBg);
-        else rootEl.style.removeProperty("--yd-glass-bg");
-        if (modalBg) rootEl.style.setProperty("--yd-modal-bg", modalBg);
-        else rootEl.style.removeProperty("--yd-modal-bg");
-        lastHostBgHex = parseCssColorToHex(bg) || "";
+        const parsed = parseRgbaColor(bg);
+        if (parsed) {
+          rootEl.style.setProperty("--yd-canvas-bg", formatMinAlphaRgba(parsed, 0.94));
+          rootEl.style.setProperty("--yd-glass-bg", formatMinAlphaRgba(parsed, 0.92));
+          rootEl.style.setProperty("--yd-modal-bg", formatMinAlphaRgba(parsed, 0.96));
+          lastHostBgHex = "#" + ((1 << 24) + (parsed.r << 16) + (parsed.g << 8) + parsed.b).toString(16).slice(1);
+        } else {
+          rootEl.style.removeProperty("--yd-canvas-bg");
+          rootEl.style.removeProperty("--yd-glass-bg");
+          rootEl.style.removeProperty("--yd-modal-bg");
+          lastHostBgHex = "";
+        }
       }
-    } catch (e) {}
+    }
     if (lastHostBgHex !== prevHostBgHex) {
-      applyThemeColors(resolvePanelTheme(lastPanelAccent));
+      applyThemeColors(lastPanelAccent);
     }
   }
 
-  function applyThemeColors(theme) {
-    lastPanelAccent = (theme && theme.accent) || DEFAULT_PANEL_ACCENT;
-    const pal = resolveHostPanelPalette(lastPanelAccent, lastHostBgHex);
+  function scheduleHostColorSync() {
+    if (store.isCleaned()) return;
+    if (!rafFn) {
+      syncHostColors();
+      return;
+    }
+    if (!themeSyncRaf) {
+      themeSyncRaf = rafFn(function () {
+        themeSyncRaf = 0;
+        syncHostColors();
+      });
+    }
+  }
+
+  function applyThemeColors(accentOrTheme) {
+    const rawAccent = typeof accentOrTheme === "string"
+      ? accentOrTheme
+      : (accentOrTheme && accentOrTheme.accent);
+    const cleanAccent = normalizeHex(rawAccent) || DEFAULT_PANEL_ACCENT;
+    lastPanelAccent = cleanAccent;
+    const themeKey = cleanAccent + "|" + lastHostBgHex;
+    if (themeKey === lastAppliedThemeKey) return;
+    lastAppliedThemeKey = themeKey;
+    const pal = resolveHostPanelPalette(cleanAccent, lastHostBgHex);
     rootEl.style.setProperty("--yd-accent", pal.accent);
-    rootEl.style.setProperty("--yd-accent-fg", pal.accentFg || "#ffffff");
+    rootEl.style.setProperty("--yd-accent-fg", pal.accentFg);
     rootEl.style.setProperty("--yd-accent-soft", pal.accentSoft);
     rootEl.style.setProperty("--yd-accent-border", pal.accentBorder);
     rootEl.style.setProperty("--yd-glow", pal.glow);
@@ -735,34 +909,49 @@ function mountPanel() {
     rootEl.style.setProperty("--yd-danger", pal.danger);
     rootEl.style.setProperty("--yd-danger-soft", pal.dangerSoft);
     rootEl.style.setProperty("--yd-danger-border", pal.dangerBorder);
-    rootEl.setAttribute("data-yd-accent", lastPanelAccent);
+    rootEl.setAttribute("data-yd-accent", cleanAccent);
   }
 
-  function applyCardThemeTokens(accentHex) {
-    const cfg = loadCardTheme();
-    const resolved = resolveCardThemeTokens(cfg, accentHex || lastPanelAccent);
+  function applyCardThemeTokens(accentHex, cfgOverride) {
+    const effAccent = normalizeHex(accentHex || lastPanelAccent) || DEFAULT_PANEL_ACCENT;
+    const cfg = cfgOverride || loadCardTheme();
+    const inputKey = cfg.bgHex + "|" + (cfg.syncAccent ? "1" : "0") + "|" + cfg.customAccentHex + "|" + (cfg.syncAccent ? effAccent : "");
+    if (inputKey === lastCardThemeInputKey && lastCardResolved) {
+      return lastCardResolved;
+    }
+    const resolved = resolveCardThemeTokens(cfg, effAccent);
+    lastCardThemeInputKey = inputKey;
+    lastCardResolved = resolved;
     const serialized = JSON.stringify({ cfg: resolved.config, tokens: resolved.tokens });
     if (serialized !== lastCardThemeJson) {
       lastCardThemeJson = serialized;
       const rootDocStyle = hd.documentElement && hd.documentElement.style;
-      if (rootDocStyle && typeof rootDocStyle.setProperty === "function") {
+      if (rootDocStyle) {
         CARD_TOKEN_NAMES.forEach(function (name) {
           rootDocStyle.setProperty(name, resolved.tokens[name]);
         });
+        if (themeObs && typeof themeObs.takeRecords === "function") {
+          themeObs.takeRecords();
+        }
       }
       saveCardTheme(resolved.config, resolved.tokens);
-      const chatHost = (hd && typeof hd.getElementById === "function" && hd.getElementById("chat")) || null;
-      if (chatHost && typeof chatHost.querySelectorAll === "function") {
-        try {
+      const busApi = resolveHostEventsApi();
+      if (busApi && typeof busApi.eventEmit === "function") {
+        try { busApi.eventEmit("yd:card-theme", resolved.tokens); } catch (e) {}
+      } else {
+        const chatHost = hd.getElementById("chat");
+        if (chatHost) {
+          const locOrigin = hw && hw.location && hw.location.origin;
+          const targetOrigin = (locOrigin && locOrigin !== "null") ? locOrigin : "*";
           const frames = chatHost.querySelectorAll("iframe");
           frames.forEach(function (fr) {
             try {
               if (fr && fr.contentWindow && typeof fr.contentWindow.postMessage === "function") {
-                fr.contentWindow.postMessage({ type: "yd-card-theme", tokens: resolved.tokens }, "*");
+                fr.contentWindow.postMessage({ type: "yd-card-theme", tokens: resolved.tokens }, targetOrigin);
               }
             } catch (e) {}
           });
-        } catch (e) {}
+        }
       }
     }
     return resolved;
@@ -948,14 +1137,21 @@ function mountPanel() {
       const fallbackPresetScripts = (presetBefore && presetBefore.extensions && Array.isArray(presetBefore.extensions.regex_scripts))
         ? presetBefore.extensions.regex_scripts.slice()
         : null;
-      await syncRegexChange({
-        tavernUpdater: function (list) {
-          return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, fallbackPresetScripts);
-        },
-        presetUpdater: function (preset) {
+      beginSelfUpdate();
+      try {
+        await api.updatePresetWith("in_use", function (preset) {
           applyFactoryResetToPreset(preset, FACTORY_BASELINE);
-        },
-      });
+          return preset;
+        }, { render: "debounced" });
+        const regexApi = resolveRegexApi();
+        if (regexApi && typeof regexApi.updateTavernRegexesWith === "function") {
+          await regexApi.updateTavernRegexesWith(function (list) {
+            return restoreFactoryRegexesInTavernList(list, FACTORY_BASELINE, fallbackPresetScripts);
+          }, { type: "preset", name: "in_use" });
+        }
+      } finally {
+        endSelfUpdate();
+      }
       if (store.isCleaned()) return false;
       if (resolveGlobalVarsApi()) {
         await profileStore.resetToFactory();
@@ -967,6 +1163,9 @@ function mountPanel() {
       state.schemeSide = nextPrefs.panel.schemeSide;
       state.schemeYRatio = nextPrefs.panel.schemeYRatio;
       state.collapsedSections = Object.assign({}, nextPrefs.panel.collapsedSections);
+      lastAppliedThemeKey = "";
+      lastCardThemeInputKey = "";
+      lastCardResolved = null;
       lastCardThemeJson = "";
       if (schemeDrawer) schemeDrawer.close({ restoreFocus: false });
       applyRelativePosition();
@@ -998,18 +1197,31 @@ function mountPanel() {
 
   async function syncRegexChange(opts) {
     if (store.isCleaned()) return;
-    const api = resolvePresetApi();
+    const options = opts && typeof opts === "object" ? opts : {};
+    const updateLive = typeof options.updateLive === "function"
+      ? options.updateLive
+      : (typeof options.tavernUpdater === "function" ? options.tavernUpdater : null);
+    const updatePreset = typeof options.updatePreset === "function"
+      ? options.updatePreset
+      : (typeof options.presetUpdater === "function" ? options.presetUpdater : null);
     const regexApi = resolveRegexApi();
-    if (!api || !api.updatePresetWith) {
-      throw new Error("未检测到预设接口");
+    const api = resolvePresetApi();
+    if (regexApi && typeof regexApi.updateTavernRegexesWith === "function" && updateLive) {
+      beginSelfUpdate();
+      try {
+        await regexApi.updateTavernRegexesWith(updateLive, { type: "preset", name: "in_use" });
+      } finally {
+        endSelfUpdate();
+      }
+      return;
+    }
+    if (!api || typeof api.updatePresetWith !== "function" || !updatePreset) {
+      throw new Error("未检测到预设正则接口");
     }
     beginSelfUpdate();
     try {
-      if (regexApi && regexApi.updateTavernRegexesWith && opts.tavernUpdater) {
-        await regexApi.updateTavernRegexesWith(opts.tavernUpdater, { type: "preset", name: "in_use" });
-      }
       await api.updatePresetWith("in_use", function (preset) {
-        opts.presetUpdater(preset);
+        updatePreset(preset);
         return preset;
       }, { render: "debounced" });
     } finally {
@@ -1022,19 +1234,18 @@ function mountPanel() {
     const options = opts || {};
     const preserveScroll = options.preserveScroll !== false;
     const shouldReposition = Boolean(options.reposition);
-    syncHostColors();
-    const theme = resolvePanelTheme(loadPanelAccent());
-    applyThemeColors(theme);
+    const panelAccent = loadPanelAccent();
+    applyThemeColors(panelAccent);
     const api = resolvePresetApi();
     if (!api) {
-      if (!lastCardThemeJson) applyCardThemeTokens(theme.accent);
+      if (!lastCardThemeJson) applyCardThemeTokens(panelAccent);
       return;
     }
     let preset;
     try {
       preset = api.getPreset("in_use");
     } catch (e) {
-      if (!lastCardThemeJson) applyCardThemeTokens(theme.accent);
+      if (!lastCardThemeJson) applyCardThemeTokens(panelAccent);
       return;
     }
     const prompts = (preset && preset.prompts) || [];
@@ -1044,7 +1255,7 @@ function mountPanel() {
     syncSaveButtonDirty(preset, loadedName, api, false);
     headTitle.title = loadedName ? ("当前酒馆预设：" + loadedName) : "ST-PresetAssistant";
 
-    const cardResolved = applyCardThemeTokens(theme.accent);
+    const cardResolved = applyCardThemeTokens(panelAccent);
     const activeTask = resolveActiveCoreTask(prompts);
     applyPillMeta(activeTask.spec);
     const curNotesEnabled = isNotesModuleEnabled(prompts);
@@ -1081,6 +1292,7 @@ function mountPanel() {
       activeRenderedTab = tabKey;
     }
     body.classList.toggle("is-entering", isTabSwitch || !preserveScroll);
+    setFloatingAddButton(null);
 
     if (tabKey === "params") {
       paramsTab.renderParamsTab(preset);
@@ -1089,7 +1301,7 @@ function mountPanel() {
     } else if (tabKey === "memory") {
       memoryTab.renderMemoryTab(preset);
     } else if (tabKey === "assistant") {
-      assistantTab.renderAssistantTab(theme, baseVerLabel, cardResolved);
+      assistantTab.renderAssistantTab(panelAccent, baseVerLabel, cardResolved);
     } else {
       presetTab.renderPresetTab(prompts);
     }
@@ -1151,9 +1363,19 @@ function mountPanel() {
     setAutoUpdateEnabled: setAutoUpdateEnabled,
     isPillEdgeTuckEnabled: isPillEdgeTuckEnabled,
     setPillEdgeTuckEnabled: setPillEdgeTuckEnabled,
-    refreshCardTheme: function () {
-      const resolved = applyCardThemeTokens(lastPanelAccent);
-      if (assistantTab && typeof assistantTab.syncCardAppearance === "function") {
+    applyPanelAccent: function (chosenHex) {
+      const savedHex = savePanelAccent(chosenHex);
+      applyThemeColors(savedHex);
+      const cardResolved = applyCardThemeTokens(savedHex);
+      if (assistantTab) {
+        assistantTab.syncPanelAccent(savedHex);
+        assistantTab.syncCardAppearance(cardResolved);
+      }
+      return savedHex;
+    },
+    refreshCardTheme: function (cfgOverride) {
+      const resolved = applyCardThemeTokens(lastPanelAccent, cfgOverride);
+      if (assistantTab) {
         assistantTab.syncCardAppearance(resolved);
       }
       return resolved;
@@ -1169,6 +1391,7 @@ function mountPanel() {
     runInitialUpdateCheck: runInitialUpdateCheck,
     runDownloadPresetUpdate: runDownloadPresetUpdate,
     openReleaseNotice: openReleaseNotice,
+    setFloatingAddButton: setFloatingAddButton,
     renderFromPreset: renderFromPreset,
     ui: null,
     applyChatMemoryUpdate: null,
@@ -1199,6 +1422,7 @@ function mountPanel() {
   pill.appendChild(sparkleSvg);
   pill.appendChild(updateDot);
   closeBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.close));
+  fabBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.plus));
 
   hd.body.appendChild(rootEl);
   applyRelativePosition();
@@ -1369,7 +1593,7 @@ function mountPanel() {
     }
   }
 
-  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-config-list", "yd-modal-body", "yd-floor-list", "yd-help-popover"];
+  const PANEL_SCROLL_CLASSES = ["yd-body", "yd-scheme-editor-body", "yd-modal-body", "yd-floor-list", "yd-help-popover"];
   const scrollResetTargets = new Set();
 
   function markElementScrolling(el) {
@@ -1474,7 +1698,7 @@ function mountPanel() {
   }
 
   const themeObs = typeof MutationObserver !== "undefined"
-    ? new MutationObserver(syncHostColors)
+    ? new MutationObserver(scheduleHostColorSync)
     : null;
   if (themeObs) {
     themeObs.observe(hd.body, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
@@ -1485,30 +1709,36 @@ function mountPanel() {
     if (store.isCleaned()) return;
     store.markCleaned();
     clearPillTuckTimer();
+    if (themeSyncRaf && cancelRafFn) {
+      cancelRafFn(themeSyncRaf);
+      themeSyncRaf = 0;
+    }
+    if (enhanceRaf && cancelRafFn) {
+      cancelRafFn(enhanceRaf);
+      enhanceRaf = 0;
+    }
+    pendingEnhanceFull = false;
+    pendingEnhanceIds.clear();
     untuckPill();
     ui.closeAllModals();
     ui.closeHelpPopover();
     ui.resetToastOnCleanup();
     if (schemeDrawer) schemeDrawer.resetView();
     resetTabViews();
-    if (presetChangedSub && typeof presetChangedSub.stop === "function") {
-      try { presetChangedSub.stop(); } catch (e) {}
+    const cleanupEventsApi = resolveHostEventsApi();
+    if (cleanupEventsApi && typeof cleanupEventsApi.eventClearAll === "function") {
+      try { cleanupEventsApi.eventClearAll(); } catch (e) {}
     }
-    if (recapAutoOffSub && typeof recapAutoOffSub.stop === "function") {
-      try { recapAutoOffSub.stop(); } catch (e) {}
-    }
-    if (notesGenStartSub && typeof notesGenStartSub.stop === "function") {
-      try { notesGenStartSub.stop(); } catch (e) {}
-    }
-    if (volumeButtonSub && typeof volumeButtonSub.stop === "function") {
-      try { volumeButtonSub.stop(); } catch (e) {}
-    }
-    chatEventSubs.forEach(function (sub) {
-      if (sub && typeof sub.stop === "function") {
-        try { sub.stop(); } catch (e) {}
+    eventSubscriptions.forEach(function (entry) {
+      if (!entry) return;
+      if (cleanupEventsApi && typeof cleanupEventsApi.eventRemoveListener === "function" && entry.eventName && entry.handler) {
+        try { cleanupEventsApi.eventRemoveListener(entry.eventName, entry.handler); } catch (e) {}
+      }
+      if (entry.sub && typeof entry.sub.stop === "function") {
+        try { entry.sub.stop(); } catch (e) {}
       }
     });
-    chatEventSubs = [];
+    eventSubscriptions.length = 0;
     hw.removeEventListener("resize", handleResize);
     if (hw.visualViewport) {
       hw.visualViewport.removeEventListener("resize", handleResize);
@@ -1518,11 +1748,7 @@ function mountPanel() {
     hw.removeEventListener("keydown", handlePanelEsc);
     rootEl.removeEventListener("scroll", handlePanelScrollCapture, true);
     clearAllScrollTimers();
-    store.dispose();
     window.removeEventListener("pagehide", cleanupPanel);
-    if (typeof window.$ === "function") {
-      try { window.$(window).off("pagehide", cleanupPanel); } catch (e) {}
-    }
     if (themeObs) themeObs.disconnect();
     const el = hd.getElementById(ROOT_EL_ID);
     if (el) el.remove();
@@ -1533,11 +1759,7 @@ function mountPanel() {
     const rootDocStyle = hd.documentElement && hd.documentElement.style;
     if (rootDocStyle) {
       CARD_TOKEN_NAMES.forEach(function (name) {
-        if (typeof rootDocStyle.removeProperty === "function") {
-          rootDocStyle.removeProperty(name);
-        } else if (typeof rootDocStyle.setProperty === "function") {
-          rootDocStyle.setProperty(name, "");
-        }
+        rootDocStyle.removeProperty(name);
       });
     }
     if (hw && hw.__ydPanelCleanup === cleanupPanel) {
@@ -1547,15 +1769,47 @@ function mountPanel() {
 
   if (hw) hw.__ydPanelCleanup = cleanupPanel;
 
+  const initialChatState = resolveActiveChatId();
+  lastKnownChatId = initialChatState.known ? initialChatState.chatId : null;
+
   const eventsApi = resolveHostEventsApi();
   const hwEvents = eventsApi ? eventsApi.eventOn : null;
   const tev = eventsApi ? eventsApi.tavernEvents : null;
+
+  function registerHostEvent(eventName, handler, eventOnFn) {
+    const fn = eventOnFn || hwEvents;
+    if (typeof fn !== "function" || !eventName || typeof handler !== "function") return null;
+    const sub = fn(eventName, handler);
+    eventSubscriptions.push({ eventName: eventName, handler: handler, sub: sub || null });
+    return sub || null;
+  }
+
   if (hwEvents && tev && tev.PRESET_CHANGED) {
-    presetChangedSub = hwEvents(tev.PRESET_CHANGED, function () {
+    registerHostEvent(tev.PRESET_CHANGED, function (evData) {
+      if (evData && typeof evData === "object" && evData.apiId && evData.apiId !== "openai") return;
       if (!store.isCleaned() && !store.isSelfUpdating()) renderFromPreset({ preserveScroll: true, reposition: false });
     });
   }
   if (hwEvents && tev) {
+    ["PRESET_RENAMED", "PRESET_DELETED"].forEach(function (evName) {
+      if (!tev[evName]) return;
+      registerHostEvent(tev[evName], function () {
+        if (store.isCleaned() || store.isSelfUpdating()) return;
+        lastLoadedPresetName = "";
+        lastSavedPresetKey = "";
+        renderFromPreset({ preserveScroll: true, reposition: false });
+      });
+    });
+    if (tev.MORE_MESSAGES_LOADED) {
+      registerHostEvent(tev.MORE_MESSAGES_LOADED, function () {
+        if (!store.isCleaned()) scheduleCardEnhance(null);
+      });
+    }
+    registerHostEvent("TH_REQUEST_RENDER_MESSAGE", function (evArg) {
+      if (store.isCleaned()) return;
+      const numericId = (typeof evArg === "number" && isFinite(evArg) && evArg >= 0) ? Math.floor(evArg) : null;
+      scheduleCardEnhance(numericId);
+    });
     [
       "CHAT_CHANGED",
       "MESSAGE_RECEIVED",
@@ -1563,42 +1817,51 @@ function mountPanel() {
       "MESSAGE_EDITED",
       "MESSAGE_DELETED",
       "MESSAGE_SWIPED",
-      "MESSAGE_RENDERED",
+      "USER_MESSAGE_RENDERED",
+      "CHARACTER_MESSAGE_RENDERED",
     ].forEach(function (evName) {
       if (!tev[evName]) return;
-      const sub = hwEvents(tev[evName], function (evArg, evSourceType) {
-        const isExtMsgReceived = evName === "MESSAGE_RECEIVED" && evSourceType === "extension";
-        if (!store.isCleaned() && !isExtMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
-          const hintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
-          queueDraftTagSanitize(hintId);
+      registerHostEvent(tev[evName], function (evArg, evSourceType) {
+        const isIgnoredMsgReceived = evName === "MESSAGE_RECEIVED"
+          && (evSourceType === "extension" || evSourceType === "first_message");
+        const numericId = (typeof evArg === "number" && isFinite(evArg) && evArg >= 0) ? Math.floor(evArg) : null;
+        if (!store.isCleaned() && !isIgnoredMsgReceived && (evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+          queueDraftTagSanitize(numericId);
         }
-        if (!store.isCleaned() && !isExtMsgReceived && evName === "MESSAGE_RECEIVED") {
-          const noteHintId = typeof evArg === "number" && isFinite(evArg) && evArg >= 0 ? evArg : null;
-          queueNotesSettlement(noteHintId);
+        if (!store.isCleaned() && !isIgnoredMsgReceived && evName === "MESSAGE_RECEIVED") {
+          queueNotesSettlement(numericId);
           queueAutoVolumeCheck();
         }
         if (evName === "CHAT_CHANGED" && !store.isCleaned()) {
-          store.runtime.pendingNotesGen = null;
-          store.runtime.lastSettledNoteMsgKey = "";
-          syncNotesPromptForActiveChat();
-          if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
-            memoryTab.handleChatChanged();
+          const curChat = resolveActiveChatId();
+          const argChatId = (typeof evArg === "string" && evArg.trim()) ? evArg.trim() : null;
+          const nextChatId = argChatId !== null ? argChatId : (curChat.known ? curChat.chatId : null);
+          const isSameChat = Boolean(nextChatId && lastKnownChatId && nextChatId === lastKnownChatId);
+          if (nextChatId !== null || curChat.known) {
+            lastKnownChatId = nextChatId;
           }
+          if (!isSameChat) {
+            store.runtime.pendingNotesGen = null;
+            store.runtime.lastSettledNoteMsgKey = "";
+            syncNotesPromptForActiveChat();
+            if (memoryTab && typeof memoryTab.handleChatChanged === "function") {
+              memoryTab.handleChatChanged();
+            }
+          }
+          scheduleCardEnhance(null);
+        } else if (!store.isCleaned() && (evName === "USER_MESSAGE_RENDERED" || evName === "CHARACTER_MESSAGE_RENDERED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_SWIPED")) {
+          scheduleCardEnhance(numericId);
         }
-        if (!store.isCleaned() && (evName === "CHAT_CHANGED" || evName === "MESSAGE_RECEIVED" || evName === "MESSAGE_UPDATED" || evName === "MESSAGE_EDITED" || evName === "MESSAGE_RENDERED" || evName === "MESSAGE_SWIPED")) {
-          enhanceSceneCards();
-          enhanceNotesCards();
-        }
-        if (!store.isCleaned() && evName !== "MESSAGE_RENDERED" && (evName === "CHAT_CHANGED" || !store.isSelfUpdating()) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
+        const isRenderEv = evName === "USER_MESSAGE_RENDERED" || evName === "CHARACTER_MESSAGE_RENDERED";
+        if (!store.isCleaned() && !isRenderEv && (evName === "CHAT_CHANGED" || !store.isSelfUpdating()) && state.open && state.activeTab === "memory" && memoryTab && typeof memoryTab.refreshMemoryTab === "function") {
           memoryTab.refreshMemoryTab();
         }
       });
-      if (sub) chatEventSubs.push(sub);
     });
   }
   if (hwEvents && tev && tev.GENERATION_STARTED) {
-    notesGenStartSub = hwEvents(tev.GENERATION_STARTED, function () {
-      if (store.isCleaned()) return;
+    registerHostEvent(tev.GENERATION_STARTED, function (type, _options, dryRun) {
+      if (store.isCleaned() || dryRun === true || type === "quiet") return;
       const enabled = isLiveNotesEnabled();
       const loaded = readChatNotesStoreSafe();
       if (!loaded.ok || !loaded.sessionOpen) {
@@ -1611,7 +1874,7 @@ function mountPanel() {
       } else {
         store.runtime.pendingNotesGen = null;
       }
-      syncNotesPromptForActiveChat();
+      return syncNotesPromptForActiveChat();
     });
   }
   const scriptBtnApi = resolveScriptButtonsApi();
@@ -1622,34 +1885,19 @@ function mountPanel() {
   }
   if (scriptBtnApi.eventOn && scriptBtnApi.getButtonEvent) {
     try {
-      volumeButtonSub = scriptBtnApi.eventOn(scriptBtnApi.getButtonEvent("生成总结"), function () {
+      const btnEventName = scriptBtnApi.getButtonEvent("生成总结");
+      registerHostEvent(btnEventName, function () {
         if (store.isCleaned() || !memoryTab || typeof memoryTab.openGenerateVolumeDialog !== "function") return;
         memoryTab.openGenerateVolumeDialog(null);
-      });
+      }, scriptBtnApi.eventOn);
     } catch (e) {}
   }
-  if (hwEvents && tev && tev.GENERATION_ENDED) {
-    recapAutoOffSub = hwEvents(tev.GENERATION_ENDED, function () {
-      if (store.isCleaned()) return;
-      const api = resolvePresetApi();
-      if (!api) return;
-      try {
-        const cur = api.getPreset("in_use");
-        const activeTask = resolveActiveCoreTask(cur && cur.prompts);
-        if (activeTask && activeTask.spec && activeTask.spec.oneShot) {
-          switchBackToContinue("已自动切回「续写故事」，恢复正常续写");
-        }
-      } catch (e) {}
-    });
-  }
-
   window.addEventListener("pagehide", cleanupPanel);
-  if (typeof window.$ === "function") {
-    try { window.$(window).on("pagehide", cleanupPanel); } catch (e) {}
-  }
 
+  syncHostColors();
   enhanceSceneCards();
   enhanceNotesCards();
+  enhanceMemoryCards();
   schedulePillTuck();
   renderFromPreset({ preserveScroll: false, reposition: true }).then(function () {
     if (!store.isCleaned() && state.open) maybeShowReleaseNotice();

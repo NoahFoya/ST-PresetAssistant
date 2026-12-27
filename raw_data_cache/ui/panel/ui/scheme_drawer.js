@@ -15,8 +15,8 @@ const PARAM_EDITOR_GROUPS = [
     title: "推理参数",
     fields: [
       { key: "reasoning_effort", label: "思考深度", kind: "select", options: REASONING_EFFORT_OPTIONS },
-      { key: "max_completion_tokens", label: "最大回复长度", kind: "number" },
-      { key: "max_context", label: "最大上下文", kind: "number" },
+      { key: "max_completion_tokens", label: "最大回复长度（Token）", kind: "number" },
+      { key: "max_context", label: "最大上下文长度（Token）", kind: "number" },
       { key: "request_thoughts", label: "返回思考内容", kind: "bool" },
       { key: "should_stream", label: "流式输出", kind: "bool" },
     ],

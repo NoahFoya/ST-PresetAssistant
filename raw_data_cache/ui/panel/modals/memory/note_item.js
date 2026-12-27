@@ -1,7 +1,7 @@
 import { addManualNoteFloor, normalizeNoteText, updateManualNoteFloor } from "../../core/memory/index.js";
 
 function createNoteItemModalOpener(deps) {
-  const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, trackModal, clearModal } = deps;
+  const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, trackModal, clearModal } = deps;
 
   function openNoteItemModal(opts) {
     closeHelpPopover();
@@ -13,7 +13,7 @@ function createNoteItemModalOpener(deps) {
     const expectedChatId = opts && ("chatId" in opts) ? opts.chatId : undefined;
 
     const shell = createModalShell({
-      title: isCreate ? "新增笔记楼层" : ("编辑笔记 #" + initItem.id),
+      title: isCreate ? "新增笔记" : ("编辑笔记 #" + initItem.id),
       role: "dialog",
       modalKey: "note-item-editor",
       onClose: function () {
@@ -37,6 +37,14 @@ function createNoteItemModalOpener(deps) {
     const card = hd.createElement("div");
     card.className = "yd-param-card";
 
+    const kwCtrl = createKeywordsField(hd, {
+      initialKeywords: isCreate ? [] : (initItem.keywords || []),
+      existingKeywords: (opts && opts.existingKeywords) || [],
+      attrName: "data-yd-note-field",
+      attrValue: "keywords",
+    });
+    card.appendChild(kwCtrl.el);
+
     const textArea = hd.createElement("textarea");
     textArea.className = "yd-textarea";
     textArea.rows = 6;
@@ -55,7 +63,7 @@ function createNoteItemModalOpener(deps) {
       currentLocked = Boolean(lockChk.checked);
     });
     lockLabel.appendChild(lockChk);
-    lockLabel.appendChild(hd.createTextNode("锁定（防止 AI 自动修改或删除该楼层）"));
+    lockLabel.appendChild(hd.createTextNode("锁定（防止 AI 自动修改或删除该笔记）"));
     card.appendChild(lockLabel);
     modalBody.appendChild(card);
 
@@ -84,11 +92,12 @@ function createNoteItemModalOpener(deps) {
       saving = true;
       saveBtn.disabled = true;
       try {
+        const keywords = kwCtrl.getKeywords();
         const res = await ctx.mutateSessionNotes(function (store) {
           return isCreate
-            ? addManualNoteFloor(store, bodyVal, currentLocked)
-            : updateManualNoteFloor(store, initItem.id, bodyVal, currentLocked);
-        }, { expectedChatId: expectedChatId, okToast: isCreate ? "已新增笔记楼层" : ("已保存笔记 #" + initItem.id) });
+            ? addManualNoteFloor(store, bodyVal, currentLocked, undefined, keywords)
+            : updateManualNoteFloor(store, initItem.id, bodyVal, currentLocked, undefined, keywords);
+        }, { expectedChatId: expectedChatId, okToast: isCreate ? "已新增笔记" : ("已保存笔记 #" + initItem.id) });
         if (res && res.ok === false) {
           setErr(res.error || "保存失败");
           return;

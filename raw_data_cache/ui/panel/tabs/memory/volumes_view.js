@@ -16,13 +16,31 @@ function createVolumesViewRenderer(deps) {
     batchToggleVolumesHidden,
     batchToggleCoveredFloorsHidden,
     batchDeleteVolumeFloors,
+    getFilterValue,
+    getSearchQuery,
+    createKeywordPillRow,
     syncSectionVisibility,
     observeChatId,
     setBannerWithLink,
     renderBatchBar,
     selection,
     createSelectCheckbox,
+    setFloatingAddButton,
+    onCreateVolume,
   } = deps;
+
+  function matchesVolumeQuery(vol, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      String(vol.title || ""),
+      "#" + vol.messageId,
+      String(vol.messageId),
+      (Array.isArray(vol.keywords) ? vol.keywords.join(" ") : ""),
+      String(vol.text || ""),
+    ].join(" ").toLowerCase();
+    return q.split(/\s+/).filter(Boolean).every(function (tok) { return hay.indexOf(tok) !== -1; });
+  }
 
   function renderVolumesSection(view, preset, keepRawFloors) {
     syncSectionVisibility(view, "volumes");
@@ -51,9 +69,19 @@ function createVolumesViewRenderer(deps) {
     view.latestSessionOpen = Boolean(loaded.sessionOpen);
 
     const canAdd = Boolean(loaded.ok && loaded.sessionOpen && toggleOn);
-    view.addVolBtn.disabled = false;
-    view.addVolBtn.classList.toggle("is-disabled", !canAdd);
-    view.addVolBtn.setAttribute("aria-disabled", String(!canAdd));
+    function syncVolumesFab(hiddenBySelect) {
+      if (typeof setFloatingAddButton !== "function") return;
+      if (hiddenBySelect) {
+        setFloatingAddButton(null);
+      } else {
+        setFloatingAddButton({
+          action: "new-volume",
+          label: "新增总结",
+          disabled: !canAdd,
+          onClick: function () { if (typeof onCreateVolume === "function") onCreateVolume(); },
+        });
+      }
+    }
 
     if (!loaded.ok) {
       view.errEl.textContent = loaded.error;
@@ -62,6 +90,7 @@ function createVolumesViewRenderer(deps) {
       view.volumesSelectBtn.style.display = "none";
       view.batchBar.style.display = "none";
       view.feed.innerHTML = "";
+      syncVolumesFab(false);
       return;
     }
     view.errEl.style.display = "none";
@@ -76,14 +105,24 @@ function createVolumesViewRenderer(deps) {
       noChatEl.setAttribute("data-yd-mem-no-chat", "true");
       noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理总结。";
       view.feed.appendChild(noChatEl);
+      syncVolumesFab(false);
       return;
     }
 
     const scan = scanChatVolumes(view.latestMessages);
-    const vols = scan.volumes;
+    const allVols = scan.volumes;
+    const filterVal = typeof getFilterValue === "function" ? getFilterValue() : "all";
+    const searchQuery = typeof getSearchQuery === "function" ? String(getSearchQuery() || "") : "";
+    const vols = allVols.filter(function (v) {
+      if (filterVal === "enabled" && v.isHidden) return false;
+      if (filterVal === "disabled" && !v.isHidden) return false;
+      return matchesVolumeQuery(v, searchQuery);
+    });
     const eligible = Math.max(0, scan.unrolledFloors.length - Math.max(0, keepRawFloors || 0));
     const memPrefs = loadMemoryPrefs();
-    view.volumesStatsEl.textContent = "已归 " + vols.length + " 卷 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼";
+    view.volumesStatsEl.textContent = (searchQuery.trim() || filterVal !== "all")
+      ? ("匹配 " + vols.length + " / " + allVols.length + " 条 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼")
+      : ("共 " + allVols.length + " 条 · 待归 " + eligible + "/" + memPrefs.volumeBatchSize + " 楼");
 
     const selectableIds = vols.map(function (v) { return v.id; });
     selection.pruneToKeys(selectableIds);
@@ -93,7 +132,7 @@ function createVolumesViewRenderer(deps) {
     view.volumesSelectBtn.style.display = selectableIds.length > 0 ? "" : "none";
     view.volumesSelectBtn.textContent = selectMode ? "完成" : "多选";
     view.volumesSelectBtn.classList.toggle("is-active", selectMode);
-    view.addVolBtn.style.display = selectMode ? "none" : "";
+    syncVolumesFab(selectMode);
 
     if (selectMode) {
       const volById = {};
@@ -164,7 +203,9 @@ function createVolumesViewRenderer(deps) {
     if (!vols.length) {
       const emptyEl = hd.createElement("div");
       emptyEl.className = "yd-mem-empty";
-      emptyEl.textContent = "当前暂无总结楼层。点击上方「新增」或输入栏快捷按钮「生成总结」即可生成并插入。";
+      emptyEl.textContent = (searchQuery.trim() || filterVal !== "all")
+        ? "未找到匹配的总结条目。"
+        : "当前暂无总结楼层。点击右下角 + 新增，或使用输入栏快捷按钮「生成总结」即可生成并插入。";
       view.feed.appendChild(emptyEl);
       return;
     }
@@ -269,6 +310,9 @@ function createVolumesViewRenderer(deps) {
       }
 
       card.appendChild(cardHead);
+
+      const kwRow = typeof createKeywordPillRow === "function" ? createKeywordPillRow(vol.keywords, searchQuery) : null;
+      if (kwRow) card.appendChild(kwRow);
 
       const textDiv = hd.createElement("div");
       textDiv.className = "yd-mem-text";

@@ -42,7 +42,7 @@ function createNotesOps(deps) {
       const ui = getUi();
       const loaded = readChatNotesStoreSafe();
       if (!loaded.ok) {
-        outcome = { ok: false, error: loaded.error || "读取创作便笺失败" };
+        outcome = { ok: false, error: loaded.error || "读取笔记失败" };
         if (ui && ui.showToast) ui.showToast(outcome.error, true);
         return;
       }
@@ -74,7 +74,7 @@ function createNotesOps(deps) {
         if (onMemoryRefresh) onMemoryRefresh();
         if (options.okToast && ui && ui.showToast) ui.showToast(options.okToast);
       } catch (err) {
-        outcome = { ok: false, error: "保存创作便笺失败：" + (err && err.message ? err.message : String(err)) };
+        outcome = { ok: false, error: "保存笔记失败：" + (err && err.message ? err.message : String(err)) };
         if (ui && ui.showToast) ui.showToast(outcome.error, true);
       }
     }).then(function () { return outcome; });
@@ -109,7 +109,7 @@ function createNotesOps(deps) {
         if (onMemoryRefresh) onMemoryRefresh();
         const ui = getUi();
         if (res.blockedCount > 0 && ui && ui.showToast) {
-          ui.showToast("已拦截 " + res.blockedCount + " 条对锁定便笺的改动");
+          ui.showToast("已拦截 " + res.blockedCount + " 条对锁定笔记的改动");
         }
       } catch (e) {}
     });

@@ -1,9 +1,9 @@
 import { DEFAULT_MEMORY_DEPTH } from "../../core/constants.js";
-import { buildVolumeSummaryPrompt, extractRecapInnerText, extractVolumeSourceMessages, normalizeVolumeBatchSize, scanChatVolumes, suggestNextVolumeRangeFromMessages } from "../../core/memory/index.js";
-import { resolveActiveChatId, resolveGenerateRawApi } from "../../host/adapters.js";
+import { buildVolumeSummaryPrompt, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeApiSummary, normalizeVolumeBatchSize, parseKeywordsHeader, scanChatVolumes, suggestNextVolumeRangeFromMessages } from "../../core/memory/index.js";
+import { loadMemoryPrefs, resolveActiveChatId, resolveGenerateRawApi, resolveVolumeGenHelpers } from "../../host/adapters.js";
 
 function createVolumeModalOpener(deps) {
-  const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, trackModal, clearModal } = deps;
+  const { hd, ctx, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, trackModal, clearModal } = deps;
   function openVolumeModal(opts) {
     closeMemoryModal();
     const o = opts && typeof opts === "object" ? opts : {};
@@ -33,11 +33,24 @@ function createVolumeModalOpener(deps) {
           reason: "",
         };
 
+    let generating = false;
+    let saving = false;
+    let modalClosed = false;
+    let activeGenId = "";
+    let cancelledByUser = false;
+
     const shell = createModalShell({
       title: isCreate ? "生成总结" : "编辑总结",
       role: "dialog",
       modalKey: "volume-editor",
       onClose: function () {
+        modalClosed = true;
+        if (generating && activeGenId) {
+          const helpers = resolveVolumeGenHelpers();
+          if (helpers.stopGenerationById) {
+            try { helpers.stopGenerationById(activeGenId); } catch (e) {}
+          }
+        }
         clearModal(controller);
       },
     });
@@ -100,14 +113,15 @@ function createVolumeModalOpener(deps) {
     }
     card.appendChild(hintEl);
 
+    const initMemPrefs = loadMemoryPrefs();
     const prevRefLabel = hd.createElement("label");
     prevRefLabel.className = "yd-check-item";
     const prevRefChk = hd.createElement("input");
     prevRefChk.type = "checkbox";
-    prevRefChk.checked = true;
+    prevRefChk.checked = Boolean(initMemPrefs.summaryContext && initMemPrefs.summaryContext.historyVolumes);
     prevRefChk.setAttribute("data-yd-vol-field", "includePrev");
     prevRefLabel.appendChild(prevRefChk);
-    prevRefLabel.appendChild(hd.createTextNode("参考已有总结（只读衔接，不重写历史总结）"));
+    prevRefLabel.appendChild(hd.createTextNode("本次参考已有总结（默认随「记忆 → 设置」）"));
     card.appendChild(prevRefLabel);
 
     const genRow = hd.createElement("div");
@@ -116,19 +130,35 @@ function createVolumeModalOpener(deps) {
     genBtn.type = "button";
     genBtn.className = "yd-btn-sm";
     genBtn.setAttribute("data-yd-action", "volume-generate");
-    genBtn.textContent = isCreate ? "使用酒馆连接生成" : "重新生成总结";
+    genBtn.textContent = isCreate ? "生成总结" : "重新生成总结";
+    const cancelGenBtn = hd.createElement("button");
+    cancelGenBtn.type = "button";
+    cancelGenBtn.className = "yd-btn-danger";
+    cancelGenBtn.setAttribute("data-yd-action", "volume-cancel-gen");
+    cancelGenBtn.textContent = "取消生成";
+    cancelGenBtn.style.display = "none";
     const genStatus = hd.createElement("span");
     genStatus.className = "yd-field-hint";
     genStatus.setAttribute("data-yd-vol-status", "true");
+    genStatus.textContent = "当前接口：" + formatVolumeApiSummary(initMemPrefs.summaryApi);
     genRow.appendChild(genBtn);
+    genRow.appendChild(cancelGenBtn);
     genRow.appendChild(genStatus);
     card.appendChild(genRow);
+
+    const kwCtrl = createKeywordsField(hd, {
+      initialKeywords: initVol && Array.isArray(initVol.keywords) ? initVol.keywords : [],
+      existingKeywords: Array.isArray(o.existingKeywords) ? o.existingKeywords : [],
+      attrName: "data-yd-vol-field",
+      attrValue: "keywords",
+    });
+    card.appendChild(kwCtrl.el);
 
     const textArea = hd.createElement("textarea");
     textArea.className = "yd-textarea";
     textArea.rows = 8;
     textArea.value = initVol ? String(initVol.text || "") : "";
-    textArea.placeholder = "点击上方「使用酒馆连接生成」自动草拟，也可直接编辑或粘贴内容…";
+    textArea.placeholder = "点击上方「生成总结」自动草拟，也可直接编辑或粘贴内容…";
     textArea.setAttribute("data-yd-vol-field", "content");
     card.appendChild(createEditorField("总结内容", textArea));
 
@@ -170,8 +200,17 @@ function createVolumeModalOpener(deps) {
     endInput.addEventListener("input", refreshHistoryRefVisibility);
     refreshHistoryRefVisibility();
 
-    let generating = false;
-    let saving = false;
+    cancelGenBtn.addEventListener("click", function () {
+      if (!generating || !activeGenId) return;
+      cancelledByUser = true;
+      cancelGenBtn.disabled = true;
+      genStatus.textContent = "正在取消生成…";
+      const helpers = resolveVolumeGenHelpers();
+      if (helpers.stopGenerationById) {
+        try { helpers.stopGenerationById(activeGenId); } catch (e) {}
+      }
+      genStatus.textContent = "已取消生成";
+    });
 
     genBtn.addEventListener("click", async function () {
       if (generating || saving) return;
@@ -206,20 +245,43 @@ function createVolumeModalOpener(deps) {
         setErr("所选范围内没有可用于总结的对话正文");
         return;
       }
+      const memPrefs = loadMemoryPrefs();
       const historyVolumes = prevRefChk.checked
         ? scan.allRecapTexts.filter(function (r) {
           if (initVol && r.messageId === initVol.messageId) return false;
           return r.messageId < refLimit;
         })
         : [];
-      const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: historyVolumes });
+      let reqPayload;
+      try {
+        reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, {
+          historyVolumes: historyVolumes,
+          contextConfig: Object.assign({}, memPrefs.summaryContext, {
+            historyVolumes: Boolean(prevRefChk.checked),
+          }),
+          apiConfig: memPrefs.summaryApi,
+        }));
+      } catch (cfgErr) {
+        setErr(cfgErr && cfgErr.message ? cfgErr.message : String(cfgErr));
+        return;
+      }
+      activeGenId = "yd_vol_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      reqPayload.generation_id = activeGenId;
+      cancelledByUser = false;
 
       setErr("");
       generating = true;
       genBtn.disabled = true;
-      genStatus.textContent = "正在调用酒馆连接生成（参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
+      cancelGenBtn.disabled = false;
+      cancelGenBtn.style.display = "";
+      genStatus.textContent = "正在生成（" + formatVolumeApiSummary(memPrefs.summaryApi) + " · 参考 " + historyVolumes.length + " 卷前情 + " + srcMsgs.length + " 条原文）…";
       try {
         const rawRes = await Promise.resolve(genApi(reqPayload));
+        if (modalClosed) return;
+        if (cancelledByUser) {
+          genStatus.textContent = "已取消生成";
+          return;
+        }
         const curChat = resolveActiveChatId();
         if (expectedChatId !== undefined && expectedChatId !== null && curChat.known && curChat.chatId !== expectedChatId) {
           setErr("生成期间聊天已切换，结果已丢弃");
@@ -232,15 +294,28 @@ function createVolumeModalOpener(deps) {
           genStatus.textContent = "";
           return;
         }
-        textArea.value = extractRecapInnerText(outText);
-        genStatus.textContent = "已生成（" + textArea.value.length + " 字），确认后点击「保存总结」";
+        const extracted = extractRecapInnerText(outText);
+        const parsedKw = parseKeywordsHeader(extracted);
+        if (parsedKw.hasHeader) {
+          kwCtrl.setKeywords(parsedKw.keywords);
+        }
+        textArea.value = parsedKw.body;
+        genStatus.textContent = "已生成（" + textArea.value.length + " 字），确认后点击「" + (isCreate ? "插入总结楼层" : "保存修改") + "」";
         showToast("已生成总结草稿，确认后保存");
       } catch (err) {
+        if (modalClosed) return;
+        if (cancelledByUser) {
+          genStatus.textContent = "已取消生成";
+          return;
+        }
         setErr("生成失败：" + (err && err.message ? err.message : String(err)));
         genStatus.textContent = "";
       } finally {
         generating = false;
+        activeGenId = "";
         genBtn.disabled = false;
+        cancelGenBtn.style.display = "none";
+        cancelGenBtn.disabled = false;
       }
     });
 
@@ -287,6 +362,7 @@ function createVolumeModalOpener(deps) {
             title: nextTitle,
             startFloor: startFloor,
             endFloor: endFloor,
+            keywords: kwCtrl.getKeywords(),
             text: bodyVal,
             hideFloors: isCreate ? Boolean(hideChk.checked) : false,
             expectedChatId: expectedChatId,

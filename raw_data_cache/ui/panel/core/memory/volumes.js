@@ -1,6 +1,6 @@
 import { DEFAULT_VOLUME_BATCH_SIZE, MAX_VOLUME_BATCH_SIZE, MIN_VOLUME_BATCH_SIZE, SUMMARY_MODULE_ID, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY } from "../constants.js";
 import { getPromptId, resolveActiveCoreTask } from "../prompts_tasks.js";
-import { parseMessageMemoryBlocks, stripMaskedTagBlocks } from "./blocks.js";
+import { composeTextWithKeywords, formatKeywordsHeader, normalizeKeywordsList, parseKeywordsHeader, parseMessageMemoryBlocks, stripMaskedTagBlocks } from "./blocks.js";
 
 function isVolumesModuleToggleOn(prompts) {
   const list = Array.isArray(prompts) ? prompts : [];
@@ -125,10 +125,13 @@ function stripVolumeTitleHeader(innerText, title) {
   return body.trim();
 }
 
-function formatVolumeRecapMessage(title, bodyText) {
+function formatVolumeRecapMessage(title, bodyText, rawKeywords) {
   const cleanTitle = String(title || "").replace(/[\r\n]+/g, " ").trim();
   const unwrapped = extractRecapInnerText(bodyText);
-  const cleanBody = stripVolumeTitleHeader(unwrapped, cleanTitle);
+  const afterTitle = stripVolumeTitleHeader(unwrapped, cleanTitle);
+  const parsedKw = parseKeywordsHeader(afterTitle);
+  const keywords = rawKeywords !== undefined ? normalizeKeywordsList(rawKeywords) : parsedKw.keywords;
+  const cleanBody = composeTextWithKeywords(keywords, parsedKw.body);
   const lines = [];
   lines.push("<recap>");
   if (cleanTitle) lines.push("【" + cleanTitle + "】");
@@ -174,20 +177,23 @@ function scanChatVolumes(messages) {
       const volId = String(meta.id || ("vol_msg_" + messageId)).trim();
       const title = String(meta.title || ("第 " + (volumes.length + 1) + " 卷")).replace(/[\r\n]+/g, " ").trim();
       const inner = extractRecapInnerText(rawMessage);
-      const bodyText = stripVolumeTitleHeader(inner, title);
+      const afterTitle = stripVolumeTitleHeader(inner, title);
+      const parsedKw = parseKeywordsHeader(afterTitle);
+      const bodyText = parsedKw.body;
       volumes.push({
         id: volId,
         title: title,
         messageId: messageId,
         isHidden: hidden,
         rawMessage: rawMessage,
+        keywords: parsedKw.keywords,
         text: bodyText,
         coveredMessageIds: [],
         coveredCount: 0,
         hiddenCoveredCount: 0,
       });
       if (!hidden && bodyText) {
-        allRecapTexts.push({ id: volId, title: title, text: bodyText, messageId: messageId });
+        allRecapTexts.push({ id: volId, title: title, keywords: parsedKw.keywords, text: bodyText, messageId: messageId });
       }
       continue;
     }
@@ -364,6 +370,116 @@ function extractVolumeSourceMessages(messages, startFloor, endFloor, opts) {
   return out;
 }
 
+const VOLUME_API_SOURCES = [
+  "openai",
+  "claude",
+  "makersuite",
+  "vertexai",
+  "openrouter",
+  "deepseek",
+  "custom",
+];
+
+const DEFAULT_VOLUME_API_CONFIG = {
+  mode: "current",
+  proxyPreset: "",
+  apiurl: "",
+  key: "",
+  model: "",
+  source: "openai",
+  temperature: "",
+  maxTokens: "",
+};
+
+const DEFAULT_VOLUME_CONTEXT_CONFIG = {
+  charInfo: true,
+  persona: true,
+  worldInfo: true,
+  examples: false,
+  authorNote: false,
+  historyVolumes: true,
+};
+
+function normalizeOptionalParamStr(rawVal, minVal, maxVal, isInt) {
+  if (rawVal === null || rawVal === undefined) return "";
+  const s = String(rawVal).trim();
+  if (!s) return "";
+  const n = Number(s);
+  if (!isFinite(n)) return "";
+  const clamped = Math.max(minVal, Math.min(maxVal, isInt ? Math.floor(n) : n));
+  return String(clamped);
+}
+
+function normalizeVolumeApiConfig(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const mode = (src.mode === "proxy" || src.mode === "custom") ? src.mode : "current";
+  const rawSource = typeof src.source === "string" ? src.source.trim().toLowerCase() : "openai";
+  const source = VOLUME_API_SOURCES.indexOf(rawSource) !== -1 ? rawSource : "openai";
+  return {
+    mode: mode,
+    proxyPreset: typeof src.proxyPreset === "string" ? src.proxyPreset.trim() : "",
+    apiurl: typeof src.apiurl === "string" ? src.apiurl.trim() : "",
+    key: typeof src.key === "string" ? src.key.trim() : "",
+    model: typeof src.model === "string" ? src.model.trim() : "",
+    source: source,
+    temperature: normalizeOptionalParamStr(src.temperature, 0, 2, false),
+    maxTokens: normalizeOptionalParamStr(src.maxTokens, 1, 1000000, true),
+  };
+}
+
+function normalizeVolumeContextConfig(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  return {
+    charInfo: typeof src.charInfo === "boolean" ? src.charInfo : DEFAULT_VOLUME_CONTEXT_CONFIG.charInfo,
+    persona: typeof src.persona === "boolean" ? src.persona : DEFAULT_VOLUME_CONTEXT_CONFIG.persona,
+    worldInfo: typeof src.worldInfo === "boolean" ? src.worldInfo : DEFAULT_VOLUME_CONTEXT_CONFIG.worldInfo,
+    examples: typeof src.examples === "boolean" ? src.examples : DEFAULT_VOLUME_CONTEXT_CONFIG.examples,
+    authorNote: typeof src.authorNote === "boolean" ? src.authorNote : DEFAULT_VOLUME_CONTEXT_CONFIG.authorNote,
+    historyVolumes: typeof src.historyVolumes === "boolean" ? src.historyVolumes : DEFAULT_VOLUME_CONTEXT_CONFIG.historyVolumes,
+  };
+}
+
+function buildVolumeCustomApiConfig(apiCfg) {
+  const cfg = normalizeVolumeApiConfig(apiCfg);
+  const out = {};
+  if (cfg.mode === "proxy") {
+    if (!cfg.proxyPreset) {
+      throw new Error("请先在「记忆 → 设置」选择酒馆代理预设");
+    }
+    out.proxy_preset = cfg.proxyPreset;
+  } else if (cfg.mode === "custom") {
+    if (!cfg.apiurl) {
+      throw new Error("请先在「记忆 → 设置」填写自定义接口地址 (API URL)");
+    }
+    out.apiurl = cfg.apiurl;
+    if (cfg.key) out.key = cfg.key;
+    out.source = cfg.source || "openai";
+  }
+  if (cfg.model) out.model = cfg.model;
+  if (cfg.temperature !== "") {
+    const t = Number(cfg.temperature);
+    if (isFinite(t) && t >= 0 && t <= 2) out.temperature = t;
+  }
+  if (cfg.maxTokens !== "") {
+    const mt = Math.floor(Number(cfg.maxTokens));
+    if (isFinite(mt) && mt >= 1) out.max_tokens = mt;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function formatVolumeApiSummary(apiCfg) {
+  const cfg = normalizeVolumeApiConfig(apiCfg);
+  if (cfg.mode === "proxy") {
+    if (!cfg.proxyPreset) return "代理预设（未选择）";
+    return "代理：" + cfg.proxyPreset + (cfg.model ? (" · " + cfg.model) : "");
+  }
+  if (cfg.mode === "custom") {
+    if (!cfg.apiurl) return "自定义接口（未配置）";
+    return "自定义" + (cfg.model ? (" · " + cfg.model) : "");
+  }
+  return cfg.model ? ("当前酒馆 · " + cfg.model) : "当前酒馆连接";
+}
+
 function buildVolumeSummaryPrompt(sourceMessages, options) {
   const list = Array.isArray(sourceMessages) ? sourceMessages.filter(function (m) {
     return m && typeof m === "object" && String(m.text || "").trim().length > 0;
@@ -372,14 +488,26 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
     throw new Error("所选范围内没有可用于总结的对话正文");
   }
   const opts = options && typeof options === "object" ? options : {};
+  const ctxCfg = opts.contextConfig
+    ? normalizeVolumeContextConfig(opts.contextConfig)
+    : {
+        charInfo: false,
+        persona: false,
+        worldInfo: false,
+        examples: false,
+        authorNote: false,
+        historyVolumes: true,
+      };
+
   const historyList = [];
-  if (Array.isArray(opts.historyVolumes)) {
+  if (ctxCfg.historyVolumes && Array.isArray(opts.historyVolumes)) {
     opts.historyVolumes.forEach(function (hv) {
       if (!hv || typeof hv !== "object") return;
       const t = String(hv.text || "").trim();
       if (!t) return;
       historyList.push({
         title: String(hv.title || "").replace(/[\r\n]+/g, " ").trim(),
+        keywords: normalizeKeywordsList(hv.keywords),
         text: t,
       });
     });
@@ -390,33 +518,123 @@ function buildVolumeSummaryPrompt(sourceMessages, options) {
     "- 按事件发展的先后脉络写清这一段实际发生了什么、关键转折、重要对话对局势的影响、人物态度与认知的变化，以及本段结束时尚未了结的事项。",
     "- 若上方附有历史前情纲要，仅用于衔接人物称谓、过往背景与因果脉络，不要重写或照抄已总结过的内容。",
     "- 区分已落地的行动结果与口头说辞、猜测、谎言或未遂动作，只记录原文确有依据的内容。",
-    "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释，直接输出概要正文。",
+    "- 可在开头另起一行附可选的「关键词：词1、词2」（用顿号分隔 3–6 个核心人物、地点、物件或事件，便于检索），下一行直接写连贯概要正文。",
+    "- 不强制固定分栏或字数，不列实时状态表，不添加评论、标题前缀、XML 标签或额外解释。",
   ].join("\n");
 
-  const userParts = [];
-  if (historyList.length > 0) {
-    const histBody = historyList.map(function (hv, idx) {
+  const histBlockText = historyList.length > 0
+    ? ("【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + historyList.map(function (hv, idx) {
       const head = hv.title ? ("【" + hv.title + "】") : ("【历史前情 " + (idx + 1) + "】");
-      return head + "\n" + hv.text;
-    }).join("\n\n");
-    userParts.push("【历史前情纲要（只读衔接参考，不要重写或照抄）】\n" + histBody);
-  }
-  const transcript = list.map(function (m) {
-    return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
-  }).join("\n\n");
-  userParts.push("【本卷待整理原文】\n" + transcript);
+      const kwLine = formatKeywordsHeader(hv.keywords);
+      return head + "\n" + (kwLine ? (kwLine + "\n") : "") + hv.text;
+    }).join("\n\n"))
+    : "";
 
-  const userContent = userParts.join("\n\n");
-  return {
-    ordered_prompts: [
-      { role: "system", content: instruction },
-    ],
-    user_input: userContent,
-    should_stream: false,
-  };
+  const settingSlots = [];
+  if (ctxCfg.worldInfo) settingSlots.push("world_info_before");
+  if (ctxCfg.persona) settingSlots.push("persona_description");
+  if (ctxCfg.charInfo) {
+    settingSlots.push("char_description");
+    settingSlots.push("char_personality");
+    settingSlots.push("scenario");
+  }
+  if (ctxCfg.worldInfo) settingSlots.push("world_info_after");
+  if (ctxCfg.examples) settingSlots.push("dialogue_examples");
+
+  const disabledOverrides = {};
+  if (!ctxCfg.worldInfo) {
+    disabledOverrides.world_info_before = "";
+    disabledOverrides.world_info_after = "";
+  }
+  if (!ctxCfg.persona) disabledOverrides.persona_description = "";
+  if (!ctxCfg.charInfo) {
+    disabledOverrides.char_description = "";
+    disabledOverrides.char_personality = "";
+    disabledOverrides.scenario = "";
+  }
+  if (!ctxCfg.examples) disabledOverrides.dialogue_examples = "";
+
+  const customApi = opts.apiConfig !== undefined ? buildVolumeCustomApiConfig(opts.apiConfig) : undefined;
+  let payload;
+
+  if (ctxCfg.worldInfo || ctxCfg.authorNote) {
+    const orderedPrompts = [{ role: "system", content: instruction }];
+    if (settingSlots.length > 0) {
+      orderedPrompts.push({ role: "system", content: "<story_setting>" });
+      settingSlots.forEach(function (slot) { orderedPrompts.push(slot); });
+      orderedPrompts.push({ role: "system", content: "</story_setting>" });
+    }
+    if (histBlockText) {
+      orderedPrompts.push({ role: "system", content: histBlockText });
+    }
+    orderedPrompts.push("chat_history");
+    orderedPrompts.push("user_input");
+
+    const chatHistoryOverride = {
+      with_depth_entries: Boolean(ctxCfg.worldInfo),
+      prompts: list.map(function (m) {
+        return {
+          role: m.isUser ? "user" : "assistant",
+          content: "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text,
+        };
+      }),
+    };
+    if (!ctxCfg.authorNote) {
+      chatHistoryOverride.author_note = "";
+    }
+    const overrides = Object.assign({}, disabledOverrides, {
+      chat_history: chatHistoryOverride,
+    });
+
+    payload = {
+      ordered_prompts: orderedPrompts,
+      overrides: overrides,
+      user_input: "请根据上方本卷待整理对话原文，按要求直接输出连贯准确的前情概要正文。",
+      should_stream: false,
+    };
+  } else {
+    const userParts = [];
+    if (histBlockText) userParts.push(histBlockText);
+    const transcript = list.map(function (m) {
+      return "[" + (m.roleLabel || (m.isUser ? "用户" : "故事叙述")) + "]\n" + m.text;
+    }).join("\n\n");
+    userParts.push("【本卷待整理原文】\n" + transcript);
+
+    if (settingSlots.length > 0) {
+      const orderedPrompts = [
+        { role: "system", content: instruction },
+        { role: "system", content: "<story_setting>" },
+      ];
+      settingSlots.forEach(function (slot) { orderedPrompts.push(slot); });
+      orderedPrompts.push({ role: "system", content: "</story_setting>" });
+      payload = {
+        ordered_prompts: orderedPrompts,
+        overrides: Object.assign({}, disabledOverrides, {
+          chat_history: { with_depth_entries: false, author_note: "", prompts: [] },
+        }),
+        user_input: userParts.join("\n\n"),
+        should_stream: false,
+      };
+    } else {
+      payload = {
+        ordered_prompts: [
+          { role: "system", content: instruction },
+        ],
+        user_input: userParts.join("\n\n"),
+        should_stream: false,
+      };
+    }
+  }
+
+  if (customApi) {
+    payload.custom_api = customApi;
+  }
+  return payload;
 }
 
 export {
+  VOLUME_API_SOURCES, DEFAULT_VOLUME_API_CONFIG, DEFAULT_VOLUME_CONTEXT_CONFIG,
+  normalizeVolumeApiConfig, normalizeVolumeContextConfig, buildVolumeCustomApiConfig, formatVolumeApiSummary,
   isVolumesModuleToggleOn, isVolumesModuleEnabled, isSummaryModuleToggleOn,
   parseNonNegFloorInt, normalizeVolumeBatchSize, getMsgFloorId, getMsgRawText,
   isMessageHiddenFlag, readMessageMetaField, getVolumeMeta, isVolumeMessage,

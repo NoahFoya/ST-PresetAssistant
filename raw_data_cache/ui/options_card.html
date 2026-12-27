@@ -7,16 +7,16 @@
 <style>
   :root {
     --yd-card-bg: rgba(23, 23, 28, 0.95);
-    --yd-card-surface: rgba(238, 233, 242, 0.045);
+    --yd-card-surface: rgba(238, 233, 242, 0.055);
     --yd-card-fg: #eee9f2;
-    --yd-card-muted: #a89fb2;
-    --yd-card-border: rgba(238, 233, 242, 0.14);
-    --yd-card-accent: #d46b94;
-    --yd-card-accent-fg: #ffffff;
-    --yd-card-accent-soft: rgba(212, 107, 148, 0.14);
+    --yd-card-muted: #b2aeb6;
+    --yd-card-border: rgba(238, 233, 242, 0.16);
+    --yd-card-accent: #c69352;
+    --yd-card-accent-fg: #16131a;
+    --yd-card-accent-soft: rgba(198, 147, 82, 0.14);
     --mainFontFamily: "PingFang SC", "Microsoft YaHei", sans-serif;
   }
-  *, *::before { box-sizing: border-box; }
+  div, button, span { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
@@ -39,7 +39,6 @@
     border: 1px solid var(--yd-card-border);
     overflow: hidden;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .yd-opt-head {
     display: flex;
@@ -145,6 +144,9 @@
     color: var(--yd-card-accent);
     background: var(--yd-card-accent-soft);
   }
+  .yd-mode-btn:active, .yd-collapse-btn:active {
+    transform: scale(0.97);
+  }
   .yd-opt-body {
     padding: 11px 13px 12px 13px;
   }
@@ -225,19 +227,17 @@
   }
   .yd-opt-desc {
     width: 100%;
+    white-space: pre-line;
     word-break: break-word;
     color: var(--yd-card-fg);
   }
-  .yd-opt-fallback {
-    display: none;
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-size: 0.91em;
-    line-height: 1.65;
+  .yd-opt-empty {
+    grid-column: 1 / -1;
     padding: 8px 10px;
     border-radius: 6px;
     border: 1px dashed var(--yd-card-border);
-    color: var(--yd-card-fg);
+    font-size: 0.91em;
+    color: var(--yd-card-muted);
   }
   .yd-opt-toast {
     position: absolute;
@@ -255,8 +255,6 @@
     line-height: 1.4;
     word-break: break-word;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-    backdrop-filter: blur(12px) saturate(135%);
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -267,7 +265,7 @@
     opacity: 1;
     visibility: visible;
     transform: translate(-50%, 0) scale(1);
-    transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+    transition-delay: 0s;
   }
   @media (max-width: 600px) {
     .yd-opt-list {
@@ -285,24 +283,20 @@
     .yd-collapse-btn {
       width: 28px;
       height: 28px;
-      font-size: 0.88em;
     }
-  }
-  .yd-mode-btn:active, .yd-collapse-btn:active {
-    transform: scale(0.97);
   }
   @media (prefers-reduced-motion: reduce) {
     .yd-opt-card:not(.is-collapsed) .yd-opt-body { animation: none; }
-    *, *::before { transition: none !important; }
+    .yd-mode-btn, .yd-collapse-btn, .yd-collapse-btn svg, .yd-opt-item, .yd-opt-toast { transition: none !important; }
   }
 </style>
 </head>
 <body>
-<div class="yd-opt-card" id="yd-opt-card" data-yd-card="options">
+<div class="yd-opt-card" id="yd-opt-card">
   <div class="yd-opt-head">
     <div class="yd-opt-title-wrap" id="yd-opt-title-wrap" role="button" tabindex="0" aria-expanded="true">
       <span class="yd-opt-dot" aria-hidden="true"></span>
-      <span class="yd-opt-title">选择</span>
+      <span class="yd-opt-title">剧情选项</span>
       <span class="yd-opt-count" id="yd-opt-count"></span>
     </div>
     <div class="yd-opt-controls">
@@ -313,41 +307,26 @@
       <button type="button" class="yd-collapse-btn" id="yd-collapse-btn" aria-expanded="true" title="展开 / 收起"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
   </div>
-  <div class="yd-opt-body" id="yd-opt-body">
+  <div class="yd-opt-body">
     <div class="yd-opt-list" id="yd-opt-list"></div>
-    <div class="yd-opt-fallback" id="yd-opt-fallback"></div>
   </div>
   <div class="yd-opt-toast" id="yd-opt-toast" role="status" aria-live="polite"></div>
-  <textarea class="yd-opt-raw" id="yd-opt-raw" style="display:none;" readonly>$1</textarea>
+  <textarea id="yd-opt-raw" style="display:none;" readonly>$1</textarea>
 </div>
 <script>
 (function () {
-  function getHostWin() {
-    try {
-      if (window.parent && window.parent !== window && window.parent.document) {
-        return window.parent;
-      }
-    } catch (e) {}
-    return window;
-  }
-
-  function getHostDoc() {
-    const hw = getHostWin();
-    return hw && hw.document ? hw.document : document;
-  }
-
-  function getHostStorage() {
-    try {
-      const hw = getHostWin();
-      if (hw && hw.localStorage) return hw.localStorage;
-    } catch (e) {}
-    try {
-      if (window.localStorage) return window.localStorage;
-    } catch (e) {}
-    return null;
-  }
+  let hostWin = window;
+  try {
+    if (window.parent && window.parent !== window && window.parent.document) {
+      hostWin = window.parent;
+    }
+  } catch (e) {}
+  const hostDoc = hostWin.document;
+  let storage = null;
+  try { storage = hostWin.localStorage || null; } catch (e) {}
 
   const PREFS_KEY = "yd_assistant_prefs";
+  const MODE_STORAGE_KEY = "yd_assistant_options_mode_v1";
   const CARD_TOKENS = [
     "--yd-card-bg",
     "--yd-card-surface",
@@ -359,88 +338,96 @@
     "--yd-card-accent-soft",
   ];
 
+  const appliedTokens = {};
+  function setCardToken(name, raw) {
+    const val = typeof raw === "string" ? raw.trim() : "";
+    if (!val) return false;
+    if (appliedTokens[name] !== val) {
+      appliedTokens[name] = val;
+      document.documentElement.style.setProperty(name, val);
+    }
+    return true;
+  }
+
   function applyTokenMap(tokens) {
     if (!tokens || typeof tokens !== "object") return 0;
     let count = 0;
     CARD_TOKENS.forEach(function (name) {
-      const val = tokens[name];
-      if (typeof val === "string" && val.trim()) {
-        document.documentElement.style.setProperty(name, val.trim());
-        count += 1;
-      }
+      if (setCardToken(name, tokens[name])) count += 1;
     });
     return count;
   }
 
-  function applyStoredCardTokens() {
-    try {
-      const st = getHostStorage();
-      const raw = st ? st.getItem(PREFS_KEY) : "";
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      const tokenSource = parsed && parsed.cardTheme && typeof parsed.cardTheme === "object"
-        ? parsed.cardTheme.resolvedTokens
-        : (parsed && parsed.resolvedTokens);
-      if (tokenSource && typeof tokenSource === "object") {
-        return applyTokenMap(tokenSource) > 0;
-      }
-    } catch (e) {}
-    return false;
-  }
-
-  function syncHostTheme() {
+  function syncInitialTheme() {
     let parentCount = 0;
     try {
-      const hostDoc = getHostDoc();
-      if (hostDoc !== document && window.parent && window.parent.getComputedStyle) {
+      if (hostDoc !== document) {
         const rootInline = hostDoc.documentElement && hostDoc.documentElement.style;
-        const rootStyle = window.parent.getComputedStyle(hostDoc.documentElement);
-        CARD_TOKENS.forEach(function (name) {
-          const inlineVal = rootInline && typeof rootInline.getPropertyValue === "function"
-            ? rootInline.getPropertyValue(name).trim()
-            : "";
-          const compVal = rootStyle ? rootStyle.getPropertyValue(name).trim() : "";
-          const val = inlineVal || compVal;
-          if (val) {
-            document.documentElement.style.setProperty(name, val);
-            parentCount += 1;
-          }
-        });
-        const bodyStyle = hostDoc.body ? window.parent.getComputedStyle(hostDoc.body) : rootStyle;
-        const fontVal = (bodyStyle && bodyStyle.getPropertyValue("--mainFontFamily").trim())
-          || (rootStyle && rootStyle.getPropertyValue("--mainFontFamily").trim())
-          || (bodyStyle && bodyStyle.fontFamily)
-          || "";
-        if (fontVal) {
-          document.documentElement.style.setProperty("--mainFontFamily", fontVal);
+        if (rootInline && typeof rootInline.getPropertyValue === "function") {
+          CARD_TOKENS.forEach(function (name) {
+            if (setCardToken(name, rootInline.getPropertyValue(name))) parentCount += 1;
+          });
+        }
+        if (hostWin.getComputedStyle) {
+          const rootStyle = hostWin.getComputedStyle(hostDoc.documentElement);
+          const fontVal = (rootStyle && rootStyle.getPropertyValue("--mainFontFamily").trim())
+            || (hostDoc.body && hostWin.getComputedStyle(hostDoc.body).fontFamily)
+            || "";
+          if (fontVal) document.documentElement.style.setProperty("--mainFontFamily", fontVal);
         }
       }
     } catch (e) {}
-    if (parentCount < CARD_TOKENS.length) {
-      applyStoredCardTokens();
+    if (parentCount === 0 && storage) {
+      try {
+        const raw = storage.getItem(PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && parsed.cardTheme && typeof parsed.cardTheme === "object") {
+          applyTokenMap(parsed.cardTheme.resolvedTokens);
+        }
+      } catch (e) {}
     }
+  }
+
+  function onMessageTheme(ev) {
+    if (!ev || !ev.data || ev.data.type !== "yd-card-theme") return;
+    if (!ev.source || (window.parent && window.parent !== window && ev.source !== window.parent)) return;
+    applyTokenMap(ev.data.tokens);
+  }
+
+  const hasEventBus = typeof window.eventOn === "function";
+  const hasJsrHeight = Boolean(window.__TH_IFRAME_ID);
+  syncInitialTheme();
+  if (hasEventBus) {
+    window.eventOn("yd:card-theme", applyTokenMap);
+  } else {
+    window.addEventListener("message", onMessageTheme);
   }
 
   const cardEl = document.getElementById("yd-opt-card");
   const rawEl = document.getElementById("yd-opt-raw");
   const listEl = document.getElementById("yd-opt-list");
   const countEl = document.getElementById("yd-opt-count");
-  const fallbackEl = document.getElementById("yd-opt-fallback");
   const toastEl = document.getElementById("yd-opt-toast");
   const titleWrapEl = document.getElementById("yd-opt-title-wrap");
   const collapseBtn = document.getElementById("yd-collapse-btn");
 
   let resizeRaf = 0;
+  let lastHeight = 0;
   function notifyFrameResize() {
+    if (hasJsrHeight) return;
     try {
-      if (window.frameElement && window.parent && window.parent !== window) {
-        const target = cardEl || document.body;
-        const h = target ? Math.ceil(target.getBoundingClientRect().height) + 8 : document.documentElement.scrollHeight;
-        window.frameElement.style.height = Math.max(h, 36) + "px";
+      if (window.frameElement && hostWin !== window) {
+        const h = Math.max(Math.ceil(cardEl.getBoundingClientRect().height) + 8, 36);
+        if (h !== lastHeight) {
+          lastHeight = h;
+          window.frameElement.style.height = h + "px";
+        }
       }
     } catch (e) {}
   }
+
   function scheduleFrameResize() {
+    if (hasJsrHeight) return;
     if (typeof requestAnimationFrame !== "function") {
       notifyFrameResize();
       return;
@@ -452,57 +439,17 @@
     });
   }
 
-  let bodyThemeObs = null;
-  let rootThemeObs = null;
-  let cardResizeObs = null;
-  syncHostTheme();
+  let mode = "fill";
   try {
-    const hostDoc = getHostDoc();
-    if (hostDoc !== document && typeof MutationObserver !== "undefined" && hostDoc.body) {
-      bodyThemeObs = new MutationObserver(syncHostTheme);
-      bodyThemeObs.observe(hostDoc.body, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
-      if (hostDoc.documentElement) {
-        rootThemeObs = new MutationObserver(syncHostTheme);
-        rootThemeObs.observe(hostDoc.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
-      }
-    }
+    const saved = storage ? storage.getItem(MODE_STORAGE_KEY) : "";
+    if (saved === "send" || saved === "fill") mode = saved;
   } catch (e) {}
-  function onStorageTheme(ev) {
-    if (!ev || !ev.key || ev.key === PREFS_KEY) {
-      syncHostTheme();
-    }
-  }
-  function onMessageTheme(ev) {
-    if (!ev || !ev.data || ev.data.type !== "yd-card-theme") return;
-    if (!ev.source) return;
-    if (window.parent && window.parent !== window && ev.source !== window.parent) return;
-    applyTokenMap(ev.data.tokens);
-  }
-  window.addEventListener("storage", onStorageTheme);
-  window.addEventListener("message", onMessageTheme);
 
-  const MODE_STORAGE_KEY = "yd_assistant_options_mode_v1";
-  function loadSavedMode() {
-    try {
-      const st = getHostStorage();
-      const raw = st ? st.getItem(MODE_STORAGE_KEY) : "";
-      if (raw === "send" || raw === "fill") return raw;
-    } catch (e) {}
-    return "fill";
-  }
-  function saveMode(nextMode) {
-    try {
-      const st = getHostStorage();
-      if (st) st.setItem(MODE_STORAGE_KEY, nextMode);
-    } catch (e) {}
-  }
-
-  let mode = loadSavedMode();
   let lastSendAt = 0;
   let toastTimer = null;
+  let pickedBtn = null;
 
   function showToast(msg) {
-    if (!toastEl) return;
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
@@ -511,56 +458,47 @@
     }, 2400);
   }
 
-  document.querySelectorAll(".yd-mode-btn").forEach(function (btn) {
-    btn.classList.toggle("active", (btn.getAttribute("data-mode") || "fill") === mode);
+  const modeBtns = document.querySelectorAll(".yd-mode-btn");
+  function applyModeUi(nextMode) {
+    if (nextMode !== "send" && nextMode !== "fill") return;
+    mode = nextMode;
+    modeBtns.forEach(function (b) {
+      b.classList.toggle("active", (b.getAttribute("data-mode") || "fill") === mode);
+    });
+  }
+  applyModeUi(mode);
+  if (hasEventBus) {
+    window.eventOn("yd:options-mode", applyModeUi);
+  }
+  modeBtns.forEach(function (btn) {
     btn.addEventListener("click", function () {
-      document.querySelectorAll(".yd-mode-btn").forEach(function (b) { b.classList.remove("active"); });
-      btn.classList.add("active");
-      mode = btn.getAttribute("data-mode") || "fill";
-      saveMode(mode);
+      const next = btn.getAttribute("data-mode") || "fill";
+      applyModeUi(next);
+      try { if (storage) storage.setItem(MODE_STORAGE_KEY, mode); } catch (e) {}
+      if (typeof window.eventEmit === "function") {
+        window.eventEmit("yd:options-mode", mode);
+      }
     });
   });
 
   function toggleOptCollapse() {
-    if (!collapseBtn || !cardEl) return;
     const collapsed = cardEl.classList.toggle("is-collapsed");
     const expanded = String(!collapsed);
     collapseBtn.setAttribute("aria-expanded", expanded);
-    if (titleWrapEl) titleWrapEl.setAttribute("aria-expanded", expanded);
-    notifyFrameResize();
+    titleWrapEl.setAttribute("aria-expanded", expanded);
+    scheduleFrameResize();
   }
 
-  if (collapseBtn && cardEl) {
-    collapseBtn.addEventListener("click", toggleOptCollapse);
-  }
-  if (titleWrapEl && cardEl) {
-    titleWrapEl.addEventListener("click", toggleOptCollapse);
-    titleWrapEl.addEventListener("keydown", function (ev) {
-      if (!ev || ev.repeat) return;
-      if (ev.key !== "Enter" && ev.key !== " " && ev.key !== "Spacebar") return;
-      ev.preventDefault();
-      toggleOptCollapse();
-    });
-  }
+  collapseBtn.addEventListener("click", toggleOptCollapse);
+  titleWrapEl.addEventListener("click", toggleOptCollapse);
+  titleWrapEl.addEventListener("keydown", function (ev) {
+    if (!ev || ev.repeat) return;
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    toggleOptCollapse();
+  });
 
-  function htmlToPlainText(raw) {
-    const str = String(raw || "");
-    if (!/<(?:br|\/(?:p|div|li))>/i.test(str)) return str;
-    const norm = str.replace(/<br\s{0,}\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n");
-    try {
-      if (typeof DOMParser !== "undefined") {
-        const doc = new DOMParser().parseFromString(norm, "text/html");
-        if (doc && doc.body) return doc.body.textContent || "";
-      }
-    } catch (e) {}
-    return norm.replace(/<[^>]+>/g, "");
-  }
-
-  let rawText = "";
-  if (rawEl) {
-    rawText = htmlToPlainText(typeof rawEl.value === "string" ? rawEl.value : (rawEl.textContent || ""));
-  }
-  rawText = rawText.trim();
+  const rawText = String(rawEl.value || "").replace(/<br\s{0,}\/?>/gi, "\n").trim();
 
   function parseOptionLines(text) {
     if (!text) return [];
@@ -588,7 +526,7 @@
           const cm = body.match(colonTitleRe);
           if (cm) {
             const cleanCandidate = stripTitleBold(cm[1]);
-            if (cleanCandidate && !/^[“\x22‘']/.test(cm[1].trim()) && !/^\d+$/.test(cleanCandidate)) {
+            if (cleanCandidate && !/^\d+$/.test(cleanCandidate)) {
               title = cleanCandidate;
               desc = cm[2].trim();
             }
@@ -602,28 +540,44 @@
     return items;
   }
 
-  const parsedItems = parseOptionLines(rawText);
-  if (countEl) {
-    countEl.textContent = parsedItems.length ? parsedItems.length + " 项" : "原文";
-  }
-
-  function isHistoricalCard(hostDoc) {
+  function isHistoricalCard() {
+    try {
+      if (typeof window.getCurrentMessageId === "function" && typeof window.getLastMessageId === "function") {
+        const cur = Number(window.getCurrentMessageId());
+        const last = Number(window.getLastMessageId());
+        if (isFinite(cur) && isFinite(last) && cur >= 0 && last >= 0) {
+          return cur < last;
+        }
+      }
+    } catch (e) {}
     try {
       if (!window.frameElement) return false;
       const mesEl = window.frameElement.closest("[mesid]");
       if (!mesEl) return false;
-      const chatMes = hostDoc.querySelectorAll("#chat .mes[mesid]");
-      if (!chatMes || !chatMes.length) return false;
-      const lastMes = chatMes[chatMes.length - 1];
-      return Boolean(lastMes && lastMes !== mesEl && lastMes.getAttribute("mesid") !== mesEl.getAttribute("mesid"));
+      const chatEl = hostDoc.getElementById ? hostDoc.getElementById("chat") : hostDoc.querySelector("#chat");
+      let cur = chatEl ? chatEl.lastElementChild : null;
+      while (cur && !(cur.classList && cur.classList.contains("mes") && cur.hasAttribute("mesid"))) {
+        cur = cur.previousElementSibling;
+      }
+      return Boolean(cur && cur !== mesEl);
     } catch (e) {
       return false;
     }
   }
 
+  function writeComposer(ta, value) {
+    ta.value = value;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    ta.dispatchEvent(new Event("change", { bubbles: true }));
+    ta.focus();
+  }
+
+  const parsedItems = parseOptionLines(rawText);
+  countEl.textContent = parsedItems.length + " 项";
+
   if (parsedItems.length > 0) {
     parsedItems.forEach(function (item) {
-      const fillText = item.desc || item.title;
+      const fillText = item.desc;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "yd-opt-item";
@@ -651,26 +605,22 @@
       btn.appendChild(descEl);
 
       btn.addEventListener("click", function () {
-        document.querySelectorAll(".yd-opt-item.is-picked").forEach(function (el) { el.classList.remove("is-picked"); });
+        if (pickedBtn && pickedBtn !== btn) pickedBtn.classList.remove("is-picked");
+        pickedBtn = btn;
         btn.classList.add("is-picked");
 
-        const hostDoc = getHostDoc();
-        const ta = hostDoc.querySelector("#send_textarea") || document.querySelector("#send_textarea");
-        const sendBtn = hostDoc.querySelector("#send_but") || document.querySelector("#send_but");
+        const ta = hostDoc.querySelector("#send_textarea");
+        const sendBtn = hostDoc.querySelector("#send_but");
 
         if (ta) {
-          const histBlocked = mode === "send" && isHistoricalCard(hostDoc);
+          const histBlocked = mode === "send" && isHistoricalCard();
           if (mode === "send" && !histBlocked) {
             const now = Date.now();
             if (now - lastSendAt < 800) {
               showToast("操作过快，请稍候再试");
               return;
             }
-            ta.value = "";
-            ta.value = fillText;
-            ta.dispatchEvent(new Event("input", { bubbles: true }));
-            ta.dispatchEvent(new Event("change", { bubbles: true }));
-            ta.focus();
+            writeComposer(ta, fillText);
             const sendReady = sendBtn && !sendBtn.disabled && sendBtn.offsetParent !== null && sendBtn.getAttribute("aria-disabled") !== "true";
             if (sendReady) {
               lastSendAt = now;
@@ -683,19 +633,14 @@
             const rawDraft = String(ta.value || "");
             const existingDraft = rawDraft.trim();
             const appended = existingDraft.length > 0;
-            if (appended && rawDraft.trimStart().charAt(0) === "/") {
+            if (appended && existingDraft.charAt(0) === "/") {
               showToast("输入框内已有酒馆命令，请先处理后再填入");
               return;
             }
-            ta.value = appended ? (rawDraft.replace(/\s+$/, "") + "\n" + fillText) : fillText;
-            ta.dispatchEvent(new Event("input", { bubbles: true }));
-            ta.dispatchEvent(new Event("change", { bubbles: true }));
-            ta.focus();
-            if (histBlocked) {
-              showToast(appended ? "历史楼层仅追加至输入框" : "历史楼层仅填入输入框");
-            } else {
-              showToast(appended ? "已追加至输入框" : "已填入输入框");
-            }
+            writeComposer(ta, appended ? (rawDraft.replace(/\s+$/, "") + "\n" + fillText) : fillText);
+            showToast(histBlocked
+              ? (appended ? "历史楼层仅追加至输入框" : "历史楼层仅填入输入框")
+              : (appended ? "已追加至输入框" : "已填入输入框"));
           }
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(fillText).then(function () {
@@ -710,41 +655,37 @@
 
       listEl.appendChild(btn);
     });
-  } else if (fallbackEl) {
-    fallbackEl.textContent = rawText || "（未识别到可用选项内容）";
-    fallbackEl.style.display = "block";
+  } else {
+    const emptyEl = document.createElement("div");
+    emptyEl.className = "yd-opt-empty";
+    emptyEl.textContent = "（未识别到可用选项内容）";
+    listEl.appendChild(emptyEl);
   }
 
-  if (typeof ResizeObserver !== "undefined" && (cardEl || document.body)) {
+  let cardResizeObs = null;
+  if (!hasJsrHeight && typeof ResizeObserver !== "undefined") {
     cardResizeObs = new ResizeObserver(scheduleFrameResize);
-    cardResizeObs.observe(cardEl || document.body);
+    cardResizeObs.observe(cardEl);
   }
   function cleanupCard() {
     if (toastTimer) {
       clearTimeout(toastTimer);
       toastTimer = null;
     }
-    if (resizeRaf && typeof cancelAnimationFrame === "function") {
+    if (resizeRaf) {
       cancelAnimationFrame(resizeRaf);
       resizeRaf = 0;
     }
-    if (bodyThemeObs) {
-      try { bodyThemeObs.disconnect(); } catch (e) {}
-      bodyThemeObs = null;
-    }
-    if (rootThemeObs) {
-      try { rootThemeObs.disconnect(); } catch (e) {}
-      rootThemeObs = null;
-    }
     if (cardResizeObs) {
-      try { cardResizeObs.disconnect(); } catch (e) {}
+      cardResizeObs.disconnect();
       cardResizeObs = null;
     }
-    window.removeEventListener("storage", onStorageTheme);
-    window.removeEventListener("message", onMessageTheme);
+    if (!hasEventBus) {
+      window.removeEventListener("message", onMessageTheme);
+    }
   }
   window.addEventListener("pagehide", cleanupCard);
-  notifyFrameResize();
+  scheduleFrameResize();
 })();
 </script>
 </body>

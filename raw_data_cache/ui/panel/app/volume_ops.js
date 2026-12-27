@@ -1,7 +1,7 @@
 import { VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "../core/constants.js";
 import { buildSwipeExtraUpdatePayload, buildVolumeSummaryPrompt, computeAutoVolumeBatch, extractRecapInnerText, extractVolumeSourceMessages, formatVolumeRecapMessage, generateVolumeId, getMessageVolumeCoverId, isMessageHiddenFlag, isVolumeMessage, isVolumesModuleEnabled, scanChatVolumes } from "../core/memory/index.js";
-import { mergePresetRegexes, resolveSummaryDepthConfig } from "../core/regex.js";
-import { loadMemoryPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolvePresetApi, resolveRegexApi } from "../host/adapters.js";
+import { normalizeRegexList, resolveSummaryDepthConfig } from "../core/regex.js";
+import { isHostGenerating, loadMemoryPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolvePresetApi, resolveRegexApi } from "../host/adapters.js";
 
 // Volume summary insertion, swipe-safe hiding/rollback, and automatic batch trigger.
 function createVolumeOps(deps) {
@@ -19,8 +19,8 @@ function createVolumeOps(deps) {
     const presetScripts = (preset && preset.extensions && Array.isArray(preset.extensions.regex_scripts))
       ? preset.extensions.regex_scripts
       : [];
-    const merged = mergePresetRegexes(liveList, presetScripts);
-    return resolveSummaryDepthConfig(merged).memoryDepth;
+    const normalized = normalizeRegexList(liveList.length ? liveList : presetScripts);
+    return resolveSummaryDepthConfig(normalized).memoryDepth;
   }
 
   function loadAllChatMessagesWithSwipesSafe(chatApi) {
@@ -31,12 +31,7 @@ function createVolumeOps(deps) {
       const res = chatApi.getChatMessages("0-" + lastId, { include_swipes: true });
       return Array.isArray(res) ? res : [];
     } catch (e) {
-      try {
-        const fallback = chatApi.getChatMessages("0-{{lastMessageId}}", { include_swipes: true });
-        return Array.isArray(fallback) ? fallback : [];
-      } catch (e2) {
-        return null;
-      }
+      return null;
     }
   }
 
@@ -48,12 +43,7 @@ function createVolumeOps(deps) {
       const res = chatApi.getChatMessages("0-" + lastId);
       return Array.isArray(res) ? res : [];
     } catch (e) {
-      try {
-        const fallback = chatApi.getChatMessages("0-{{lastMessageId}}");
-        return Array.isArray(fallback) ? fallback : [];
-      } catch (e2) {
-        return null;
-      }
+      return null;
     }
   }
 
@@ -94,7 +84,7 @@ function createVolumeOps(deps) {
       const scan = scanChatVolumes(plainMsgs);
       const volId = generateVolumeId(scan.volumes);
       const cleanTitle = String(p.title || "").replace(/[\r\n]+/g, " ").trim() || ("第 " + scan.nextVolumeSeq + " 卷");
-      const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text);
+      const formattedMsg = formatVolumeRecapMessage(cleanTitle, p.text, p.keywords);
 
       const targetIds = Array.isArray(p.targetMessageIds) && p.targetMessageIds.length > 0
         ? p.targetMessageIds.slice().sort(function (a, b) { return a - b; })
@@ -180,7 +170,9 @@ function createVolumeOps(deps) {
   }
 
   function queueAutoVolumeCheck() {
+    if (isHostGenerating()) return Promise.resolve();
     return queues.runAutoVolume(async function () {
+      if (isHostGenerating()) return;
       const api = resolvePresetApi();
       let curPreset = null;
       try { curPreset = api && api.getPreset ? api.getPreset("in_use") : null; } catch (e) {}
@@ -217,7 +209,14 @@ function createVolumeOps(deps) {
       const ui = getUi();
       if (ui && ui.showToast) ui.showToast("正在后台自动总结「" + plan.title + "」（" + targetIds.length + " 楼）…");
       try {
-        const reqPayload = buildVolumeSummaryPrompt(srcMsgs, { historyVolumes: plan.historyVolumes });
+        if (isHostGenerating()) return;
+        const reqPayload = Object.assign({}, buildVolumeSummaryPrompt(srcMsgs, {
+          historyVolumes: plan.historyVolumes,
+          contextConfig: memPrefs.summaryContext,
+          apiConfig: memPrefs.summaryApi,
+        }), {
+          should_silence: true,
+        });
         const rawRes = await Promise.resolve(genApi(reqPayload));
         if (store.isCleaned()) return;
         const curChat = resolveActiveChatId();

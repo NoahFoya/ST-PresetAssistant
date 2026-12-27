@@ -1,5 +1,5 @@
 import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
-import { createEmptyNotesStore, normalizeNotesStore, normalizeVolumeBatchSize, renderNotesModuleBlock } from "../core/memory/index.js";
+import { createEmptyNotesStore, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, renderNotesModuleBlock } from "../core/memory/index.js";
 import { clampNumber } from "../core/params.js";
 import { createDefaultCollapsedSections } from "../core/prompts_tasks.js";
 import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
@@ -7,6 +7,10 @@ import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "
 // Host window/document resolution, TavernHelper API adapters, localStorage persistence, and style injection.
 const PANEL_CSS_TEXT = "__PANEL_CSS__";
 const CARD_CSS_TEXT = "__CARD_CSS__";
+const OPTIONS_MODE_STORAGE_KEY = "yd_assistant_options_mode_v1";
+
+let cachedPrefsRaw = null;
+let cachedPrefsObj = null;
 
 function getHostWin() {
   try {
@@ -22,27 +26,27 @@ function getHostDoc() {
   return hw && hw.document ? hw.document : document;
 }
 
-function resolvePresetApi() {
+function resolveHostGlobal(name) {
   const hw = getHostWin();
   const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getPreset = window.getPreset || (th && th.getPreset) || (hw && hw.getPreset) || null;
-  const updatePresetWith = window.updatePresetWith || (th && th.updatePresetWith) || (hw && hw.updatePresetWith) || null;
-  const replacePreset = window.replacePreset || (th && th.replacePreset) || (hw && hw.replacePreset) || null;
-  const getLoadedPresetName = window.getLoadedPresetName || (th && th.getLoadedPresetName) || (hw && hw.getLoadedPresetName) || null;
+  return window[name] || (th && th[name]) || (hw && hw[name]) || null;
+}
+
+function resolvePresetApi() {
+  const getPreset = resolveHostGlobal("getPreset");
+  const updatePresetWith = resolveHostGlobal("updatePresetWith");
   if (!getPreset || !updatePresetWith) return null;
   return {
     getPreset: getPreset,
     updatePresetWith: updatePresetWith,
-    replacePreset: replacePreset,
-    getLoadedPresetName: getLoadedPresetName,
+    replacePreset: resolveHostGlobal("replacePreset"),
+    getLoadedPresetName: resolveHostGlobal("getLoadedPresetName"),
   };
 }
 
 function resolveRegexApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getTavernRegexes = window.getTavernRegexes || (th && th.getTavernRegexes) || (hw && hw.getTavernRegexes) || null;
-  const updateTavernRegexesWith = window.updateTavernRegexesWith || (th && th.updateTavernRegexesWith) || (hw && hw.updateTavernRegexesWith) || null;
+  const getTavernRegexes = resolveHostGlobal("getTavernRegexes");
+  const updateTavernRegexesWith = resolveHostGlobal("updateTavernRegexesWith");
   if (!getTavernRegexes || !updateTavernRegexesWith) return null;
   return {
     getTavernRegexes: getTavernRegexes,
@@ -51,44 +55,37 @@ function resolveRegexApi() {
 }
 
 function resolveGlobalVarsApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getVariables = window.getVariables || (th && th.getVariables) || (hw && hw.getVariables) || null;
-  const updateVariablesWith = window.updateVariablesWith || (th && th.updateVariablesWith) || (hw && hw.updateVariablesWith) || null;
+  const getVariables = resolveHostGlobal("getVariables");
+  const updateVariablesWith = resolveHostGlobal("updateVariablesWith");
   if (!getVariables || !updateVariablesWith) return null;
+  const insertOrAssignVariables = resolveHostGlobal("insertOrAssignVariables");
   return {
     getVariables: getVariables,
     updateVariablesWith: updateVariablesWith,
+    insertOrAssignVariables: typeof insertOrAssignVariables === "function" ? insertOrAssignVariables : null,
   };
 }
 
 function resolveChatVarsApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getVariables = window.getVariables || (th && th.getVariables) || (hw && hw.getVariables) || null;
-  const updateVariablesWith = window.updateVariablesWith || (th && th.updateVariablesWith) || (hw && hw.updateVariablesWith) || null;
-  const replaceVariables = window.replaceVariables || (th && th.replaceVariables) || (hw && hw.replaceVariables) || null;
-  if (!getVariables || (!updateVariablesWith && !replaceVariables)) return null;
-  return {
-    getVariables: getVariables,
-    updateVariablesWith: updateVariablesWith,
-    replaceVariables: replaceVariables,
-  };
+  return resolveGlobalVarsApi();
 }
 
 async function patchChatVariables(chatVarsApi, patchFn) {
-  if (typeof chatVarsApi.updateVariablesWith === "function") {
-    await Promise.resolve(chatVarsApi.updateVariablesWith(function (vars) {
-      const next = (vars && typeof vars === "object" && !Array.isArray(vars)) ? vars : {};
-      patchFn(next);
-      return next;
-    }, { type: "chat" }));
+  await Promise.resolve(chatVarsApi.updateVariablesWith(function (vars) {
+    const next = (vars && typeof vars === "object" && !Array.isArray(vars)) ? vars : {};
+    patchFn(next);
+    return next;
+  }, { type: "chat" }));
+}
+
+async function patchChatVariablesObject(chatVarsApi, patchObj) {
+  if (typeof chatVarsApi.insertOrAssignVariables === "function") {
+    await Promise.resolve(chatVarsApi.insertOrAssignVariables(patchObj, { type: "chat" }));
     return;
   }
-  const cur = chatVarsApi.getVariables({ type: "chat" });
-  const copy = (cur && typeof cur === "object" && !Array.isArray(cur)) ? Object.assign({}, cur) : {};
-  patchFn(copy);
-  await Promise.resolve(chatVarsApi.replaceVariables(copy, { type: "chat" }));
+  await patchChatVariables(chatVarsApi, function (vars) {
+    Object.assign(vars, patchObj);
+  });
 }
 
 function readChatNotesStoreSafe() {
@@ -127,7 +124,7 @@ function readChatNotesStoreSafe() {
       ok: false,
       sessionOpen: chatState.known,
       chatId: chatState.chatId,
-      error: "读取创作便笺失败：" + (err && err.message ? err.message : String(err)),
+      error: "读取笔记失败：" + (err && err.message ? err.message : String(err)),
       store: createEmptyNotesStore(),
     };
   }
@@ -138,10 +135,10 @@ async function writeChatNotesStoreAndPrompt(nextStore, notesEnabled) {
   if (!chatVarsApi) throw new Error("未检测到会话变量接口，请确认已启用酒馆助手");
   const cleanStore = normalizeNotesStore(nextStore);
   const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore).text : "";
-  await patchChatVariables(chatVarsApi, function (vars) {
-    vars[NOTES_STORE_VAR] = cleanStore;
-    vars[NOTES_PROMPT_VAR] = promptText;
-  });
+  const patchObj = {};
+  patchObj[NOTES_STORE_VAR] = cleanStore;
+  patchObj[NOTES_PROMPT_VAR] = promptText;
+  await patchChatVariablesObject(chatVarsApi, patchObj);
   return { store: cleanStore, promptText: promptText };
 }
 
@@ -150,25 +147,21 @@ async function syncChatNotesPromptVar(store, notesEnabled) {
   if (!chatVarsApi) return "";
   const cleanStore = normalizeNotesStore(store);
   const promptText = notesEnabled ? renderNotesModuleBlock(cleanStore).text : "";
-  await patchChatVariables(chatVarsApi, function (vars) {
-    vars[NOTES_PROMPT_VAR] = promptText;
-  });
+  const patchObj = {};
+  patchObj[NOTES_PROMPT_VAR] = promptText;
+  await patchChatVariablesObject(chatVarsApi, patchObj);
   return promptText;
 }
 
 function resolveGenerateRawApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const generateRaw = window.generateRaw || (th && th.generateRaw) || (hw && hw.generateRaw) || null;
+  const generateRaw = resolveHostGlobal("generateRaw");
   return typeof generateRaw === "function" ? generateRaw : null;
 }
 
 function resolveScriptButtonsApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getButtonEvent = window.getButtonEvent || (th && th.getButtonEvent) || (hw && hw.getButtonEvent) || null;
-  const appendInexistentScriptButtons = window.appendInexistentScriptButtons || (th && th.appendInexistentScriptButtons) || (hw && hw.appendInexistentScriptButtons) || null;
-  const eventOn = window.eventOn || (th && th.eventOn) || (hw && hw.eventOn) || null;
+  const getButtonEvent = resolveHostGlobal("getButtonEvent");
+  const appendInexistentScriptButtons = resolveHostGlobal("appendInexistentScriptButtons");
+  const eventOn = resolveHostGlobal("eventOn");
   return {
     getButtonEvent: typeof getButtonEvent === "function" ? getButtonEvent : null,
     appendInexistentScriptButtons: typeof appendInexistentScriptButtons === "function" ? appendInexistentScriptButtons : null,
@@ -177,17 +170,7 @@ function resolveScriptButtonsApi() {
 }
 
 function resolveActiveChatId() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getCurrentChatId = window.getCurrentChatId || (th && th.getCurrentChatId) || (hw && hw.getCurrentChatId) || null;
-  if (typeof getCurrentChatId === "function") {
-    try {
-      const val = getCurrentChatId();
-      const trimmed = typeof val === "string" ? val.trim() : (val === null || val === undefined ? "" : String(val).trim());
-      return { known: true, chatId: trimmed || null };
-    } catch (e) {}
-  }
-  const st = window.SillyTavern || (hw && hw.SillyTavern) || null;
+  const st = resolveHostGlobal("SillyTavern");
   if (st && typeof st.getContext === "function") {
     try {
       const stCtx = st.getContext();
@@ -201,17 +184,95 @@ function resolveActiveChatId() {
   return { known: false, chatId: null };
 }
 
-function resolveChatMessagesApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const getLastMessageId = window.getLastMessageId || (th && th.getLastMessageId) || (hw && hw.getLastMessageId) || null;
-  const getChatMessages = window.getChatMessages || (th && th.getChatMessages) || (hw && hw.getChatMessages) || null;
-  const setChatMessages = window.setChatMessages || (th && th.setChatMessages) || (hw && hw.setChatMessages) || null;
-  const createChatMessages = window.createChatMessages || (th && th.createChatMessages) || (hw && hw.createChatMessages) || null;
-  const deleteChatMessages = window.deleteChatMessages || (th && th.deleteChatMessages) || (hw && hw.deleteChatMessages) || null;
-  if (!getChatMessages || !setChatMessages) return null;
+function resolveBuiltinCopyText() {
+  try {
+    const b = resolveHostGlobal("builtin");
+    return (b && typeof b.copyText === "function") ? b.copyText : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function readHostVersions() {
+  let stVersion = "";
+  let thVersion = "";
+  try {
+    const fn = resolveHostGlobal("getTavernVersion");
+    if (typeof fn === "function") {
+      const v = fn();
+      if (v !== null && v !== undefined) stVersion = String(v).trim();
+    }
+  } catch (e) {}
+  try {
+    const fn = resolveHostGlobal("getTavernHelperVersion");
+    if (typeof fn === "function") {
+      const v = fn();
+      if (v !== null && v !== undefined) thVersion = String(v).trim();
+    }
+  } catch (e) {}
+  return { stVersion: stVersion, thVersion: thVersion };
+}
+
+function readPresetRegexPermissionState(loadedPresetName) {
+  const presetName = String(loadedPresetName || "").trim();
+  let charRegexEnabled = null;
+  try {
+    const charFn = resolveHostGlobal("isCharacterTavernRegexesEnabled");
+    if (typeof charFn === "function") charRegexEnabled = Boolean(charFn());
+  } catch (e) {}
+  if (!presetName) {
+    return { known: false, presetName: "", allowed: true, charRegexEnabled: charRegexEnabled };
+  }
+  try {
+    const st = resolveHostGlobal("SillyTavern");
+    const stCtx = (st && typeof st.getContext === "function") ? st.getContext() : null;
+    const allowedMap = stCtx && stCtx.extensionSettings && stCtx.extensionSettings.preset_allowed_regex;
+    const openaiAllowed = allowedMap && allowedMap.openai;
+    if (Array.isArray(openaiAllowed)) {
+      return {
+        known: true,
+        presetName: presetName,
+        allowed: openaiAllowed.indexOf(presetName) !== -1,
+        charRegexEnabled: charRegexEnabled,
+      };
+    }
+  } catch (e) {}
+  return { known: false, presetName: presetName, allowed: true, charRegexEnabled: charRegexEnabled };
+}
+
+function resolveFormatRegexStringApi() {
+  const fn = resolveHostGlobal("formatAsTavernRegexedString");
+  return typeof fn === "function" ? fn : null;
+}
+
+function resolvePresetImportApi() {
+  const importRawPreset = resolveHostGlobal("importRawPreset");
+  const loadPreset = resolveHostGlobal("loadPreset");
   return {
-    getLastMessageId: getLastMessageId,
+    importRawPreset: typeof importRawPreset === "function" ? importRawPreset : null,
+    loadPreset: typeof loadPreset === "function" ? loadPreset : null,
+  };
+}
+
+function resolveVolumeGenHelpers() {
+  const getProxyPresetNames = resolveHostGlobal("getProxyPresetNames");
+  const getModelList = resolveHostGlobal("getModelList");
+  const stopGenerationById = resolveHostGlobal("stopGenerationById");
+  return {
+    getProxyPresetNames: typeof getProxyPresetNames === "function" ? getProxyPresetNames : null,
+    getModelList: typeof getModelList === "function" ? getModelList : null,
+    stopGenerationById: typeof stopGenerationById === "function" ? stopGenerationById : null,
+  };
+}
+
+function resolveChatMessagesApi() {
+  const getChatMessages = resolveHostGlobal("getChatMessages");
+  const setChatMessages = resolveHostGlobal("setChatMessages");
+  if (!getChatMessages || !setChatMessages) return null;
+  const createChatMessages = resolveHostGlobal("createChatMessages");
+  const deleteChatMessages = resolveHostGlobal("deleteChatMessages");
+  return {
+    getLastMessageId: resolveHostGlobal("getLastMessageId"),
     getChatMessages: getChatMessages,
     setChatMessages: setChatMessages,
     createChatMessages: typeof createChatMessages === "function" ? createChatMessages : null,
@@ -220,17 +281,32 @@ function resolveChatMessagesApi() {
 }
 
 function resolveHostEventsApi() {
-  const hw = getHostWin();
-  const th = window.TavernHelper || (hw && hw.TavernHelper) || null;
-  const eventOn = window.eventOn || (th && th.eventOn) || (hw && hw.eventOn) || null;
-  const tavernEvents = window.tavern_events || (th && th.tavern_events) || (hw && hw.tavern_events) || null;
+  const eventOn = resolveHostGlobal("eventOn");
+  const tavernEvents = resolveHostGlobal("tavern_events");
   if (typeof eventOn !== "function" || !tavernEvents || typeof tavernEvents !== "object") {
     return null;
   }
+  const eventEmit = resolveHostGlobal("eventEmit");
+  const eventRemoveListener = resolveHostGlobal("eventRemoveListener");
+  const eventClearAll = resolveHostGlobal("eventClearAll");
+  const iframeEvents = resolveHostGlobal("iframe_events");
   return {
     eventOn: eventOn,
+    eventEmit: typeof eventEmit === "function" ? eventEmit : null,
+    eventRemoveListener: typeof eventRemoveListener === "function" ? eventRemoveListener : null,
+    eventClearAll: typeof eventClearAll === "function" ? eventClearAll : null,
     tavernEvents: tavernEvents,
+    iframeEvents: (iframeEvents && typeof iframeEvents === "object") ? iframeEvents : null,
   };
+}
+
+function isHostGenerating() {
+  try {
+    const b = resolveHostGlobal("builtin");
+    return Boolean(b && typeof b.duringGenerating === "function" && b.duringGenerating());
+  } catch (e) {
+    return false;
+  }
 }
 
 function readLatestAssistantMessage(chatApi, targetIdHint) {
@@ -252,7 +328,7 @@ function readLatestAssistantMessage(chatApi, targetIdHint) {
     const isUser = Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user";
     if (isUser) return null;
     const msgId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : targetId;
-    const rawText = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
+    const rawText = msg.message !== undefined ? msg.message : "";
     return {
       messageId: msgId,
       text: typeof rawText === "string" ? rawText : String(rawText || ""),
@@ -296,6 +372,8 @@ function normalizeMemoryPrefsSlice(raw) {
   return {
     autoVolumeEnabled: typeof src.autoVolumeEnabled === "boolean" ? src.autoVolumeEnabled : DEFAULT_AUTO_VOLUME_ENABLED,
     volumeBatchSize: normalizeVolumeBatchSize(src.volumeBatchSize),
+    summaryApi: normalizeVolumeApiConfig(src.summaryApi),
+    summaryContext: normalizeVolumeContextConfig(src.summaryContext),
   };
 }
 
@@ -319,27 +397,60 @@ function normalizePrefsObject(raw) {
   };
 }
 
+function clonePrefs(p) {
+  return {
+    schemaVersion: p.schemaVersion,
+    panel: Object.assign({}, p.panel, { collapsedSections: Object.assign({}, p.panel.collapsedSections) }),
+    panelAccent: p.panelAccent,
+    cardTheme: p.cardTheme.resolvedTokens
+      ? Object.assign({}, p.cardTheme, { resolvedTokens: Object.assign({}, p.cardTheme.resolvedTokens) })
+      : Object.assign({}, p.cardTheme),
+    autoUpdate: p.autoUpdate,
+    pillEdgeTuck: p.pillEdgeTuck,
+    lastSeenVersion: p.lastSeenVersion,
+    memory: Object.assign({}, p.memory, {
+      summaryApi: Object.assign({}, p.memory.summaryApi),
+      summaryContext: Object.assign({}, p.memory.summaryContext),
+    }),
+  };
+}
+
 function loadAssistantPrefs() {
   try {
     const raw = getHostWin().localStorage.getItem(PREFS_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.schemaVersion === PREFS_SCHEMA_VERSION) {
-        return normalizePrefsObject(parsed);
+      if (raw === cachedPrefsRaw && cachedPrefsObj) {
+        return clonePrefs(cachedPrefsObj);
       }
-      return normalizePrefsObject({});
+      const parsed = JSON.parse(raw);
+      const norm = (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.schemaVersion === PREFS_SCHEMA_VERSION)
+        ? normalizePrefsObject(parsed)
+        : normalizePrefsObject({});
+      cachedPrefsRaw = raw;
+      cachedPrefsObj = norm;
+      return clonePrefs(norm);
     }
   } catch (e) {}
+  cachedPrefsRaw = null;
+  cachedPrefsObj = null;
   return normalizePrefsObject({});
 }
 
 function saveAssistantPrefs(prefs) {
+  const norm = normalizePrefsObject(prefs);
+  const serialized = JSON.stringify(norm);
   try {
-    getHostWin().localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(normalizePrefsObject(prefs)));
+    getHostWin().localStorage.setItem(PREFS_STORAGE_KEY, serialized);
+    cachedPrefsRaw = serialized;
+    cachedPrefsObj = norm;
   } catch (e) {}
 }
 
 function resetAssistantPrefs(keepOpenTab) {
+  const prevPrefs = loadAssistantPrefs();
+  const preservedSummaryApi = prevPrefs && prevPrefs.memory && prevPrefs.memory.summaryApi
+    ? Object.assign({}, prevPrefs.memory.summaryApi)
+    : undefined;
   const keep = keepOpenTab && typeof keepOpenTab === "object" ? keepOpenTab : {};
   const basePanel = createDefaultPanelState();
   if ("open" in keep) basePanel.open = Boolean(keep.open);
@@ -352,9 +463,12 @@ function resetAssistantPrefs(keepOpenTab) {
     autoUpdate: true,
     pillEdgeTuck: false,
     lastSeenVersion: (typeof PRESET_VERSION === "string" && !/^__/.test(PRESET_VERSION)) ? PRESET_VERSION : "",
-    memory: normalizeMemoryPrefsSlice({}),
+    memory: normalizeMemoryPrefsSlice(preservedSummaryApi ? { summaryApi: preservedSummaryApi } : {}),
   };
   saveAssistantPrefs(nextPrefs);
+  try {
+    getHostWin().localStorage.removeItem(OPTIONS_MODE_STORAGE_KEY);
+  } catch (e) {}
   return nextPrefs;
 }
 
@@ -364,7 +478,7 @@ function loadPanelState() {
 
 function savePanelState(state) {
   const prefs = loadAssistantPrefs();
-  prefs.panel = normalizePanelStateSlice(state);
+  prefs.panel = state;
   saveAssistantPrefs(prefs);
 }
 
@@ -374,13 +488,19 @@ function loadPanelAccent() {
 
 function savePanelAccent(hex) {
   const prefs = loadAssistantPrefs();
-  prefs.panelAccent = normalizeHex(hex) || DEFAULT_PANEL_ACCENT;
+  const clean = normalizeHex(hex) || DEFAULT_PANEL_ACCENT;
+  prefs.panelAccent = clean;
   saveAssistantPrefs(prefs);
-  return prefs.panelAccent;
+  return clean;
 }
 
 function loadCardTheme() {
-  return normalizeCardThemeConfig(loadAssistantPrefs().cardTheme);
+  const ct = loadAssistantPrefs().cardTheme;
+  return {
+    bgHex: ct.bgHex,
+    syncAccent: ct.syncAccent,
+    customAccentHex: ct.customAccentHex,
+  };
 }
 
 function saveCardTheme(cfg, resolvedTokens) {
@@ -423,33 +543,31 @@ function saveLastSeenVersion(ver) {
 }
 
 function loadMemoryPrefs() {
-  return normalizeMemoryPrefsSlice(loadAssistantPrefs().memory);
+  return loadAssistantPrefs().memory;
 }
 
 function saveMemoryPrefs(patch) {
   const prefs = loadAssistantPrefs();
-  const nextMem = Object.assign({}, normalizeMemoryPrefsSlice(prefs.memory), patch && typeof patch === "object" ? patch : {});
-  prefs.memory = normalizeMemoryPrefsSlice(nextMem);
+  prefs.memory = normalizeMemoryPrefsSlice(Object.assign({}, prefs.memory, patch && typeof patch === "object" ? patch : {}));
   saveAssistantPrefs(prefs);
   return prefs.memory;
 }
 
-function ensureStyles(hd) {
-  const old = hd.getElementById(STYLE_EL_ID);
+function injectStyleElement(hd, elId, cssText) {
+  const old = hd.getElementById(elId);
   if (old) old.remove();
   const style = hd.createElement("style");
-  style.id = STYLE_EL_ID;
-  style.textContent = PANEL_CSS_TEXT;
+  style.id = elId;
+  style.textContent = cssText;
   (hd.head || hd.documentElement).appendChild(style);
+}
+
+function ensureStyles(hd) {
+  injectStyleElement(hd, STYLE_EL_ID, PANEL_CSS_TEXT);
 }
 
 function ensureCardStyles(hd) {
-  const old = hd.getElementById(CARD_STYLE_EL_ID);
-  if (old) old.remove();
-  const style = hd.createElement("style");
-  style.id = CARD_STYLE_EL_ID;
-  style.textContent = CARD_CSS_TEXT;
-  (hd.head || hd.documentElement).appendChild(style);
+  injectStyleElement(hd, CARD_STYLE_EL_ID, CARD_CSS_TEXT);
 }
 
-export { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readLatestAssistantMessage, resetAssistantPrefs, resolveActiveChatId, resolveChatMessagesApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolveRegexApi, resolveScriptButtonsApi, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };
+export { ensureCardStyles, ensureStyles, getHostDoc, getHostWin, isHostGenerating, loadAutoUpdatePref, loadCardTheme, loadLastSeenVersion, loadMemoryPrefs, loadPanelAccent, loadPanelState, loadPillEdgeTuckPref, readChatNotesStoreSafe, readHostVersions, readLatestAssistantMessage, readPresetRegexPermissionState, resetAssistantPrefs, resolveActiveChatId, resolveBuiltinCopyText, resolveChatMessagesApi, resolveFormatRegexStringApi, resolveGenerateRawApi, resolveGlobalVarsApi, resolveHostEventsApi, resolvePresetApi, resolvePresetImportApi, resolveRegexApi, resolveScriptButtonsApi, resolveVolumeGenHelpers, saveAutoUpdatePref, saveCardTheme, saveLastSeenVersion, saveMemoryPrefs, savePanelAccent, savePanelState, savePillEdgeTuckPref, syncChatNotesPromptVar, writeChatNotesStoreAndPrompt };

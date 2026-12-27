@@ -1,5 +1,5 @@
-import { MAX_NOTES_HISTORY, NOTES_MODULE_ID } from "../../core/constants.js";
-import { archiveManualNoteFloor, archiveManualNotesBatch, deleteNoteFloor, deleteNoteFloorsBatch, getActiveNoteFloors, getArchivedNoteFloors, renderNotesModuleBlock, restoreArchivedNoteFloor, restoreArchivedNotesBatch, restoreNotesToBeforeHistory, setManualNotesLockedBatch, toggleManualNoteLocked } from "../../core/memory/index.js";
+import { NOTES_MODULE_ID } from "../../core/constants.js";
+import { archiveManualNoteFloor, archiveManualNotesBatch, deleteNoteFloor, deleteNoteFloorsBatch, getActiveNoteFloors, getArchivedNoteFloors, restoreArchivedNoteFloor, restoreArchivedNotesBatch, setManualNotesLockedBatch, toggleManualNoteLocked } from "../../core/memory/index.js";
 import { readChatNotesStoreSafe } from "../../host/adapters.js";
 import { resolveActiveCoreTask } from "../../core/prompts_tasks.js";
 
@@ -11,16 +11,32 @@ function createNotesViewRenderer(deps) {
     openConfirmModal,
     openNoteItemModal,
     mutateSessionNotes,
-    formatHistoryTime,
     isPresetPromptEnabled,
     syncSectionVisibility,
     getSubView,
+    getSearchQuery,
+    collectExistingChatKeywords,
+    createKeywordPillRow,
     observeChatId,
     setBannerWithLink,
     renderBatchBar,
     selection,
     createSelectCheckbox,
+    setFloatingAddButton,
+    onCreateNote,
   } = deps;
+
+  function matchesNoteQuery(floor, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      "#" + floor.id,
+      String(floor.id),
+      (Array.isArray(floor.keywords) ? floor.keywords.join(" ") : ""),
+      String(floor.text || ""),
+    ].join(" ").toLowerCase();
+    return q.split(/\s+/).filter(Boolean).every(function (tok) { return hay.indexOf(tok) !== -1; });
+  }
 
   function renderNotesSection(view, preset) {
     const prompts = preset && preset.prompts;
@@ -29,8 +45,9 @@ function createNotesViewRenderer(deps) {
     const taskAllows = Boolean(!activeTask || !activeTask.spec || activeTask.spec.enableRenders);
     const enabled = toggleOn && taskAllows;
     const subView = getSubView();
+    const searchQuery = typeof getSearchQuery === "function" ? String(getSearchQuery() || "") : "";
 
-    syncSectionVisibility(view, "notes", subView);
+    syncSectionVisibility(view, "notes");
     if (!enabled) {
       setBannerWithLink(
         view.notesDisabledBanner,
@@ -44,10 +61,6 @@ function createNotesViewRenderer(deps) {
       view.notesDisabledBanner.style.display = "none";
     }
 
-    Object.keys(view.notesSubBtns).forEach(function (k) {
-      view.notesSubBtns[k].classList.toggle("is-active", subView === k);
-    });
-
     const loaded = readChatNotesStoreSafe();
     observeChatId(loaded.chatId);
     view.latestChatId = loaded.chatId;
@@ -55,24 +68,38 @@ function createNotesViewRenderer(deps) {
     view.latestNotesStore = loaded.store;
 
     const canAdd = Boolean(loaded.ok && loaded.sessionOpen);
-    view.addNoteBtn.disabled = false;
-    view.addNoteBtn.classList.toggle("is-disabled", !canAdd);
-    view.addNoteBtn.setAttribute("aria-disabled", String(!canAdd));
-    view.notesExtraBtn.style.display = "none";
+    function syncNotesFab(hiddenBySelect) {
+      if (typeof setFloatingAddButton !== "function") return;
+      if (hiddenBySelect) {
+        setFloatingAddButton(null);
+      } else {
+        setFloatingAddButton({
+          action: "new-note",
+          label: "新增笔记",
+          disabled: !canAdd,
+          onClick: function () { if (typeof onCreateNote === "function") onCreateNote(view); },
+        });
+      }
+    }
 
     if (!loaded.ok) {
       view.errEl.textContent = loaded.error;
       view.errEl.style.display = "";
       view.notesStatsEl.textContent = "无法读取笔记";
+      view.notesHistoryBtn.style.display = "none";
+      view.notesPreviewBtn.style.display = "none";
       view.notesSelectBtn.style.display = "none";
       view.batchBar.style.display = "none";
       view.feed.innerHTML = "";
+      syncNotesFab(false);
       return;
     }
     view.errEl.style.display = "none";
 
     if (!loaded.sessionOpen) {
       view.notesStatsEl.textContent = "未打开聊天会话";
+      view.notesHistoryBtn.style.display = "none";
+      view.notesPreviewBtn.style.display = "none";
       view.notesSelectBtn.style.display = "none";
       view.batchBar.style.display = "none";
       view.feed.innerHTML = "";
@@ -81,26 +108,36 @@ function createNotesViewRenderer(deps) {
       noChatEl.setAttribute("data-yd-mem-no-chat", "true");
       noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理笔记。";
       view.feed.appendChild(noChatEl);
+      syncNotesFab(false);
       return;
     }
 
     const store = loaded.store;
     view.feed.innerHTML = "";
 
-    if (subView === "active") {
-      const floors = getActiveNoteFloors(store);
-      const lockedCount = floors.filter(function (f) { return f.locked; }).length;
-      view.notesStatsEl.textContent = "共 " + floors.length + " 层" + (lockedCount > 0 ? (" · 已锁 " + lockedCount) : "");
+    if (subView === "active" || subView === "locked" || subView === "unlocked") {
+      const allFloors = getActiveNoteFloors(store);
+      const floors = allFloors.filter(function (f) {
+        if (subView === "locked" && !f.locked) return false;
+        if (subView === "unlocked" && f.locked) return false;
+        return matchesNoteQuery(f, searchQuery);
+      });
+      const lockedCount = allFloors.filter(function (f) { return f.locked; }).length;
+      view.notesStatsEl.textContent = (searchQuery.trim() || subView !== "active")
+        ? ("匹配 " + floors.length + " / " + allFloors.length + " 条")
+        : ("共 " + allFloors.length + " 条" + (lockedCount > 0 ? (" · 已锁 " + lockedCount) : ""));
 
       const selectableKeys = floors.map(function (f) { return String(f.id); });
       selection.pruneToKeys(selectableKeys);
       const selectMode = selectableKeys.length > 0 && selection.isActive();
       if (selectableKeys.length === 0) selection.exit();
 
+      view.notesHistoryBtn.style.display = selectMode ? "none" : "";
+      view.notesPreviewBtn.style.display = selectMode ? "none" : "";
       view.notesSelectBtn.style.display = selectableKeys.length > 0 ? "" : "none";
       view.notesSelectBtn.textContent = selectMode ? "完成" : "多选";
       view.notesSelectBtn.classList.toggle("is-active", selectMode);
-      view.addNoteBtn.style.display = selectMode ? "none" : "";
+      syncNotesFab(selectMode);
 
       if (selectMode) {
         renderBatchBar(view.batchBar, selectableKeys, [
@@ -131,7 +168,7 @@ function createNotesViewRenderer(deps) {
               selection.exit();
               mutateSessionNotes(function (curStore) {
                 return archiveManualNotesBatch(curStore, keys);
-              }, { expectedChatId: view.latestChatId, okToast: "已归档 " + keys.length + " 层笔记" });
+              }, { expectedChatId: view.latestChatId, okToast: "已归档 " + keys.length + " 条笔记" });
             },
           },
           {
@@ -141,8 +178,8 @@ function createNotesViewRenderer(deps) {
             onClick: function (keys) {
               const snapChatId = view.latestChatId;
               openConfirmModal({
-                title: "批量删除笔记楼层",
-                message: "确认永久删除选中的 " + keys.length + " 层笔记？删除后仍可在「记录」中恢复。",
+                title: "批量删除笔记",
+                message: "确认永久删除选中的 " + keys.length + " 条笔记？删除后仍可在「记录」中恢复。",
                 confirmLabel: "确认删除",
                 cancelLabel: "取消",
                 danger: true,
@@ -151,7 +188,7 @@ function createNotesViewRenderer(deps) {
                   selection.exit();
                   return mutateSessionNotes(function (curStore) {
                     return deleteNoteFloorsBatch(curStore, keys);
-                  }, { expectedChatId: snapChatId, okToast: "已删除 " + keys.length + " 层笔记" });
+                  }, { expectedChatId: snapChatId, okToast: "已删除 " + keys.length + " 条笔记" });
                 },
               });
             },
@@ -164,7 +201,9 @@ function createNotesViewRenderer(deps) {
       if (!floors.length) {
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-mem-empty";
-        emptyEl.textContent = "当前暂无笔记楼层；点击上方「新增」，或开启「启用笔记」后由 AI 自动新建。";
+        emptyEl.textContent = (searchQuery.trim() || subView !== "active")
+          ? "未找到匹配的笔记条目。"
+          : "当前暂无笔记；开启「启用笔记」后会在回复中自动维护，也可点击右下角 + 新增。";
         view.feed.appendChild(emptyEl);
         return;
       }
@@ -229,7 +268,7 @@ function createNotesViewRenderer(deps) {
             fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
           }));
           editBtn.addEventListener("click", function () {
-            openNoteItemModal({ mode: "edit", item: floor, chatId: view.latestChatId });
+            openNoteItemModal({ mode: "edit", item: floor, chatId: view.latestChatId, existingKeywords: collectExistingChatKeywords() });
           });
 
           const delBtn = hd.createElement("button");
@@ -243,7 +282,7 @@ function createNotesViewRenderer(deps) {
           delBtn.addEventListener("click", function () {
             const snapChatId = view.latestChatId;
             openConfirmModal({
-              title: "删除笔记楼层",
+              title: "删除笔记",
               message: "确认删除笔记 #" + floor.id + "？删除后仍可在「记录」中恢复。",
               confirmLabel: "确认删除",
               cancelLabel: "取消",
@@ -264,6 +303,9 @@ function createNotesViewRenderer(deps) {
         }
 
         card.appendChild(cardHead);
+
+        const kwRow = typeof createKeywordPillRow === "function" ? createKeywordPillRow(floor.keywords, searchQuery) : null;
+        if (kwRow) card.appendChild(kwRow);
 
         const txtEl = hd.createElement("div");
         txtEl.className = "yd-mem-text";
@@ -293,96 +335,23 @@ function createNotesViewRenderer(deps) {
       return;
     }
 
-    if (subView === "history") {
-      selection.exit();
-      view.notesSelectBtn.style.display = "none";
-      view.batchBar.style.display = "none";
-      view.addNoteBtn.style.display = "";
+    // archived
+    const allList = getArchivedNoteFloors(store);
+    const list = allList.filter(function (f) { return matchesNoteQuery(f, searchQuery); });
+    view.notesStatsEl.textContent = searchQuery.trim()
+      ? ("匹配 " + list.length + " / " + allList.length + " 条")
+      : ("共 " + allList.length + " 条");
+    const selectableKeys = list.map(function (f) { return String(f.id); });
+    selection.pruneToKeys(selectableKeys);
+    const selectMode = selectableKeys.length > 0 && selection.isActive();
+    if (selectableKeys.length === 0) selection.exit();
 
-      const list = store.history.slice().reverse();
-      view.notesStatsEl.textContent = "最近 " + list.length + " / " + MAX_NOTES_HISTORY + " 条";
-      if (!list.length) {
-        const emptyEl = hd.createElement("div");
-        emptyEl.className = "yd-mem-empty";
-        emptyEl.textContent = "暂无变更记录；每次 AI 更新、手动改动或恢复都会在此留存明细。";
-        view.feed.appendChild(emptyEl);
-        return;
-      }
-      list.forEach(function (h) {
-        const card = hd.createElement("div");
-        card.className = "yd-mem-card";
-        card.setAttribute("data-yd-notes-history-seq", String(h.seq));
-
-        const cardHead = hd.createElement("div");
-        cardHead.className = "yd-mem-card-head";
-        const metaLeft = hd.createElement("div");
-        metaLeft.className = "yd-mem-card-meta";
-        const badge = hd.createElement("span");
-        badge.className = "yd-mem-badge" + (h.source === "manual" ? " is-summary" : (h.source === "restore" ? " is-recap" : ""));
-        badge.textContent = h.source === "manual" ? "手动" : (h.source === "restore" ? "恢复" : "AI 更新");
-        const metaSpan = hd.createElement("span");
-        metaSpan.className = "yd-mem-floor";
-        const ts = formatHistoryTime(h.at);
-        metaSpan.textContent = "#" + h.seq + (ts ? " · " + ts : "");
-        metaLeft.appendChild(badge);
-        metaLeft.appendChild(metaSpan);
-
-        const revertBtn = hd.createElement("button");
-        revertBtn.type = "button";
-        revertBtn.className = "yd-mini-link";
-        revertBtn.textContent = "恢复到此前状态";
-        revertBtn.setAttribute("data-yd-notes-revert", String(h.seq));
-        revertBtn.addEventListener("click", function () {
-          mutateSessionNotes(function (curStore) {
-            return restoreNotesToBeforeHistory(curStore, h.seq);
-          }, { expectedChatId: view.latestChatId, okToast: "已恢复到变更 #" + h.seq + " 之前的状态" });
-        });
-        cardHead.appendChild(metaLeft);
-        cardHead.appendChild(revertBtn);
-        card.appendChild(cardHead);
-
-        const opsWrap = hd.createElement("div");
-        opsWrap.className = "yd-mem-note-list";
-        (h.ops || []).forEach(function (op) {
-          const opRow = hd.createElement("div");
-          opRow.className = "yd-mem-op-row";
-          const opTag = hd.createElement("span");
-          opTag.className = "yd-mem-op-tag" + ((op.op === "archive" || op.op === "delete") ? " is-archive" : (op.op === "blocked" ? " is-blocked" : ""));
-          const labelMap = { add: "新增", modify: "修改", delete: "删除", archive: "归档", blocked: "已拦截", restore: "恢复" };
-          opTag.textContent = (labelMap[op.op] || op.op) + (op.floorId ? ("·#" + op.floorId) : "");
-          const opBody = hd.createElement("div");
-          opBody.className = "yd-mem-op-body";
-          if (op.op === "modify") {
-            opBody.textContent = op.before + " → " + op.after;
-          } else if (op.op === "archive" || op.op === "delete") {
-            opBody.textContent = op.before || "";
-          } else if (op.op === "blocked") {
-            opBody.textContent = "锁定保护：" + (op.text || "") + (op.attemptedOp === "delete" ? "（未执行删除）" : "（未执行修改）");
-          } else {
-            opBody.textContent = op.after || op.text || "";
-          }
-          opRow.appendChild(opTag);
-          opRow.appendChild(opBody);
-          opsWrap.appendChild(opRow);
-        });
-        card.appendChild(opsWrap);
-        view.feed.appendChild(card);
-      });
-      return;
-    }
-
-    if (subView === "archived") {
-      const list = getArchivedNoteFloors(store);
-      view.notesStatsEl.textContent = "共 " + list.length + " 层";
-      const selectableKeys = list.map(function (f) { return String(f.id); });
-      selection.pruneToKeys(selectableKeys);
-      const selectMode = selectableKeys.length > 0 && selection.isActive();
-      if (selectableKeys.length === 0) selection.exit();
-
-      view.notesSelectBtn.style.display = selectableKeys.length > 0 ? "" : "none";
-      view.notesSelectBtn.textContent = selectMode ? "完成" : "多选";
-      view.notesSelectBtn.classList.toggle("is-active", selectMode);
-      view.addNoteBtn.style.display = selectMode ? "none" : "";
+    view.notesHistoryBtn.style.display = selectMode ? "none" : "";
+    view.notesPreviewBtn.style.display = selectMode ? "none" : "";
+    view.notesSelectBtn.style.display = selectableKeys.length > 0 ? "" : "none";
+    view.notesSelectBtn.textContent = selectMode ? "完成" : "多选";
+    view.notesSelectBtn.classList.toggle("is-active", selectMode);
+    syncNotesFab(selectMode);
 
       if (selectMode) {
         renderBatchBar(view.batchBar, selectableKeys, [
@@ -393,7 +362,7 @@ function createNotesViewRenderer(deps) {
               selection.exit();
               mutateSessionNotes(function (curStore) {
                 return restoreArchivedNotesBatch(curStore, keys);
-              }, { expectedChatId: view.latestChatId, okToast: "已恢复 " + keys.length + " 层笔记" });
+              }, { expectedChatId: view.latestChatId, okToast: "已恢复 " + keys.length + " 条笔记" });
             },
           },
           {
@@ -404,7 +373,7 @@ function createNotesViewRenderer(deps) {
               const snapChatId = view.latestChatId;
               openConfirmModal({
                 title: "批量删除归档笔记",
-                message: "确认永久删除选中的 " + keys.length + " 层已归档笔记？此操作不可撤销。",
+                message: "确认永久删除选中的 " + keys.length + " 条已归档笔记？此操作不可撤销。",
                 confirmLabel: "确认删除",
                 cancelLabel: "取消",
                 danger: true,
@@ -413,7 +382,7 @@ function createNotesViewRenderer(deps) {
                   selection.exit();
                   return mutateSessionNotes(function (curStore) {
                     return deleteNoteFloorsBatch(curStore, keys);
-                  }, { expectedChatId: snapChatId, okToast: "已删除 " + keys.length + " 层归档笔记" });
+                  }, { expectedChatId: snapChatId, okToast: "已删除 " + keys.length + " 条归档笔记" });
                 },
               });
             },
@@ -426,7 +395,9 @@ function createNotesViewRenderer(deps) {
       if (!list.length) {
         const emptyEl = hd.createElement("div");
         emptyEl.className = "yd-mem-empty";
-        emptyEl.textContent = "暂无已归档楼层。手动归档或被 AI 删除的楼层都会暂存在这里（对 AI 不可见）。";
+        emptyEl.textContent = searchQuery.trim()
+          ? "未找到匹配的已归档笔记。"
+          : "暂无已归档笔记。手动归档或被 AI 删除的笔记都会暂存在这里（对 AI 不可见）。";
         view.feed.appendChild(emptyEl);
         return;
       }
@@ -471,14 +442,28 @@ function createNotesViewRenderer(deps) {
             fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
           }));
           delBtn.addEventListener("click", function () {
-            mutateSessionNotes(function (curStore) {
-              return deleteNoteFloor(curStore, floor.id);
-            }, { expectedChatId: view.latestChatId, okToast: "已删除归档楼层 #" + floor.id });
+            const snapChatId = view.latestChatId;
+            openConfirmModal({
+              title: "永久删除归档笔记",
+              message: "确认永久删除已归档笔记 #" + floor.id + "？此操作不可撤销。",
+              confirmLabel: "确认删除",
+              cancelLabel: "取消",
+              danger: true,
+              isMemoryConfirm: true,
+              onConfirm: function () {
+                return mutateSessionNotes(function (curStore) {
+                  return deleteNoteFloor(curStore, floor.id);
+                }, { expectedChatId: snapChatId, okToast: "已永久删除归档笔记 #" + floor.id });
+              },
+            });
           });
           acts.appendChild(delBtn);
           cardHead.appendChild(acts);
         }
         card.appendChild(cardHead);
+
+        const kwRow = typeof createKeywordPillRow === "function" ? createKeywordPillRow(floor.keywords, searchQuery) : null;
+        if (kwRow) card.appendChild(kwRow);
 
         const txtEl = hd.createElement("div");
         txtEl.className = "yd-mem-text";
@@ -503,24 +488,6 @@ function createNotesViewRenderer(deps) {
         }
         view.feed.appendChild(card);
       });
-      return;
-    }
-
-    // preview
-    selection.exit();
-    view.notesSelectBtn.style.display = "none";
-    view.batchBar.style.display = "none";
-    view.addNoteBtn.style.display = "";
-
-    const previewText = renderNotesModuleBlock(store).text;
-    view.notesStatsEl.textContent = "发送预览 · " + previewText.length + " 字";
-    view.notesExtraBtn.textContent = "复制";
-    view.notesExtraBtn.style.display = "";
-    const pre = hd.createElement("pre");
-    pre.className = "yd-mem-preview-pre";
-    pre.setAttribute("data-yd-notes-preview", "true");
-    pre.textContent = previewText;
-    view.feed.appendChild(pre);
   }
 
   return renderNotesSection;

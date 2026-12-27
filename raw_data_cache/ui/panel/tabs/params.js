@@ -126,13 +126,13 @@ function createParamsTab(ctx) {
         card.appendChild(row);
       }
 
-      buildBudgetRow("最大回复长度（tokens）", "max_completion_tokens", [
+      buildBudgetRow("最大回复长度（Token）", "max_completion_tokens", [
         { value: 8192, label: "8192" },
         { value: 16384, label: "16384" },
         { value: 32768, label: "32768" },
         { value: 65536, label: "65536" },
       ]);
-      buildBudgetRow("最大上下文长度（tokens）", "max_context", [
+      buildBudgetRow("最大上下文长度（Token）", "max_context", [
         { value: 200000, label: "200K" },
         { value: 500000, label: "500K" },
         { value: 1000000, label: "1M" },

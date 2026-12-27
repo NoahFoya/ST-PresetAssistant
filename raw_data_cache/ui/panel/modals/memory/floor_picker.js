@@ -1,8 +1,7 @@
-import { DEFAULT_MEMORY_NOTE_CATEGORY, MEMORY_NOTE_CATEGORIES } from "../../core/constants.js";
-import { buildFloorPickerEntries, filterFloorPickerEntries, serializeNoteItemLine, updateNoteItemInText, upsertMemoryBlockInText } from "../../core/memory/index.js";
+import { buildFloorPickerEntries, composeTextWithKeywords, filterFloorPickerEntries, parseKeywordsHeader, upsertMemoryBlockInText } from "../../core/memory/index.js";
 
 function createFloorMemoryModalHelpers(deps) {
-  const { hd, ctx, ICON_SPECS, createStrokeIcon, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, setActiveModal } = deps;
+  const { hd, ctx, ICON_SPECS, createStrokeIcon, closeHelpPopover, closeMemoryModal, showToast, createEditorField, createModalShell, createKeywordsField, setActiveModal } = deps;
   let activeMemoryModal = null;
   function trackModal(shell) { activeMemoryModal = shell; if (setActiveModal) setActiveModal(shell); }
   function createFloorPickerControl(messages, initialFloorId, onSelectFloor, shell) {
@@ -295,10 +294,7 @@ function createFloorMemoryModalHelpers(deps) {
     closeMemoryModal();
     const mode = (opts && opts.mode) || "create";
     const isCreate = mode === "create";
-    const isItemEdit = mode === "edit-item";
     const messages = (opts && Array.isArray(opts.messages)) ? opts.messages : [];
-
-    let currentKind = (opts && opts.kind) || "notes";
     let selectedFloorId = (opts && typeof opts.messageId === "number") ? opts.messageId : -1;
     if (selectedFloorId < 0 && messages.length > 0) {
       for (let i = messages.length - 1; i >= 0; i--) {
@@ -315,22 +311,12 @@ function createFloorMemoryModalHelpers(deps) {
       }
     }
 
-    const initItem = (opts && opts.item) || {
-      category: MEMORY_NOTE_CATEGORIES[0] || DEFAULT_MEMORY_NOTE_CATEGORY,
-      archived: false,
-      text: "",
-    };
-    let currentCat = String(initItem.category || "").trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-    let currentArchived = Boolean(initItem.archived);
-
-    const titleMap = {
-      create: "新增楼层记忆",
-      "edit-item": "编辑剧情笔记条目",
-      "edit-block": currentKind === "summary" ? "编辑摘要小结" : (currentKind === "recap" ? "编辑分卷总结" : "编辑整块剧情笔记"),
-    };
+    const parsedInit = isCreate
+      ? { keywords: [], body: "" }
+      : parseKeywordsHeader(String((opts && opts.rawInner) || ""));
 
     const shell = createModalShell({
-      title: titleMap[mode] || "编辑记忆",
+      title: isCreate ? "新增摘要" : ("编辑摘要 · #" + (opts && opts.messageId)),
       role: "dialog",
       modalKey: "memory-editor",
       onClose: function () {
@@ -362,32 +348,6 @@ function createFloorMemoryModalHelpers(deps) {
       const metaCard = hd.createElement("div");
       metaCard.className = "yd-param-card";
 
-      const kindChips = hd.createElement("div");
-      kindChips.className = "yd-chips";
-      const kindBtns = {};
-      const kindDefs = [
-        { key: "notes", label: "笔记 <notes>" },
-        { key: "summary", label: "摘要 <summary>" },
-        { key: "recap", label: "总结 <recap>" },
-      ];
-      kindDefs.forEach(function (kd) {
-        const btn = hd.createElement("button");
-        btn.type = "button";
-        btn.className = "yd-chip" + (currentKind === kd.key ? " is-active" : "");
-        btn.setAttribute("data-yd-mem-kind-opt", kd.key);
-        btn.textContent = kd.label;
-        btn.addEventListener("click", function () {
-          currentKind = kd.key;
-          kindDefs.forEach(function (other) {
-            kindBtns[other.key].classList.toggle("is-active", currentKind === other.key);
-          });
-          syncKindVisibility();
-        });
-        kindBtns[kd.key] = btn;
-        kindChips.appendChild(btn);
-      });
-      metaCard.appendChild(createEditorField("记忆类型", kindChips));
-
       floorPickerCtrl = createFloorPickerControl(
         messages,
         selectedFloorId,
@@ -403,80 +363,25 @@ function createFloorMemoryModalHelpers(deps) {
     const contentCard = hd.createElement("div");
     contentCard.className = "yd-param-card";
 
-    const noteControlsWrap = hd.createElement("div");
-    noteControlsWrap.className = "yd-sec-stack";
-
-    const catChipsWrap = hd.createElement("div");
-    catChipsWrap.className = "yd-chips";
-    const catInput = hd.createElement("input");
-    catInput.type = "text";
-    catInput.className = "yd-input";
-    catInput.value = currentCat;
-    catInput.placeholder = "自定义类别（留空为「" + DEFAULT_MEMORY_NOTE_CATEGORY + "」）";
-    catInput.setAttribute("data-yd-mem-field", "category");
-
-    const catBtns = {};
-    function refreshCatButtons() {
-      const trimmed = catInput.value.trim();
-      MEMORY_NOTE_CATEGORIES.forEach(function (c) {
-        if (catBtns[c]) catBtns[c].classList.toggle("is-active", trimmed === c);
-      });
-    }
-    MEMORY_NOTE_CATEGORIES.forEach(function (c) {
-      const cBtn = hd.createElement("button");
-      cBtn.type = "button";
-      cBtn.className = "yd-chip" + (currentCat === c ? " is-active" : "");
-      cBtn.setAttribute("data-yd-mem-cat", c);
-      cBtn.textContent = c;
-      cBtn.addEventListener("click", function () {
-        currentCat = c;
-        catInput.value = c;
-        refreshCatButtons();
-      });
-      catBtns[c] = cBtn;
-      catChipsWrap.appendChild(cBtn);
+    const kwCtrl = createKeywordsField(hd, {
+      initialKeywords: parsedInit.keywords,
+      existingKeywords: (opts && opts.existingKeywords) || [],
+      attrName: "data-yd-mem-field",
+      attrValue: "keywords",
     });
-    catInput.addEventListener("input", function () {
-      currentCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-      refreshCatButtons();
-    });
-
-    const archLabel = hd.createElement("label");
-    archLabel.className = "yd-check-item";
-    const archChk = hd.createElement("input");
-    archChk.type = "checkbox";
-    archChk.checked = currentArchived;
-    archChk.setAttribute("data-yd-mem-field", "archived");
-    archChk.addEventListener("change", function () {
-      currentArchived = Boolean(archChk.checked);
-    });
-    archLabel.appendChild(archChk);
-    archLabel.appendChild(hd.createTextNode("标为已归档（不随后续对话发送给模型）"));
-
-    noteControlsWrap.appendChild(createEditorField("笔记类别", catChipsWrap));
-    noteControlsWrap.appendChild(createEditorField("类别名称", catInput));
-    noteControlsWrap.appendChild(archLabel);
-    contentCard.appendChild(noteControlsWrap);
+    contentCard.appendChild(kwCtrl.el);
 
     const textArea = hd.createElement("textarea");
     textArea.className = "yd-textarea";
-    textArea.rows = mode === "edit-block" ? 7 : 4;
-    textArea.value = isItemEdit
-      ? String(initItem.text || "")
-      : (mode === "edit-block" ? String((opts && opts.rawInner) || "") : "");
-    textArea.placeholder = mode === "edit-block"
-      ? "编辑内容（留空保存将从该楼层移除整块标签）"
-      : "请输入记忆内容...";
+    textArea.rows = isCreate ? 5 : 7;
+    textArea.value = parsedInit.body;
+    textArea.placeholder = isCreate
+      ? "请输入摘要内容..."
+      : "编辑摘要内容（留空保存将从该楼层移除摘要）";
     textArea.setAttribute("data-yd-mem-field", "content");
-    const contentField = createEditorField("记忆正文", textArea);
+    const contentField = createEditorField("摘要内容", textArea);
     contentCard.appendChild(contentField);
     modalBody.appendChild(contentCard);
-
-    function syncKindVisibility() {
-      const showNoteFields = isItemEdit || (isCreate && currentKind === "notes");
-      noteControlsWrap.style.display = showNoteFields ? "" : "none";
-    }
-    syncKindVisibility();
 
     const rightBtns = hd.createElement("div");
     rightBtns.className = "yd-modal-foot-right";
@@ -498,8 +403,9 @@ function createFloorMemoryModalHelpers(deps) {
     saveMemBtn.addEventListener("click", async function () {
       if (saving) return;
       const bodyVal = textArea.value.trim();
-      if ((isCreate || isItemEdit) && !bodyVal) {
-        setModalError("请填写记忆内容");
+      const keywords = kwCtrl.getKeywords();
+      if (isCreate && !bodyVal) {
+        setModalError("请填写摘要内容");
         return;
       }
       if (isCreate && (typeof selectedFloorId !== "number" || selectedFloorId < 0)) {
@@ -509,24 +415,15 @@ function createFloorMemoryModalHelpers(deps) {
       saving = true;
       saveMemBtn.disabled = true;
       try {
-        const resolvedCat = catInput.value.trim() || DEFAULT_MEMORY_NOTE_CATEGORY;
-        currentCat = resolvedCat;
+        const composed = bodyVal ? composeTextWithKeywords(keywords, bodyVal) : "";
         if (isCreate) {
-          const payloadText = currentKind === "notes"
-            ? serializeNoteItemLine({ archived: currentArchived, category: resolvedCat, text: bodyVal })
-            : bodyVal;
           await ctx.applyChatMemoryUpdate(selectedFloorId, function (raw) {
-            return upsertMemoryBlockInText(raw, currentKind, payloadText, -1);
-          }, "已将新记忆写入第 #" + selectedFloorId + " 楼", expectedChatId);
-        } else if (isItemEdit) {
-          const nextNote = { archived: currentArchived, category: resolvedCat, text: bodyVal };
-          await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
-            return updateNoteItemInText(raw, opts.blockIndex, opts.itemIndex, nextNote);
-          }, "已保存剧情笔记修改", expectedChatId);
+            return upsertMemoryBlockInText(raw, "summary", composed, -1);
+          }, "已将新摘要写入第 #" + selectedFloorId + " 楼", expectedChatId);
         } else {
           await ctx.applyChatMemoryUpdate(opts.messageId, function (raw) {
-            return upsertMemoryBlockInText(raw, currentKind, bodyVal, opts.blockIndex);
-          }, bodyVal ? "已更新楼层记忆" : "已移除空白记忆标签", expectedChatId);
+            return upsertMemoryBlockInText(raw, "summary", composed, opts.blockIndex);
+          }, composed ? "已更新摘要" : "已移除空白摘要", expectedChatId);
         }
         shell.close();
       } catch (err) {

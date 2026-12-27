@@ -458,7 +458,7 @@ function buildHelpPopoverModel(topicKey, context) {
     title = title || "记忆管理";
     entries.push({
       name: "笔记（会话存储）",
-      desc: "独立保存当前会话的创作便笺（待承接事项与创作方向）；开启「启用笔记」后仅在「续写故事」时附带发送，支持锁定、归档恢复与最近 30 条回退。",
+      desc: "独立保存当前会话的笔记（待承接事项与创作方向）；开启「启用笔记」后仅在「续写故事」时附带发送，支持锁定、归档恢复与最近 30 条回退。",
       active: false,
     });
     entries.push({
@@ -568,6 +568,7 @@ function featureSnapshotMatches(snapshot, prompts) {
     const k = snapKeys[i];
     if (k === MEMORY_MANAGED_GROUP_KEY) continue;
     if (k === "代写边界" && modeName === "story") continue;
+    if (k === "内心独白" && modeName === "roleplay") continue;
     const targetVals = cleanSnap[k];
     const curVals = Array.isArray(current[k]) ? current[k] : [];
     if (!sameStringSet(targetVals, curVals)) return false;
@@ -618,6 +619,7 @@ function applyFeatureProfile(prompts, profileOrId, profileList) {
     const sec = secByKey[groupKey];
     if (!sec || !sec.items.length || !Object.prototype.hasOwnProperty.call(snapshot, groupKey)) return;
     if (groupKey === "代写边界" && modeName === "story") return;
+    if (groupKey === "内心独白" && modeName === "roleplay") return;
     const want = snapshot[groupKey];
     if (want.length === 0) {
       if (!REQUIRED_SINGLE_GROUPS[groupKey]) {
@@ -722,7 +724,7 @@ function buildFeatureProfileDetails(prof, prompts) {
     const controlled = hasProfile && Object.prototype.hasOwnProperty.call(snap, gKey);
     const curIds = Array.isArray(current[gKey]) ? current[gKey] : [];
     const wantIds = controlled ? snap[gKey] : [];
-    const hasDiff = controlled && !(gKey === "代写边界" && modeName === "story")
+    const hasDiff = controlled && !(gKey === "代写边界" && modeName === "story") && !(gKey === "内心独白" && modeName === "roleplay")
       ? !sameStringSet(curIds, wantIds)
       : false;
     return {
@@ -771,7 +773,9 @@ function buildFeatureEditorGroups(prompts) {
     });
     const note = gKey === "代写边界"
       ? "仅角色扮演生效"
-      : (gKey === "主思考" ? "随模式自动匹配" : "");
+      : (gKey === "内心独白"
+        ? "仅故事模式生效"
+        : (gKey === "主思考" ? "随模式自动匹配" : ""));
     return {
       key: gKey,
       title: sec.title || gKey,

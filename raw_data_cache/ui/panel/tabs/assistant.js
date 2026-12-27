@@ -1,7 +1,7 @@
 import { CARD_BG_SWATCHES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, GITHUB_REPO, GITHUB_REPO_URL, LICENSE_NAME, PRESET_VERSION } from "../core/constants.js";
 import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
 import { formatVerTag, resolveUpdateButtonState } from "../core/updater.js";
-import { loadCardTheme, loadPanelAccent, saveCardTheme, savePanelAccent } from "../host/adapters.js";
+import { loadCardTheme, readHostVersions, resolvePresetImportApi } from "../host/adapters.js";
 
 // Assistant tab controller: modern grouped settings list for Appearance, Updates, About, Factory Reset, and Copyright Footer.
 function createAssistantTab(ctx) {
@@ -9,7 +9,7 @@ function createAssistantTab(ctx) {
 
   const { ICON_SPECS, createStrokeIcon, showToast, renderSection, openConfirmModal, copyTextToClipboard } = ctx.ui;
 
-  const { applyFactoryReset, renderFromPreset, isAutoUpdateEnabled, setAutoUpdateEnabled, isPillEdgeTuckEnabled, setPillEdgeTuckEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate, openReleaseNotice } = ctx;
+  const { applyFactoryReset, applyPanelAccent, isAutoUpdateEnabled, setAutoUpdateEnabled, isPillEdgeTuckEnabled, setPillEdgeTuckEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate, openReleaseNotice } = ctx;
 
   let assistantView = null;
 
@@ -41,36 +41,48 @@ function createAssistantTab(ctx) {
     return "可点击右侧检查是否有新版本";
   }
 
+  function syncPanelAccentControls(view, accentHex) {
+    if (!view) return;
+    const accent = normalizeHex(accentHex) || "";
+    const isPresetColor = COLOR_SWATCHES.some(function (sw) { return sw.hex === accent; });
+    COLOR_SWATCHES.forEach(function (sw) {
+      view.swatches[sw.hex].classList.toggle("is-active", accent === sw.hex);
+    });
+    view.customWrap.classList.toggle("is-active", !isPresetColor);
+    if (view.colorInput.value !== accent) {
+      view.colorInput.value = accent;
+    }
+    view.panelHexEl.textContent = formatColorValue(COLOR_SWATCHES, accent);
+  }
+
+  function syncPillTuckSwitch(view) {
+    if (!view) return;
+    const tuckOn = isPillEdgeTuckEnabled();
+    view.pillTuckSwitch.classList.toggle("is-checked", tuckOn);
+    view.pillTuckSwitch.setAttribute("aria-checked", String(tuckOn));
+  }
+
   function syncCardAppearanceControls(view, resolved) {
     if (!view || !resolved) return;
     const cfg = resolved.config || loadCardTheme();
     const isPresetBg = CARD_BG_SWATCHES.some(function (sw) { return sw.hex === cfg.bgHex; });
     Object.keys(view.cardBgSwatches).forEach(function (hex) {
-      const dot = view.cardBgSwatches[hex];
-      if (dot) dot.classList.toggle("is-active", cfg.bgHex === hex);
+      view.cardBgSwatches[hex].classList.toggle("is-active", cfg.bgHex === hex);
     });
     view.cardBgCustomWrap.classList.toggle("is-active", !isPresetBg);
     if (view.cardBgInput.value !== cfg.bgHex) {
       view.cardBgInput.value = cfg.bgHex;
     }
-    if (view.cardBgValueEl) {
-      view.cardBgValueEl.textContent = formatColorValue(CARD_BG_SWATCHES, cfg.bgHex);
-    }
+    view.cardBgValueEl.textContent = formatColorValue(CARD_BG_SWATCHES, cfg.bgHex);
 
     const syncOn = Boolean(cfg.syncAccent);
     view.cardSyncSwitch.classList.toggle("is-checked", syncOn);
     view.cardSyncSwitch.setAttribute("aria-checked", String(syncOn));
-    if (view.pillTuckSwitch) {
-      const tuckOn = isPillEdgeTuckEnabled();
-      view.pillTuckSwitch.classList.toggle("is-checked", tuckOn);
-      view.pillTuckSwitch.setAttribute("aria-checked", String(tuckOn));
-    }
     view.cardAccentRow.style.display = syncOn ? "none" : "";
     if (!syncOn) {
       const isPresetAccent = COLOR_SWATCHES.some(function (sw) { return sw.hex === cfg.customAccentHex; });
       Object.keys(view.cardAccentSwatches).forEach(function (hex) {
-        const dot = view.cardAccentSwatches[hex];
-        if (dot) dot.classList.toggle("is-active", cfg.customAccentHex === hex);
+        view.cardAccentSwatches[hex].classList.toggle("is-active", cfg.customAccentHex === hex);
       });
       view.cardAccentCustomWrap.classList.toggle("is-active", !isPresetAccent);
       if (view.cardAccentInput.value !== cfg.customAccentHex) {
@@ -86,29 +98,24 @@ function createAssistantTab(ctx) {
       isCheckingUpdate: upd.isCheckingUpdate,
       isDownloadingUpdate: upd.isDownloadingUpdate,
       baseVerLabel: baseVerLabel,
+      canImportPreset: Boolean(resolvePresetImportApi().importRawPreset),
     });
     const baseTag = formatVerTag(baseVerLabel || PRESET_VERSION);
-    if (view.verTitleEl) {
-      view.verTitleEl.textContent = "当前版本 " + baseTag;
-    }
-    if (view.verBadgeEl) {
-      const hasNew = btnState.phase === "update";
-      view.verBadgeEl.style.display = hasNew ? "" : "none";
-      if (hasNew) {
-        view.verBadgeEl.textContent = formatVerTag(upd.updateCheckResult && upd.updateCheckResult.remoteVersion) + " 可用";
-      }
+    view.verTitleEl.textContent = "当前版本 " + baseTag;
+    const hasNew = btnState.phase === "update";
+    view.verBadgeEl.style.display = hasNew ? "" : "none";
+    if (hasNew) {
+      view.verBadgeEl.textContent = formatVerTag(upd.updateCheckResult && upd.updateCheckResult.remoteVersion) + " 可用";
     }
     view.statusEl.textContent = resolveCompactUpdateDesc(btnState, baseVerLabel);
     const autoOn = isAutoUpdateEnabled();
     view.autoSwitch.classList.toggle("is-checked", autoOn);
     view.autoSwitch.setAttribute("aria-checked", String(autoOn));
-    if (view.updateActionBtn) {
-      view.updateActionBtn.textContent = btnState.label;
-      view.updateActionBtn.disabled = btnState.disabled;
-      view.updateActionBtn.classList.toggle("is-active", btnState.highlighted);
-      view.updateActionBtn.title = btnState.title;
-      view.updateActionBtn.setAttribute("data-yd-update-phase", btnState.phase);
-    }
+    view.updateActionBtn.textContent = btnState.label;
+    view.updateActionBtn.disabled = btnState.disabled;
+    view.updateActionBtn.classList.toggle("is-active", btnState.highlighted);
+    view.updateActionBtn.title = btnState.title;
+    view.updateActionBtn.setAttribute("data-yd-update-phase", btnState.phase);
   }
 
   function createSwatchRow(items, onPickHex, pickerTitle) {
@@ -203,13 +210,11 @@ function createAssistantTab(ctx) {
 
     function updateCardTheme(patch) {
       const nextCfg = normalizeCardThemeConfig(Object.assign({}, loadCardTheme(), patch || {}));
-      saveCardTheme(nextCfg);
-      refreshCardTheme();
+      refreshCardTheme(nextCfg);
     }
 
     function saveAndApplyPanelColor(chosenHex) {
-      savePanelAccent(chosenHex);
-      renderFromPreset({ preserveScroll: true, reposition: false });
+      applyPanelAccent(chosenHex);
     }
 
     function setRowIcon(rowObj, spec) {
@@ -357,7 +362,7 @@ function createAssistantTab(ctx) {
       tuckSwitch.addEventListener("click", function () {
         const next = !isPillEdgeTuckEnabled();
         setPillEdgeTuckEnabled(next);
-        syncCardAppearanceControls(view, resolveCardThemeTokens(loadCardTheme(), loadPanelAccent()));
+        syncPillTuckSwitch(view);
         showToast(next ? "已开启悬浮球贴边半隐藏" : "已关闭悬浮球贴边半隐藏");
       });
       tuckInline.appendChild(tuckMeta);
@@ -419,6 +424,7 @@ function createAssistantTab(ctx) {
           isCheckingUpdate: upd.isCheckingUpdate,
           isDownloadingUpdate: upd.isDownloadingUpdate,
           baseVerLabel: getCurrentBaseVerTag(),
+          canImportPreset: Boolean(resolvePresetImportApi().importRawPreset),
         });
         if (btnState.action === "download") {
           runDownloadPresetUpdate();
@@ -460,7 +466,8 @@ function createAssistantTab(ctx) {
       autoSwitch.addEventListener("click", function () {
         const next = !isAutoUpdateEnabled();
         setAutoUpdateEnabled(next);
-        renderFromPreset({ preserveScroll: true, reposition: false });
+        autoSwitch.classList.toggle("is-checked", next);
+        autoSwitch.setAttribute("aria-checked", String(next));
         showToast(next ? "已开启启动时自动检查更新" : "已关闭自动检查更新");
       });
       autoInline.appendChild(autoMeta);
@@ -523,9 +530,31 @@ function createAssistantTab(ctx) {
         handleCopyRow(discordRow, CONTACT_DISCORD, "Discord");
       });
 
+      const envRow = createKeyValueRow({
+        label: "运行环境",
+        value: "",
+        action: "copy-host-versions",
+        title: "点击复制诊断版本信息",
+        iconSpec: ICON_SPECS.copy,
+      });
+      envRow.el.setAttribute("data-yd-host-versions", "true");
+      envRow.el.style.display = "none";
+      const envVal = hd.createElement("span");
+      envVal.className = "yd-pref-item-val";
+      envRow.iconWrap.parentNode.insertBefore(envVal, envRow.iconWrap);
+      envRow.el.addEventListener("click", function () {
+        const baseTag = formatVerTag(getCurrentBaseVerTag() || PRESET_VERSION);
+        const envText = String(view.envVal.textContent || "").trim();
+        if (!envText) return;
+        handleCopyRow(envRow, "ST-PresetAssistant " + baseTag + " | " + envText, "运行环境信息");
+      });
+
       list.appendChild(repoRow.el);
       list.appendChild(emailRow.el);
       list.appendChild(discordRow.el);
+      list.appendChild(envRow.el);
+      view.envRow = envRow.el;
+      view.envVal = envVal;
     }, "yd-pref-list");
 
     // 4. 独立轻量化恢复出厂行 + 无框居中版权落款
@@ -538,7 +567,7 @@ function createAssistantTab(ctx) {
     dangerTitle.textContent = "恢复出厂默认";
     const dangerDesc = hd.createElement("span");
     dangerDesc.className = "yd-pref-desc";
-    dangerDesc.textContent = "恢复默认设置，保留自建条目";
+    dangerDesc.textContent = "重置预设、方案与外观，保留自建提示词、第三方正则与总结接口";
     dangerMeta.appendChild(dangerTitle);
     dangerMeta.appendChild(dangerDesc);
 
@@ -547,11 +576,11 @@ function createAssistantTab(ctx) {
     factoryResetBtn.className = "yd-btn-danger";
     factoryResetBtn.setAttribute("data-yd-action", "factory-reset");
     factoryResetBtn.textContent = "重置";
-    factoryResetBtn.title = "将各项设置与默认方案恢复出厂状态";
+    factoryResetBtn.title = "将预设、内置正则、方案、外观与常规偏好恢复出厂状态";
     factoryResetBtn.addEventListener("click", function () {
       openConfirmModal({
         title: "恢复出厂默认",
-        message: "确认将开关、参数、内置正则、方案与外观恢复为默认？自建提示词和第三方正则会保留。",
+        message: "将会重置：功能开关、模型参数、全部 19 条内置正则、功能/参数方案（含自建方案）、外观与常规记忆偏好。\n将会保留：自建提示词、第三方正则，以及本机总结接口配置（URL / 密钥 / 代理）。\n确认继续？",
         confirmLabel: "确认重置",
         cancelLabel: "取消",
         danger: true,
@@ -580,31 +609,38 @@ function createAssistantTab(ctx) {
     return view;
   }
 
-  function renderAssistantTab(theme, baseVerLabel, cardResolved) {
+  function renderAssistantTab(themeOrAccent, baseVerLabel, cardResolved) {
     if (!assistantView) {
       assistantView = createAssistantView();
     }
     const view = assistantView;
+    const accent = typeof themeOrAccent === "string"
+      ? themeOrAccent
+      : ((themeOrAccent && themeOrAccent.accent) || "");
 
-    const isPresetColor = COLOR_SWATCHES.some(function (sw) { return sw.hex === theme.accent; });
-    COLOR_SWATCHES.forEach(function (sw) {
-      const btn = view.swatches[sw.hex];
-      if (btn) btn.classList.toggle("is-active", theme.accent === sw.hex);
-    });
-    view.customWrap.classList.toggle("is-active", !isPresetColor);
-    if (view.colorInput.value !== theme.accent) {
-      view.colorInput.value = theme.accent;
-    }
-    if (view.panelHexEl) {
-      view.panelHexEl.textContent = formatColorValue(COLOR_SWATCHES, theme.accent);
-    }
-
+    syncPanelAccentControls(view, accent);
+    syncPillTuckSwitch(view);
     syncAssistantUpdateControls(view, baseVerLabel);
-    syncCardAppearanceControls(view, cardResolved || resolveCardThemeTokens(loadCardTheme(), theme.accent));
+    syncCardAppearanceControls(view, cardResolved || resolveCardThemeTokens(loadCardTheme(), accent));
+    if (view.envRow && view.envVal) {
+      const vers = readHostVersions();
+      const parts = [];
+      if (vers.stVersion) parts.push("ST " + vers.stVersion);
+      if (vers.thVersion) parts.push("助手 " + vers.thVersion);
+      if (parts.length > 0) {
+        view.envVal.textContent = parts.join(" · ");
+        view.envRow.style.display = "";
+      } else {
+        view.envRow.style.display = "none";
+      }
+    }
   }
 
   return {
     renderAssistantTab: renderAssistantTab,
+    syncPanelAccent: function (accentHex) {
+      syncPanelAccentControls(assistantView, accentHex);
+    },
     syncCardAppearance: function (resolved) {
       syncCardAppearanceControls(assistantView, resolved);
     },

@@ -1,5 +1,6 @@
-import { REGEX_PLACEMENT_OPTIONS, REGEX_SUBSTITUTE_OPTIONS } from "../core/constants.js";
-import { deleteRegexFromPreset, deleteRegexFromTavernList, findRegexTargetIndices, formatRegexLabel, normalizeSubstituteRegex, upsertRegexInPreset, upsertRegexInTavernList, validateAndBuildRegexPayload } from "../core/regex.js";
+import { REGEX_PLACEMENT_OPTIONS } from "../core/constants.js";
+import { deleteRegexFromTavernList, formatRegexLabel, simulateRegexDraft, upsertRegexInTavernList, validateAndBuildRegexPayload } from "../core/regex.js";
+import { resolveFormatRegexStringApi } from "../host/adapters.js";
 
 // Regex rule editor modal and delete confirmation dialog.
 function createRegexModals(ctx, helpers) {
@@ -12,20 +13,14 @@ function createRegexModals(ctx, helpers) {
   }
 
   async function executeDeleteRegex(target) {
-    let deletedLive = false;
-    let deletedPreset = false;
+    const liveMatch = { matched: false };
     await syncRegexChange({
-      tavernUpdater: function (list) {
-        if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-        deletedLive = findRegexTargetIndices(list, target).length > 0;
-        return deleteRegexFromTavernList(list, target);
-      },
-      presetUpdater: function (preset) {
-        deletedPreset = deleteRegexFromPreset(preset, target);
+      updateLive: function (list) {
+        return deleteRegexFromTavernList(list, target, liveMatch);
       },
     });
-    if (!deletedLive && !deletedPreset) {
-      throw new Error("未在酒馆或预设中找到目标正则「" + target.name + "」");
+    if (!liveMatch.matched) {
+      throw new Error("未在酒馆正则中找到目标正则「" + target.name + "」");
     }
     if (isCleaned()) return;
     if (activeRegexModal && activeRegexModal.matchesTarget(target)) {
@@ -39,7 +34,7 @@ function createRegexModals(ctx, helpers) {
     const label = formatRegexLabel(target.name);
     openConfirmModal({
       title: "确认删除正则",
-      message: "确认删除正则「" + label + "」？删除后将同步从酒馆列表与当前预设移除，需重新导入预设才能恢复。",
+      message: "确认删除正则「" + label + "」？删除后将从当前预设正则移除，需恢复出厂或重新导入预设才能找回。",
       confirmLabel: "确认删除",
       cancelLabel: "取消",
       danger: true,
@@ -53,25 +48,22 @@ function createRegexModals(ctx, helpers) {
     closeHelpPopover();
     closeRegexModal();
     const isNew = !rx;
-    const target = rx ? { id: rx.id, presetId: rx.presetId || rx.id, name: rx.name } : null;
+    const target = rx ? { id: rx.id, name: rx.name } : null;
     const d = rx ? {
       id: rx.id,
-      presetId: rx.presetId || rx.id,
       name: rx.name || "",
       enabled: rx.enabled !== false,
       findRegex: rx.findRegex || "",
       replaceString: rx.replaceString || "",
-      trimStringsText: (Array.isArray(rx.trimStrings) ? rx.trimStrings : []).join("\n"),
-      placement: Array.isArray(rx.placement) ? rx.placement.slice() : [],
+      trimStringsText: (rx.trimStrings || []).join("\n"),
+      placement: (rx.placement || []).slice(),
       markdownOnly: Boolean(rx.markdownOnly),
       promptOnly: Boolean(rx.promptOnly),
-      runOnEdit: typeof rx.runOnEdit === "boolean" ? rx.runOnEdit : true,
-      substituteRegex: normalizeSubstituteRegex(rx.substituteRegex),
-      minDepth: (typeof rx.minDepth === "number" && isFinite(rx.minDepth)) ? String(rx.minDepth) : "",
-      maxDepth: (typeof rx.maxDepth === "number" && isFinite(rx.maxDepth)) ? String(rx.maxDepth) : "",
+      runOnEdit: rx.runOnEdit !== false,
+      minDepth: typeof rx.minDepth === "number" ? String(rx.minDepth) : "",
+      maxDepth: typeof rx.maxDepth === "number" ? String(rx.maxDepth) : "",
     } : {
       id: "",
-      presetId: "",
       name: "",
       enabled: true,
       findRegex: "",
@@ -81,7 +73,6 @@ function createRegexModals(ctx, helpers) {
       markdownOnly: true,
       promptOnly: false,
       runOnEdit: true,
-      substituteRegex: 0,
       minDepth: "",
       maxDepth: "",
     };
@@ -131,6 +122,7 @@ function createRegexModals(ctx, helpers) {
       onChange: function (checked) { d.enabled = checked; },
     }));
 
+    let refreshTestPreview = null;
     [
       {
         label: "正则表达式",
@@ -161,7 +153,10 @@ function createRegexModals(ctx, helpers) {
       ta.value = d[spec.key];
       ta.placeholder = spec.placeholder;
       ta.setAttribute("data-yd-rx-field", spec.attrField || spec.key);
-      ta.addEventListener("input", function () { d[spec.key] = ta.value; });
+      ta.addEventListener("input", function () {
+        d[spec.key] = ta.value;
+        if (refreshTestPreview) refreshTestPreview();
+      });
       baseCard.appendChild(createEditorField(spec.label, ta, spec.hint));
     });
     modalBody.appendChild(baseCard);
@@ -217,26 +212,11 @@ function createRegexModals(ctx, helpers) {
       onChange: function (checked) { d.runOnEdit = checked; },
     }));
 
-    const subSelect = hd.createElement("select");
-    subSelect.className = "yd-select";
-    subSelect.setAttribute("data-yd-rx-field", "substituteRegex");
-    REGEX_SUBSTITUTE_OPTIONS.forEach(function (opt) {
-      const op = hd.createElement("option");
-      op.value = String(opt.value);
-      op.textContent = opt.label;
-      if (normalizeSubstituteRegex(d.substituteRegex) === opt.value) op.selected = true;
-      subSelect.appendChild(op);
-    });
-    subSelect.addEventListener("change", function () {
-      d.substituteRegex = normalizeSubstituteRegex(subSelect.value);
-    });
-    triggerCard.appendChild(createEditorField("正则内宏展开", subSelect, "部分环境仅保存到预设。"));
-
     const depthGrid = hd.createElement("div");
     depthGrid.className = "yd-param-grid2";
     [
-      { label: "起始深度", key: "minDepth" },
-      { label: "截止深度", key: "maxDepth" },
+      { label: "起始深度", key: "minDepth", min: "-1", placeholder: "不限（-1 含续写）" },
+      { label: "截止深度", key: "maxDepth", min: "0", placeholder: "不限" },
     ].forEach(function (spec) {
       const cell = hd.createElement("div");
       cell.className = "yd-field";
@@ -245,10 +225,10 @@ function createRegexModals(ctx, helpers) {
       lbl.textContent = spec.label;
       const inp = hd.createElement("input");
       inp.type = "number";
-      inp.min = "0";
+      inp.min = spec.min;
       inp.step = "1";
       inp.className = "yd-input";
-      inp.placeholder = "不限";
+      inp.placeholder = spec.placeholder;
       inp.value = d[spec.key];
       inp.setAttribute("data-yd-rx-field", spec.key);
       inp.setAttribute("aria-label", spec.label);
@@ -260,9 +240,152 @@ function createRegexModals(ctx, helpers) {
     triggerCard.appendChild(depthGrid);
     const depthHint = hd.createElement("div");
     depthHint.className = "yd-field-hint";
-    depthHint.textContent = "0 为最新消息；填 8 表示从第 8 层开始生效。";
+    depthHint.textContent = "0 表示最新消息；例如起始深度填 8 代表倒数第 8 层及更早生效，填 -1 可匹配续写中的半截回复。";
     triggerCard.appendChild(depthHint);
     modalBody.appendChild(triggerCard);
+
+    // Card 4: 默认折叠的实时测试预览
+    const formatApi = resolveFormatRegexStringApi();
+    const testBox = hd.createElement("details");
+    testBox.className = "yd-rx-test-box";
+    testBox.setAttribute("data-yd-rx-test", "true");
+    const testSummary = hd.createElement("summary");
+    testSummary.className = "yd-rx-test-summary";
+    testSummary.textContent = "实时测试预览";
+    testBox.appendChild(testSummary);
+
+    const testBody = hd.createElement("div");
+    testBody.className = "yd-rx-test-body";
+
+    let modeSelect = null;
+    let savedSubRow = null;
+    let destSelect = null;
+    let depthTestInput = null;
+    if (formatApi) {
+      const ctrlWrap = hd.createElement("div");
+      ctrlWrap.className = "yd-rx-test-controls";
+      modeSelect = hd.createElement("select");
+      modeSelect.className = "yd-select";
+      modeSelect.setAttribute("data-yd-rx-test-mode", "true");
+      modeSelect.setAttribute("aria-label", "测试模式");
+      [
+        { value: "draft", label: "测试当前草稿（单条规则）" },
+        { value: "saved", label: "测试酒馆已保存规则（全部）" },
+      ].forEach(function (opt) {
+        const o = hd.createElement("option");
+        o.value = opt.value;
+        o.textContent = opt.label;
+        modeSelect.appendChild(o);
+      });
+      modeSelect.value = "draft";
+      ctrlWrap.appendChild(modeSelect);
+
+      savedSubRow = hd.createElement("div");
+      savedSubRow.className = "yd-rx-test-sub";
+      savedSubRow.style.display = "none";
+      destSelect = hd.createElement("select");
+      destSelect.className = "yd-select";
+      destSelect.setAttribute("data-yd-rx-test-dest", "true");
+      destSelect.setAttribute("aria-label", "目标场景");
+      [
+        { value: "display", label: "显示模式" },
+        { value: "prompt", label: "提示词模式" },
+      ].forEach(function (opt) {
+        const o = hd.createElement("option");
+        o.value = opt.value;
+        o.textContent = opt.label;
+        destSelect.appendChild(o);
+      });
+      destSelect.value = "display";
+      const depthLbl = hd.createElement("span");
+      depthLbl.className = "yd-field-hint";
+      depthLbl.textContent = "深度";
+      depthTestInput = hd.createElement("input");
+      depthTestInput.type = "number";
+      depthTestInput.min = "0";
+      depthTestInput.step = "1";
+      depthTestInput.value = "0";
+      depthTestInput.className = "yd-num-input";
+      depthTestInput.setAttribute("data-yd-rx-test-depth", "true");
+      depthTestInput.setAttribute("aria-label", "测试深度");
+      savedSubRow.appendChild(destSelect);
+      savedSubRow.appendChild(depthLbl);
+      savedSubRow.appendChild(depthTestInput);
+      ctrlWrap.appendChild(savedSubRow);
+      testBody.appendChild(ctrlWrap);
+    }
+
+    const testInput = hd.createElement("textarea");
+    testInput.className = "yd-textarea";
+    testInput.rows = 3;
+    testInput.placeholder = "输入测试文本查看匹配与替换结果…";
+    testInput.setAttribute("data-yd-rx-test-input", "true");
+    testBody.appendChild(testInput);
+
+    const testMeta = hd.createElement("div");
+    testMeta.className = "yd-field-hint";
+    testMeta.setAttribute("data-yd-rx-test-meta", "true");
+    testMeta.textContent = "输入样例后实时显示结果";
+    testBody.appendChild(testMeta);
+
+    const testOutput = hd.createElement("pre");
+    testOutput.className = "yd-rx-test-output";
+    testOutput.setAttribute("data-yd-rx-test-output", "true");
+    testBody.appendChild(testOutput);
+
+    testBox.appendChild(testBody);
+    modalBody.appendChild(testBox);
+
+    function pickPlacementSourceKey() {
+      const p = Array.isArray(d.placement) ? d.placement : [];
+      if (p.indexOf(2) !== -1) return "ai_output";
+      if (p.indexOf(1) !== -1) return "user_input";
+      if (p.indexOf(3) !== -1) return "slash_command";
+      if (p.indexOf(5) !== -1) return "world_info";
+      if (p.indexOf(6) !== -1) return "reasoning";
+      return "ai_output";
+    }
+
+    refreshTestPreview = function () {
+      if (!testBox.open) return;
+      const mode = modeSelect ? modeSelect.value : "draft";
+      if (savedSubRow) {
+        savedSubRow.style.display = mode === "saved" ? "" : "none";
+      }
+      const sampleVal = String(testInput.value || "");
+      testOutput.classList.remove("is-error");
+      if (mode === "saved" && formatApi) {
+        const destVal = destSelect ? destSelect.value : "display";
+        const rawDepth = depthTestInput ? Number(depthTestInput.value) : 0;
+        const depthVal = (isFinite(rawDepth) && rawDepth >= 0) ? Math.floor(rawDepth) : 0;
+        const srcKey = pickPlacementSourceKey();
+        try {
+          const out = formatApi(sampleVal, srcKey, destVal, { depth: depthVal });
+          testMeta.textContent = "仅运行酒馆已保存规则（不含上方未保存草稿，受预设正则权限影响 · " + srcKey + " · " + (destVal === "display" ? "显示" : "提示词") + " · D" + depthVal + "）";
+          testOutput.textContent = typeof out === "string" ? out : String(out === null || out === undefined ? "" : out);
+        } catch (err) {
+          testMeta.textContent = "调用酒馆正则失败";
+          testOutput.classList.add("is-error");
+          testOutput.textContent = err && err.message ? err.message : String(err);
+        }
+        return;
+      }
+      const sim = simulateRegexDraft(d, sampleVal);
+      if (!sim.ok) {
+        testMeta.textContent = sim.error || "正则语法无效";
+        testOutput.classList.add("is-error");
+        testOutput.textContent = "";
+        return;
+      }
+      testMeta.textContent = "草稿单条预览 · 命中 " + sim.matchCount + " 处" + (sim.truncated ? "（已达上限 1000）" : "");
+      testOutput.textContent = sim.output;
+    };
+
+    testBox.addEventListener("toggle", refreshTestPreview);
+    testInput.addEventListener("input", refreshTestPreview);
+    if (modeSelect) modeSelect.addEventListener("change", refreshTestPreview);
+    if (destSelect) destSelect.addEventListener("change", refreshTestPreview);
+    if (depthTestInput) depthTestInput.addEventListener("input", refreshTestPreview);
 
     // Footer actions
     if (!isNew) {
@@ -302,11 +425,8 @@ function createRegexModals(ctx, helpers) {
       saveRxBtn.disabled = true;
       try {
         await syncRegexChange({
-          tavernUpdater: function (list) {
+          updateLive: function (list) {
             return upsertRegexInTavernList(list, validated.data, target);
-          },
-          presetUpdater: function (preset) {
-            upsertRegexInPreset(preset, validated.data, target);
           },
         });
         shell.close();
@@ -326,7 +446,7 @@ function createRegexModals(ctx, helpers) {
     const controller = {
       close: shell.close,
       matchesTarget: function (t) {
-        return Boolean(target && t && ((target.id && t.id === target.id) || (target.presetId && t.presetId === target.presetId) || target.name === t.name));
+        return Boolean(target && t && ((target.id && t.id === target.id) || target.name === t.name));
       },
     };
     activeRegexModal = controller;

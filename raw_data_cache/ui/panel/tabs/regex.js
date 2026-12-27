@@ -1,34 +1,28 @@
-import { applyRegexToggleToPreset, applyRegexToggleToTavernList, classifyRegexSections, findRegexTargetIndices, formatRegexLabel, formatRegexSummary, mergePresetRegexes } from "../core/regex.js";
-import { resolveRegexApi } from "../host/adapters.js";
+import { applyRegexToggleToTavernList, classifyRegexSections, formatRegexLabel, formatRegexSummary, normalizeRegexList } from "../core/regex.js";
+import { readPresetRegexPermissionState, resolvePresetApi, resolveRegexApi } from "../host/adapters.js";
 
-// Regex tab controller: live/preset regex rules list and beautify depth sync.
+// Regex tab controller: live/preset regex rules list.
 function createRegexTab(ctx) {
   const { hd, body } = ctx;
 
-  const { ICON_SPECS, createSvgIcon, syncChildSequence, showToast, buildHelpHead, openRegexDeleteConfirm, openRegexModal } = ctx.ui;
+  const { ICON_SPECS, createStrokeIcon, syncChildSequence, showToast, buildHelpHead, openRegexDeleteConfirm, openRegexModal } = ctx.ui;
 
-  const { isCleaned, syncRegexChange, renderFromPreset } = ctx;
+  const { isCleaned, syncRegexChange, renderFromPreset, setFloatingAddButton } = ctx;
 
   let regexView = null;
 
   async function toggleRegexItem(rxItem) {
     if (isCleaned()) return;
     const nextEnabled = !rxItem.enabled;
-    let liveMatched = false;
-    let presetMatched = false;
+    const liveMatch = { matched: false };
     try {
       await syncRegexChange({
-        tavernUpdater: function (list) {
-          if (!Array.isArray(list)) throw new Error("酒馆正则列表格式异常");
-          if (findRegexTargetIndices(list, rxItem).length > 0) liveMatched = true;
-          return applyRegexToggleToTavernList(list, rxItem, nextEnabled);
-        },
-        presetUpdater: function (preset) {
-          presetMatched = applyRegexToggleToPreset(preset, rxItem, nextEnabled);
+        updateLive: function (list) {
+          return applyRegexToggleToTavernList(list, rxItem, nextEnabled, liveMatch);
         },
       });
-      if (!liveMatched && !presetMatched) {
-        throw new Error("未在酒馆或预设中找到正则「" + rxItem.name + "」");
+      if (!liveMatch.matched) {
+        throw new Error("未在酒馆正则中找到「" + rxItem.name + "」");
       }
       if (isCleaned()) return;
       await renderFromPreset({ preserveScroll: true, reposition: false });
@@ -43,16 +37,12 @@ function createRegexTab(ctx) {
     toolbar.className = "yd-rx-toolbar";
     const totalMuted = hd.createElement("span");
     totalMuted.className = "yd-muted";
-    const newBtn = hd.createElement("button");
-    newBtn.type = "button";
-    newBtn.className = "yd-btn-sm";
-    newBtn.setAttribute("data-yd-action", "new-regex");
-    newBtn.textContent = "新增";
-    newBtn.addEventListener("click", function () {
-      openRegexModal(null);
-    });
     toolbar.appendChild(totalMuted);
-    toolbar.appendChild(newBtn);
+
+    const permWarnEl = hd.createElement("div");
+    permWarnEl.className = "yd-warn-banner";
+    permWarnEl.setAttribute("data-yd-regex-perm-warn", "true");
+    permWarnEl.style.display = "none";
 
     const loadErrEl = hd.createElement("div");
     loadErrEl.className = "yd-error-banner";
@@ -60,10 +50,12 @@ function createRegexTab(ctx) {
     loadErrEl.style.display = "none";
 
     body.appendChild(toolbar);
+    body.appendChild(permWarnEl);
     body.appendChild(loadErrEl);
 
     const viewObj = {
       toolbar: toolbar,
+      permWarnEl: permWarnEl,
       totalMuted: totalMuted,
       loadErrEl: loadErrEl,
       lastLoadError: "",
@@ -106,18 +98,14 @@ function createRegexTab(ctx) {
     editBtn.className = "yd-icon-action";
     editBtn.title = "编辑正则";
     editBtn.setAttribute("data-yd-regex-edit", rxKey);
-    editBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.pencil, {
-      fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
-    }));
+    editBtn.appendChild(createStrokeIcon(ICON_SPECS.pencil));
 
     const delBtn = hd.createElement("button");
     delBtn.type = "button";
     delBtn.className = "yd-icon-action is-danger";
     delBtn.title = "删除正则";
     delBtn.setAttribute("data-yd-regex-del", rxKey);
-    delBtn.appendChild(createSvgIcon("0 0 24 24", ICON_SPECS.trash, {
-      fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
-    }));
+    delBtn.appendChild(createStrokeIcon(ICON_SPECS.trash));
 
     rowActions.appendChild(editBtn);
     rowActions.appendChild(delBtn);
@@ -134,6 +122,8 @@ function createRegexTab(ctx) {
       editBtn: editBtn,
       delBtn: delBtn,
       rx: rx,
+      lastLabel: "",
+      lastEnabled: null,
     };
 
     toggleBtn.addEventListener("click", function (ev) {
@@ -156,7 +146,7 @@ function createRegexTab(ctx) {
     delBtn.addEventListener("click", function (ev) {
       ev.stopPropagation();
       const curRx = rec.rx;
-      openRegexDeleteConfirm({ id: curRx.id, presetId: curRx.presetId || curRx.id, name: curRx.name });
+      openRegexDeleteConfirm({ id: curRx.id, name: curRx.name });
     });
 
     return rec;
@@ -168,18 +158,21 @@ function createRegexTab(ctx) {
     const summary = formatRegexSummary(rx);
     const enabled = Boolean(rx.enabled);
 
-    rec.row.classList.toggle("is-enabled", enabled);
-    if (rec.row.title) {
-      rec.row.removeAttribute("title");
+    if (rec.lastEnabled !== enabled) {
+      rec.lastEnabled = enabled;
+      rec.row.classList.toggle("is-enabled", enabled);
+      rec.toggleBtn.classList.toggle("is-checked", enabled);
+      rec.toggleBtn.setAttribute("aria-checked", String(enabled));
     }
-    rec.toggleBtn.classList.toggle("is-checked", enabled);
-    rec.toggleBtn.setAttribute("aria-checked", String(enabled));
-    rec.toggleBtn.setAttribute("aria-label", "启用 " + label);
-    rec.info.setAttribute("aria-label", "切换启用 " + label);
-    if (rec.nameEl.textContent !== label) rec.nameEl.textContent = label;
+    if (rec.lastLabel !== label) {
+      rec.lastLabel = label;
+      rec.nameEl.textContent = label;
+      rec.toggleBtn.setAttribute("aria-label", "启用 " + label);
+      rec.info.setAttribute("aria-label", "切换启用 " + label);
+      rec.editBtn.setAttribute("aria-label", "编辑 " + label);
+      rec.delBtn.setAttribute("aria-label", "删除 " + label);
+    }
     if (rec.metaEl.textContent !== summary) rec.metaEl.textContent = summary;
-    rec.editBtn.setAttribute("aria-label", "编辑 " + label);
-    rec.delBtn.setAttribute("aria-label", "删除 " + label);
   }
 
   function renderRegexTab(preset) {
@@ -204,10 +197,32 @@ function createRegexTab(ctx) {
     }
     view.lastLoadError = regexLoadError;
     const presetScripts = (preset && preset.extensions && preset.extensions.regex_scripts) || [];
-    const merged = mergePresetRegexes(liveList, presetScripts);
-    const groups = classifyRegexSections(merged);
+    const normalized = normalizeRegexList(liveList.length ? liveList : presetScripts);
+    const groups = classifyRegexSections(normalized);
 
-    view.totalMuted.textContent = "共 " + merged.length + " 条";
+    view.totalMuted.textContent = "共 " + normalized.length + " 条";
+    if (typeof setFloatingAddButton === "function") {
+      setFloatingAddButton({
+        action: "new-regex",
+        label: "新增正则",
+        disabled: false,
+        onClick: function () { openRegexModal(null); },
+      });
+    }
+    const presetApi = resolvePresetApi();
+    let loadedName = "";
+    try {
+      loadedName = (presetApi && typeof presetApi.getLoadedPresetName === "function")
+        ? String(presetApi.getLoadedPresetName() || "").trim()
+        : "";
+    } catch (e) {}
+    const perm = readPresetRegexPermissionState(loadedName);
+    if (perm.known && !perm.allowed) {
+      view.permWarnEl.textContent = "当前预设「" + perm.presetName + "」尚未在酒馆中允许运行预设正则，请在「扩展 → 正则」面板中启用预设正则权限，否则卡片美化与历史清洗不会生效。";
+      view.permWarnEl.style.display = "";
+    } else {
+      view.permWarnEl.style.display = "none";
+    }
     if (regexLoadError) {
       view.loadErrEl.textContent = regexLoadError;
       view.loadErrEl.style.display = "";

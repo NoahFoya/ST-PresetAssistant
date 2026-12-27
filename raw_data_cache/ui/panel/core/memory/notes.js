@@ -1,8 +1,8 @@
 import { MAX_NOTES_HISTORY, NOTES_MODULE_ID, NOTES_STORE_SCHEMA_VERSION } from "../constants.js";
 import { getPromptId, resolveActiveCoreTask } from "../prompts_tasks.js";
-import { maskProtectedRegions } from "./blocks.js";
+import { formatKeywordsHeader, maskProtectedRegions, normalizeKeywordsList, parseKeywordsHeader } from "./blocks.js";
 
-// Session-level numbered note floors (#1, #2, ...): free-form multiline text with user-only archive state.
+// Session-level numbered notes (#1, #2, ...): free-form multiline text with optional keywords and user-only archive state.
 
 function normalizeNoteText(rawText) {
   return String(rawText || "")
@@ -21,6 +21,7 @@ function cloneNoteFloors(floors) {
       return {
         id: Math.max(1, Math.floor(Number(f.id) || 1)),
         text: normalizeNoteText(f.text),
+        keywords: normalizeKeywordsList(f.keywords),
         locked: Boolean(f.locked),
         archived: Boolean(f.archived),
         archivedAt: (typeof f.archivedAt === "number" && isFinite(f.archivedAt)) ? f.archivedAt : 0,
@@ -65,6 +66,7 @@ function normalizeNotesStore(raw) {
     floors.push({
       id: fid,
       text: text,
+      keywords: normalizeKeywordsList(it.keywords),
       locked: Boolean(it.locked),
       archived: isArchived,
       archivedAt: isArchived && typeof it.archivedAt === "number" && isFinite(it.archivedAt) ? it.archivedAt : 0,
@@ -147,36 +149,39 @@ function renderNotesModuleBlock(storeOrFloors) {
 
   if (!activeFloors.length) {
     const emptyText = [
-      "## 创作便笺",
-      "当前暂无笔记楼层。可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按需新建笔记：",
+      "## 笔记",
+      "当前暂无笔记条目。可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按需新建笔记：",
       "<update_notes>",
       "[新增]",
-      "任意自由笔记内容（支持单行或多行）",
+      "关键词：可选关键词1、可选关键词2",
+      "任意自由笔记内容（支持单行或多行；无关键词时可省略关键词行）",
       "</update_notes>",
     ].join("\n");
     return { text: emptyText, sentFloorIds: sentFloorIds };
   }
 
   const blocks = activeFloors.map(function (f) {
-    return "#" + f.id + "\n" + normalizeNoteText(f.text);
+    const kwLine = formatKeywordsHeader(f.keywords);
+    return "#" + f.id + "\n" + (kwLine ? (kwLine + "\n") : "") + normalizeNoteText(f.text);
   });
 
   const fullText = [
-    "## 创作便笺",
-    "以下是此前记录的笔记楼层，写作时按需参考沿用；若与最新要求或已发生事实有出入，以后者为准。",
+    "## 笔记",
+    "以下是此前记录的笔记条目，供把握前情与状态参考；若与最新要求或已发生事实有出入，以后者为准。落笔到具体角色时，以该角色自身见闻为准。",
     "",
     "<notes>",
     blocks.join("\n\n"),
     "</notes>",
     "",
     "### 笔记更新规则",
-    "- 可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按楼层号直接新增、修改或删除：",
-    "  - `[新增]`：新增一个笔记楼层，下方写完整内容（支持多行）。",
-    "  - `[修改|#N]`：改写对应 `#N` 楼层的完整内容，下方写新内容（支持多行）。",
-    "  - `[删除|#N]`：删除对应 `#N` 楼层，无需附带正文。",
+    "- 可在回复正文结束后另起一行独立输出 `<update_notes>...</update_notes>`，按编号直接新增、修改或删除：",
+    "  - `[新增]`：新增一条笔记，下方写完整内容（首行可选附 `关键词：词1、词2`，支持多行）。",
+    "  - `[修改|#N]`：改写对应 `#N` 笔记，下方写新内容；省略 `关键词：` 行时保留原关键词，写空 `关键词：` 行可清空。",
+    "  - `[删除|#N]`：删除对应 `#N` 笔记，无需附带正文。",
     "- 每个指令行独立起行，编号照抄上方 `<notes>` 中的整数。",
     "<update_notes>",
     "[新增]",
+    "关键词：词1、词2",
     "新的笔记内容",
     "[修改|#1]",
     "改写后的完整内容",
@@ -210,13 +215,31 @@ function parseUpdateNotesOps(rawMessage) {
     let current = null;
     function flushCurrent() {
       if (!current) return;
-      const body = normalizeNoteText(current.lines.join("\n"));
-      if (!body) {
-        skipped += 1;
-      } else if (current.op === "add") {
-        ops.push({ op: "add", text: body });
+      const parsedKw = parseKeywordsHeader(current.lines.join("\n"));
+      const body = normalizeNoteText(parsedKw.body);
+      if (current.op === "add") {
+        if (!body) {
+          skipped += 1;
+        } else {
+          ops.push({
+            op: "add",
+            text: body,
+            hasKeywords: parsedKw.hasHeader,
+            keywords: parsedKw.keywords,
+          });
+        }
       } else if (current.op === "modify") {
-        ops.push({ op: "modify", floorId: current.floorId, text: body });
+        if (!body && !parsedKw.hasHeader) {
+          skipped += 1;
+        } else {
+          ops.push({
+            op: "modify",
+            floorId: current.floorId,
+            text: body,
+            hasKeywords: parsedKw.hasHeader,
+            keywords: parsedKw.keywords,
+          });
+        }
       }
       current = null;
     }
@@ -299,6 +322,16 @@ function applyUpdateNotesToStore(rawStore, sentFloorIds, ops, opts) {
   const appliedOps = [];
   let blockedCount = 0;
 
+  function areKeywordsEqual(a, b) {
+    const la = normalizeKeywordsList(a);
+    const lb = normalizeKeywordsList(b);
+    if (la.length !== lb.length) return false;
+    for (let i = 0; i < la.length; i++) {
+      if (la[i] !== lb[i]) return false;
+    }
+    return true;
+  }
+
   // 1) Modify active floors present in sentFloorIds
   safeOps.forEach(function (op) {
     if (!op || op.op !== "modify") return;
@@ -306,16 +339,27 @@ function applyUpdateNotesToStore(rawStore, sentFloorIds, ops, opts) {
     if (!allowedIds[fid]) return;
     const floor = findNoteFloor(store, fid);
     if (!floor || floor.archived) return;
-    const nextText = normalizeNoteText(op.text);
-    if (!nextText || nextText === floor.text) return;
+    const rawNextText = normalizeNoteText(op.text);
+    const nextText = rawNextText || floor.text;
+    const nextKeywords = op.hasKeywords ? normalizeKeywordsList(op.keywords) : normalizeKeywordsList(floor.keywords);
+    const textChanged = nextText !== floor.text;
+    const kwChanged = !areKeywordsEqual(floor.keywords, nextKeywords);
+    if (!textChanged && !kwChanged) return;
     if (floor.locked) {
       blockedCount += 1;
       appliedOps.push({ op: "blocked", floorId: fid, attemptedOp: "modify", text: floor.text, after: nextText });
       return;
     }
     const prevText = floor.text;
+    const prevKeywords = normalizeKeywordsList(floor.keywords);
     floor.text = nextText;
-    appliedOps.push({ op: "modify", floorId: fid, before: prevText, after: nextText });
+    floor.keywords = nextKeywords;
+    const rec = { op: "modify", floorId: fid, before: prevText, after: nextText };
+    if (kwChanged) {
+      rec.beforeKeywords = prevKeywords;
+      rec.afterKeywords = nextKeywords;
+    }
+    appliedOps.push(rec);
   });
 
   // 2) AI delete -> user-side soft archive (AI never perceives archive status)
@@ -338,21 +382,25 @@ function applyUpdateNotesToStore(rawStore, sentFloorIds, ops, opts) {
     appliedOps.push({ op: "delete", floorId: fid, before: floor.text });
   });
 
-  // 3) Append new floors
+  // 3) Append new notes
   safeOps.forEach(function (op) {
     if (!op || op.op !== "add") return;
     const nextText = normalizeNoteText(op.text);
     if (!nextText) return;
+    const nextKeywords = normalizeKeywordsList(op.keywords);
     const newId = store.nextFloorId++;
     store.floors.push({
       id: newId,
       text: nextText,
+      keywords: nextKeywords,
       locked: false,
       archived: false,
       archivedAt: 0,
       archivedBy: "",
     });
-    appliedOps.push({ op: "add", floorId: newId, after: nextText });
+    const rec = { op: "add", floorId: newId, after: nextText };
+    if (nextKeywords.length) rec.afterKeywords = nextKeywords;
+    appliedOps.push(rec);
   });
 
   const changed = appliedOps.some(function (a) { return a.op !== "blocked"; });
@@ -362,41 +410,54 @@ function applyUpdateNotesToStore(rawStore, sentFloorIds, ops, opts) {
   return { store: store, changed: changed, ops: appliedOps, blockedCount: blockedCount };
 }
 
-function addManualNoteFloor(rawStore, rawText, locked, nowMs) {
+function addManualNoteFloor(rawStore, rawText, locked, nowMs, rawKeywords) {
   const store = normalizeNotesStore(rawStore);
   const text = normalizeNoteText(rawText);
   if (!text) return { store: store, ok: false, error: "请输入笔记内容" };
+  const keywords = normalizeKeywordsList(rawKeywords);
   const beforeFloors = cloneNoteFloors(store.floors);
   const newId = store.nextFloorId++;
   store.floors.push({
     id: newId,
     text: text,
+    keywords: keywords,
     locked: Boolean(locked),
     archived: false,
     archivedAt: 0,
     archivedBy: "",
   });
-  pushNotesHistoryEntry(store, beforeFloors, [{ op: "add", floorId: newId, after: text }], "manual", nowMs);
+  const rec = { op: "add", floorId: newId, after: text };
+  if (keywords.length) rec.afterKeywords = keywords;
+  pushNotesHistoryEntry(store, beforeFloors, [rec], "manual", nowMs);
   return { store: store, ok: true, id: newId };
 }
 
-function updateManualNoteFloor(rawStore, floorId, rawText, nextLocked, nowMs) {
+function updateManualNoteFloor(rawStore, floorId, rawText, nextLocked, nowMs, rawKeywords) {
   const store = normalizeNotesStore(rawStore);
   const floor = findNoteFloor(store, floorId);
-  if (!floor) return { store: store, ok: false, error: "未找到该笔记楼层" };
+  if (!floor) return { store: store, ok: false, error: "未找到该笔记条目" };
   const text = normalizeNoteText(rawText);
   if (!text) return { store: store, ok: false, error: "笔记内容不能为空" };
   const lockedVal = typeof nextLocked === "boolean" ? nextLocked : floor.locked;
-  if (text === floor.text && lockedVal === floor.locked) {
+  const prevKeywords = normalizeKeywordsList(floor.keywords);
+  const nextKeywords = rawKeywords !== undefined ? normalizeKeywordsList(rawKeywords) : prevKeywords;
+  const kwChanged = JSON.stringify(prevKeywords) !== JSON.stringify(nextKeywords);
+  if (text === floor.text && lockedVal === floor.locked && !kwChanged) {
     return { store: store, ok: true, unchanged: true };
   }
   const textChanged = text !== floor.text;
   const beforeFloors = cloneNoteFloors(store.floors);
   const prevText = floor.text;
   floor.text = text;
+  floor.keywords = nextKeywords;
   floor.locked = lockedVal;
-  if (textChanged) {
-    pushNotesHistoryEntry(store, beforeFloors, [{ op: "modify", floorId: floor.id, before: prevText, after: text }], "manual", nowMs);
+  if (textChanged || kwChanged) {
+    const rec = { op: "modify", floorId: floor.id, before: prevText, after: text };
+    if (kwChanged) {
+      rec.beforeKeywords = prevKeywords;
+      rec.afterKeywords = nextKeywords;
+    }
+    pushNotesHistoryEntry(store, beforeFloors, [rec], "manual", nowMs);
   }
   return { store: store, ok: true };
 }

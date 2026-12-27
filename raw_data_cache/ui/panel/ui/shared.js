@@ -4,6 +4,7 @@ import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS } from "../core/profiles.js";
 import { buildHelpPopoverModel, formatFeatureProfileSummary } from "../core/prompts_tasks.js";
 import { createMemoryModals } from "../modals/memory/index.js";
 import { createRegexModals } from "../modals/regex.js";
+import { resolveBuiltinCopyText } from "../host/adapters.js";
 
 // Shared panel UI primitives: SVG icons, toast notifications, help popovers, section chrome, and modal shells.
 function createUiShared(ctx) {
@@ -831,6 +832,32 @@ function createUiShared(ctx) {
     });
 
     rightBtns.appendChild(cancelBtn);
+    if (opts.secondaryLabel && typeof opts.onSecondary === "function") {
+      const secBtn = hd.createElement("button");
+      secBtn.type = "button";
+      secBtn.className = "yd-btn-sm";
+      secBtn.setAttribute("data-yd-action", "confirm-secondary");
+      secBtn.textContent = opts.secondaryLabel;
+      secBtn.addEventListener("click", async function () {
+        if (secBtn.disabled) return;
+        secBtn.disabled = true;
+        okBtn.disabled = true;
+        cancelBtn.disabled = true;
+        try {
+          await opts.onSecondary();
+          shell.close();
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          errBanner.textContent = msg;
+          errBanner.style.display = "block";
+          showToast(msg, true);
+          secBtn.disabled = false;
+          okBtn.disabled = false;
+          cancelBtn.disabled = false;
+        }
+      });
+      rightBtns.appendChild(secBtn);
+    }
     rightBtns.appendChild(okBtn);
     shell.foot.appendChild(rightBtns);
 
@@ -849,6 +876,7 @@ function createUiShared(ctx) {
     createEditorField: createEditorField,
     createModalShell: createModalShell,
     openConfirmModal: openConfirmModal,
+    copyTextToClipboard: copyTextToClipboard,
   };
   const regexModals = createRegexModals(ctx, sharedModalHelpers);
   const memoryModals = createMemoryModals(ctx, sharedModalHelpers);
@@ -858,6 +886,8 @@ function createUiShared(ctx) {
   const closeMemoryModal = memoryModals.closeMemoryModal;
   const openMemoryModal = memoryModals.openMemoryModal;
   const openNoteItemModal = memoryModals.openNoteItemModal;
+  const openNotesPreviewModal = memoryModals.openNotesPreviewModal;
+  const openNotesHistoryModal = memoryModals.openNotesHistoryModal;
   const openVolumeModal = memoryModals.openVolumeModal;
 
   function closeAllModals(opts) {
@@ -895,6 +925,13 @@ function createUiShared(ctx) {
   async function copyTextToClipboard(text) {
     const value = String(text || "");
     if (!value) return false;
+    const hostCopy = resolveBuiltinCopyText();
+    if (typeof hostCopy === "function") {
+      try {
+        const res = await Promise.resolve(hostCopy(value));
+        if (res !== false) return true;
+      } catch (e) {}
+    }
     const nav = (hw && hw.navigator) || (typeof navigator !== "undefined" ? navigator : null);
     if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
       try {
@@ -953,6 +990,8 @@ function createUiShared(ctx) {
     openRegexModal: openRegexModal,
     openMemoryModal: openMemoryModal,
     openNoteItemModal: openNoteItemModal,
+    openNotesPreviewModal: openNotesPreviewModal,
+    openNotesHistoryModal: openNotesHistoryModal,
     openVolumeModal: openVolumeModal,
   };
 }

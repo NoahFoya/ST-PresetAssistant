@@ -265,26 +265,139 @@ function filterFloorPickerEntries(entries, rawQuery) {
     .map(function (item) { return item.entry; });
 }
 
-function buildMemoryTimeline(messages, summaryDepth) {
+const KEYWORDS_HEADER_RE = /^关键词\s*[:：]\s*(.*)$/;
+
+function normalizeKeywordsList(raw) {
+  let parts = [];
+  if (Array.isArray(raw)) {
+    raw.forEach(function (item) {
+      if (item === null || item === undefined) return;
+      String(item).split(/[、,，;；]+/).forEach(function (seg) {
+        parts.push(seg);
+      });
+    });
+  } else if (typeof raw === "string") {
+    parts = raw.split(/[、,，;；]+/);
+  }
+  const seen = {};
+  const out = [];
+  parts.forEach(function (seg) {
+    const clean = String(seg || "").trim();
+    if (!clean || seen[clean]) return;
+    seen[clean] = true;
+    out.push(clean);
+  });
+  return out;
+}
+
+function parseKeywordsHeader(rawText) {
+  const src = String(rawText || "").replace(/\r\n?/g, "\n");
+  const lines = src.split("\n");
+  let firstIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim()) {
+      firstIdx = i;
+      break;
+    }
+  }
+  if (firstIdx === -1) {
+    return { hasHeader: false, keywords: [], body: "" };
+  }
+  const firstTrimmed = lines[firstIdx].trim();
+  const m = firstTrimmed.match(KEYWORDS_HEADER_RE);
+  if (!m) {
+    return { hasHeader: false, keywords: [], body: src.trim() };
+  }
+  const bodyLines = lines.slice(firstIdx + 1);
+  while (bodyLines.length && !bodyLines[0].trim()) bodyLines.shift();
+  while (bodyLines.length && !bodyLines[bodyLines.length - 1].trim()) bodyLines.pop();
+  return {
+    hasHeader: true,
+    keywords: normalizeKeywordsList(m[1]),
+    body: bodyLines.join("\n"),
+  };
+}
+
+function formatKeywordsHeader(keywords) {
+  const list = normalizeKeywordsList(keywords);
+  return list.length ? ("关键词：" + list.join("、")) : "";
+}
+
+function composeTextWithKeywords(keywords, bodyText) {
+  const header = formatKeywordsHeader(keywords);
+  const body = String(bodyText || "").replace(/\r\n?/g, "\n").trim();
+  if (header && body) return header + "\n" + body;
+  if (header) return header;
+  return body;
+}
+
+function buildMemoryTimeline(messages, summaryDepth, layerRules) {
   const list = Array.isArray(messages) ? messages : [];
   const total = list.length;
   const split = (typeof summaryDepth === "number" && isFinite(summaryDepth))
     ? Math.max(0, Math.floor(summaryDepth))
     : DEFAULT_MEMORY_DEPTH;
+  const rules = (layerRules && typeof layerRules === "object")
+    ? {
+        nearEnabled: Boolean(layerRules.nearEnabled),
+        nearMaxDepth: typeof layerRules.nearMaxDepth === "number" && isFinite(layerRules.nearMaxDepth)
+          ? Math.floor(layerRules.nearMaxDepth)
+          : (split > 0 ? split - 1 : 0),
+        farEnabled: Boolean(layerRules.farEnabled),
+        farMinDepth: typeof layerRules.farMinDepth === "number" && isFinite(layerRules.farMinDepth)
+          ? Math.floor(layerRules.farMinDepth)
+          : split,
+      }
+    : {
+        nearEnabled: split > 0,
+        nearMaxDepth: split > 0 ? split - 1 : 0,
+        farEnabled: true,
+        farMinDepth: split,
+      };
+
+  const depthByIndex = new Array(total);
+  let visDepth = 0;
+  for (let i = total - 1; i >= 0; i--) {
+    const m = list[i];
+    if (!m || typeof m !== "object" || m.is_hidden || m.is_system) {
+      depthByIndex[i] = -1;
+    } else {
+      depthByIndex[i] = visDepth++;
+    }
+  }
+
   const floors = [];
   for (let i = total - 1; i >= 0; i--) {
     const msg = list[i];
     if (!msg || typeof msg !== "object") continue;
-    const rawContent = msg.message !== undefined ? msg.message : (msg.mes !== undefined ? msg.mes : "");
+    const rawContent = msg.message !== undefined ? msg.message : "";
     const blocks = parseMessageMemoryBlocks(rawContent);
     if (!blocks.length) continue;
+    blocks.forEach(function (blk) {
+      if (blk.kind === "summary" || blk.kind === "recap") {
+        const parsedKw = parseKeywordsHeader(blk.inner);
+        blk.keywords = parsedKw.keywords;
+        blk.body = parsedKw.body;
+      }
+    });
     const floorId = (typeof msg.message_id === "number" && isFinite(msg.message_id)) ? msg.message_id : i;
-    const depth = total - 1 - i;
+    const depth = depthByIndex[i];
+    const isHidden = depth < 0;
+    let sendMode = "both";
+    if (isHidden) {
+      sendMode = "hidden";
+    } else if (rules.farEnabled && depth >= rules.farMinDepth) {
+      sendMode = "summary_only";
+    } else if (rules.nearEnabled && depth <= rules.nearMaxDepth) {
+      sendMode = "prose_only";
+    }
     floors.push({
       messageId: floorId,
       floorNumber: floorId,
       depth: depth,
-      isFarLayer: split > 0 ? depth >= split : false,
+      isHidden: isHidden,
+      sendMode: sendMode,
+      isFarLayer: sendMode === "summary_only",
       isUser: Boolean(msg.is_user) || String(msg.role || "").toLowerCase() === "user",
       senderName: String(msg.name || (msg.is_user ? "User" : "AI") || "AI"),
       rawMessage: String(rawContent || ""),
@@ -410,6 +523,7 @@ function upsertMemoryBlockInText(rawText, kind, nextInnerText, blockIndex) {
 // Floor-based volume summary engine (standalone <recap> messages with extra markers).
 
 export {
+  normalizeKeywordsList, parseKeywordsHeader, formatKeywordsHeader, composeTextWithKeywords,
   maskProtectedRegions, parseNoteItemLine, serializeNoteItemLine,
   parseNotesItems, serializeNotesItems, parseMessageMemoryBlocks,
   maskCodeRegionsForTagScan, stripMaskedTagBlocks, extractFloorPreviewText,

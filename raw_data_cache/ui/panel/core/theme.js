@@ -1,6 +1,8 @@
 import { DEFAULT_CARD_THEME_CONFIG, DEFAULT_PANEL_ACCENT } from "./constants.js";
 
 // Pure hex color utilities, contrast math, panel theme, and card theme token calculation.
+const CSS_RGBA_RE = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)$/i;
+
 function normalizeHex(hex) {
   const raw = String(hex || "").trim();
   if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
@@ -10,27 +12,41 @@ function normalizeHex(hex) {
   return null;
 }
 
+function rgbToHex(r, g, b) {
+  return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+
+function hexToRgbInt(hex, fallbackHex) {
+  const clean = normalizeHex(hex) || fallbackHex;
+  return parseInt(clean.slice(1), 16);
+}
+
+function rgbRelativeLuminance(r, g, b) {
+  const sr = r / 255;
+  const sg = g / 255;
+  const sb = b / 255;
+  const lr = sr <= 0.03928 ? sr / 12.92 : Math.pow((sr + 0.055) / 1.055, 2.4);
+  const lg = sg <= 0.03928 ? sg / 12.92 : Math.pow((sg + 0.055) / 1.055, 2.4);
+  const lb = sb <= 0.03928 ? sb / 12.92 : Math.pow((sb + 0.055) / 1.055, 2.4);
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function contrastFromLuminance(la, lb) {
+  return la >= lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
 function hexToRgba(hex, alpha) {
-  const clean = normalizeHex(hex) || "#828c9c";
-  const n = parseInt(clean.slice(1), 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
+  const n = hexToRgbInt(hex, DEFAULT_PANEL_ACCENT);
+  return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + alpha + ")";
 }
 
 function computeHexRelativeLuminance(hex) {
-  const clean = normalizeHex(hex) || "#828c9c";
-  const n = parseInt(clean.slice(1), 16);
-  const toLinear = function (c) {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * toLinear((n >> 16) & 255) + 0.7152 * toLinear((n >> 8) & 255) + 0.0722 * toLinear(n & 255);
+  const n = hexToRgbInt(hex, DEFAULT_PANEL_ACCENT);
+  return rgbRelativeLuminance((n >> 16) & 255, (n >> 8) & 255, n & 255);
 }
 
 function buildThemeFromHex(hex, key) {
-  const clean = normalizeHex(hex) || "#828c9c";
+  const clean = normalizeHex(hex) || DEFAULT_PANEL_ACCENT;
   return {
     key: key || "custom",
     accent: clean,
@@ -41,26 +57,42 @@ function buildThemeFromHex(hex, key) {
   };
 }
 
-function parseCssColorToHex(colorStr) {
+function parseRgbaColor(colorStr) {
   const raw = String(colorStr || "").trim();
-  const m = raw.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,\/]\s*[\d.]+%?)?\s*\)$/i);
+  const m = raw.match(CSS_RGBA_RE);
   if (m) {
-    const toByteHex = function (v) {
-      return ("0" + Math.round(Math.min(Math.max(Number(v) || 0, 0), 255)).toString(16)).slice(-2);
-    };
-    return "#" + toByteHex(m[1]) + toByteHex(m[2]) + toByteHex(m[3]);
+    const r = Math.round(Math.min(Math.max(Number(m[1]) || 0, 0), 255));
+    const g = Math.round(Math.min(Math.max(Number(m[2]) || 0, 0), 255));
+    const b = Math.round(Math.min(Math.max(Number(m[3]) || 0, 0), 255));
+    let a = 1;
+    if (m[4] !== undefined) {
+      a = m[4].endsWith("%") ? Number(m[4].slice(0, -1)) / 100 : Number(m[4]);
+    }
+    if (!isFinite(a)) a = 1;
+    return { r: r, g: g, b: b, a: Math.min(Math.max(a, 0), 1) };
   }
-  return normalizeHex(raw);
+  const hex = normalizeHex(raw);
+  if (hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 };
+  }
+  return null;
+}
+
+function parseCssColorToHex(colorStr) {
+  const rgba = parseRgbaColor(colorStr);
+  return rgba ? rgbToHex(rgba.r, rgba.g, rgba.b) : null;
 }
 
 function resolveHostPanelPalette(accentHex, hostBgHex) {
   const rawAccent = normalizeHex(accentHex) || DEFAULT_PANEL_ACCENT;
   const bgHex = normalizeHex(hostBgHex) || "";
-  const isLightHost = Boolean(bgHex && computeHexRelativeLuminance(bgHex) > 0.45);
+  const bgLum = bgHex ? computeHexRelativeLuminance(bgHex) : -1;
+  const isLightHost = bgLum > 0.45;
   const refFg = isLightHost ? "#16131a" : "#eee9f2";
-  const effAccent = bgHex ? ensureAccentLegible(rawAccent, bgHex, refFg) : rawAccent;
-  const effWarn = bgHex ? ensureAccentLegible("#c9862c", bgHex, refFg) : "#c9862c";
-  const effDanger = bgHex ? ensureAccentLegible("#d9535f", bgHex, refFg) : "#d9535f";
+  const effAccent = bgHex ? ensureAccentLegible(rawAccent, bgHex, refFg, bgLum) : rawAccent;
+  const effWarn = bgHex ? ensureAccentLegible("#c9862c", bgHex, refFg, bgLum) : "#c9862c";
+  const effDanger = bgHex ? ensureAccentLegible("#d9535f", bgHex, refFg, bgLum) : "#d9535f";
   return {
     accent: effAccent,
     accentFg: pickHigherContrastForeground(effAccent),
@@ -78,95 +110,107 @@ function resolveHostPanelPalette(accentHex, hostBgHex) {
 }
 
 function computeContrastRatio(hexA, hexB) {
-  const la = computeHexRelativeLuminance(hexA);
-  const lb = computeHexRelativeLuminance(hexB);
-  const hi = Math.max(la, lb);
-  const lo = Math.min(la, lb);
-  return (hi + 0.05) / (lo + 0.05);
+  return contrastFromLuminance(computeHexRelativeLuminance(hexA), computeHexRelativeLuminance(hexB));
 }
+
+const LUM_WHITE = 1;
+const LUM_BLACK = 0;
+const LUM_DARK_FG = computeHexRelativeLuminance("#16131a");
 
 function pickHigherContrastForeground(bgHex) {
-  const lightFg = "#ffffff";
-  const darkFg = "#16131a";
-  const cLight = computeContrastRatio(bgHex, lightFg);
-  const cDark = computeContrastRatio(bgHex, darkFg);
-  if (Math.max(cLight, cDark) >= 4.5) return cDark > cLight ? darkFg : lightFg;
-  return computeContrastRatio(bgHex, "#000000") > cLight ? "#000000" : lightFg;
+  const bgLum = computeHexRelativeLuminance(bgHex);
+  const cLight = contrastFromLuminance(bgLum, LUM_WHITE);
+  const cDark = contrastFromLuminance(bgLum, LUM_DARK_FG);
+  if (Math.max(cLight, cDark) >= 4.5) return cDark > cLight ? "#16131a" : "#ffffff";
+  return contrastFromLuminance(bgLum, LUM_BLACK) > cLight ? "#000000" : "#ffffff";
 }
 
-function mixRgbToward(hexA, hexB, weightB) {
-  const a = normalizeHex(hexA) || "#000000";
-  const b = normalizeHex(hexB) || "#ffffff";
-  const t = Math.min(Math.max(Number(weightB) || 0, 0), 1);
-  const na = parseInt(a.slice(1), 16);
-  const nb = parseInt(b.slice(1), 16);
-  const mix = function (c1, c2) {
-    return Math.min(255, Math.max(0, Math.round(c1 + (c2 - c1) * t)));
-  };
-  const r = mix((na >> 16) & 255, (nb >> 16) & 255);
-  const g = mix((na >> 8) & 255, (nb >> 8) & 255);
-  const bl = mix(na & 255, nb & 255);
-  return "#" + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
-}
-
-function ensureAccentLegible(rawAccentHex, bgHex, fgHex) {
+function ensureAccentLegible(rawAccentHex, bgHex, fgHex, precomputedBgLum) {
   const clean = normalizeHex(rawAccentHex) || DEFAULT_CARD_THEME_CONFIG.customAccentHex;
-  if (computeContrastRatio(clean, bgHex) >= 4.5) return clean;
+  const bgLum = typeof precomputedBgLum === "number" ? precomputedBgLum : computeHexRelativeLuminance(bgHex);
+  const na = parseInt(clean.slice(1), 16);
+  const ar = (na >> 16) & 255;
+  const ag = (na >> 8) & 255;
+  const ab = na & 255;
+  if (contrastFromLuminance(rgbRelativeLuminance(ar, ag, ab), bgLum) >= 4.5) return clean;
+
+  const cleanFg = normalizeHex(fgHex) || "#ffffff";
+  const nf = parseInt(cleanFg.slice(1), 16);
+  const fr = (nf >> 16) & 255;
+  const fg = (nf >> 8) & 255;
+  const fb = nf & 255;
+
   let lo = 0;
   let hi = 1;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 10; i++) {
     const mid = (lo + hi) / 2;
-    const cand = mixRgbToward(clean, fgHex, mid);
-    if (computeContrastRatio(cand, bgHex) >= 4.55) {
+    const r = Math.round(ar + (fr - ar) * mid);
+    const g = Math.round(ag + (fg - ag) * mid);
+    const b = Math.round(ab + (fb - ab) * mid);
+    if (contrastFromLuminance(rgbRelativeLuminance(r, g, b), bgLum) >= 4.55) {
       hi = mid;
     } else {
       lo = mid;
     }
   }
-  const res = mixRgbToward(clean, fgHex, hi);
-  return computeContrastRatio(res, bgHex) >= 4.5 ? res : fgHex;
+  const rr = Math.round(ar + (fr - ar) * hi);
+  const rg = Math.round(ag + (fg - ag) * hi);
+  const rb = Math.round(ab + (fb - ab) * hi);
+  return contrastFromLuminance(rgbRelativeLuminance(rr, rg, rb), bgLum) >= 4.5 ? rgbToHex(rr, rg, rb) : cleanFg;
 }
 
-function resolveCardTextColors(bgHex) {
-  const lightPref = "#eee9f2";
-  const darkPref = "#221b28";
-  const cLight = computeContrastRatio(bgHex, lightPref);
-  const cDark = computeContrastRatio(bgHex, darkPref);
-  let fgHex = cDark >= cLight ? darkPref : lightPref;
-  let isLightBg = cDark >= cLight;
-  if (Math.max(cLight, cDark) < 4.6) {
-    const pureLight = "#ffffff";
-    const pureDark = "#110e15";
-    const cPureL = computeContrastRatio(bgHex, pureLight);
-    const cPureD = computeContrastRatio(bgHex, pureDark);
-    fgHex = cPureD >= cPureL ? pureDark : pureLight;
-    isLightBg = cPureD >= cPureL;
-    if (Math.max(cPureL, cPureD) < 4.55) {
-      const cBlack = computeContrastRatio(bgHex, "#000000");
-      if (cBlack >= cPureL) {
-        fgHex = "#000000";
-        isLightBg = true;
-      } else {
-        fgHex = "#ffffff";
-        isLightBg = false;
-      }
-    }
+const LUM_CARD_LIGHT_PREF = computeHexRelativeLuminance("#eee9f2");
+const LUM_CARD_DARK_PREF = computeHexRelativeLuminance("#221b28");
+
+function resolveCardTextColors(bgHex, precomputedBgLum) {
+  const cleanBg = normalizeHex(bgHex) || DEFAULT_CARD_THEME_CONFIG.bgHex;
+  const nb = parseInt(cleanBg.slice(1), 16);
+  const br = (nb >> 16) & 255;
+  const bg = (nb >> 8) & 255;
+  const bb = nb & 255;
+  const bgLum = typeof precomputedBgLum === "number" ? precomputedBgLum : rgbRelativeLuminance(br, bg, bb);
+
+  const cLight = contrastFromLuminance(bgLum, LUM_CARD_LIGHT_PREF);
+  const cDark = contrastFromLuminance(bgLum, LUM_CARD_DARK_PREF);
+  let fgHex;
+  let isLightBg;
+  if (Math.max(cLight, cDark) >= 4.6) {
+    isLightBg = cDark >= cLight;
+    fgHex = isLightBg ? "#221b28" : "#eee9f2";
+  } else {
+    const cWhite = contrastFromLuminance(bgLum, LUM_WHITE);
+    const cBlack = contrastFromLuminance(bgLum, LUM_BLACK);
+    isLightBg = cBlack >= cWhite;
+    fgHex = isLightBg ? "#000000" : "#ffffff";
   }
-  let mutedHex = mixRgbToward(fgHex, bgHex, 0.28);
-  if (computeContrastRatio(bgHex, mutedHex) < 4.5) {
+
+  const nf = parseInt(fgHex.slice(1), 16);
+  const fr = (nf >> 16) & 255;
+  const fg = (nf >> 8) & 255;
+  const fb = nf & 255;
+
+  let mr = Math.round(fr + (br - fr) * 0.28);
+  let mg = Math.round(fg + (bg - fg) * 0.28);
+  let mb = Math.round(fb + (bb - fb) * 0.28);
+  if (contrastFromLuminance(bgLum, rgbRelativeLuminance(mr, mg, mb)) < 4.5) {
     let lo = 0;
     let hi = 0.28;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 8; i++) {
       const mid = (lo + hi) / 2;
-      if (computeContrastRatio(bgHex, mixRgbToward(fgHex, bgHex, mid)) >= 4.55) {
+      const cr = Math.round(fr + (br - fr) * mid);
+      const cg = Math.round(fg + (bg - fg) * mid);
+      const cb = Math.round(fb + (bb - fb) * mid);
+      if (contrastFromLuminance(bgLum, rgbRelativeLuminance(cr, cg, cb)) >= 4.55) {
         lo = mid;
       } else {
         hi = mid;
       }
     }
-    mutedHex = mixRgbToward(fgHex, bgHex, lo);
+    mr = Math.round(fr + (br - fr) * lo);
+    mg = Math.round(fg + (bg - fg) * lo);
+    mb = Math.round(fb + (bb - fb) * lo);
   }
-  return { fgHex: fgHex, mutedHex: mutedHex, isLightBg: isLightBg };
+  return { fgHex: fgHex, mutedHex: rgbToHex(mr, mg, mb), isLightBg: isLightBg };
 }
 
 function normalizeCardThemeConfig(raw) {
@@ -184,7 +228,8 @@ function normalizeCardThemeConfig(raw) {
 function resolveCardThemeTokens(rawConfig, panelAccentHex) {
   const cfg = normalizeCardThemeConfig(rawConfig);
   const bgHex = cfg.bgHex;
-  const textPair = resolveCardTextColors(bgHex);
+  const bgLum = computeHexRelativeLuminance(bgHex);
+  const textPair = resolveCardTextColors(bgHex, bgLum);
   const fgHex = textPair.fgHex;
   const mutedHex = textPair.mutedHex;
   const isLightBg = textPair.isLightBg;
@@ -195,7 +240,7 @@ function resolveCardThemeTokens(rawConfig, panelAccentHex) {
   const rawAccent = cfg.syncAccent
     ? (normalizeHex(panelAccentHex) || DEFAULT_PANEL_ACCENT)
     : cfg.customAccentHex;
-  const effectiveAccent = ensureAccentLegible(rawAccent, bgHex, fgHex);
+  const effectiveAccent = ensureAccentLegible(rawAccent, bgHex, fgHex, bgLum);
   const accentFg = pickHigherContrastForeground(effectiveAccent);
 
   return {
@@ -220,4 +265,4 @@ function resolvePanelTheme(accentHex) {
   return buildThemeFromHex(clean, "unified");
 }
 
-export { buildThemeFromHex, computeContrastRatio, computeHexRelativeLuminance, ensureAccentLegible, hexToRgba, normalizeCardThemeConfig, normalizeHex, parseCssColorToHex, resolveCardThemeTokens, resolveHostPanelPalette, resolvePanelTheme };
+export { buildThemeFromHex, computeContrastRatio, computeHexRelativeLuminance, ensureAccentLegible, hexToRgba, normalizeCardThemeConfig, normalizeHex, parseCssColorToHex, parseRgbaColor, resolveCardThemeTokens, resolveHostPanelPalette, resolvePanelTheme };

@@ -1,4 +1,5 @@
-import { buildMemoryTimeline, deleteMemoryBlockInText, getMessageVolumeCoverId, getMsgFloorId, isMessageHiddenFlag, isVolumeMessage } from "../../core/memory/index.js";
+import { SUMMARY_MODULE_ID } from "../../core/constants.js";
+import { buildMemoryTimeline, deleteMemoryBlockInText, getMsgFloorId, isVolumeMessage } from "../../core/memory/index.js";
 
 function createSummaryViewRenderer(deps) {
   const {
@@ -10,15 +11,65 @@ function createSummaryViewRenderer(deps) {
     loadAllChatMessagesSafe,
     applyChatMemoryUpdate,
     batchDeleteSummaryBlocks,
+    isPresetPromptEnabled,
+    setBannerWithLink,
+    getFilterValue,
+    getSearchQuery,
+    collectExistingChatKeywords,
+    createKeywordPillRow,
     syncSectionVisibility,
     observeChatId,
     renderBatchBar,
     selection,
     createSelectCheckbox,
+    setFloatingAddButton,
+    onCreateSummary,
   } = deps;
 
-  function renderSummarySection(view, summaryDepth) {
+  const SEND_MODE_LABEL = {
+    summary_only: "仅发摘要",
+    prose_only: "近层暂不发",
+    both: "原文+摘要",
+    hidden: "已隐藏",
+  };
+
+  function matchesSummaryQuery(entry, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+    const kws = Array.isArray(entry.blk.keywords) ? entry.blk.keywords.join(" ") : "";
+    const hay = [
+      "#" + entry.floor.floorNumber,
+      String(entry.floor.floorNumber),
+      entry.floor.depth >= 0 ? ("d" + entry.floor.depth) : "已隐藏",
+      kws,
+      String(entry.blk.body || entry.blk.inner || ""),
+    ].join(" ").toLowerCase();
+    return q.split(/\s+/).filter(Boolean).every(function (tok) { return hay.indexOf(tok) !== -1; });
+  }
+
+  function matchesSummaryFilter(floor, filterVal) {
+    if (filterVal === "all") return true;
+    if (filterVal === "hidden") return floor.sendMode === "hidden";
+    if (filterVal === "sending") return floor.sendMode === "summary_only" || floor.sendMode === "both";
+    return floor.sendMode !== "hidden";
+  }
+
+  function renderSummarySection(view, preset, depthCfg) {
     syncSectionVisibility(view, "summary");
+    const prompts = preset && preset.prompts;
+    const toggleOn = typeof isPresetPromptEnabled === "function"
+      ? isPresetPromptEnabled(prompts, SUMMARY_MODULE_ID, false)
+      : true;
+    if (!toggleOn && view.summaryDisabledBanner && typeof setBannerWithLink === "function") {
+      setBannerWithLink(
+        view.summaryDisabledBanner,
+        "当前已关闭「启用摘要」，新回复不会生成摘要；已有摘要仍按当前正则规则生效。",
+        true
+      );
+      view.summaryDisabledBanner.style.display = "";
+    } else if (view.summaryDisabledBanner) {
+      view.summaryDisabledBanner.style.display = "none";
+    }
 
     const loaded = loadAllChatMessagesSafe(false);
     observeChatId(loaded.chatId);
@@ -27,9 +78,19 @@ function createSummaryViewRenderer(deps) {
     view.latestSessionOpen = Boolean(loaded.sessionOpen);
 
     const canAdd = Boolean(loaded.ok && loaded.sessionOpen && view.latestMessages.length > 0);
-    view.addMemBtn.disabled = false;
-    view.addMemBtn.classList.toggle("is-disabled", !canAdd);
-    view.addMemBtn.setAttribute("aria-disabled", String(!canAdd));
+    function syncSummaryFab(hiddenBySelect) {
+      if (typeof setFloatingAddButton !== "function") return;
+      if (hiddenBySelect) {
+        setFloatingAddButton(null);
+      } else {
+        setFloatingAddButton({
+          action: "new-memory",
+          label: "新增摘要",
+          disabled: !canAdd,
+          onClick: function () { if (typeof onCreateSummary === "function") onCreateSummary(view); },
+        });
+      }
+    }
 
     if (!loaded.ok) {
       view.errEl.textContent = loaded.error;
@@ -38,6 +99,7 @@ function createSummaryViewRenderer(deps) {
       view.summarySelectBtn.style.display = "none";
       view.batchBar.style.display = "none";
       view.feed.innerHTML = "";
+      syncSummaryFab(false);
       return;
     }
     view.errEl.style.display = "none";
@@ -52,21 +114,28 @@ function createSummaryViewRenderer(deps) {
       noChatEl.setAttribute("data-yd-mem-no-chat", "true");
       noChatEl.textContent = "当前未打开聊天会话，请先打开一个对话后再管理摘要。";
       view.feed.appendChild(noChatEl);
+      syncSummaryFab(false);
       return;
     }
 
-    // 与 SillyTavern 原生 depth 一致：仅未隐藏消息参与 depth 计数；展示时进一步排除已归卷楼层与独立总结楼层。
-    const usableMessages = view.latestMessages.filter(function (m) {
-      return m && typeof m === "object" && !isMessageHiddenFlag(m);
+    const summaryDepth = (depthCfg && typeof depthCfg.memoryDepth === "number") ? depthCfg.memoryDepth : 0;
+    const filterVal = typeof getFilterValue === "function" ? getFilterValue() : "visible";
+    const searchQuery = typeof getSearchQuery === "function" ? String(getSearchQuery() || "") : "";
+
+    // 用完整消息列表计算真实深度（与酒馆正则生效深度一致），仅在组装摘要卡片时跳过独立总结楼层。
+    const volMsgIdSet = {};
+    view.latestMessages.forEach(function (m, idx) {
+      if (m && typeof m === "object" && isVolumeMessage(m)) {
+        volMsgIdSet[getMsgFloorId(m, idx)] = true;
+      }
     });
-    const timeline = buildMemoryTimeline(usableMessages, summaryDepth);
-    const visibleCards = [];
+    const timeline = buildMemoryTimeline(view.latestMessages, summaryDepth, depthCfg);
+    const allCards = [];
     timeline.forEach(function (floor) {
-      const origMsg = usableMessages.find(function (m, idx) { return getMsgFloorId(m, idx) === floor.messageId; });
-      if (origMsg && (isVolumeMessage(origMsg) || getMessageVolumeCoverId(origMsg))) return;
+      if (volMsgIdSet[floor.messageId]) return;
       floor.blocks.forEach(function (blk) {
         if (blk.kind !== "summary") return;
-        visibleCards.push({
+        allCards.push({
           key: blk.kind + ":" + floor.messageId + ":" + blk.blockIndex,
           floor: floor,
           blk: blk,
@@ -74,7 +143,16 @@ function createSummaryViewRenderer(deps) {
       });
     });
 
-    view.summaryStatsEl.textContent = "未归卷 " + visibleCards.length + " 条 · 分层 " + (summaryDepth > 0 ? (summaryDepth + " 层") : "关闭");
+    const visibleCards = allCards.filter(function (entry) {
+      return matchesSummaryFilter(entry.floor, filterVal) && matchesSummaryQuery(entry, searchQuery);
+    });
+
+    const depthLabel = (depthCfg && depthCfg.farEnabled)
+      ? ("留原文 " + summaryDepth + " 层")
+      : (depthCfg && depthCfg.nearEnabled ? "近层去摘要" : "按正则现状");
+    view.summaryStatsEl.textContent = (searchQuery.trim() || filterVal !== "visible")
+      ? ("匹配 " + visibleCards.length + " / " + allCards.length + " 条 · " + depthLabel)
+      : ("共 " + visibleCards.length + " 条 · " + depthLabel);
 
     const selectableKeys = visibleCards.map(function (c) { return c.key; });
     selection.pruneToKeys(selectableKeys);
@@ -84,7 +162,7 @@ function createSummaryViewRenderer(deps) {
     view.summarySelectBtn.style.display = selectableKeys.length > 0 ? "" : "none";
     view.summarySelectBtn.textContent = selectMode ? "完成" : "多选";
     view.summarySelectBtn.classList.toggle("is-active", selectMode);
-    view.addMemBtn.style.display = selectMode ? "none" : "";
+    syncSummaryFab(selectMode);
 
     if (selectMode) {
       const byKey = {};
@@ -125,16 +203,24 @@ function createSummaryViewRenderer(deps) {
       emptyEl.className = "yd-mem-empty";
       emptyEl.textContent = view.latestMessages.length === 0
         ? "当前会话暂无消息，发送或生成对话后可在此查看和编辑摘要。"
-        : "当前没有未归卷的摘要；开启「启用摘要」后会在回复末尾生成，也可点击上方「新增」手动添加。";
+        : ((searchQuery.trim() || filterVal !== "visible")
+          ? "未找到匹配的摘要条目。"
+          : "当前暂无摘要；开启「启用摘要」后会在回复末尾生成，也可点击右下角 + 新增。");
       view.feed.appendChild(emptyEl);
       return;
     }
 
     let dividerInserted = false;
+    const showDivider = Boolean(
+      summaryDepth > 0
+      && depthCfg && depthCfg.farEnabled
+      && !searchQuery.trim()
+      && (filterVal === "visible" || filterVal === "all")
+    );
     visibleCards.forEach(function (entry) {
       const floor = entry.floor;
       const blk = entry.blk;
-      if (summaryDepth > 0 && !dividerInserted && floor.depth >= summaryDepth) {
+      if (showDivider && !dividerInserted && !floor.isHidden && floor.depth >= summaryDepth) {
         dividerInserted = true;
         const divEl = hd.createElement("div");
         divEl.className = "yd-mem-divider";
@@ -145,9 +231,10 @@ function createSummaryViewRenderer(deps) {
 
       const isSelected = selectMode && selection.has(entry.key);
       const card = hd.createElement("div");
-      card.className = "yd-mem-card" + (floor.isFarLayer ? " is-far" : "") + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
+      card.className = "yd-mem-card" + (floor.isFarLayer || floor.isHidden ? " is-far" : "") + (isSelected ? " is-selected" : "") + (selectMode ? " is-selectable" : "");
       card.setAttribute("data-yd-mem-kind", blk.kind);
       card.setAttribute("data-yd-mem-floor", String(floor.floorNumber));
+      card.setAttribute("data-yd-mem-send-mode", floor.sendMode || "");
 
       const cardHead = hd.createElement("div");
       cardHead.className = "yd-mem-card-head";
@@ -164,11 +251,11 @@ function createSummaryViewRenderer(deps) {
 
       const floorSpan = hd.createElement("span");
       floorSpan.className = "yd-mem-floor-title";
-      const depthTag = floor.depth === 0 ? "最新" : ("D" + floor.depth);
+      const depthTag = floor.isHidden ? "已隐藏" : (floor.depth === 0 ? "最新" : ("D" + floor.depth));
       floorSpan.textContent = "#" + floor.floorNumber + " · " + depthTag;
       const layerPill = hd.createElement("span");
-      layerPill.className = floor.isFarLayer ? "yd-mem-cat-pill" : "yd-mem-arch-pill";
-      layerPill.textContent = floor.isFarLayer ? "发送摘要" : "发送原文";
+      layerPill.className = (floor.sendMode === "summary_only" || floor.sendMode === "both") ? "yd-mem-cat-pill" : "yd-mem-arch-pill";
+      layerPill.textContent = SEND_MODE_LABEL[floor.sendMode] || "原文+摘要";
       metaLeft.appendChild(floorSpan);
       metaLeft.appendChild(layerPill);
       cardHead.appendChild(metaLeft);
@@ -187,11 +274,11 @@ function createSummaryViewRenderer(deps) {
         editBlkBtn.addEventListener("click", function () {
           openMemoryModal({
             mode: "edit-block",
-            kind: blk.kind,
             messageId: floor.messageId,
             blockIndex: blk.blockIndex,
             rawInner: blk.inner,
             chatId: view.latestChatId,
+            existingKeywords: typeof collectExistingChatKeywords === "function" ? collectExistingChatKeywords() : [],
           });
         });
 
@@ -227,9 +314,13 @@ function createSummaryViewRenderer(deps) {
 
       card.appendChild(cardHead);
 
+      const kwRow = typeof createKeywordPillRow === "function" ? createKeywordPillRow(blk.keywords, searchQuery) : null;
+      if (kwRow) card.appendChild(kwRow);
+
       const textDiv = hd.createElement("div");
       textDiv.className = "yd-mem-text";
-      textDiv.textContent = blk.inner || "（空内容）";
+      const displayBody = blk.body !== undefined ? blk.body : blk.inner;
+      textDiv.textContent = displayBody || "（空内容）";
       card.appendChild(textDiv);
       view.feed.appendChild(card);
     });
