@@ -431,7 +431,7 @@ function applyFoldDefaultBtnVisual(btn, label, isOpen) {
   btn.textContent = openFlag ? "默认展开" : "默认折叠";
   btn.classList.toggle("is-open", openFlag);
   btn.setAttribute("aria-pressed", String(openFlag));
-  btn.title = "点击切换「" + label + "」默认展开或折叠（当前：" + (openFlag ? "默认展开" : "默认折叠") + "）";
+  btn.title = "切换「" + label + "」默认状态（当前：" + (openFlag ? "默认展开" : "默认折叠") + "）";
 }
 
 function syncFoldableCardsState(hd, cardType, isOpen, rootEl) {
@@ -725,19 +725,6 @@ function enhanceOptionsCards(hd, rootEl, opts) {
 
     const barEl = findDirectFoldBar(cardEl);
     if (barEl) {
-      let countEl = barEl.querySelector ? barEl.querySelector(".yd-opt-count") : null;
-      if (!countEl) {
-        countEl = hd.createElement("span");
-        countEl.className = "yd-opt-count";
-        const titleEl = barEl.querySelector ? barEl.querySelector(".yd-fold-title, .custom-yd-fold-title") : null;
-        if (titleEl && titleEl.parentNode === barEl && typeof barEl.insertBefore === "function") {
-          barEl.insertBefore(countEl, titleEl.nextSibling);
-        } else {
-          barEl.appendChild(countEl);
-        }
-      }
-      countEl.textContent = parsedItems.length + " 项";
-
       let modesEl = barEl.querySelector ? barEl.querySelector(".yd-opt-modes") : null;
       if (!modesEl) {
         modesEl = hd.createElement("div");
@@ -767,13 +754,19 @@ function enhanceOptionsCards(hd, rootEl, opts) {
           modesEl.appendChild(mBtn);
         });
 
+        const titleEl = barEl.querySelector ? barEl.querySelector(".yd-fold-title, .custom-yd-fold-title") : null;
+        if (titleEl && titleEl.parentNode === barEl && typeof barEl.insertBefore === "function") {
+          barEl.insertBefore(modesEl, titleEl.nextSibling);
+        } else {
+          barEl.appendChild(modesEl);
+        }
+
         let controlsEl = barEl.querySelector ? barEl.querySelector(".yd-opt-controls") : null;
         if (!controlsEl) {
           controlsEl = hd.createElement("span");
           controlsEl.className = "yd-opt-controls";
           barEl.appendChild(controlsEl);
         }
-        controlsEl.appendChild(modesEl);
         const foldDefaultEl = barEl.querySelector ? barEl.querySelector(".yd-fold-default-btn") : null;
         if (foldDefaultEl) controlsEl.appendChild(foldDefaultEl);
         const foldArrowEl = barEl.querySelector ? barEl.querySelector(".yd-fold-arrow, .custom-yd-fold-arrow") : null;
@@ -858,10 +851,10 @@ function enhanceOptionsCards(hd, rootEl, opts) {
             hostNav.clipboard.writeText(fillText).then(function () {
               showCardToast("已复制选项内容");
             }).catch(function () {
-              showCardToast("未找到酒馆输入框，请长按复制文本");
+              showCardToast("未检测到输入框，请手动复制文本");
             });
           } else {
-            showCardToast("未找到酒馆输入框，请手动复制文本");
+            showCardToast("未检测到输入框，请手动复制文本");
           }
         });
 
@@ -870,7 +863,7 @@ function enhanceOptionsCards(hd, rootEl, opts) {
     } else {
       const emptyEl = hd.createElement("div");
       emptyEl.className = "yd-opt-empty";
-      emptyEl.textContent = "未识别到有效选项，请检查原始输出。";
+      emptyEl.textContent = "未识别到选项内容。";
       listEl.appendChild(emptyEl);
     }
 

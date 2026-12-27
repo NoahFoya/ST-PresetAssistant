@@ -346,7 +346,7 @@ function createAssistantTab(ctx) {
       tuckTitle.textContent = "悬浮球贴边半隐藏";
       const tuckDesc = hd.createElement("span");
       tuckDesc.className = "yd-pref-desc";
-      tuckDesc.textContent = "靠边停放片刻后缩进一半，轻点展开";
+      tuckDesc.textContent = "靠边停放片刻后自动半隐藏，轻点恢复";
       tuckMeta.appendChild(tuckTitle);
       tuckMeta.appendChild(tuckDesc);
 
@@ -416,7 +416,7 @@ function createAssistantTab(ctx) {
       updateActionBtn.className = "yd-btn-secondary";
       updateActionBtn.setAttribute("data-yd-action", "update-action");
       updateActionBtn.textContent = "检查更新";
-      updateActionBtn.title = "立即连接更新源检查是否有新版本";
+      updateActionBtn.title = "立即检查新版本";
       updateActionBtn.addEventListener("click", function () {
         const upd = getUpdateState();
         if (updateActionBtn.disabled || upd.isCheckingUpdate || upd.isDownloadingUpdate) return;
@@ -449,7 +449,7 @@ function createAssistantTab(ctx) {
       autoTitle.textContent = "启动时自动检查";
       const autoDesc = hd.createElement("span");
       autoDesc.className = "yd-pref-desc";
-      autoDesc.textContent = "开启后进入面板时自动连接更新源";
+      autoDesc.textContent = "打开页面时自动检查新版本";
       autoMeta.appendChild(autoTitle);
       autoMeta.appendChild(autoDesc);
 

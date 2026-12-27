@@ -194,7 +194,7 @@ function createMemorySettingsPane(deps) {
   floorModeTitle.textContent = "楼层编号显示";
   const floorModeDesc = hd.createElement("span");
   floorModeDesc.className = "yd-pref-desc";
-  floorModeDesc.textContent = "切换记忆列表与楼层选择器中的编号方式，搜索框同时兼容两种写法";
+  floorModeDesc.textContent = "切换记忆页与选择器中的楼层编号显示；搜索同时支持 #x 与 Dx";
   floorModeMeta.appendChild(floorModeTitle);
   floorModeMeta.appendChild(floorModeDesc);
   const floorModeSelect = hd.createElement("select");
@@ -471,7 +471,7 @@ function createMemorySettingsPane(deps) {
   });
   const ctxHint = hd.createElement("div");
   ctxHint.className = "yd-pref-desc";
-  ctxHint.textContent = "生成总结时按所选范围单独附带，不影响当前对话进度。";
+  ctxHint.textContent = "生成总结时附带已勾选项，不改动当前对话。";
   ctxRow.appendChild(ctxGrid);
   ctxRow.appendChild(ctxHint);
   ctxList.appendChild(ctxRow);
@@ -503,7 +503,7 @@ function createMemorySettingsPane(deps) {
   const summaryPromptArea = hd.createElement("textarea");
   summaryPromptArea.className = "yd-textarea";
   summaryPromptArea.rows = 5;
-  summaryPromptArea.placeholder = "留空则沿用内置默认总结提示词…";
+  summaryPromptArea.placeholder = "留空使用内置默认提示词";
   summaryPromptArea.setAttribute("data-yd-mem-summary-prompt", "true");
   summaryPromptArea.setAttribute("aria-label", "自定义总结提示词");
 
@@ -759,7 +759,7 @@ function createMemorySettingsPane(deps) {
   fillDefaultPromptBtn.addEventListener("click", function () {
     summaryPromptArea.value = DEFAULT_VOLUME_SUMMARY_PROMPT;
     saveMemoryPrefs({ summaryPrompt: DEFAULT_VOLUME_SUMMARY_PROMPT });
-    showToast("已填入默认总结提示词模板，可直接修改");
+    showToast("已填入默认总结提示词");
   });
   resetPromptBtn.addEventListener("click", function () {
     summaryPromptArea.value = "";

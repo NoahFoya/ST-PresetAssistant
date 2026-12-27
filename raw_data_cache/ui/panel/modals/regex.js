@@ -129,7 +129,7 @@ function createRegexModals(ctx, helpers) {
         key: "findRegex",
         rows: 3,
         placeholder: "/<example>([\\s\\S]*?)<\\/example>/gi",
-        hint: "格式需为 /pattern/flags；保存时自动检查 RegExp 语法。",
+        hint: "格式为 /表达式/修饰符，保存时自动校验语法。",
       },
       {
         label: "替换为",
@@ -144,7 +144,7 @@ function createRegexModals(ctx, helpers) {
         attrField: "trimStrings",
         rows: 2,
         placeholder: "每行一条需要从匹配中剥离的片段",
-        hint: "每行一条；执行替换前先从匹配结果中剥离这些片段。",
+        hint: "每行一条，替换前先从命中文本中移除。",
       },
     ].forEach(function (spec) {
       const ta = hd.createElement("textarea");

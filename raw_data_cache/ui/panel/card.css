@@ -357,16 +357,6 @@ html[data-yd-fold-options="0"] .yd-opt-box:not([data-yd-fold-enhanced="1"]) .yd-
   border: 1px solid color-mix(in srgb, var(--yd-card-accent) 30%, transparent);
 }
 
-.yd-opt-count {
-  font-size: 0.74em;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--yd-card-accent-soft);
-  color: var(--yd-card-accent);
-  border: 1px solid color-mix(in srgb, var(--yd-card-accent) 34%, transparent);
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
 .yd-opt-controls {
   margin-left: auto;
   display: inline-flex;
@@ -374,13 +364,12 @@ html[data-yd-fold-options="0"] .yd-opt-box:not([data-yd-fold-enhanced="1"]) .yd-
   gap: 6px;
   flex-shrink: 0;
 }
-.yd-opt-controls .yd-opt-modes,
 .yd-opt-controls .yd-fold-default-btn,
 .yd-opt-controls .yd-fold-arrow {
   margin-left: 0;
 }
 .yd-opt-modes {
-  margin-left: auto;
+  margin-left: 2px;
   display: inline-flex;
   padding: 2px;
   border-radius: 8px;
@@ -388,10 +377,6 @@ html[data-yd-fold-options="0"] .yd-opt-box:not([data-yd-fold-enhanced="1"]) .yd-
   border: 1px solid var(--yd-card-border);
   gap: 2px;
   flex-shrink: 0;
-}
-.yd-opt-modes + .yd-fold-default-btn,
-.yd-opt-modes + .yd-fold-arrow {
-  margin-left: 0;
 }
 .yd-mode-btn {
   background: transparent;

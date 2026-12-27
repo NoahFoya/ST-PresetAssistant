@@ -592,7 +592,7 @@ function createUiShared(ctx) {
         return;
       }
       importBox.style.display = "";
-      importText.textContent = "发现未导入的默认方案，不影响已有方案。";
+      importText.textContent = "检测到未导入的默认方案，导入不会覆盖已有方案。";
       importBtn.textContent = "导入默认方案";
       importBtn.style.display = "";
     }
@@ -682,7 +682,7 @@ function createUiShared(ctx) {
     nameInput.className = "yd-input";
     nameInput.maxLength = MAX_PARAM_PROFILE_NAME_LEN;
     nameInput.value = isRename ? targetProf.label : "";
-    nameInput.placeholder = domain === "feature" ? "例如：古风长文重度思考" : "例如：我的长文慢节奏";
+    nameInput.placeholder = domain === "feature" ? "例如：古风长文" : "例如：Gemini 常用参数";
     nameInput.setAttribute("data-yd-profile-name-input", "true");
     const createHint = domain === "feature"
       ? ("将保存当前配置：" + formatFeatureProfileSummary({ snapshot: curSnapshot }, curPrompts))
