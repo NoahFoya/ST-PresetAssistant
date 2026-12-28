@@ -220,6 +220,10 @@ function applyDynamicToggle(prompts, sec, targetId) {
     };
     if (targetId === "yd_core_rules_roleplay") {
       ensureVisibleGroupDefault("代写边界", "yd_player_control_extend");
+      ensureVisibleGroupDefault("游玩难度", "yd_difficulty_normal");
+    } else if (targetId === "yd_core_rules_story") {
+      ensureVisibleGroupDefault("剧情控制", "yd_story_control_steady");
+      ensureVisibleGroupDefault("剧情阻力", "yd_story_resistance_normal");
     }
     if (!hadCoreOnBefore) {
       ensureVisibleGroupDefault("输入处理", "yd_input_continue");
@@ -567,8 +571,8 @@ function featureSnapshotMatches(snapshot, prompts) {
   for (let i = 0; i < snapKeys.length; i++) {
     const k = snapKeys[i];
     if (k === MEMORY_MANAGED_GROUP_KEY) continue;
-    if (k === "代写边界" && modeName === "story") continue;
-    if (k === "内心独白" && modeName === "roleplay") continue;
+    if ((k === "代写边界" || k === "游玩难度") && modeName === "story") continue;
+    if ((k === "内心独白" || k === "剧情控制" || k === "剧情阻力") && modeName === "roleplay") continue;
     const targetVals = cleanSnap[k];
     const curVals = Array.isArray(current[k]) ? current[k] : [];
     if (!sameStringSet(targetVals, curVals)) return false;
@@ -618,8 +622,8 @@ function applyFeatureProfile(prompts, profileOrId, profileList) {
     if (groupKey === MEMORY_MANAGED_GROUP_KEY) return;
     const sec = secByKey[groupKey];
     if (!sec || !sec.items.length || !Object.prototype.hasOwnProperty.call(snapshot, groupKey)) return;
-    if (groupKey === "代写边界" && modeName === "story") return;
-    if (groupKey === "内心独白" && modeName === "roleplay") return;
+    if ((groupKey === "代写边界" || groupKey === "游玩难度") && modeName === "story") return;
+    if ((groupKey === "内心独白" || groupKey === "剧情控制" || groupKey === "剧情阻力") && modeName === "roleplay") return;
     const want = snapshot[groupKey];
     if (want.length === 0) {
       if (!REQUIRED_SINGLE_GROUPS[groupKey]) {
@@ -724,7 +728,7 @@ function buildFeatureProfileDetails(prof, prompts) {
     const controlled = hasProfile && Object.prototype.hasOwnProperty.call(snap, gKey);
     const curIds = Array.isArray(current[gKey]) ? current[gKey] : [];
     const wantIds = controlled ? snap[gKey] : [];
-    const hasDiff = controlled && !(gKey === "代写边界" && modeName === "story") && !(gKey === "内心独白" && modeName === "roleplay")
+    const hasDiff = controlled && !((gKey === "代写边界" || gKey === "游玩难度") && modeName === "story") && !((gKey === "内心独白" || gKey === "剧情控制" || gKey === "剧情阻力") && modeName === "roleplay")
       ? !sameStringSet(curIds, wantIds)
       : false;
     return {
@@ -771,9 +775,9 @@ function buildFeatureEditorGroups(prompts) {
         label: String(it.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim(),
       });
     });
-    const note = gKey === "代写边界"
+    const note = (gKey === "代写边界" || gKey === "游玩难度")
       ? "仅角色扮演生效"
-      : (gKey === "内心独白"
+      : ((gKey === "内心独白" || gKey === "剧情控制" || gKey === "剧情阻力")
         ? "仅故事模式生效"
         : (gKey === "主思考" ? "随模式自动匹配" : ""));
     return {

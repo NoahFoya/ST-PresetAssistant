@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_story_resistance_loose",
+  "name": "[剧情阻力] 宽松 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_difficulty::\n## 剧情阻力\n- 故事里的事态与条件偏顺畅温和，主要角色合乎情理的行动与交涉更容易做成，偶有纰漏常留回旋余地；各方角色守住原本性格与根本立场，无根本冲突时更易沟通松口。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

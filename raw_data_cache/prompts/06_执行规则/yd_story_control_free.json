@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_story_control_free",
+  "name": "[剧情控制] 自由推进 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_control::\n- 本轮由 Assistant 依据设定与前情统筹扮演全部角色，除玩家已明确写定的事实与走向要求外，依人物性格与事件因果自主连贯推进较大段剧情、主线转折与完整场面。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

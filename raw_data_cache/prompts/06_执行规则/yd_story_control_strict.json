@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_story_control_strict",
+  "name": "[剧情控制] 严控关键节点 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_control::\n- 本轮由 Assistant 依据设定与前情统筹扮演全部角色，扎实演活眼下这一幕；未经玩家明确要求，不推进到下一段主线，也不替主要角色单轮决定重大抉择、改变原有立场或跨越关键关系，行至关键分岔处自然停住，把下一步走向留给玩家。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

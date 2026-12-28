@@ -1,8 +1,8 @@
 {
   "identifier": "yd_cot_knowledge",
-  "name": "[前置思考] 防谄媚读心 [多选]",
+  "name": "[前置思考] 防读心与防迎合 [多选]",
   "role": "system",
-  "content": "{{setvar::cot_header::\n## 叙事推理\n}}{{setvar::cot_knowledge::\n- 照着现场远近、遮挡和说话声音，分清谁真看得见、听得清，细微神色与停顿只作外在表象，没亲见实情或听闻原话的按猜疑、试探或误会处理；角色是否答应、松口或改主意，对照其本来的性子、交情与眼下处境据实判断，不凭空迁就。\n}}",
+  "content": "{{setvar::cot_header::\n## 叙事推理\n}}{{setvar::cot_knowledge::\n- 照着现场远近、遮挡和说话声音分清谁真看得见、听得清；角色可凭自身阅历与彼此熟稔程度从明显异样生出察觉、疑虑或试探，但不跳过实际见闻直接看穿未挑明的隐情；各人回应与让步仍守住本来的性子与前情缘由，不出现违背人设的无来由讨好。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

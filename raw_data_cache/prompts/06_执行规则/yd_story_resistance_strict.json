@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_story_resistance_strict",
+  "name": "[剧情阻力] 严格 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_difficulty::\n## 剧情阻力\n- 局势复杂且容错偏低，资源、时机与各方牵制常成实在阻碍；无论哪一方想破局、说服或占得上风，都须拿出扎实的本事、准备与条件，失算或露破绽便会遇挫反制并承担后果；各角色戒心与原则更强，态度与立场转变须经得起真切经历的分量与时间。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

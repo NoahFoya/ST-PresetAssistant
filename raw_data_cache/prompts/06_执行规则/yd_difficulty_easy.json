@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_difficulty_easy",
+  "name": "[游玩难度] 轻松 [单选]&角色扮演",
+  "role": "system",
+  "content": "{{setvar::exec_difficulty::\n## 剧情阻力\n- 事态与外在条件对 {{user}} 偏友好，合乎情理的尝试与示好更容易做成，偶有疏漏也常留回旋余地；在场角色守住原本性格与根本立场，无根本冲突时更乐意倾听配合。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

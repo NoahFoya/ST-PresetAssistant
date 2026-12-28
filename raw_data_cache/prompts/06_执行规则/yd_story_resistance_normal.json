@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_story_resistance_normal",
+  "name": "[剧情阻力] 常规 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_difficulty::\n## 剧情阻力\n- 照着实际条件与人物本性如实推进，故事里的顺逆波折、冲突成败与代价取决于各方本事、准备与当下条件；各角色按各自脾气、交情与利害自然周旋，既不凭空让步，也不额外生事。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}

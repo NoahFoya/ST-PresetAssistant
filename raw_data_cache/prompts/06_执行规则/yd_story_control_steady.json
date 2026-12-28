@@ -1,0 +1,13 @@
+{
+  "identifier": "yd_story_control_steady",
+  "name": "[剧情控制] 稳步推进 [单选]&故事模式",
+  "role": "system",
+  "content": "{{setvar::exec_control::\n- 本轮由 Assistant 依据设定与前情统筹扮演全部角色，连贯展开眼下场面与局部波折，按阶段逐步推进；遇上主线大转折、核心立场改变或重要关系跨越时留出过程与停顿，不单轮跳过关键经过直接落到结果，方便玩家随时介入调整走向。\n}}",
+  "system_prompt": false,
+  "marker": false,
+  "forbid_overrides": false,
+  "enabled": false,
+  "injection_position": 0,
+  "injection_depth": 4,
+  "injection_order": 100
+}
