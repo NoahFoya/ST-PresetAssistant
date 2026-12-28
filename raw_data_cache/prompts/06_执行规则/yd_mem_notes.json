@@ -2,7 +2,7 @@
   "identifier": "yd_mem_notes",
   "name": "[记忆] 笔记 [多选]",
   "role": "system",
-  "content": "{{// 创作便笺开关标记：开启且处于续写故事时同步会话变量 yd_notes_prompt，由执行规则汇总输出 }}",
+  "content": "{{// 笔记开关标记：开启且处于续写故事时同步会话变量 yd_notes_prompt，由执行规则汇总输出 }}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

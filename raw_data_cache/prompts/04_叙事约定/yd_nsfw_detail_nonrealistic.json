@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_detail_nonrealistic",
   "name": "[NSFW增强] 非写实演绎 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_nonrealistic::\n- NSFW场景中，放开现实里的体力消耗、高潮后的恢复间隔、连续交合与射精次数，以及尺寸、深浅与身体承受的现实限制——允许角色长时间高强度纠缠不泄劲、连续多次高潮或一次次浓稠内射将花穴与小腹彻底灌满鼓胀、承受夸张尺寸的深入顶入与直抵深处的极端快感；同时保持空间位置、姿态承接、衣物物件与各人知情范围前后连贯。\n- 场景结束后回归常规剧情因果，把此前实际发生过的经历转化为后续真切的身体疲软、痕迹、心境变化与关系余波。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_nonrealistic::\n- NSFW场景中，放开现实里的体力消耗、高潮后的恢复间隔、连续交合与高潮射精次数，以及尺寸、深浅与身体承受的现实限制——允许角色长时间高强度纠缠不泄劲、连续多次高潮或一次次浓稠内射将体内深处彻底灌满鼓胀、承受夸张尺寸的深入顶入与直抵深处的极端快感；同时保持空间位置、姿态承接、衣物物件与各人知情范围前后连贯。\n- 场景结束后回归常规剧情因果，把此前实际发生过的经历转化为后续真切的身体疲软、痕迹、心境变化与关系余波。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

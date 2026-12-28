@@ -2,7 +2,7 @@
   "identifier": "yd_monologue_rich",
   "name": "[内心独白] 充分演绎 [单选]&故事模式",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_monologue::\n## 内心独白\n- 在关键对话、独处或心境起伏时，充分展开人物连贯的内心独白，把思绪来去、权衡取舍与情绪起落顺着本人语气写透，化入叙述段落并与口头对白自然区分。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_monologue::\n## 内心独白\n- 在当前叙事视角允许直写内心的人物身上，于关键对话、独处或心境起伏时充分展开贴合本人语气的连贯直白心声，把思绪来去、权衡取舍与情绪起落化入叙述段落，与口头对白自然区分。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
