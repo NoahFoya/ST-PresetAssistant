@@ -186,7 +186,7 @@ function createMemorySettingsPane(deps) {
   floorModeRow.className = "yd-pref-row";
   floorModeRow.setAttribute("data-yd-mem-display-row", "floor-mode");
   const floorModeInline = hd.createElement("div");
-  floorModeInline.className = "yd-pref-row-inline";
+  floorModeInline.className = "yd-pref-row-inline yd-pref-select-row";
   const floorModeMeta = hd.createElement("div");
   floorModeMeta.className = "yd-pref-meta";
   const floorModeTitle = hd.createElement("span");
@@ -198,7 +198,7 @@ function createMemorySettingsPane(deps) {
   floorModeMeta.appendChild(floorModeTitle);
   floorModeMeta.appendChild(floorModeDesc);
   const floorModeSelect = hd.createElement("select");
-  floorModeSelect.className = "yd-select";
+  floorModeSelect.className = "yd-select yd-pref-inline-select";
   floorModeSelect.setAttribute("data-yd-mem-display", "floor-mode");
   floorModeSelect.setAttribute("aria-label", "楼层编号显示");
   [

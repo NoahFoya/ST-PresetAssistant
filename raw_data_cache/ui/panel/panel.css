@@ -513,6 +513,7 @@
 #yd-floating-root .yd-select:disabled { opacity: 0.56; cursor: not-allowed; }
 #yd-floating-root .yd-select option, #yd-floating-root .yd-select option:not(:checked) { background-color: var(--yd-bg-solid, #1c181f); color: var(--yd-fg); }
 #yd-floating-root .yd-select option:checked { background-color: var(--yd-accent); color: var(--yd-accent-fg, #ffffff); }
+#yd-floating-root .yd-pref-row-inline > .yd-select, #yd-floating-root .yd-select.yd-pref-inline-select { width: auto; min-width: 112px; max-width: 48%; flex: 0 0 auto; }
 #yd-floating-root .yd-floor-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }
 #yd-floating-root .yd-floor-trigger { width: 100%; min-width: 0; height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--yd-border); background: color-mix(in srgb, var(--yd-bg) 75%, transparent); color: var(--yd-fg); font-family: inherit; font-size: 12px; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; transition: border-color 160ms ease, background 160ms ease; }
 #yd-floating-root .yd-floor-picker.is-open .yd-floor-trigger { border-color: var(--yd-accent); background: color-mix(in srgb, var(--yd-bg) 85%, var(--yd-surface)); }
@@ -658,6 +659,7 @@
   #yd-floating-root .yd-input { height: 32px; font-size: 16px; }
   #yd-floating-root .yd-textarea { font-size: 16px; }
   #yd-floating-root .yd-select { height: 32px; font-size: 16px; line-height: 30px; }
+  #yd-floating-root .yd-pref-row-inline > .yd-select, #yd-floating-root .yd-select.yd-pref-inline-select { width: auto; min-width: 124px; max-width: 48%; height: 32px; font-size: 16px; line-height: 30px; }
   #yd-floating-root .yd-floor-trigger { height: auto; min-height: 32px; }
   #yd-floating-root .yd-floor-search { height: 34px; font-size: 16px; }
   #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }
@@ -696,6 +698,8 @@
   #yd-floating-root .yd-tabs { padding: 0 6px; gap: 1px; }
   #yd-floating-root .yd-param-grid2 { grid-template-columns: 1fr; }
   #yd-floating-root .yd-param-field .yd-num-input { width: 88px; }
+  #yd-floating-root .yd-pref-row-inline.yd-pref-select-row { flex-wrap: wrap; }
+  #yd-floating-root .yd-pref-row-inline.yd-pref-select-row > .yd-select, #yd-floating-root .yd-select.yd-pref-inline-select { width: 100%; max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   #yd-floating-root .yd-pill-orbit, #yd-floating-root .yd-pill-sparkle path, #yd-floating-root .yd-pill-update-dot::after, #yd-floating-root .yd-body.is-entering > .yd-sec, #yd-floating-root .yd-body.is-entering > .yd-cat-group, #yd-floating-root .yd-modal, #yd-floating-root .yd-help-popover { animation: none !important; }
