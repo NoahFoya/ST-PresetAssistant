@@ -573,15 +573,15 @@ var __YD_PANEL_BUNDLE__ = (() => {
   };
   var PARAM_PROFILES = [
     {
-      id: "gemini_flash",
-      label: "Gemini-Flash",
-      badge: "max",
+      id: "default",
+      label: "通用默认",
+      badge: "high",
       settings: {
-        reasoning_effort: "max",
+        reasoning_effort: "high",
         max_completion_tokens: 32768,
         max_context: 2e6,
         temperature: 1,
-        top_p: 0.95,
+        top_p: 1,
         top_k: 0,
         min_p: 0,
         top_a: 0,
@@ -593,8 +593,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
     },
     {
-      id: "gemini_pro",
-      label: "Gemini-Pro",
+      id: "deep_thinking",
+      label: "深度思考",
       badge: "max",
       settings: {
         reasoning_effort: "max",
@@ -613,48 +613,8 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
     },
     {
-      id: "claude",
-      label: "Claude",
-      badge: "max",
-      settings: {
-        reasoning_effort: "max",
-        max_completion_tokens: 32768,
-        max_context: 2e6,
-        temperature: 1,
-        top_p: 1,
-        top_k: 0,
-        min_p: 0,
-        top_a: 0,
-        frequency_penalty: 0,
-        presence_penalty: 0,
-        repetition_penalty: 1,
-        request_thoughts: true,
-        should_stream: true
-      }
-    },
-    {
-      id: "deepseek_flash",
-      label: "DeepSeek-Flash",
-      badge: "max",
-      settings: {
-        reasoning_effort: "max",
-        max_completion_tokens: 16384,
-        max_context: 2e6,
-        temperature: 1.3,
-        top_p: 0.95,
-        top_k: 0,
-        min_p: 0,
-        top_a: 0,
-        frequency_penalty: 0,
-        presence_penalty: 0,
-        repetition_penalty: 1,
-        request_thoughts: true,
-        should_stream: true
-      }
-    },
-    {
-      id: "deepseek_pro",
-      label: "DeepSeek-Pro",
+      id: "deepseek",
+      label: "DeepSeek",
       badge: "auto",
       settings: {
         reasoning_effort: "auto",
@@ -673,31 +633,11 @@ var __YD_PANEL_BUNDLE__ = (() => {
       }
     },
     {
-      id: "gpt",
-      label: "GPT",
-      badge: "max",
-      settings: {
-        reasoning_effort: "max",
-        max_completion_tokens: 32768,
-        max_context: 2e6,
-        temperature: 1,
-        top_p: 1,
-        top_k: 0,
-        min_p: 0,
-        top_a: 0,
-        frequency_penalty: 0,
-        presence_penalty: 0,
-        repetition_penalty: 1,
-        request_thoughts: true,
-        should_stream: true
-      }
-    },
-    {
       id: "grok",
       label: "Grok",
-      badge: "max",
+      badge: "high",
       settings: {
-        reasoning_effort: "max",
+        reasoning_effort: "high",
         max_completion_tokens: 32768,
         max_context: 2e6,
         temperature: 0.75,
@@ -738,18 +678,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
       id: "light_novel",
       label: "日轻",
       snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_light_novel"],
         "节奏": ["yd_pace_auto"],
-        "篇幅": ["yd_length_adaptive"],
         "写作规范": ["yd_writing_spec_vn"],
         "描写侧重": ["yd_focus_dialogue"],
         "描写增强": [],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
         "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
         "前置思考": [],
         "主思考": ["yd_cot_light"]
       }
@@ -758,18 +692,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
       id: "romance",
       label: "暧昧拉扯",
       snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_sensual"],
         "节奏": ["yd_pace_slow"],
-        "篇幅": ["yd_length_adaptive"],
         "写作规范": ["yd_writing_spec_novel"],
         "描写侧重": ["yd_focus_balance"],
         "描写增强": ["yd_desc_subtext"],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
         "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
         "前置思考": ["yd_cot_knowledge"],
         "主思考": ["yd_cot_heavy"]
       }
@@ -778,18 +706,12 @@ var __YD_PANEL_BUNDLE__ = (() => {
       id: "smut",
       label: "肉文",
       snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_pulp_smut"],
         "节奏": ["yd_pace_slow"],
-        "篇幅": ["yd_length_long"],
         "写作规范": ["yd_writing_spec_novel"],
         "描写侧重": ["yd_focus_balance"],
         "描写增强": ["yd_desc_sensory"],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
         "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
         "前置思考": [],
         "主思考": ["yd_cot_light"]
       }
@@ -798,100 +720,14 @@ var __YD_PANEL_BUNDLE__ = (() => {
       id: "doujin",
       label: "本子风",
       snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
         "文风": ["yd_style_fervor"],
         "节奏": ["yd_pace_slow"],
-        "篇幅": ["yd_length_long"],
         "写作规范": ["yd_writing_spec_vn"],
         "描写侧重": ["yd_focus_balance"],
         "描写增强": ["yd_desc_sensory"],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
         "NSFW增强": ["yd_nsfw_detail_manga_sfx", "yd_nsfw_detail_exaggerated", "yd_nsfw_detail_nonrealistic"],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
         "前置思考": [],
         "主思考": ["yd_cot_light"]
-      }
-    },
-    {
-      id: "fanfic",
-      label: "同人",
-      snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
-        "文风": ["yd_style_natural"],
-        "节奏": ["yd_pace_auto"],
-        "篇幅": ["yd_length_adaptive"],
-        "写作规范": ["yd_writing_spec_novel"],
-        "描写侧重": ["yd_focus_balance"],
-        "描写增强": [],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
-        "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
-        "前置思考": ["yd_cot_fanfic_check", "yd_cot_knowledge"],
-        "主思考": ["yd_cot_role_immersion"]
-      }
-    },
-    {
-      id: "web_novel",
-      label: "爽文",
-      snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
-        "文风": ["yd_style_web_brisk"],
-        "节奏": ["yd_pace_fast"],
-        "篇幅": ["yd_length_adaptive"],
-        "写作规范": ["yd_writing_spec_novel"],
-        "描写侧重": ["yd_focus_action"],
-        "描写增强": ["yd_desc_climax"],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
-        "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
-        "前置思考": [],
-        "主思考": ["yd_cot_light"]
-      }
-    },
-    {
-      id: "ensemble",
-      label: "群像",
-      snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
-        "文风": ["yd_style_natural"],
-        "节奏": ["yd_pace_auto"],
-        "篇幅": ["yd_length_long"],
-        "写作规范": ["yd_writing_spec_novel"],
-        "描写侧重": ["yd_focus_balance"],
-        "描写增强": ["yd_desc_subtext"],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
-        "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
-        "前置思考": ["yd_cot_knowledge", "yd_cot_multi_char"],
-        "主思考": ["yd_cot_review"]
-      }
-    },
-    {
-      id: "classical",
-      label: "古风",
-      snapshot: {
-        "视角": ["yd_pov_3rd_limited"],
-        "文风": ["yd_style_classical"],
-        "节奏": ["yd_pace_auto"],
-        "篇幅": ["yd_length_long"],
-        "写作规范": ["yd_writing_spec_novel"],
-        "描写侧重": ["yd_focus_balance"],
-        "描写增强": ["yd_desc_attire", "yd_desc_subtext"],
-        "NSFW倾向": ["yd_nsfw_bias_neutral"],
-        "NSFW增强": [],
-        "剧情倾向": [],
-        "性格倾向": [],
-        "NSFW设定": [],
-        "前置思考": ["yd_cot_knowledge"],
-        "主思考": ["yd_cot_role_immersion"]
       }
     }
   ];
@@ -953,7 +789,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
     "核心规则": true,
     "核心任务": true
   };
-  var FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",1],["yd_core_rules_story",0],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_sensual",0],["yd_style_erotica",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_adaptive",1],["yd_length_short",0],["yd_length_medium",0],["yd_length_long",0],["yd_length_very_long",0],["yd_length_chapter",0],["yd_writing_spec_novel",1],["yd_writing_spec_vn",0],["yd_writing_spec_rpg",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_monologue_subtle",0],["yd_monologue_balanced",0],["yd_monologue_rich",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",1],["yd_player_control_free",0],["yd_story_control_strict",0],["yd_story_control_nsfw",0],["yd_story_control_steady",0],["yd_story_control_free",0],["yd_difficulty_easy",0],["yd_difficulty_normal",1],["yd_difficulty_hard",0],["yd_story_resistance_loose",0],["yd_story_resistance_normal",0],["yd_story_resistance_strict",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",1],["yd_cot_heavy_story",0],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2100-4e8a-9b10-111122220000","scriptName":"净化思考内标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/\u003c(?=[\\s\\S]*?\u003c\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)(?:(?=[\\s\\S]*?\u003c\\/draft\\s*>)(?\u003c=\u003cdraft\\s*>(?:(?!\u003c\\/draft\\s*>)[\\s\\S])*\u003c)(\\/?(?!\\/?(?:draft|br|hr)\\b)[a-zA-Z_\\u4e00-\\u9fff][^\u003c>\\r\\n]*|!--[\\s\\S]*?--)|(?=[\\s\\S]*?\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)(?\u003c=\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>(?:(?!\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)[\\s\\S])*\u003c)(\\/?(?!\\/?(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking|br|hr)\\b)[a-zA-Z_\\u4e00-\\u9fff][^\u003c>\\r\\n]*|!--[\\s\\S]*?--))>/gi","replaceString":"`$1$2`","trimStrings":[]},{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cdraft\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/draft\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-think-box\">\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">思考过程\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-think-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cdraft\\s*>[^\u003c]*(?:(?!\u003c\\/draft\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/draft\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/scene\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003caside class=\"yd-card yd-scene-card\" aria-label=\"状态栏\">\u003cspan class=\"yd-scene-badge\">场景\u003c/span>\u003cspan class=\"yd-scene-text\">$1\u003c/span>\u003c/aside>","trimStrings":[]},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/update_notes\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-notes-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">笔记更新\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-notes-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/summary\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-summary-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">摘要\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-summary-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003crecap\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/recap\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-recap-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">总结\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-recap-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003coptions\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/options\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-opt-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">剧情选项\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-opt-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003coptions\\s*>[^\u003c]*(?:(?!\u003c\\/options\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>[^\u003c]*(?:(?!\u003c\\/scene\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>[^\u003c]*(?:(?!\u003c\\/update_notes\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>[^\u003c]*(?:(?!\u003c\\/summary\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003crecap\\s*>[^\u003c]*(?:(?!\u003c\\/recap\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/recap\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 \u003c/ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?\u003c=\\S)|(?\u003c=^))(?:\\s*(?:\u003c\\/?ToBeContinue(?:\\s*\\/)?>))+\\s*$/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?:\u003cdraft\\s*>[^\u003c]*(?:(?!\u003c\\/draft\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/draft\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)|\u003coptions\\s*>[^\u003c]*(?:(?!\u003c\\/options\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$))/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>[^\u003c]*(?:(?!\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>[^\u003c]*(?:(?!\u003c\\/scene\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>[^\u003c]*(?:(?!\u003c\\/update_notes\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>[^\u003c]*(?:(?!\u003c\\/summary\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:^(?=[\\s\\S]*?(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S]+?(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>(?:\\r?\\n\\r?\\n|\\r?\\n(?!\\r?\\n)))(?!\\s*(?:\u003c(?:summary|recap)\\s*>|$))(?:(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S])+?(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)(?:(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S])+$)/gi","replaceString":"","trimStrings":[]}]};
+  var FACTORY_BASELINE = {"prompts":[["main",1],["yd_vars_init",1],["yd_persona_lingyin",0],["yd_persona_lilith",0],["yd_persona_ark",0],["yd_persona_dafeiyu",0],["yd_core_rules_roleplay",0],["yd_core_rules_story",1],["story_setting_open",1],["worldInfoBefore",1],["personaDescription",1],["charDescription",1],["charPersonality",1],["scenario",1],["worldInfoAfter",1],["dialogueExamples",1],["story_setting_close",1],["chat_history_open",1],["chatHistory",1],["chat_history_close",1],["yd_pov_1st",0],["yd_pov_2nd",0],["yd_pov_3rd_limited",1],["yd_pov_omniscient",0],["yd_style_natural",1],["yd_style_light_novel",0],["yd_style_delicate",0],["yd_style_web_brisk",0],["yd_style_light_literature",0],["yd_style_classical",0],["yd_style_western_trans",0],["yd_style_slice_of_life",0],["yd_style_sensual",0],["yd_style_erotica",0],["yd_style_pulp_smut",0],["yd_style_fervor",0],["yd_pace_slow",0],["yd_pace_auto",1],["yd_pace_fast",0],["yd_pace_jump",0],["yd_length_adaptive",1],["yd_length_short",0],["yd_length_medium",0],["yd_length_long",0],["yd_length_very_long",0],["yd_length_chapter",0],["yd_writing_spec_novel",1],["yd_writing_spec_vn",0],["yd_writing_spec_rpg",0],["yd_focus_balance",1],["yd_focus_dialogue",0],["yd_focus_action",0],["yd_focus_appearance",0],["yd_focus_psychology",0],["yd_focus_environment",0],["yd_desc_attire",0],["yd_desc_sensory",0],["yd_desc_subtext",0],["yd_desc_climax",0],["yd_monologue_subtle",0],["yd_monologue_balanced",1],["yd_monologue_rich",0],["yd_nsfw_bias_neutral",1],["yd_nsfw_bias_male",0],["yd_nsfw_bias_female",0],["yd_nsfw_detail_manga_sfx",0],["yd_nsfw_detail_exaggerated",0],["yd_nsfw_detail_nonrealistic",0],["yd_writing_spec_render",1],["yd_add_self_romance",0],["yd_add_dihua",0],["yd_add_shura",0],["yd_add_coincidence",0],["yd_add_comedy",0],["yd_add_innocent",0],["yd_add_yandere",0],["yd_add_tsundere",0],["yd_add_lust",0],["yd_add_corruption",0],["yd_add_ideal_body",0],["yd_add_dirty_talk",0],["yd_add_sex_proactive",0],["yd_add_settings_render",1],["yd_input_continue",1],["yd_input_expand",0],["yd_player_control_strict",0],["yd_player_control_extend",0],["yd_player_control_free",0],["yd_story_control_strict",0],["yd_story_control_nsfw",0],["yd_story_control_steady",1],["yd_story_control_free",0],["yd_difficulty_easy",0],["yd_difficulty_normal",0],["yd_difficulty_hard",0],["yd_story_resistance_loose",0],["yd_story_resistance_normal",1],["yd_story_resistance_strict",0],["yd_cot_fanfic_check",0],["yd_cot_knowledge",0],["yd_cot_multi_char",0],["yd_cot_light",0],["yd_cot_light_story",0],["yd_cot_heavy",0],["yd_cot_heavy_story",1],["yd_cot_review",0],["yd_cot_review_story",0],["yd_cot_role_immersion",0],["yd_cot_role_immersion_story",0],["yd_feat_output_draft",1],["yd_feat_scene_status",0],["yd_feat_action_options",1],["yd_feat_format_compat",1],["yd_mem_volumes",1],["yd_mem_notes",1],["yd_mem_summary",1],["yd_exec_rules_render",1],["yd_task_continue",1],["yd_task_discuss",0],["yd_task_idle",0]],"settings":{"reasoning_effort":"high","max_completion_tokens":32768,"max_context":2000000,"temperature":1.0,"top_p":1.0,"top_k":0,"min_p":0,"top_a":0,"frequency_penalty":0,"presence_penalty":0,"repetition_penalty":1.0,"request_thoughts":true,"should_stream":true},"regexScripts":[{"id":"b2c3d4e5-2100-4e8a-9b10-111122220000","scriptName":"净化思考内标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/\u003c(?=[\\s\\S]*?\u003c\\/(?:draft|think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)(?:(?=[\\s\\S]*?\u003c\\/draft\\s*>)(?\u003c=\u003cdraft\\s*>(?:(?!\u003c\\/draft\\s*>)[\\s\\S])*\u003c)(\\/?(?!\\/?(?:draft|br|hr)\\b)[a-zA-Z_\\u4e00-\\u9fff][^\u003c>\\r\\n]*|!--[\\s\\S]*?--)|(?=[\\s\\S]*?\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)(?\u003c=\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>(?:(?!\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)[\\s\\S])*\u003c)(\\/?(?!\\/?(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking|br|hr)\\b)[a-zA-Z_\\u4e00-\\u9fff][^\u003c>\\r\\n]*|!--[\\s\\S]*?--))>/gi","replaceString":"`$1$2`","trimStrings":[]},{"id":"b2c3d4e5-2101-4e8a-9b10-111122220001","scriptName":"[美化] 折叠思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cdraft\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/draft\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-think-box\">\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">思考过程\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-think-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2122-4e8a-9b10-111122220022","scriptName":"[隐藏] 隐藏思考面板","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cdraft\\s*>[^\u003c]*(?:(?!\u003c\\/draft\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/draft\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2107-4e8a-9b10-111122220007","scriptName":"[美化] 渲染场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/scene\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003caside class=\"yd-card yd-scene-card\" aria-label=\"状态栏\">\u003cspan class=\"yd-scene-badge\">场景\u003c/span>\u003cspan class=\"yd-scene-text\">$1\u003c/span>\u003c/aside>","trimStrings":[]},{"id":"b2c3d4e5-2102-4e8a-9b10-111122220002","scriptName":"[美化] 渲染笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/update_notes\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-notes-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">笔记更新\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-notes-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2108-4e8a-9b10-111122220008","scriptName":"[美化] 渲染摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/summary\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-summary-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">摘要\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-summary-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2109-4e8a-9b10-111122220009","scriptName":"[美化] 渲染总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003crecap\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/recap\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-recap-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">总结\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-recap-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2103-4e8a-9b10-111122220003","scriptName":"[美化] 渲染剧情选项","disabled":false,"minDepth":null,"maxDepth":1,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003coptions\\s*>\\s*([\\s\\S]*?)\\s*\u003c\\/options\\s*>[ \\t]*(?=\\r?\\n|$|\u003c)/gi","replaceString":"\u003cdetails class=\"yd-card yd-fold-box yd-opt-box\" open>\u003csummary class=\"yd-fold-bar\">\u003cspan class=\"yd-fold-dot\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"yd-fold-title\">剧情选项\u003c/span>\u003cspan class=\"yd-fold-arrow\" style=\"display:none\" aria-hidden=\"true\">\u003csvg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m6 9 6 6 6-6\"/>\u003c/svg>\u003c/span>\u003c/summary>\u003cdiv class=\"yd-fold-body yd-opt-body\">\n\n$1\n\n\u003c/div>\u003c/details>","trimStrings":[]},{"id":"b2c3d4e5-2121-4e8a-9b10-111122220021","scriptName":"[隐藏] 隐藏剧情选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003coptions\\s*>[^\u003c]*(?:(?!\u003c\\/options\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2123-4e8a-9b10-111122220023","scriptName":"[隐藏] 隐藏场景状态栏","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>[^\u003c]*(?:(?!\u003c\\/scene\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2124-4e8a-9b10-111122220024","scriptName":"[隐藏] 隐藏笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>[^\u003c]*(?:(?!\u003c\\/update_notes\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2125-4e8a-9b10-111122220025","scriptName":"[隐藏] 隐藏摘要","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>[^\u003c]*(?:(?!\u003c\\/summary\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2126-4e8a-9b10-111122220026","scriptName":"[隐藏] 隐藏总结","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":false,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003crecap\\s*>[^\u003c]*(?:(?!\u003c\\/recap\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/recap\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2113-4e8a-9b10-111122220013","scriptName":"清理 \u003c/ToBeContinue> 标记","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":true,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:(?\u003c=\\S)|(?\u003c=^))(?:\\s*(?:\u003c\\/?ToBeContinue(?:\\s*\\/)?>))+\\s*$/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2105-4e8a-9b10-111122220005","scriptName":"[历史清洗] 过滤思考面板与选项","disabled":false,"minDepth":null,"maxDepth":null,"placement":[1,2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*(?:\u003cdraft\\s*>[^\u003c]*(?:(?!\u003c\\/draft\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/draft\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)|\u003coptions\\s*>[^\u003c]*(?:(?!\u003c\\/options\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/options\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$))/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2127-4e8a-9b10-111122220027","scriptName":"[历史清洗] 清理原生思考标签","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>[^\u003c]*(?:(?!\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/(?:think(?:ing)?|thought|reasoning|scratchpad|antThinking)\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2110-4e8a-9b10-111122220010","scriptName":"[历史清洗] 清理场景状态栏","disabled":false,"minDepth":4,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cscene\\s*>[^\u003c]*(?:(?!\u003c\\/scene\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/scene\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2128-4e8a-9b10-111122220028","scriptName":"[历史清洗] 清理笔记更新","disabled":false,"minDepth":null,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003cupdate_notes\\s*>[^\u003c]*(?:(?!\u003c\\/update_notes\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/update_notes\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2114-4e8a-9b10-111122220014","scriptName":"[历史清洗] 近层不发摘要","disabled":false,"minDepth":0,"maxDepth":9,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003csummary\\s*>[^\u003c]*(?:(?!\u003c\\/summary\\s*>)\u003c[^\u003c]*)*(?:\u003c\\/summary\\s*>[ \\t]*(?:\\r?\\n[ \\t]*)*|$)/gi","replaceString":"","trimStrings":[]},{"id":"b2c3d4e5-2129-4e8a-9b10-111122220029","scriptName":"[历史清洗] 远层不发正文","disabled":false,"minDepth":10,"maxDepth":null,"placement":[2],"markdownOnly":false,"promptOnly":true,"runOnEdit":true,"substituteRegex":0,"findRegex":"/(?:^(?=[\\s\\S]*?(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S]+?(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>(?:\\r?\\n\\r?\\n|\\r?\\n(?!\\r?\\n)))(?!\\s*(?:\u003c(?:summary|recap)\\s*>|$))(?:(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S])+?(?=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)|(?\u003c=(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)(?:(?!(?\u003c=^|\\n|\u003c\\/[a-zA-Z_]+>)[ \\t]*\u003c(?:summary|recap)\\s*>[\\s\\S]*?\u003c\\/(?:summary|recap)\\s*>)[\\s\\S])+$)/gi","replaceString":"","trimStrings":[]}]};
   var PARAM_BOUNDS = {
     max_completion_tokens: { min: 256, max: 131072, step: 1, integer: true },
     max_context: { min: 4096, max: 2e6, step: 1, integer: true },
@@ -3176,6 +3012,7 @@ var __YD_PANEL_BUNDLE__ = (() => {
       } else if (targetId === "yd_core_rules_story") {
         ensureVisibleGroupDefault("剧情控制", "yd_story_control_steady");
         ensureVisibleGroupDefault("剧情阻力", "yd_story_resistance_normal");
+        ensureVisibleGroupDefault("内心独白", "yd_monologue_balanced");
       }
       if (!hadCoreOnBefore) {
         ensureVisibleGroupDefault("输入处理", "yd_input_continue");

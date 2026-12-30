@@ -224,6 +224,7 @@ function applyDynamicToggle(prompts, sec, targetId) {
     } else if (targetId === "yd_core_rules_story") {
       ensureVisibleGroupDefault("剧情控制", "yd_story_control_steady");
       ensureVisibleGroupDefault("剧情阻力", "yd_story_resistance_normal");
+      ensureVisibleGroupDefault("内心独白", "yd_monologue_balanced");
     }
     if (!hadCoreOnBefore) {
       ensureVisibleGroupDefault("输入处理", "yd_input_continue");
