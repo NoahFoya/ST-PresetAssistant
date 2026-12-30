@@ -210,8 +210,9 @@ function mountPanel() {
     rootEl.style.left = pos.left + "px";
     rootEl.style.top = pos.top + "px";
     if (state.open) {
-      const dw = Math.min(360, vw - 16);
-      const dh = Math.min(490, vh - 24);
+      const isDesktop = vw >= 768;
+      const dw = Math.min(isDesktop ? 420 : 360, vw - (isDesktop ? 24 : 16));
+      const dh = Math.min(isDesktop ? 620 : 490, vh - (isDesktop ? 32 : 24));
       const dpos = computeDrawerPosition(pos.left, pos.top, pm.w, pm.h, vw, vh, dw, dh);
       drawer.style.left = dpos.left + "px";
       drawer.style.top = dpos.top + "px";

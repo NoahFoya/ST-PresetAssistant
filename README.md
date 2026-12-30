@@ -1,6 +1,6 @@
 # ST-PresetAssistant (`Starlight` · 星光预设)
 
-**`ST-PresetAssistant`**（英文全称 **`Starlight-PresetAssistant`**，中文常称 **星光预设**，当前版本 **`v2.0.0`**）是一套适用于 SillyTavern（Chat Completion / 对话补全模式）的互动小说预设与酒馆助手控制套件，内置 **120** 个模块化提示词条目与 **20** 条内置正则（默认全部启用）。预设以安装并启用 **酒馆助手 (`JS-Slash-Runner`)** 为运行前提，提供悬浮控制面板对动态提示词规则与功能及参数方案、全局模型参数、正则显隐与历史分层清洗以及三层记忆系统进行可视化管理。
+**`ST-PresetAssistant`**（英文全称 **`Starlight-PresetAssistant`**，中文常称 **星光预设**，当前版本 **`v2.0.1`**）是一套适用于 SillyTavern（Chat Completion / 对话补全模式）的互动小说预设与酒馆助手控制套件，内置 **120** 个模块化提示词条目与 **20** 条内置正则（默认全部启用）。预设以安装并启用 **酒馆助手 (`JS-Slash-Runner`)** 为运行前提，提供悬浮控制面板对动态提示词规则与功能及参数方案、全局模型参数、正则显隐与历史分层清洗以及三层记忆系统进行可视化管理。
 
 ---
 
@@ -19,7 +19,7 @@
 
 ## 安装与启用
 
-1. **下载预设**：获取最新预设文件 [`preset/latest/ST-PresetAssistant_V2.0.0.json`](preset/latest/ST-PresetAssistant_V2.0.0.json)（过往版本归档于 [`preset/history/`](preset/history/) 目录）。
+1. **下载预设**：获取最新预设文件 [`preset/latest/ST-PresetAssistant_V2.0.1.json`](preset/latest/ST-PresetAssistant_V2.0.1.json)（过往版本归档于 [`preset/history/`](preset/history/) 目录）。
 2. **导入与启用**：在 SillyTavern 切换至 **Chat Completion（对话补全）** 模式导入预设 JSON 并选中；预设附带的悬浮控制面板脚本与内置正则会随预设一并载入。
 3. **启用酒馆助手（`JS-Slash-Runner`，必需前提）**：
    - 启用后屏幕会出现可拖拽的 **`✨` 悬浮球**，点击即可打开包含 **`功能列表 / 模型参数 / 正则 / 记忆 / 助手设置`** 的悬浮控制面板。

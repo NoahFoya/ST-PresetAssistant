@@ -641,6 +641,10 @@
 #yd-floating-root .yd-scheme-field-select:focus-visible,
 #yd-floating-root .yd-scheme-param-select:focus-visible,
 #yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }
+@media (min-width: 768px) {
+  #yd-floating-root .yd-drawer { width: min(420px, calc(100vw - 24px)); height: min(620px, calc(100dvh - 32px)); }
+  #yd-floating-root .yd-scheme-sheet { max-width: 396px; }
+}
 @media (max-width: 600px) {
   #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }
   #yd-floating-root .yd-toast { top: calc(100vh - 14px); top: calc(100dvh - 14px); max-width: calc(100vw - 20px); }
