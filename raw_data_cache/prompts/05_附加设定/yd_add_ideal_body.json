@@ -2,7 +2,7 @@
   "identifier": "yd_add_ideal_body",
   "name": "[NSFW设定] 理想化体质 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_ideal_body::\n- 故事主要人物在保留各自原有容貌、高矮与体格特征的前提下，天生体态比例耐看匀停、身体敏感度出众，且体力恢复与承受力远胜常人；在日常露面、高强度行动与情欲互动中都能稳稳承接，仍保留各自原本的体格差异。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_ideal_body::\n- 作为未另作体质说明角色的默认生理前提，人物体态匀称、身体敏感，体力恢复与生理承受力高于常人；原设定已写明的容貌、体格、尺寸、体能与强弱特征均按原设定保留。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

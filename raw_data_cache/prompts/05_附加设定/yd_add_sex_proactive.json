@@ -2,7 +2,7 @@
   "identifier": "yd_add_sex_proactive",
   "name": "[NSFW设定] 主动索取 [多选]",
   "role": "system",
-  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_sex_proactive::\n- 欲念或情意被眼前处境勾动时，角色会依各自性格主动开口索取或发起贴近碰触，床笫间也会直接提议变换姿势、地点与快慢。坦率强势者顺势上前主导，内敛含蓄者借眼神、轻拽衣角、低语或牵引动作表明所求。\n}}",
+  "content": "{{setvar::add_open::\n<additional_settings>\n}}{{setvar::add_close::\n</additional_settings>\n}}{{setvar::add_sex_proactive::\n- 欲念或情意被眼前处境勾动时，角色会依各自性格主动开口索取或发起贴近碰触，床笫间也会直接提议变换姿势、地点与快慢。坦率强势者顺势上前主导，内敛含蓄者借眼神、细微贴近动作或低语表明所求。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,

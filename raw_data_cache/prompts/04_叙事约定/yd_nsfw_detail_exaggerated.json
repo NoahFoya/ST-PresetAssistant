@@ -2,7 +2,7 @@
   "identifier": "yd_nsfw_detail_exaggerated",
   "name": "[NSFW增强] 夸张生理反应 [多选]",
   "role": "system",
-  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_exaggerated::\n- NSFW场景中，放开采用漫画、本子式的强烈夸张生理表现，紧贴当下的碰触、挑逗与动作推进按角色实际身体条件层层放大：前戏抚摸或刺激敏感部位时，直接写出身体一碰便压不住地发颤发软、敏感处迅速充血挺立与胀热、大股体液或先走汁涌出湿透衣料与腿间、浑身泛起大片潮红与热汗等直白反应。\n- 进入深入交合、激烈撞击与高潮阶段时，痛快写出皮肉在顶弄挤压下的剧烈起伏晃动、深处紧紧咬吸缠裹、每一次深顶带来的强烈饱胀与冲击、体液随动作拍打四溅等浓烈肉感；推向高潮时，直白写出失神喘息、绷紧抽搐、眼神迷离或翻白眼、剧烈喷涌潮吹以及滚烫浓稠、量足到满溢流出的射精与高潮反应，依当下互动自然选用与推进。\n}}",
+  "content": "{{setvar::nar_open::\n<narrative_rules>\n}}{{setvar::nar_close::\n</narrative_rules>\n}}{{setvar::nar_nsfw_header::\n## NSFW场景规范\n}}{{setvar::nar_nsfw_exaggerated::\n- NSFW场景中，采用漫画、本子式的夸张笔法直白放大角色在互动中实际发生的生理反应：紧贴眼下的碰触刺激、动作深浅、各人身体条件与当下唤起程度，把发颤发软、充血胀热、潮红热汗、体液与先走汁变化、皮肉受压变形与晃动，以及高潮时的失神抽搐、潮吹或射精细节按漫画尺度放大写透。\n}}",
   "system_prompt": false,
   "marker": false,
   "forbid_overrides": false,
