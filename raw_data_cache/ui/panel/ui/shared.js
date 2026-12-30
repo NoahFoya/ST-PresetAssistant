@@ -265,7 +265,7 @@ function createUiShared(ctx) {
     helpPopover.classList.add("is-open");
     const dRect = drawer.getBoundingClientRect();
     const bRect = anchorBtn.getBoundingClientRect();
-    const maxPopW = Math.min(360, Math.max(180, (dRect.width || 360) - 20));
+    const maxPopW = Math.min(420, Math.max(180, (dRect.width || 420) - 20));
     helpPopover.style.width = maxPopW + "px";
     const popH = helpPopover.scrollHeight || helpPopover.offsetHeight || 120;
     const pos = computePopoverPosition(bRect, dRect, maxPopW, popH, 10);

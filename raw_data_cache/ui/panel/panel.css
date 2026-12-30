@@ -571,6 +571,13 @@
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 8px var(--yd-glow);
 }
 #yd-floating-root .yd-effort-grid .yd-chip, #yd-floating-root .yd-quick-grid .yd-chip { width: 100%; min-width: 0; text-align: center; padding: 4px; font-size: 11.5px; }
+#yd-floating-root .yd-size-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+#yd-floating-root .yd-size-presets .yd-chip { width: 100%; min-width: 0; padding: 4px 6px; font-size: 11.5px; }
+#yd-floating-root .yd-size-custom-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+#yd-floating-root .yd-size-field { display: inline-flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+#yd-floating-root .yd-size-field-lbl { font-size: 11px; color: var(--yd-muted); white-space: nowrap; flex-shrink: 0; }
+#yd-floating-root .yd-size-field .yd-num-input { flex: 1; min-width: 0; width: 100%; text-align: center; }
+#yd-floating-root .yd-size-sep, #yd-floating-root .yd-size-unit { font-size: 11px; color: var(--yd-muted); flex-shrink: 0; }
 #yd-floating-root .yd-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #yd-floating-root .yd-swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1.5px solid color-mix(in srgb, var(--yd-fg) 24%, transparent); transition: transform 180ms var(--yd-ease), border-color 180ms ease, box-shadow 180ms ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.24); }
 #yd-floating-root .yd-swatch:hover, #yd-floating-root .yd-color-wrap:hover { transform: scale(1.08); }
@@ -642,8 +649,8 @@
 #yd-floating-root .yd-scheme-param-select:focus-visible,
 #yd-floating-root .yd-range:focus-visible { outline: 1.5px solid var(--yd-accent); outline-offset: 2px; }
 @media (min-width: 768px) {
-  #yd-floating-root .yd-drawer { width: min(420px, calc(100vw - 24px)); height: min(620px, calc(100dvh - 32px)); }
-  #yd-floating-root .yd-scheme-sheet { max-width: 396px; }
+  #yd-floating-root .yd-drawer { width: min(var(--yd-drawer-w, 420px), calc(100vw - 24px)); height: min(var(--yd-drawer-h, 620px), calc(100dvh - 32px)); }
+  #yd-floating-root .yd-scheme-sheet { max-width: min(calc(100% - 24px), 520px); }
 }
 @media (max-width: 600px) {
   #yd-floating-root .yd-drawer { width: calc(100vw - 16px); }
@@ -669,6 +676,7 @@
   #yd-floating-root .yd-floor-option { min-height: 36px; padding: 6px 8px; }
   #yd-floating-root .yd-floor-list { max-height: 180px; }
   #yd-floating-root .yd-num-input { width: 98px; height: 30px; font-size: 16px; }
+  #yd-floating-root .yd-size-field .yd-num-input { height: 30px; font-size: 16px; }
   #yd-floating-root .yd-param-field .yd-num-input { width: 72px; }
   #yd-floating-root .yd-rx-param-input { width: 68px; height: 30px; font-size: 16px; }
   #yd-floating-root .yd-mem-filter-btn { min-height: 28px; padding: 4px 10px; }

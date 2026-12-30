@@ -1,5 +1,5 @@
 import { parseOptionLines } from "../app/scene_enhancers.js";
-import { CARD_BG_SWATCHES, CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, CORE_TASK_SPECS, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CARD_THEME_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_EXPANDED_PRESET_CATEGORY, DEFAULT_FLOOR_DISPLAY_MODE, DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY, DEFAULT_PANEL_ACCENT, DEFAULT_PARAM_SETTINGS, DEFAULT_VOLUME_BATCH_SIZE, DEFAULT_VOLUME_SUMMARY_PROMPT, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, FEATURE_PROFILES, GITHUB_CHANGELOG_URL, GITHUB_PACKAGE_URLS, GITHUB_REPO, GITHUB_REPO_URL, GLOBAL_PROFILES_VAR, HELP_TOPICS, ITEM_TOOLTIPS, LICENSE_NAME, MAX_NOTES_HISTORY, MAX_PARAM_PROFILES, MAX_PARAM_PROFILE_NAME_LEN, MAX_VOLUME_BATCH_SIZE, MEMORY_MANAGED_GROUP_KEY, MEMORY_NOTE_CATEGORIES, MIN_VOLUME_BATCH_SIZE, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, NOTES_MODULE_ID, NOTES_PROMPT_VAR, NOTES_STORE_SCHEMA_VERSION, NOTES_STORE_VAR, PANEL_TABS, PARAM_BOUNDS, PARAM_PROFILES, PARAM_TOOLTIPS, PREFS_STORAGE_KEY, PRESET_CATEGORIES, PRESET_HELP_MAP, PRESET_VERSION, PROFILES_SCHEMA_VERSION, PROFILE_SETTING_KEYS, REASONING_EFFORT_OPTIONS, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_TOOLTIPS, RELEASE_NOTICE, RENDER_MODULE_IDS, REQUIRED_SINGLE_GROUPS, ROOT_EL_ID, SUMMARY_MODULE_ID, VALID_REASONING_EFFORTS, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "./constants.js";
+import { CARD_BG_SWATCHES, CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, CORE_TASK_SPECS, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CARD_THEME_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_EXPANDED_PRESET_CATEGORY, DEFAULT_FLOOR_DISPLAY_MODE, DEFAULT_MEMORY_DEPTH, DEFAULT_MEMORY_NOTE_CATEGORY, DEFAULT_PANEL_ACCENT, DEFAULT_PANEL_SIZE, DEFAULT_PARAM_SETTINGS, DEFAULT_VOLUME_BATCH_SIZE, DEFAULT_VOLUME_SUMMARY_PROMPT, FACTORY_BASELINE, FAR_PROSE_REGEX_ID, FAR_PROSE_REGEX_NAME, FEATURE_PROFILES, GITHUB_CHANGELOG_URL, GITHUB_PACKAGE_URLS, GITHUB_REPO, GITHUB_REPO_URL, GLOBAL_PROFILES_VAR, HELP_TOPICS, ITEM_TOOLTIPS, LICENSE_NAME, MAX_NOTES_HISTORY, MAX_PARAM_PROFILES, MAX_PARAM_PROFILE_NAME_LEN, MAX_VOLUME_BATCH_SIZE, MEMORY_MANAGED_GROUP_KEY, MEMORY_NOTE_CATEGORIES, MIN_VOLUME_BATCH_SIZE, NEAR_SUMMARY_REGEX_ID, NEAR_SUMMARY_REGEX_NAME, NOTES_MODULE_ID, NOTES_PROMPT_VAR, NOTES_STORE_SCHEMA_VERSION, NOTES_STORE_VAR, PANEL_SIZE_BOUNDS, PANEL_SIZE_PRESETS, PANEL_TABS, PARAM_BOUNDS, PARAM_PROFILES, PARAM_TOOLTIPS, PREFS_STORAGE_KEY, PRESET_CATEGORIES, PRESET_HELP_MAP, PRESET_VERSION, PROFILES_SCHEMA_VERSION, PROFILE_SETTING_KEYS, REASONING_EFFORT_OPTIONS, REGEX_BEAUTIFY_PREFIX, REGEX_CLEANER_PREFIX, REGEX_HIDE_PREFIX, REGEX_PLACEMENT_OPTIONS, REGEX_PLACEMENT_SHORT, REGEX_TOOLTIPS, RELEASE_NOTICE, RENDER_MODULE_IDS, REQUIRED_SINGLE_GROUPS, ROOT_EL_ID, SUMMARY_MODULE_ID, VALID_REASONING_EFFORTS, VOLUMES_MODULE_ID, VOLUME_COVER_EXTRA_KEY, VOLUME_EXTRA_KEY, VOLUME_MSG_NAME } from "./constants.js";
 import { DEFAULT_VOLUME_API_CONFIG, DEFAULT_VOLUME_CONTEXT_CONFIG, VOLUME_API_SOURCES, addManualNoteFloor, applyUpdateNotesToStore, archiveManualNoteFloor, archiveManualNotesBatch, buildFloorPickerEntries, buildMemoryTimeline, buildMessageFingerprint, buildSummaryFloorTimeline, buildSwipeExtraUpdatePayload, buildVolumeCustomApiConfig, buildVolumeProfileRequest, buildVolumeRangeCandidates, buildVolumeSummaryPrompt, cloneNoteFloors, composeTextWithKeywords, computeAutoVolumeBatch, createEmptyNotesStore, deleteMemoryBlockInText, deleteNoteFloor, deleteNoteFloorsBatch, deleteNoteItemInText, extractFloorPreviewText, extractRecapInnerText, extractVolumeSourceMessages, filterFloorPickerEntries, formatFloorDisplayTag, formatKeywordsHeader, formatVolumeApiSummary, formatVolumePromptPreview, formatVolumeRecapMessage, generateVolumeId, getActiveNoteFloors, getArchivedNoteFloors, getMessageVolumeCoverId, isNotesModuleEnabled, isSummaryModuleToggleOn, isVolumeMessage, isVolumesModuleEnabled, isVolumesModuleToggleOn, maskProtectedRegions, normalizeKeywordsList, normalizeNoteText, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, normalizeVolumeSummaryPrompt, parseKeywordsHeader, parseMessageMemoryBlocks, parseNoteItemLine, parseNotesItems, parseUpdateNotesOps, renderNotesModuleBlock, resolveAnchoredMessageId, resolveAnchoredVolumeTargets, resolveEffectiveVolumeSummaryPrompt, restoreArchivedNoteFloor, restoreArchivedNotesBatch, restoreNotesToBeforeHistory, scanChatVolumes, serializeNoteItemLine, serializeNotesItems, setManualNotesLockedBatch, suggestNextVolumeRangeFromMessages, summarizeVolumeRangeSelection, toggleManualNoteLocked, toggleNoteItemArchivedInText, updateManualNoteFloor, updateNoteItemInText, upsertMemoryBlockInText } from "./memory/index.js";
 import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState, resolveDomainSelectionState } from "./profiles.js";
 import { applyDynamicToggle, applyFeatureProfile, buildFeatureProfileDetails, buildHelpPopoverModel, buildPresetSections, buildVisiblePresetSections, captureFeatureSnapshot, categorizePresetSections, createDefaultCollapsedSections, featureSnapshotMatches, formatFeatureProfileSummary, getPromptId, isPromptVisible, normalizeFeatureSnapshot, parsePromptEntry, resolveActiveCoreTask, resolveFeatureProfileTooltip, resolveItemTooltip, resolvePresetSectionRule, setRenderModulesEnabled, switchCoreTask, syncBoundVisibility, syncCoreTaskRenderModules, toggleCollapsedSection } from "./prompts_tasks.js";
@@ -10,6 +10,28 @@ import { buildRemotePresetUrls, checkRemoteUpdateOnce, compareSemver, downloadRe
 // Pure param settings/profiles CRUD, factory reset, layout geometry calculators, and CoreEngine export.
 function clampNumber(val, min, max) {
   return Math.min(Math.max(val, min), max);
+}
+
+function normalizePanelSize(rawWidth, rawHeight) {
+  const wNum = Number(rawWidth);
+  const hNum = Number(rawHeight);
+  const width = (rawWidth !== null && rawWidth !== "" && isFinite(wNum))
+    ? Math.round(clampNumber(wNum, PANEL_SIZE_BOUNDS.width.min, PANEL_SIZE_BOUNDS.width.max))
+    : DEFAULT_PANEL_SIZE.width;
+  const height = (rawHeight !== null && rawHeight !== "" && isFinite(hNum))
+    ? Math.round(clampNumber(hNum, PANEL_SIZE_BOUNDS.height.min, PANEL_SIZE_BOUNDS.height.max))
+    : DEFAULT_PANEL_SIZE.height;
+  return { width: width, height: height };
+}
+
+function findPanelSizePreset(width, height) {
+  const norm = normalizePanelSize(width, height);
+  for (let i = 0; i < PANEL_SIZE_PRESETS.length; i++) {
+    if (PANEL_SIZE_PRESETS[i].width === norm.width && PANEL_SIZE_PRESETS[i].height === norm.height) {
+      return PANEL_SIZE_PRESETS[i];
+    }
+  }
+  return null;
 }
 
 function normalizeParamValue(key, rawVal, fallbackVal) {
@@ -605,6 +627,11 @@ const CoreEngine = {
   resolvePanelTheme: resolvePanelTheme,
   applyDynamicToggle: applyDynamicToggle,
   clampNumber: clampNumber,
+  DEFAULT_PANEL_SIZE: DEFAULT_PANEL_SIZE,
+  PANEL_SIZE_BOUNDS: PANEL_SIZE_BOUNDS,
+  PANEL_SIZE_PRESETS: PANEL_SIZE_PRESETS,
+  normalizePanelSize: normalizePanelSize,
+  findPanelSizePreset: findPanelSizePreset,
   normalizeParamValue: normalizeParamValue,
   readPresetSettings: readPresetSettings,
   writePresetSettings: writePresetSettings,
@@ -639,4 +666,4 @@ const CoreEngine = {
   snapSchemeHandlePosition: snapSchemeHandlePosition,
 };
 
-export { CoreEngine, applyFactoryResetToPreset, applyParamProfile, buildParamProfileDetails, clampNumber, computeDrawerPosition, computePillPosition, computePopoverPosition, computeSchemeHandlePosition, extractProfileSettings, formatParamProfileSummary, getDefaultParamProfiles, normalizeParamValue, posToRatio, profileMatchesSettings, readPresetSettings, resolveParamProfileTooltip, snapSchemeHandlePosition, writePresetSettings, zeroSamplingPenalties };
+export { CoreEngine, applyFactoryResetToPreset, applyParamProfile, buildParamProfileDetails, clampNumber, computeDrawerPosition, computePillPosition, computePopoverPosition, computeSchemeHandlePosition, extractProfileSettings, findPanelSizePreset, formatParamProfileSummary, getDefaultParamProfiles, normalizePanelSize, normalizeParamValue, posToRatio, profileMatchesSettings, readPresetSettings, resolveParamProfileTooltip, snapSchemeHandlePosition, writePresetSettings, zeroSamplingPenalties };

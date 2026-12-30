@@ -5,7 +5,7 @@ import { createNotesOps } from "./notes_ops.js";
 import { createVolumeOps } from "./volume_ops.js";
 import { CARD_STYLE_EL_ID, CARD_TOKEN_NAMES, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CORE_TASK_ID, DEFAULT_CORE_TASK_SPEC, DEFAULT_PANEL_ACCENT, FACTORY_BASELINE, GITHUB_CHANGELOG_URL, GLOBAL_PROFILES_VAR, PANEL_TABS, PRESET_VERSION, PROFILES_SCHEMA_VERSION, RENDER_MODULE_IDS, ROOT_EL_ID, STYLE_EL_ID } from "../core/constants.js";
 import { isNotesModuleEnabled, renderNotesModuleBlock } from "../core/memory/index.js";
-import { CoreEngine, applyFactoryResetToPreset, applyParamProfile, clampNumber, computeDrawerPosition, computePillPosition, getDefaultParamProfiles, posToRatio, readPresetSettings } from "../core/params.js";
+import { CoreEngine, applyFactoryResetToPreset, applyParamProfile, clampNumber, computeDrawerPosition, computePillPosition, getDefaultParamProfiles, normalizePanelSize, posToRatio, readPresetSettings } from "../core/params.js";
 import { FEATURE_PROFILE_OPS, PARAM_PROFILE_OPS, findMissingDefaultProfiles, getDefaultFeatureProfiles, getDefaultGlobalProfilesState, mergeMissingDefaultProfiles, normalizeGlobalProfilesState } from "../core/profiles.js";
 import { applyFeatureProfile, captureFeatureSnapshot, getPromptId, resolveActiveCoreTask, switchCoreTask, syncCoreTaskRenderModules } from "../core/prompts_tasks.js";
 import { normalizeRegexEntry, restoreFactoryRegexesInTavernList } from "../core/regex.js";
@@ -201,6 +201,15 @@ function mountPanel() {
     return { vw: vw, vh: vh };
   }
 
+  function applyPanelSizeVars() {
+    const norm = normalizePanelSize(state.width, state.height);
+    state.width = norm.width;
+    state.height = norm.height;
+    rootEl.style.setProperty("--yd-drawer-w", norm.width + "px");
+    rootEl.style.setProperty("--yd-drawer-h", norm.height + "px");
+    return norm;
+  }
+
   function applyRelativePosition() {
     const vp = getViewportSize();
     const vw = vp.vw;
@@ -211,8 +220,9 @@ function mountPanel() {
     rootEl.style.top = pos.top + "px";
     if (state.open) {
       const isDesktop = vw >= 768;
-      const dw = Math.min(isDesktop ? 420 : 360, vw - (isDesktop ? 24 : 16));
-      const dh = Math.min(isDesktop ? 620 : 490, vh - (isDesktop ? 32 : 24));
+      const prefSize = normalizePanelSize(state.width, state.height);
+      const dw = Math.min(isDesktop ? prefSize.width : 360, vw - (isDesktop ? 24 : 16));
+      const dh = Math.min(isDesktop ? prefSize.height : 490, vh - (isDesktop ? 32 : 24));
       const dpos = computeDrawerPosition(pos.left, pos.top, pm.w, pm.h, vw, vh, dw, dh);
       drawer.style.left = dpos.left + "px";
       drawer.style.top = dpos.top + "px";
@@ -1200,7 +1210,10 @@ function mountPanel() {
       state.yRatio = nextPrefs.panel.yRatio;
       state.schemeSide = nextPrefs.panel.schemeSide;
       state.schemeYRatio = nextPrefs.panel.schemeYRatio;
+      state.width = nextPrefs.panel.width;
+      state.height = nextPrefs.panel.height;
       state.collapsedSections = Object.assign({}, nextPrefs.panel.collapsedSections);
+      applyPanelSizeVars();
       lastAppliedThemeKey = "";
       lastCardThemeInputKey = "";
       lastCardResolved = null;
@@ -1209,7 +1222,8 @@ function mountPanel() {
       syncCardFoldRootAttrs(hd, DEFAULT_CARD_FOLD_CONFIG);
       runSyncFoldableCardsState(hd, null, DEFAULT_CARD_FOLD_CONFIG, null);
       runSyncOptionsModeState(hd, "fill", null);
-      applyRelativePosition();
+      applyPanelSizeVars();
+  applyRelativePosition();
       await renderFromPreset({ preserveScroll: false, reposition: true });
       syncUpdateIndicators(getCurrentBaseVerTag());
       ui.showToast("已恢复全部出厂默认设置");
@@ -1363,7 +1377,8 @@ function mountPanel() {
       body.scrollTop = 0;
     }
     if (shouldReposition) {
-      applyRelativePosition();
+      applyPanelSizeVars();
+  applyRelativePosition();
     }
   }
 
@@ -1400,6 +1415,25 @@ function mountPanel() {
     syncRegexChange: syncRegexChange,
     switchBackToContinue: switchBackToContinue,
     applyRelativePosition: applyRelativePosition,
+    getPanelSize: function () {
+      return normalizePanelSize(state.width, state.height);
+    },
+    applyPanelSize: function (nextSize) {
+      const src = nextSize && typeof nextSize === "object" ? nextSize : {};
+      const norm = normalizePanelSize(
+        "width" in src ? src.width : state.width,
+        "height" in src ? src.height : state.height
+      );
+      state.width = norm.width;
+      state.height = norm.height;
+      savePanelState(state);
+      applyPanelSizeVars();
+      applyRelativePosition();
+      if (assistantTab && typeof assistantTab.syncPanelSize === "function") {
+        assistantTab.syncPanelSize(norm);
+      }
+      return norm;
+    },
     isAutoUpdateEnabled: isAutoUpdateEnabled,
     setAutoUpdateEnabled: setAutoUpdateEnabled,
     isPillEdgeTuckEnabled: isPillEdgeTuckEnabled,
@@ -1466,6 +1500,7 @@ function mountPanel() {
   fabBtn.appendChild(ui.createStrokeIcon(ui.ICON_SPECS.plus));
 
   hd.body.appendChild(rootEl);
+  applyPanelSizeVars();
   applyRelativePosition();
 
   presetTab = createPresetTab(ctx);
@@ -1554,7 +1589,8 @@ function mountPanel() {
     state.open = false;
     rootEl.classList.remove("is-open");
     savePanelState(state);
-    applyRelativePosition();
+    applyPanelSizeVars();
+  applyRelativePosition();
     schedulePillTuck();
     if (restoreFocus && typeof pill.focus === "function") {
       try { pill.focus({ preventScroll: true }); } catch (e) { try { pill.focus(); } catch (_) {} }
@@ -1726,7 +1762,8 @@ function mountPanel() {
   });
 
   function handleResize() {
-    applyRelativePosition();
+    applyPanelSizeVars();
+  applyRelativePosition();
     if (isPillTucked) {
       tuckPillNow();
     } else {

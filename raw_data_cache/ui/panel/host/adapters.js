@@ -1,6 +1,6 @@
-import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CARD_THEME_CONFIG, DEFAULT_FLOOR_DISPLAY_MODE, DEFAULT_PANEL_ACCENT, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
+import { CARD_STYLE_EL_ID, DEFAULT_AUTO_VOLUME_ENABLED, DEFAULT_CARD_FOLD_CONFIG, DEFAULT_CARD_THEME_CONFIG, DEFAULT_FLOOR_DISPLAY_MODE, DEFAULT_PANEL_ACCENT, DEFAULT_PANEL_SIZE, NOTES_PROMPT_VAR, NOTES_STORE_VAR, PREFS_SCHEMA_VERSION, PREFS_STORAGE_KEY, PRESET_VERSION, STYLE_EL_ID } from "../core/constants.js";
 import { buildVolumeProfileRequest, createEmptyNotesStore, normalizeNotesStore, normalizeVolumeApiConfig, normalizeVolumeBatchSize, normalizeVolumeContextConfig, normalizeVolumeSummaryPrompt, renderNotesModuleBlock } from "../core/memory/index.js";
-import { clampNumber } from "../core/params.js";
+import { clampNumber, normalizePanelSize } from "../core/params.js";
 import { createDefaultCollapsedSections } from "../core/prompts_tasks.js";
 import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
 
@@ -486,16 +486,19 @@ function createDefaultPanelState() {
     yRatio: 0.24,
     schemeSide: "right",
     schemeYRatio: 0.88,
+    width: DEFAULT_PANEL_SIZE.width,
+    height: DEFAULT_PANEL_SIZE.height,
     collapsedSections: createDefaultCollapsedSections(),
   };
 }
 
 function normalizePanelStateSlice(raw) {
   const parsed = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const tab = parsed.activeTab;
   const collapsed = (parsed.collapsedSections && typeof parsed.collapsedSections === "object" && !Array.isArray(parsed.collapsedSections))
     ? Object.assign({}, parsed.collapsedSections)
     : createDefaultCollapsedSections();
+  const tab = parsed.activeTab;
+  const size = normalizePanelSize(parsed.width, parsed.height);
   return {
     open: Boolean(parsed.open),
     activeTab: (tab === "params" || tab === "regex" || tab === "memory" || tab === "assistant") ? tab : "preset",
@@ -503,6 +506,8 @@ function normalizePanelStateSlice(raw) {
     yRatio: typeof parsed.yRatio === "number" ? clampNumber(parsed.yRatio, 0, 1) : 0.24,
     schemeSide: parsed.schemeSide === "left" ? "left" : "right",
     schemeYRatio: typeof parsed.schemeYRatio === "number" ? clampNumber(parsed.schemeYRatio, 0, 1) : 0.88,
+    width: size.width,
+    height: size.height,
     collapsedSections: collapsed,
   };
 }

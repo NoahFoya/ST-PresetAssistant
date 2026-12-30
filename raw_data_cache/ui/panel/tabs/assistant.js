@@ -1,4 +1,5 @@
-import { CARD_BG_SWATCHES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, GITHUB_REPO, GITHUB_REPO_URL, LICENSE_NAME, PRESET_VERSION } from "../core/constants.js";
+import { CARD_BG_SWATCHES, COLOR_SWATCHES, CONTACT_DISCORD, CONTACT_EMAIL, GITHUB_REPO, GITHUB_REPO_URL, LICENSE_NAME, PANEL_SIZE_BOUNDS, PANEL_SIZE_PRESETS, PRESET_VERSION } from "../core/constants.js";
+import { findPanelSizePreset, normalizePanelSize } from "../core/params.js";
 import { normalizeCardThemeConfig, normalizeHex, resolveCardThemeTokens } from "../core/theme.js";
 import { formatVerTag, resolveUpdateButtonState } from "../core/updater.js";
 import { loadCardTheme, readHostVersions, resolvePresetImportApi } from "../host/adapters.js";
@@ -9,7 +10,7 @@ function createAssistantTab(ctx) {
 
   const { ICON_SPECS, createStrokeIcon, showToast, renderSection, openConfirmModal, copyTextToClipboard } = ctx.ui;
 
-  const { applyFactoryReset, applyPanelAccent, isAutoUpdateEnabled, setAutoUpdateEnabled, isPillEdgeTuckEnabled, setPillEdgeTuckEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate, openReleaseNotice } = ctx;
+  const { applyFactoryReset, applyPanelAccent, getPanelSize, applyPanelSize, isAutoUpdateEnabled, setAutoUpdateEnabled, isPillEdgeTuckEnabled, setPillEdgeTuckEnabled, refreshCardTheme, getCurrentBaseVerTag, getUpdateState, runInitialUpdateCheck, runDownloadPresetUpdate, openReleaseNotice } = ctx;
 
   let assistantView = null;
 
@@ -60,6 +61,28 @@ function createAssistantTab(ctx) {
     const tuckOn = isPillEdgeTuckEnabled();
     view.pillTuckSwitch.classList.toggle("is-checked", tuckOn);
     view.pillTuckSwitch.setAttribute("aria-checked", String(tuckOn));
+  }
+
+  function syncPanelSizeControls(view, size) {
+    if (!view || !view.sizeValEl) return;
+    const norm = size ? normalizePanelSize(size.width, size.height) : getPanelSize();
+    const hit = findPanelSizePreset(norm.width, norm.height);
+    view.sizeValEl.textContent = (hit ? hit.label : "自定义") + " · " + norm.width + " × " + norm.height;
+    PANEL_SIZE_PRESETS.forEach(function (preset) {
+      const btn = view.sizePresetBtns[preset.id];
+      if (!btn) return;
+      const active = Boolean(hit && hit.id === preset.id);
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const wStr = String(norm.width);
+    const hStr = String(norm.height);
+    if (view.sizeWidthInput && hd.activeElement !== view.sizeWidthInput && view.sizeWidthInput.value !== wStr) {
+      view.sizeWidthInput.value = wStr;
+    }
+    if (view.sizeHeightInput && hd.activeElement !== view.sizeHeightInput && view.sizeHeightInput.value !== hStr) {
+      view.sizeHeightInput.value = hStr;
+    }
   }
 
   function syncCardAppearanceControls(view, resolved) {
@@ -262,6 +285,91 @@ function createAssistantTab(ctx) {
       panelRow.appendChild(panelPalette.wrap);
       list.appendChild(panelRow);
 
+      const sizeRow = hd.createElement("div");
+      sizeRow.className = "yd-pref-row";
+      sizeRow.setAttribute("data-yd-pref-row", "panel-size");
+      const sizeHead = hd.createElement("div");
+      sizeHead.className = "yd-pref-row-head";
+      const sizeTitle = hd.createElement("span");
+      sizeTitle.className = "yd-pref-title";
+      sizeTitle.textContent = "面板尺寸";
+      const sizeValEl = hd.createElement("span");
+      sizeValEl.className = "yd-pref-value";
+      sizeValEl.setAttribute("data-yd-panel-size-label", "true");
+      sizeHead.appendChild(sizeTitle);
+      sizeHead.appendChild(sizeValEl);
+      const sizeDesc = hd.createElement("span");
+      sizeDesc.className = "yd-pref-desc";
+      sizeDesc.textContent = "桌面端生效，超视口时自动贴边缩放";
+
+      const sizePresetGrid = hd.createElement("div");
+      sizePresetGrid.className = "yd-size-presets";
+      const sizePresetBtns = {};
+      PANEL_SIZE_PRESETS.forEach(function (preset) {
+        const btn = hd.createElement("button");
+        btn.type = "button";
+        btn.className = "yd-chip";
+        btn.textContent = preset.label;
+        btn.title = preset.label + " · " + preset.width + " × " + preset.height;
+        btn.setAttribute("data-yd-size-preset", preset.id);
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", function () {
+          applyPanelSize({ width: preset.width, height: preset.height });
+        });
+        sizePresetGrid.appendChild(btn);
+        sizePresetBtns[preset.id] = btn;
+      });
+
+      const sizeCustomRow = hd.createElement("div");
+      sizeCustomRow.className = "yd-size-custom-row";
+      function buildSizeNumField(axis, labelText, ariaLabel) {
+        const bounds = PANEL_SIZE_BOUNDS[axis];
+        const field = hd.createElement("label");
+        field.className = "yd-size-field";
+        const lbl = hd.createElement("span");
+        lbl.className = "yd-size-field-lbl";
+        lbl.textContent = labelText;
+        const inp = hd.createElement("input");
+        inp.type = "number";
+        inp.className = "yd-num-input";
+        inp.min = String(bounds.min);
+        inp.max = String(bounds.max);
+        inp.step = "10";
+        inp.setAttribute("data-yd-panel-size", axis);
+        inp.setAttribute("aria-label", ariaLabel);
+        field.appendChild(lbl);
+        field.appendChild(inp);
+        return { field: field, inp: inp };
+      }
+      const wField = buildSizeNumField("width", "宽", "面板宽度");
+      const sepEl = hd.createElement("span");
+      sepEl.className = "yd-size-sep";
+      sepEl.textContent = "×";
+      const hField = buildSizeNumField("height", "高", "面板高度");
+      const unitEl = hd.createElement("span");
+      unitEl.className = "yd-size-unit";
+      unitEl.textContent = "px";
+      function commitCustomSize() {
+        const applied = applyPanelSize({
+          width: wField.inp.value,
+          height: hField.inp.value,
+        });
+        wField.inp.value = String(applied.width);
+        hField.inp.value = String(applied.height);
+      }
+      wField.inp.addEventListener("change", commitCustomSize);
+      hField.inp.addEventListener("change", commitCustomSize);
+      sizeCustomRow.appendChild(wField.field);
+      sizeCustomRow.appendChild(sepEl);
+      sizeCustomRow.appendChild(hField.field);
+      sizeCustomRow.appendChild(unitEl);
+
+      sizeRow.appendChild(sizeHead);
+      sizeRow.appendChild(sizeDesc);
+      sizeRow.appendChild(sizePresetGrid);
+      sizeRow.appendChild(sizeCustomRow);
+      list.appendChild(sizeRow);
+
       const bgRow = hd.createElement("div");
       bgRow.className = "yd-pref-row";
       bgRow.setAttribute("data-yd-theme-scope", "regex-card");
@@ -374,6 +482,10 @@ function createAssistantTab(ctx) {
       view.customWrap = panelPalette.customWrap;
       view.colorInput = panelPalette.colorInput;
       view.panelHexEl = panelHexEl;
+      view.sizeValEl = sizeValEl;
+      view.sizePresetBtns = sizePresetBtns;
+      view.sizeWidthInput = wField.inp;
+      view.sizeHeightInput = hField.inp;
       view.cardBgSwatches = bgPalette.swatches;
       view.cardBgCustomWrap = bgPalette.customWrap;
       view.cardBgInput = bgPalette.colorInput;
@@ -619,6 +731,7 @@ function createAssistantTab(ctx) {
       : ((themeOrAccent && themeOrAccent.accent) || "");
 
     syncPanelAccentControls(view, accent);
+    syncPanelSizeControls(view, getPanelSize());
     syncPillTuckSwitch(view);
     syncAssistantUpdateControls(view, baseVerLabel);
     syncCardAppearanceControls(view, cardResolved || resolveCardThemeTokens(loadCardTheme(), accent));
@@ -640,6 +753,9 @@ function createAssistantTab(ctx) {
     renderAssistantTab: renderAssistantTab,
     syncPanelAccent: function (accentHex) {
       syncPanelAccentControls(assistantView, accentHex);
+    },
+    syncPanelSize: function (size) {
+      syncPanelSizeControls(assistantView, size);
     },
     syncCardAppearance: function (resolved) {
       syncCardAppearanceControls(assistantView, resolved);
