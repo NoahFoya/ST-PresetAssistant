@@ -1,0 +1,6 @@
+{
+  "name": "星光预设（Starlight v2.0.1）",
+  "version": "2.0.1",
+  "author": "NoahFoya（ST-PresetAssistant v2.0.1）",
+  "description": "适配 OpenNovelWriter 的 ST-PresetAssistant v2.0.1（故事模式）原生插件：含「预设-星光续写」提示词（3 体裁写作规范、6 档篇幅+自定义字数、内心独白/剧情控制/剧情阻力、12 款精修文风）、「星光-Agent直写」与「星光-模型写作」双 Skill，以及支持 5 套局部覆盖方案的可拖拽悬浮控制窗。"
+}
