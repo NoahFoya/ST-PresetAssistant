@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Starlight 悬浮控制面板 · 零构建预览 Demo</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 20%, #242131, #121318 65%);
+      color: #f3f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      padding: 28px;
+    }
+    .wrap { max-width: 780px; display: flex; flex-direction: column; gap: 16px; }
+    h1 { margin: 0; font-size: 22px; }
+    p { margin: 0; color: rgba(243, 244, 246, 0.72); font-size: 13.5px; line-height: 1.6; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f3f4f6;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.14); }
+    pre {
+      margin: 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: auto;
+      max-height: 55vh;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Starlight · 可内化前端插件预览</h1>
+    <p>
+      本页面零构建、零第三方依赖，直接加载 <code>../manifest.json</code>、<code>../profiles/*.json</code> 与纯 ESM 运行库，
+      并在右侧挂载 <code>&lt;starlight-floating-panel&gt;</code> Web Component。点击 <strong>✨ 悬浮球</strong> 即可切换功能、模型参数、三层记忆与外观设置。
+    </p>
+    <div class="toolbar">
+      <button id="btn-toggle">打开 / 收起悬浮面板</button>
+      <button id="btn-compose">试跑 composeTurn() 预览</button>
+      <button id="btn-mock-turn">写入一条模拟记忆与笔记</button>
+    </div>
+    <pre id="output">正在加载 starlight-core 资产…</pre>
+  </div>
+
+  <script type="module">
+    import { createLocalStorageAdapter, createPluginController } from "../runtime/host-adapter.mjs";
+    import { mountStarlightPanel } from "./floating-panel.mjs";
+
+    const output = document.getElementById("output");
+    const manifest = await fetch("../manifest.json").then((r) => r.json());
+    const featureProfiles = await fetch("../profiles/feature-profiles.json").then((r) => r.json());
+    const paramProfiles = await fetch("../profiles/param-profiles.json").then((r) => r.json());
+
+    const promptPaths = new Set([
+      ...Object.values(manifest.core_files),
+      ...Object.values(manifest.memory_files),
+      ...manifest.modules.map((m) => m.path),
+    ]);
+    const promptTexts = {};
+    await Promise.all(
+      [...promptPaths].map(async (rel) => {
+        const res = await fetch(`../${rel}`);
+        if (res.ok) promptTexts[rel] = await res.text();
+      })
+    );
+
+    const controller = createPluginController({
+      manifest,
+      promptTexts,
+      featureProfiles,
+      paramProfiles,
+      storage: createLocalStorageAdapter("starlight_preview_"),
+      hostBridge: {
+        getStoryContext: () => ({
+          setting: "海港城市「雾灯城」，秋夜雨意未歇。",
+          protagonist: { name: "林川", description: "旧书店店主。" },
+        }),
+        onRequestVolumeRecap: (batch) => {
+          output.textContent = JSON.stringify({ event: "onRequestVolumeRecap", batch }, null, 2);
+        },
+      },
+    });
+
+    const panel = mountStarlightPanel(document.body, controller, {
+      initialOpen: true,
+      cssUrl: "./floating-panel.css",
+    });
+
+    const renderState = () => {
+      const snap = controller.getSnapshot();
+      output.textContent = JSON.stringify(
+        {
+          mode: snap.config.mode,
+          task: snap.config.task,
+          feature_profile: snap.config.feature_profile,
+          param_profile: snap.config.param_profile,
+          selections: snap.config.selections,
+          modelParams: snap.modelParams,
+          memory_counts: {
+            notes: snap.memoryStore.notes.items.length,
+            turns: snap.memoryStore.turns.length,
+            volumes: snap.memoryStore.volumes.length,
+          },
+        },
+        null,
+        2
+      );
+    };
+
+    controller.subscribe(renderState);
+    renderState();
+
+    document.getElementById("btn-toggle").addEventListener("click", () => {
+      panel.open = !panel.open;
+    });
+    document.getElementById("btn-compose").addEventListener("click", () => {
+      const res = controller.composeTurn({ userInput: "推开旧书店二楼的木门。" });
+      output.textContent = JSON.stringify(
+        {
+          metadata: res.metadata,
+          model_params: res.model_params,
+          message_count: res.messages.length,
+          system_preview: res.messages[0]?.content.slice(0, 600) + "…",
+        },
+        null,
+        2
+      );
+    });
+    document.getElementById("btn-mock-turn").addEventListener("click", () => {
+      controller.applyNotes(
+        [{ op: "add", text: "林川在二楼暗格发现一封未署名的旧信。", keywords: ["林川", "旧信"] }],
+        { source: "manual" }
+      );
+      controller.processAssistantReply({
+        userInput: "推开二楼木门。",
+        rawText: "雨水敲打着窗棂，书架间散发着旧纸与松木的气味。\n<summary>\n林川推开旧书店二楼木门，发现暗格中的旧信。\n</summary>",
+      });
+    });
+  </script>
+</body>
+</html>

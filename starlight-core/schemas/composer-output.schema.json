@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://st-preset-assistant.local/schemas/composer-output.schema.json",
+  "title": "ST-PresetAssistant ComposerOutput",
+  "description": "Prompt Composer 标准输出 Payload 契约（包含 messages、tools、13 项 model_params 与 metadata，对齐 docs/AGENT_ARCHITECTURE.md §6.2）。",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "可选 JSON Schema 引用 URI。"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "default": 1,
+      "description": "ComposerOutput 协议版本号，固定为 1。"
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ChatMessage"
+      },
+      "description": "可直接送往或映射至主流 LLM API 的标准多轮消息序列（含可选 cache_control 分层标记）。"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ToolDefinition"
+      },
+      "default": [],
+      "description": "可选：由宿主按需扩展或注入的标准工具定义数组；纯 Prompt 组装或非 tools 模式下可省略或为空数组。"
+    },
+    "model_params": {
+      "$ref": "#/$defs/ModelParams",
+      "description": "13 项标准模型采样与推理参数（源自 param-profiles.json 与可选覆写）。"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ComposerMetadata",
+      "description": "本次编排的可观测元数据：有效模式/任务/角色/布局/协议、激活模块列表、本轮下发笔记白名单及记忆窗口统计。"
+    }
+  },
+  "required": [
+    "schema_version",
+    "messages",
+    "model_params",
+    "metadata"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ChatMessage": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "system",
+            "developer",
+            "user",
+            "assistant"
+          ],
+          "description": "标准消息角色。"
+        },
+        "content": {
+          "type": "string",
+          "description": "消息正文内容（零 SillyTavern 宏变量残留）。"
+        },
+        "cache_control": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ephemeral",
+            null
+          ],
+          "description": "可选 Prompt Caching 提示标记（如 cache_first 布局下静态前缀槽标记为 ephemeral）。"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "可选逻辑槽位或发送者标识。"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "ToolDefinition": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "标准工具唯一名称。"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "工具用途与调用时机说明。"
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "pre",
+            "post",
+            "background"
+          ],
+          "description": "可选调用阶段元数据：pre（正文前只读检索）、post（正文后并行提交）、background（后台归档）。"
+        },
+        "read_only": {
+          "type": "boolean",
+          "description": "可选只读标记，指示该工具是否无状态变更副作用。"
+        },
+        "enabled_when": {
+          "type": "string",
+          "description": "可选启用条件声明表达式。"
+        },
+        "agent_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "full",
+              "planner",
+              "writer",
+              "archivist"
+            ]
+          },
+          "description": "可选允许注册该工具的 Agent 角色列表。"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "兼容 OpenAI Tools / Anthropic tool_use / MCP 的 JSON Schema 参数对象。",
+          "properties": {
+            "type": {
+              "const": "object"
+            },
+            "properties": {
+              "type": "object"
+            },
+            "required": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "properties"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "parameters"
+      ],
+      "additionalProperties": false
+    },
+    "ModelParams": {
+      "type": "object",
+      "properties": {
+        "reasoning_effort": {
+          "type": "string",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max",
+            "auto"
+          ],
+          "default": "high",
+          "description": "原生推理强度档位（上游方案使用 high / max / auto）。"
+        },
+        "max_completion_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 32768,
+          "description": "单次生成最大输出 Token 数。"
+        },
+        "max_context_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 2000000,
+          "description": "模型上下文窗口上限 Token 数（对应上游 max_context）。"
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 1.0,
+          "description": "采样温度。"
+        },
+        "top_p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1.0,
+          "description": "核采样阈值 Top-P。"
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Top-K 候选截断（0 表示不启用）。"
+        },
+        "min_p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0,
+          "description": "Min-P 动态概率截断（0 表示不启用）。"
+        },
+        "top_a": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0,
+          "description": "Top-A 采样阈值（0 表示不启用）。"
+        },
+        "frequency_penalty": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2,
+          "default": 0,
+          "description": "频率惩罚。"
+        },
+        "presence_penalty": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2,
+          "default": 0,
+          "description": "存在惩罚。"
+        },
+        "repetition_penalty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 1.0,
+          "description": "重复惩罚倍率（1.0 表示不施加额外惩罚）。"
+        },
+        "request_thoughts": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否请求原生推理模型返回/启用思考过程。"
+        },
+        "stream": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否以流式方式输出响应（对应上游 should_stream）。"
+        }
+      },
+      "required": [
+        "reasoning_effort",
+        "max_completion_tokens",
+        "max_context_tokens",
+        "temperature",
+        "top_p",
+        "top_k",
+        "min_p",
+        "top_a",
+        "frequency_penalty",
+        "presence_penalty",
+        "repetition_penalty",
+        "request_thoughts",
+        "stream"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryWindowMetadata": {
+      "type": "object",
+      "properties": {
+        "volume_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "本次注入的 L2 已归卷总结数量。"
+        },
+        "summary_turn_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "本次以 L2 轮次摘要形式注入的远层轮次 ID 列表。"
+        },
+        "raw_turn_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "本次以 L1 纯净原文对话形式注入的轮次 ID 列表（含缺失摘要降级保留的远层轮次）。"
+        },
+        "scene_turn_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "本次注入的近期场景状态轨迹所对应的轮次 ID 列表。"
+        }
+      },
+      "required": [
+        "volume_count",
+        "summary_turn_ids",
+        "raw_turn_ids",
+        "scene_turn_ids"
+      ],
+      "additionalProperties": false
+    },
+    "ComposerMetadata": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "story",
+            "roleplay"
+          ],
+          "description": "本次生效的叙事模式。"
+        },
+        "task": {
+          "type": "string",
+          "enum": [
+            "continue",
+            "discuss",
+            "idle"
+          ],
+          "description": "本次生效的核心任务。"
+        },
+        "agent_role": {
+          "type": "string",
+          "enum": [
+            "full",
+            "planner",
+            "writer",
+            "archivist"
+          ],
+          "description": "本次编排的 Agent 角色视图。"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "cache_first",
+            "recency_anchored"
+          ],
+          "description": "本次使用的消息组装布局。"
+        },
+        "output_protocol": {
+          "type": "string",
+          "enum": [
+            "tools",
+            "structured_tags",
+            "plain_narrative"
+          ],
+          "description": "本次生效的输出协议。"
+        },
+        "lorebook_mode": {
+          "type": "string",
+          "enum": [
+            "static",
+            "hybrid",
+            "on_demand"
+          ],
+          "description": "可选记录本次生效的 L3 世界书注入策略。"
+        },
+        "feature_profile": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "可选记录本次应用的功能方案 ID。"
+        },
+        "param_profile": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "可选记录本次应用的参数方案 ID。"
+        },
+        "active_module_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "本次实际拼装进入上下文的模块 ID 列表（对齐 manifest.json modules[].id）。"
+        },
+        "sent_note_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "本次随上下文下发给模型的活跃笔记 ID 白名单，供后续 update_notes 守卫校验。"
+        },
+        "memory_window": {
+          "$ref": "#/$defs/MemoryWindowMetadata",
+          "description": "本次上下文组装实际纳入的 L1/L2 记忆窗口统计。"
+        }
+      },
+      "required": [
+        "mode",
+        "task",
+        "agent_role",
+        "layout",
+        "output_protocol",
+        "active_module_ids",
+        "sent_note_ids",
+        "memory_window"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

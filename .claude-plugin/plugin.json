@@ -1,0 +1,15 @@
+{
+  "name": "starlight-preset",
+  "version": "2.0.1",
+  "description": "Starlight (ST-PresetAssistant v2.0.1) dual Agent Skills & embeddable frontend plugin core: interactive fiction workspace runner + native frontend plugin integrator.",
+  "author": {
+    "name": "NoahFoya",
+    "email": "noahfoya@gmail.com"
+  },
+  "repository": "https://github.com/NoahFoya/ST-PresetAssistant",
+  "license": "CC-BY-NC-ND-4.0",
+  "skills": [
+    "./skills/starlight-story",
+    "./skills/starlight-plugin-integrator"
+  ]
+}

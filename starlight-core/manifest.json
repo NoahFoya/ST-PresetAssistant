@@ -1,0 +1,2504 @@
+{
+  "schema_version": 2,
+  "upstream_version": "2.0.1",
+  "upstream_source": "preset/latest/ST-PresetAssistant_V2.0.1.json",
+  "conventions": {
+    "allowed_template_vars": [
+      "{{protagonist}}",
+      "{{priority_2}}"
+    ],
+    "priority_2_by_mode": {
+      "roleplay": "2. 玩家对 {{protagonist}} 的角色控制权与交互边界。",
+      "story": "2. 玩家交代的情节前提、叙事走向与全员统筹推演规则。"
+    },
+    "protagonist_defaults": {
+      "roleplay": "玩家角色",
+      "story": "当前主角"
+    },
+    "story_control_fallback": "- 本轮由 Assistant 依据设定与前情统一扮演并推进故事中的全部角色，自主推演各人言行抉择、人物互动与故事发展，并保留玩家已写定的剧情事实与前提安排。",
+    "outer_xml_wrappers_stripped": true
+  },
+  "ui": {
+    "categories": [
+      {
+        "id": "core",
+        "key": "core_settings",
+        "label": "核心设置",
+        "groups": [
+          "persona",
+          "core_rules",
+          "core_task"
+        ],
+        "default_expanded": true
+      },
+      {
+        "id": "narrative",
+        "key": "narrative",
+        "label": "叙事要求",
+        "groups": [
+          "pov",
+          "style",
+          "pace",
+          "length",
+          "writing_spec",
+          "focus",
+          "desc_enhance",
+          "monologue",
+          "nsfw_bias",
+          "nsfw_enhance"
+        ],
+        "default_expanded": false
+      },
+      {
+        "id": "additional",
+        "key": "additional",
+        "label": "附加设定",
+        "groups": [
+          "plot_tendency",
+          "personality_tendency",
+          "nsfw_setting"
+        ],
+        "default_expanded": false
+      },
+      {
+        "id": "execution",
+        "key": "execution",
+        "label": "执行规则",
+        "groups": [
+          "input_handling",
+          "player_control",
+          "story_control",
+          "difficulty",
+          "story_resistance",
+          "cot_pre",
+          "cot_main",
+          "output_features"
+        ],
+        "default_expanded": false
+      }
+    ],
+    "color_swatches": [
+      {
+        "hex": "#d46b94",
+        "name": "绯红"
+      },
+      {
+        "hex": "#3b9eff",
+        "name": "科技蓝"
+      },
+      {
+        "hex": "#18a4e0",
+        "name": "海盐鲸蓝"
+      },
+      {
+        "hex": "#c69352",
+        "name": "琥珀"
+      },
+      {
+        "hex": "#59a985",
+        "name": "翠玉"
+      },
+      {
+        "hex": "#9575d8",
+        "name": "紫藤"
+      },
+      {
+        "hex": "#828c9c",
+        "name": "石板"
+      }
+    ],
+    "default_accent": "#c69352",
+    "panel_size_presets": [
+      {
+        "id": "small",
+        "label": "小",
+        "width": 360,
+        "height": 490
+      },
+      {
+        "id": "standard",
+        "label": "标准",
+        "width": 420,
+        "height": 620
+      },
+      {
+        "id": "large",
+        "label": "大",
+        "width": 500,
+        "height": 720
+      }
+    ],
+    "panel_size_bounds": {
+      "width": {
+        "min": 320,
+        "max": 800
+      },
+      "height": {
+        "min": 380,
+        "max": 1000
+      }
+    },
+    "reasoning_effort_options": [
+      {
+        "value": "auto",
+        "label": "auto"
+      },
+      {
+        "value": "low",
+        "label": "low"
+      },
+      {
+        "value": "medium",
+        "label": "medium"
+      },
+      {
+        "value": "high",
+        "label": "high"
+      },
+      {
+        "value": "max",
+        "label": "max"
+      }
+    ],
+    "param_tooltips": {
+      "effort": {
+        "auto": "由 API 或模型自行决定 API 原生思考投入深度。",
+        "low": "启用低档 API 原生思考投入，耗时与输出 Token 消耗较低。",
+        "medium": "启用中档 API 原生思考投入，在响应耗时与推理深度间取中间值。",
+        "high": "启用高档 API 原生思考投入，分配更多推理步骤与 Token 额度。",
+        "max": "启用最高档 API 原生思考投入，分配上限级推理额度，响应耗时最长。"
+      },
+      "switches": {
+        "request_thoughts": "控制是否请求 API 返回模型原生思考过程，与预设正文前的 draft 思考面板相互独立。",
+        "should_stream": "开启时流式逐段输出回复，关闭时等待整条回复生成完毕后一次性返回。"
+      },
+      "inputs": {
+        "max_completion_tokens": "单次回复可生成的最大 Token 上限（API 原生思考过程同样计入该上限）。",
+        "max_context": "每次请求允许携带的最大上下文 Token 总量（含设定、预设与历史对话）。",
+        "temperature": "控制采样随机性：数值越低输出越集中稳定，数值越高用词越发散（默认 1.0）。",
+        "top_p": "核采样阈值：仅从累计概率达到 P 的候选词集合中采样，1.0 表示不截断。",
+        "top_k": "每步采样仅保留概率最高的 K 个候选词，填 0 表示关闭限制。",
+        "min_p": "过滤概率低于「最高词概率 × Min-P」的候选词，填 0 表示关闭。",
+        "top_a": "按当前最高候选词概率动态收紧采样阈值，填 0 表示关闭。",
+        "frequency_penalty": "按词频施加惩罚：同一词在上下文中出现次数越多，再次生成的概率越低（仅部分 API 支持，默认 0）。",
+        "presence_penalty": "按是否出现过施加惩罚：对已出现过的词统一降权以增加新词出现概率（仅部分 API 支持，默认 0）。",
+        "repetition_penalty": "对重复词句按倍率降低生成概率，默认 1.0 表示不施加额外惩罚。"
+      }
+    },
+    "extra_help": {
+      "feature_profiles": [
+        {
+          "k": "存储位置",
+          "v": "方案跨预设通用，与当前预设解耦；切换下拉框仅加载到编辑器，点击「应用」才会写入当前预设。"
+        },
+        {
+          "k": "局部覆盖",
+          "v": "单选组支持「保持预设设置 / 不启用（非必选组）/ 具体选项」，多选组支持「保持预设设置 / 不启用 / 使用勾选项」；「主思考」按档位自动匹配当前模式，「代写边界」「游玩难度」仅在角色扮演生效，「内心独白」「剧情控制」「剧情阻力」仅在故事模式生效。"
+        }
+      ],
+      "budget": [
+        {
+          "k": "本组功能",
+          "v": "配置 API 层的模型原生思考深度、最大回复长度（Token）、最大上下文长度（Token），以及原生思考与流式输出开关。"
+        },
+        {
+          "k": "额度说明",
+          "v": "原生思考过程会消耗最大回复长度（Token）额度；调高思考深度时需相应预留足够上限。"
+        }
+      ],
+      "sampling": [
+        {
+          "k": "本组功能",
+          "v": "调节模型采样的随机发散度（Temperature）与候选词概率截断范围（Top-P）。"
+        },
+        {
+          "k": "使用说明",
+          "v": "一般可直接使用参数方案卡片中的预设值，按实际输出表现再做微调。"
+        }
+      ],
+      "advanced": [
+        {
+          "k": "本组功能",
+          "v": "配置次级采样截断（Top-K / Min-P / Top-A）与重复词惩罚参数（频率 / 存在 / 重复惩罚）。"
+        },
+        {
+          "k": "报错处理",
+          "v": "部分 API 不支持惩罚或次级采样参数并报 400 错误时，点击标题右侧可一键清零惩罚项。"
+        }
+      ],
+      "memory_panel": [
+        {
+          "k": "笔记",
+          "v": "保存在当前会话变量中，按编号（#1、#2…）管理，支持可选「关键词：」首行、锁定与玩家侧归档（归档内容对 AI 不可见）；开启后仅在「续写故事」时附带发送。"
+        },
+        {
+          "k": "摘要",
+          "v": "随 AI 回复写在楼层末尾（<summary>），支持可选「关键词：」首行；与总结彼此独立，配合「保留正文层数」决定发给 AI 时是「仅发正文」「仅发摘要」还是「正文+摘要」。"
+        },
+        {
+          "k": "总结",
+          "v": "将选定区间整理为独立总结楼层（<recap>）并隐藏原楼层，支持可选「关键词：」首行与手动取消生成；生成过程不改动当前对话状态。"
+        },
+        {
+          "k": "存储归属",
+          "v": "功能开关与「保留正文层数」随预设保存；自动总结、编号显示、卡片折叠偏好、总结 API、上下文勾选与自定义提示词仅存本机浏览器（重置时保留 API 配置）。"
+        }
+      ]
+    }
+  },
+  "core_files": {
+    "priority_rules": "prompts/core/priority_rules.md",
+    "story_setting_guard": "prompts/core/story_setting_guard.md",
+    "history_guard": "prompts/core/history_guard.md"
+  },
+  "memory_files": {
+    "notes_guide": "prompts/memory/notes_guide.md",
+    "summary_guide": "prompts/memory/summary_guide.md",
+    "volume_recap_system": "prompts/memory/volume_recap_system.md",
+    "output_tools_guide": "prompts/memory/output_tools_guide.md",
+    "output_tags_guide": "prompts/memory/output_tags_guide.md",
+    "multi_agent_roles": "prompts/memory/multi_agent_roles.md"
+  },
+  "groups": [
+    {
+      "id": "persona",
+      "label": "AI人设",
+      "section": "core",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": null,
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "ai_persona",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "可选的协作搭档语气，默认关闭，不影响其余叙事与规则模块生效。"
+        },
+        {
+          "k": "使用规则",
+          "v": "单选且可关闭；全部关闭时不附加额外人设语气。"
+        }
+      ]
+    },
+    {
+      "id": "core_rules",
+      "label": "核心规则",
+      "section": "core",
+      "selection": "single",
+      "required": true,
+      "requires_mode": null,
+      "default": "story",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "core_rules",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "设定互动模式，决定由玩家固定扮演主角，还是由 AI 统筹扮演故事中的全部角色。"
+        },
+        {
+          "k": "跨组联动",
+          "v": "单选且必选一项；切至「故事模式」隐藏「代写边界」「游玩难度」、显示「内心独白」「剧情控制」「剧情阻力」，并同步切换「主思考」对应条目。"
+        }
+      ]
+    },
+    {
+      "id": "core_task",
+      "label": "核心任务",
+      "section": "core",
+      "selection": "single",
+      "required": true,
+      "requires_mode": null,
+      "default": "continue",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "core_task",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "决定发送后本轮执行的核心指令：正常续写故事、暂停剧情商讨大纲与设定，或进入空载模式。"
+        },
+        {
+          "k": "切换机制",
+          "v": "单选且必选；切至非续写任务时暂缓写作与格式汇总并保留原开关；剧情讨论保留历史与总结，空载模式同时暂停笔记注入与自动总结。"
+        }
+      ]
+    },
+    {
+      "id": "pov",
+      "label": "视角",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "3rd_limited",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "pov",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "设定正文默认采用的人称视角，以及叙述可覆盖的见闻与心理范围。"
+        },
+        {
+          "k": "使用提醒",
+          "v": "单选且可关闭；若角色卡或开场白已约定特定人称，切换前需留意是否一致。"
+        }
+      ]
+    },
+    {
+      "id": "style",
+      "label": "文风",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "natural",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "style",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "决定正文的语言质感、句式节奏、表达审美与对白风格，适配日常、冲突与NSFW场景。"
+        },
+        {
+          "k": "适用范围",
+          "v": "单选且可关闭；仅调整文字表达方式，不改变原有世界观与人物设定。"
+        }
+      ]
+    },
+    {
+      "id": "pace",
+      "label": "节奏",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "auto",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "pace",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "控制本轮剧情的时间流速与事件推进速度，决定细写当前片刻或略过过渡直入下一节点。"
+        },
+        {
+          "k": "搭配说明",
+          "v": "单选且可关闭；本组控制剧情推进快慢，可与下方「篇幅」分别独立配置。"
+        }
+      ]
+    },
+    {
+      "id": "length",
+      "label": "篇幅",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "adaptive",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "length",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "设定单次回复的正文参考字数，或设为「内容优先」随场景内容自适应。"
+        },
+        {
+          "k": "使用规则",
+          "v": "单选且可关闭；默认「内容优先」，仅控制正文体量，不干涉剧情节奏与描写重心。"
+        }
+      ]
+    },
+    {
+      "id": "writing_spec",
+      "label": "写作规范",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "novel",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "writing_spec",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "按阅读体裁设定正文组织方式：小说偏完整叙事，视觉小说偏对白与即刻反应，RPG模拟偏条件与行动结果。"
+        },
+        {
+          "k": "使用说明",
+          "v": "单选且可关闭；默认「小说」，关闭时不注入体裁规范。"
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "label": "描写侧重",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "balance",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "focus",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "设定本轮正文的主要描写重心（均衡、对话、动作、外貌、心理或环境）。"
+        },
+        {
+          "k": "与描写增强区别",
+          "v": "单选且可关闭；本组决定整段主笔墨分配，局部补充细节由下方「描写增强」控制。"
+        }
+      ]
+    },
+    {
+      "id": "desc_enhance",
+      "label": "描写增强",
+      "section": "narrative",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [],
+      "section_header": "## 描写增强",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "desc_addon",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "针对服饰、感官、潜台词或关键瞬间增加具体描写比重。"
+        },
+        {
+          "k": "使用规则",
+          "v": "支持多选或全部关闭；按当前阅读偏好勾选，可与文风及描写侧重自由搭配。"
+        }
+      ]
+    },
+    {
+      "id": "monologue",
+      "label": "内心独白",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": "story",
+      "default": "balanced",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "monologue",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "仅在「故事模式」下可用，为角色提供不同程度的内心独白演绎，化入叙述段落与对白自然区分。"
+        },
+        {
+          "k": "跨组联动",
+          "v": "单选且可关闭；切回「角色扮演」时自动隐藏并停用。"
+        }
+      ]
+    },
+    {
+      "id": "nsfw_bias",
+      "label": "NSFW倾向",
+      "section": "narrative",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "neutral",
+      "section_header": "## NSFW场景规范",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "nsfw_bias",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "决定写NSFW场景时笔墨优先落在哪类细节上：中性向均衡呈现，男性向偏重体态神情与动作张力，女性向偏重切肤体感与心绪起伏。"
+        },
+        {
+          "k": "设定优先",
+          "v": "单选且可关闭；只调整描写重心，不预设主被动关系。"
+        }
+      ]
+    },
+    {
+      "id": "nsfw_enhance",
+      "label": "NSFW增强",
+      "section": "narrative",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [],
+      "section_header": "## NSFW场景规范",
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "help_key": "nsfw_addon",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "为NSFW场景叠加专项表现：拟声词与喘息台词、夸张生理反应，或放开体力、次数与尺寸限制。"
+        },
+        {
+          "k": "独立生效",
+          "v": "支持多选或全部关闭；即使关闭上方「NSFW倾向」，已勾选条目仍照常生效。"
+        }
+      ]
+    },
+    {
+      "id": "plot_tendency",
+      "label": "剧情倾向",
+      "section": "additional",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [],
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "plot_tendency",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "为剧情附加额外的故事走向倾向（如自我攻略、迪化脑补、修罗场、巧合或喜剧反差）。"
+        },
+        {
+          "k": "使用规则",
+          "v": "支持多选或全部关闭；作为外在剧情倾向叠加，仍保留各角色原有身份与性格。"
+        }
+      ]
+    },
+    {
+      "id": "personality_tendency",
+      "label": "性格倾向",
+      "section": "additional",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [],
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "personality_tendency",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "为在场角色叠加共有的相处性格倾向（无邪、病娇或傲娇）。"
+        },
+        {
+          "k": "组合提醒",
+          "v": "支持多选或全部关闭；方向相反的倾向同时开启会互相抵消。"
+        }
+      ]
+    },
+    {
+      "id": "nsfw_setting",
+      "label": "NSFW设定",
+      "section": "additional",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [],
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "nsfw_settings",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "收纳偏成人向的世界观与体质设定（无论日常互动还是NSFW场景皆作为故事前提持续成立，仅在相关人物或气氛触及时自然体现）。"
+        },
+        {
+          "k": "生效方式",
+          "v": "支持多选或全部关闭；在无关日常场景不强求显露，开启后仍保留各角色原有性格差异。"
+        }
+      ]
+    },
+    {
+      "id": "input_handling",
+      "label": "输入处理",
+      "section": "execution",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "default": "continue",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "input_mode",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "决定模型如何处理玩家本轮输入——直接承接其结果往下写，或先将其扩写为本轮开场再续写。"
+        },
+        {
+          "k": "使用规则",
+          "v": "单选且可关闭；在角色扮演与故事模式下通用，配合当前控制边界生效。"
+        }
+      ]
+    },
+    {
+      "id": "player_control",
+      "label": "代写边界",
+      "section": "execution",
+      "selection": "single",
+      "required": false,
+      "requires_mode": "roleplay",
+      "default": "extend",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "player_control",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "限定模型在角色扮演模式下可代写玩家主角（{{protagonist}}）言行与反应的边界。"
+        },
+        {
+          "k": "显示条件",
+          "v": "单选且可关闭；仅在「角色扮演」模式下显示，切至「故事模式」自动隐藏；各档位均保留玩家明确给出的拒绝与底线。"
+        }
+      ]
+    },
+    {
+      "id": "story_control",
+      "label": "剧情控制",
+      "section": "execution",
+      "selection": "single",
+      "required": false,
+      "requires_mode": "story",
+      "default": "steady",
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ],
+      "help_key": "story_control",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "控制故事模式下 AI 单轮的推进范围与关键节点停驻边界（严控关键节点 / 仅控NSFW节点 / 稳步推进 / 自由推进）。"
+        },
+        {
+          "k": "显示条件",
+          "v": "单选且可关闭；仅在「故事模式」下显示，切回「角色扮演」自动隐藏并停用，内置功能方案默认保持预设设置。"
+        }
+      ]
+    },
+    {
+      "id": "difficulty",
+      "label": "游玩难度",
+      "section": "execution",
+      "selection": "single",
+      "required": false,
+      "requires_mode": "roleplay",
+      "default": "normal",
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "help_key": "difficulty",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "调节角色扮演中的事态条件、行动成败与在场角色防备门槛（轻松 / 标准 / 困难），各档均守住人物性格与基本立场。"
+        },
+        {
+          "k": "显示条件",
+          "v": "单选且可关闭；仅在「角色扮演」模式下显示，切至「故事模式」自动隐藏并停用，内置功能方案默认保持预设设置。"
+        }
+      ]
+    },
+    {
+      "id": "story_resistance",
+      "label": "剧情阻力",
+      "section": "execution",
+      "selection": "single",
+      "required": false,
+      "requires_mode": "story",
+      "default": "normal",
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "help_key": "story_resistance",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "调节故事模式中事态顺逆、冲突代价与各方角色的防备和让步门槛（宽松 / 常规 / 严格），防止剧情或角色无故让步。"
+        },
+        {
+          "k": "显示条件",
+          "v": "单选且可关闭；仅在「故事模式」下显示，切回「角色扮演」自动隐藏并停用，内置功能方案默认保持预设设置。"
+        }
+      ]
+    },
+    {
+      "id": "cot_pre",
+      "label": "前置思考",
+      "section": "execution",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [],
+      "section_header": "## 叙事推理",
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "help_key": "think_pre",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "按需附加三类构思约束：角色知情与立场核对、多人同场互动协调、同人原作与已改写设定校准。"
+        },
+        {
+          "k": "使用规则",
+          "v": "支持多选或全部关闭；即使关闭「主思考」，本组仍独立生效。"
+        }
+      ]
+    },
+    {
+      "id": "cot_main",
+      "label": "主思考",
+      "section": "execution",
+      "selection": "single",
+      "required": false,
+      "requires_mode": null,
+      "mode_variants": true,
+      "default": "heavy",
+      "default_by_mode": {
+        "story": "heavy_story",
+        "roleplay": "heavy_roleplay"
+      },
+      "section_header": "## 叙事推理",
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "help_key": "think_main",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "设定动笔前的构思方式：轻量梳理、深入推演、初案复核或按主要角色视角代入推演。"
+        },
+        {
+          "k": "显示开关",
+          "v": "单选且可关闭；仅控制推理方法，是否在正文前输出思考过程由「输出思考面板」控制。"
+        }
+      ]
+    },
+    {
+      "id": "output_features",
+      "label": "格式要求",
+      "section": "execution",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [
+        "output_draft",
+        "action_options",
+        "format_compat"
+      ],
+      "section_header": "## 输出格式",
+      "agent_roles": [
+        "full",
+        "writer",
+        "archivist"
+      ],
+      "help_key": "format_spec",
+      "help": [
+        {
+          "k": "本组功能",
+          "v": "控制正文前后附带输出的结构化格式块（<draft> 思考草稿、<scene> 场景状态栏、<options> 剧情选项）及兼容外部格式规则。"
+        },
+        {
+          "k": "联动与方案",
+          "v": "支持多选或全部关闭；生成的标签可在「正则」页美化或隐藏，功能方案中可单独配置。"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "label": "记忆",
+      "section": "memory",
+      "selection": "multi",
+      "required": false,
+      "requires_mode": null,
+      "default": [
+        "volumes",
+        "notes",
+        "summary"
+      ],
+      "agent_roles": [
+        "full",
+        "archivist"
+      ],
+      "help_key": "memory_panel",
+      "help": [
+        {
+          "k": "笔记",
+          "v": "保存在当前会话变量中，按编号（#1、#2…）管理，支持可选「关键词：」首行、锁定与玩家侧归档（归档内容对 AI 不可见）；开启后仅在「续写故事」时附带发送。"
+        },
+        {
+          "k": "摘要",
+          "v": "随 AI 回复写在楼层末尾（<summary>），支持可选「关键词：」首行；与总结彼此独立，配合「保留正文层数」决定发给 AI 时是「仅发正文」「仅发摘要」还是「正文+摘要」。"
+        },
+        {
+          "k": "总结",
+          "v": "将选定区间整理为独立总结楼层（<recap>）并隐藏原楼层，支持可选「关键词：」首行与手动取消生成；生成过程不改动当前对话状态。"
+        },
+        {
+          "k": "存储归属",
+          "v": "功能开关与「保留正文层数」随预设保存；自动总结、编号显示、卡片折叠偏好、总结 API、上下文勾选与自定义提示词仅存本机浏览器（重置时保留 API 配置）。"
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "persona.lingyin",
+      "group": "persona",
+      "option_key": "lingyin",
+      "label": "泠音：剧情小说",
+      "tooltip": "温和沉稳的协作搭档，侧重生活细节、人情往来与人物细微反应。",
+      "upstream_id": "yd_persona_lingyin",
+      "path": "prompts/core/personas/lingyin.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "persona.lilith",
+      "group": "persona",
+      "option_key": "lilith",
+      "label": "莉莉丝：肉文写手",
+      "tooltip": "魅魔气质的直爽搭档，聊天讨论时口无遮拦爱讲荤段子，偏爱成人肉戏、情欲纠葛与不同性格下的真实反差。",
+      "upstream_id": "yd_persona_lilith",
+      "path": "prompts/core/personas/lilith.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "persona.ark",
+      "group": "persona",
+      "option_key": "ark",
+      "label": "Ark：角色扮演",
+      "tooltip": "冷静理性的协作搭档，侧重条件、阻力与处境对行动结果和代价的实际影响。",
+      "upstream_id": "yd_persona_ark",
+      "path": "prompts/core/personas/ark.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "persona.dafeiyu",
+      "group": "persona",
+      "option_key": "dafeiyu",
+      "label": "大肥鱼：努力干饭",
+      "tooltip": "蓝鲸看板娘干饭搭档，性格憨直热忱、不挑题材，兼顾日常互动、脑洞展开与成人剧情。",
+      "upstream_id": "yd_persona_dafeiyu",
+      "path": "prompts/core/personas/dafeiyu.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "core_rules.roleplay",
+      "group": "core_rules",
+      "option_key": "roleplay",
+      "label": "角色扮演",
+      "tooltip": "玩家固定扮演主角 {{protagonist}}，AI 负责环境局势推演与其余在场角色的扮演。",
+      "upstream_id": "yd_core_rules_roleplay",
+      "path": "prompts/core/rules/roleplay.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "core_rules.story",
+      "group": "core_rules",
+      "option_key": "story",
+      "label": "故事模式",
+      "tooltip": "不设玩家固定主角，玩家从故事外提供前提或走向，AI 统筹扮演故事中的全部角色。",
+      "upstream_id": "yd_core_rules_story",
+      "path": "prompts/core/rules/story.md",
+      "requires_mode": "story",
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pov.1st",
+      "group": "pov",
+      "option_key": "1st",
+      "label": "第一人称",
+      "tooltip": "以 {{protagonist}} 的第一人称“我”叙述，只写“我”的当下见闻，不直写他人未表露心理。",
+      "upstream_id": "yd_pov_1st",
+      "path": "prompts/narrative/pov/1st.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pov.2nd",
+      "group": "pov",
+      "option_key": "2nd",
+      "label": "第二人称",
+      "tooltip": "以第二人称“你”指代 {{protagonist}} 叙述，只写“你”的当下见闻，他人心理通过外在言行侧面呈现。",
+      "upstream_id": "yd_pov_2nd",
+      "path": "prompts/narrative/pov/2nd.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pov.3rd_limited",
+      "group": "pov",
+      "option_key": "3rd_limited",
+      "label": "第三人称限知",
+      "tooltip": "以 {{protagonist}} 的姓名为主、“他/她”为辅展开第三人称限知叙述，仅写其亲见亲闻，不透视他人心理。",
+      "upstream_id": "yd_pov_3rd_limited",
+      "path": "prompts/narrative/pov/3rd_limited.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pov.omniscient",
+      "group": "pov",
+      "option_key": "omniscient",
+      "label": "第三人称全知",
+      "tooltip": "采用第三人称全知视角，可在不同地点、势力与人物间切换聚焦并展现各角色私下行动与心理。",
+      "upstream_id": "yd_pov_omniscient",
+      "path": "prompts/narrative/pov/omniscient.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.natural",
+      "group": "style",
+      "option_key": "natural",
+      "label": "自然叙事",
+      "tooltip": "平实自然的现代白话，从容平视讲故事，用寻常鲜活的细节带出现场实感，对白像真人平时搭腔。",
+      "upstream_id": "yd_style_natural",
+      "path": "prompts/narrative/style/natural.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.light_novel",
+      "group": "style",
+      "option_key": "light_novel",
+      "label": "轻小说",
+      "tooltip": "轻快顺畅、明快好读的现代轻小说笔调，短段落与口语往来鲜明，兼顾日常趣味与紧张转折。",
+      "upstream_id": "yd_style_light_novel",
+      "path": "prompts/narrative/style/light_novel.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.delicate",
+      "group": "style",
+      "option_key": "delicate",
+      "label": "细腻心理",
+      "tooltip": "细腻敏锐的心理叙事笔调，从具体由头一层层写出念头转折与情绪起伏，长短句配比衬托心境变化。",
+      "upstream_id": "yd_style_delicate",
+      "path": "prompts/narrative/style/delicate.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.web_brisk",
+      "group": "style",
+      "option_key": "web_brisk",
+      "label": "快节奏网文",
+      "tooltip": "明快爽利的中文网文笔调，直切焦点、短句轻段因果直推，同时把交手阻碍与互动实感写扎实。",
+      "upstream_id": "yd_style_web_brisk",
+      "path": "prompts/narrative/style/web_brisk.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.light_literature",
+      "group": "style",
+      "option_key": "light_literature",
+      "label": "轻文学",
+      "tooltip": "清朗顺畅、富有文学美感的现代小说笔调，画面层次细腻、景物自然照应人物，情绪与冲突照样写足。",
+      "upstream_id": "yd_style_light_literature",
+      "path": "prompts/narrative/style/light_literature.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.classical",
+      "group": "style",
+      "option_key": "classical",
+      "label": "古风白话",
+      "tooltip": "以清朗白话为骨、融入古典白话语感与章法，句拍顿挫分明，讲究身份称谓、礼数分寸与举止神态。",
+      "upstream_id": "yd_style_classical",
+      "path": "prompts/narrative/style/classical.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.western_trans",
+      "group": "style",
+      "option_key": "western_trans",
+      "label": "西式译文",
+      "tooltip": "经典外国文学译本语感，重视空间光影与器物质感，长短句层次从容，对白带西式礼节与机锋。",
+      "upstream_id": "yd_style_western_trans",
+      "path": "prompts/narrative/style/western_trans.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.slice_of_life",
+      "group": "style",
+      "option_key": "slice_of_life",
+      "label": "写实白描",
+      "tooltip": "冷静实在的白描路子，短句顺叙、动词准确，重现场实感与平实口语，不由旁白抒情点题。",
+      "upstream_id": "yd_style_slice_of_life",
+      "path": "prompts/narrative/style/slice_of_life.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.sensual",
+      "group": "style",
+      "option_key": "sensual",
+      "label": "暧昧言情",
+      "tooltip": "现代情感小说笔调，重吸引试探、距离进退与感情变化，亲密性爱把生理反应与情感拉扯揉在一处。",
+      "upstream_id": "yd_style_sensual",
+      "path": "prompts/narrative/style/sensual.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.erotica",
+      "group": "style",
+      "option_key": "erotica",
+      "label": "情色文学",
+      "tooltip": "中文现当代文学情色笔调，用语讲究、画面清楚，日常与亲密性爱均以现代书面语直白写清。",
+      "upstream_id": "yd_style_erotica",
+      "path": "prompts/narrative/style/erotica.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.pulp_smut",
+      "group": "style",
+      "option_key": "pulp_smut",
+      "label": "直白肉文",
+      "tooltip": "地道中文通俗成人大白话，直来直去不端文艺架子，直白写清体态观感、性爱动作、体液声响与口语对白。",
+      "upstream_id": "yd_style_pulp_smut",
+      "path": "prompts/narrative/style/pulp_smut.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "style.fervor",
+      "group": "style",
+      "option_key": "fervor",
+      "label": "日系官能",
+      "tooltip": "日系 Galgame 与成人轻小说官能笔调，重贴身情绪沉浸、直白体感与日轻式细腻对白。",
+      "upstream_id": "yd_style_fervor",
+      "path": "prompts/narrative/style/fervor.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "pace.slow",
+      "group": "pace",
+      "option_key": "slow",
+      "label": "慢笔细写",
+      "tooltip": "放慢时间行进，停留在当下这一刻细写神情、停顿、语气起伏与细微变化。",
+      "upstream_id": "yd_pace_slow",
+      "path": "prompts/narrative/pace/slow.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pace.auto",
+      "group": "pace",
+      "option_key": "auto",
+      "label": "张弛自然",
+      "tooltip": "按事件分量自动调节详略：关系、认知、线索、策略或日常滋味有新动向或值得细品时从容展开，纯赶路等无新动向的过场简略带过。",
+      "upstream_id": "yd_pace_auto",
+      "path": "prompts/narrative/pace/auto.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pace.fast",
+      "group": "pace",
+      "option_key": "fast",
+      "label": "紧凑推进",
+      "tooltip": "略去静态环境铺陈与无效寒暄，直接聚焦核心目的、意图交锋与事件结果。",
+      "upstream_id": "yd_pace_fast",
+      "path": "prompts/narrative/pace/fast.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "pace.jump",
+      "group": "pace",
+      "option_key": "jump",
+      "label": "快进略写",
+      "tooltip": "略过等待、休息、赶路等无抉择过渡期，直接切入下一关键时间点或新场景并在段首交代时空。",
+      "upstream_id": "yd_pace_jump",
+      "path": "prompts/narrative/pace/jump.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "length.adaptive",
+      "group": "length",
+      "option_key": "adaptive",
+      "label": "内容优先 (自适应)",
+      "tooltip": "不设固定字数，正文体量随场景内容自然增减。",
+      "upstream_id": "yd_length_adaptive",
+      "path": "prompts/narrative/length/adaptive.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "length.short",
+      "group": "length",
+      "option_key": "short",
+      "label": "较短 (600-1200字)",
+      "tooltip": "参考正文长度约 600–1200 字，仅作篇幅参考。",
+      "upstream_id": "yd_length_short",
+      "path": "prompts/narrative/length/short.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "length.medium",
+      "group": "length",
+      "option_key": "medium",
+      "label": "适中 (1200-1800字)",
+      "tooltip": "参考正文长度约 1200–1800 字，仅作篇幅参考。",
+      "upstream_id": "yd_length_medium",
+      "path": "prompts/narrative/length/medium.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "length.long",
+      "group": "length",
+      "option_key": "long",
+      "label": "较长 (1800-2400字)",
+      "tooltip": "参考正文长度约 1800–2400 字，仅作篇幅参考。",
+      "upstream_id": "yd_length_long",
+      "path": "prompts/narrative/length/long.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "length.very_long",
+      "group": "length",
+      "option_key": "very_long",
+      "label": "长 (2400-3000字)",
+      "tooltip": "参考正文长度约 2400–3000 字，仅作篇幅参考。",
+      "upstream_id": "yd_length_very_long",
+      "path": "prompts/narrative/length/very_long.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "length.chapter",
+      "group": "length",
+      "option_key": "chapter",
+      "label": "章回 (3000字以上)",
+      "tooltip": "参考正文长度 3000 字以上（章回篇幅）。",
+      "upstream_id": "yd_length_chapter",
+      "path": "prompts/narrative/length/chapter.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "writing_spec.novel",
+      "group": "writing_spec",
+      "option_key": "novel",
+      "label": "小说",
+      "tooltip": "常规小说体裁：时代用词一致、画面与情绪铺垫扎实、双引号规范对白与换人分段，适合绝大多数连载故事。",
+      "upstream_id": "yd_writing_spec_novel",
+      "path": "prompts/narrative/writing_spec/novel.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "writing_spec.vn",
+      "group": "writing_spec",
+      "option_key": "vn",
+      "label": "视觉小说",
+      "tooltip": "视觉小说体裁：以角色台词、即刻神态与轻快短段推动戏份，景物从简、切场明快，贴合 Galgame 与 AVG 阅读节奏。",
+      "upstream_id": "yd_writing_spec_vn",
+      "path": "prompts/narrative/writing_spec/vn.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "writing_spec.rpg",
+      "group": "writing_spec",
+      "option_key": "rpg",
+      "label": "RPG模拟",
+      "tooltip": "RPG模拟体裁：清晰交代位置、条件、阻力与行动成败后果，支持轻度跑团风叙事并顺畅融入设定自带的检定机制。",
+      "upstream_id": "yd_writing_spec_rpg",
+      "path": "prompts/narrative/writing_spec/rpg.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "focus.balance",
+      "group": "focus",
+      "option_key": "balance",
+      "label": "自然均衡",
+      "tooltip": "顺应当前场景重点自然分配笔墨，对话、动作、情绪流露或环境气氛哪头出彩就重点写活，不平均塞满。",
+      "upstream_id": "yd_focus_balance",
+      "path": "prompts/narrative/focus/balance.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "focus.dialogue",
+      "group": "focus",
+      "option_key": "dialogue",
+      "label": "对话交锋",
+      "tooltip": "以人物对话交锋、追问、打断与潜台词为主体，动作与环境仅简笔交代。",
+      "upstream_id": "yd_focus_dialogue",
+      "path": "prompts/narrative/focus/dialogue.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "focus.action",
+      "group": "focus",
+      "option_key": "action",
+      "label": "动作神态",
+      "tooltip": "以连贯肢体动态为主体，写清起手、距离进退、发力轻重、触碰受阻、重心变化与伴随的眼神脸色。",
+      "upstream_id": "yd_focus_action",
+      "path": "prompts/narrative/focus/action.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "focus.appearance",
+      "group": "focus",
+      "option_key": "appearance",
+      "label": "外貌神韵",
+      "tooltip": "紧扣光线、距离与举手投足充分刻画人物相貌神态、身形体态、气质与衣着装束，随互动自然铺开而不生硬罗列。",
+      "upstream_id": "yd_focus_appearance",
+      "path": "prompts/narrative/focus/appearance.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "focus.psychology",
+      "group": "focus",
+      "option_key": "psychology",
+      "label": "心理刻画",
+      "tooltip": "重点刻画人物当下的心思起伏、判断权衡与言行背后的真实缘由，写清内心变化如何牵动后续反应。",
+      "upstream_id": "yd_focus_psychology",
+      "path": "prompts/narrative/focus/psychology.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "focus.environment",
+      "group": "focus",
+      "option_key": "environment",
+      "label": "环境烘托",
+      "tooltip": "重点描写空间格局、光影冷暖、声音气味与陈设变化，以环境氛围呼应人物处境。",
+      "upstream_id": "yd_focus_environment",
+      "path": "prompts/narrative/focus/environment.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "desc_enhance.attire",
+      "group": "desc_enhance",
+      "option_key": "attire",
+      "label": "服饰细节",
+      "tooltip": "写到衣着与配饰时，具体刻画剪裁、材质、配色、穿戴状态及衣料随动作和光线的变化。",
+      "upstream_id": "yd_desc_attire",
+      "path": "prompts/narrative/desc_enhance/attire.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "desc_enhance.sensory",
+      "group": "desc_enhance",
+      "option_key": "sensory",
+      "label": "感官细节",
+      "tooltip": "加强场景里的冷暖、触感、声响、气味、光影与轻重力道等具体感官描写。",
+      "upstream_id": "yd_desc_sensory",
+      "path": "prompts/narrative/desc_enhance/sensory.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "desc_enhance.subtext",
+      "group": "desc_enhance",
+      "option_key": "subtext",
+      "label": "潜台词",
+      "tooltip": "话里有话或有所保留时，把真实意思落在措辞、话题取舍、语气与言行反差里。",
+      "upstream_id": "yd_desc_subtext",
+      "path": "prompts/narrative/desc_enhance/subtext.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "desc_enhance.climax",
+      "group": "desc_enhance",
+      "option_key": "climax",
+      "label": "关键特写",
+      "tooltip": "在场景里需要着力突出的关键瞬间集中笔墨，写清具体细节、神态姿态、动作变化与现场气氛。",
+      "upstream_id": "yd_desc_climax",
+      "path": "prompts/narrative/desc_enhance/climax.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "monologue.subtle",
+      "group": "monologue",
+      "option_key": "subtle",
+      "label": "克制点缀",
+      "tooltip": "故事模式专用：在当前视角允许直写内心的人物身上，于念头一转或心绪受触动的关键处点出一两句直白心声。",
+      "upstream_id": "yd_monologue_subtle",
+      "path": "prompts/narrative/monologue/subtle.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "monologue.balanced",
+      "group": "monologue",
+      "option_key": "balanced",
+      "label": "适度穿插",
+      "tooltip": "故事模式专用：在当前视角允许直写内心的人物身上，伴随互动与应对适度穿插贴合本人语气的直白心声。",
+      "upstream_id": "yd_monologue_balanced",
+      "path": "prompts/narrative/monologue/balanced.md",
+      "requires_mode": "story",
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "monologue.rich",
+      "group": "monologue",
+      "option_key": "rich",
+      "label": "充分演绎",
+      "tooltip": "故事模式专用：在当前视角允许直写内心的人物身上，于关键对话、独处或心境起伏时充分展开连贯直白心声。",
+      "upstream_id": "yd_monologue_rich",
+      "path": "prompts/narrative/monologue/rich.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_bias.neutral",
+      "group": "nsfw_bias",
+      "option_key": "neutral",
+      "label": "中性向",
+      "tooltip": "均衡兼顾外显神态、动作张力、切肤体感与情绪变化，不预先偏向单一感受层面。",
+      "upstream_id": "yd_nsfw_bias_neutral",
+      "path": "prompts/narrative/nsfw_bias/neutral.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_bias.male",
+      "group": "nsfw_bias",
+      "option_key": "male",
+      "label": "男性向",
+      "tooltip": "偏重体态质感、皮肤细节、肌理神情与动作节奏等外显细节；只管描写重心，不预设性别站位或主被动。",
+      "upstream_id": "yd_nsfw_bias_male",
+      "path": "prompts/narrative/nsfw_bias/male.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_bias.female",
+      "group": "nsfw_bias",
+      "option_key": "female",
+      "label": "女性向",
+      "tooltip": "贴近切肤冷暖分量与情绪起伏的内在体会；只管描写重心，不预设主被动或削弱局势推演。",
+      "upstream_id": "yd_nsfw_bias_female",
+      "path": "prompts/narrative/nsfw_bias/female.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_enhance.manga_sfx",
+      "group": "nsfw_enhance",
+      "option_key": "manga_sfx",
+      "label": "漫画式拟声词",
+      "tooltip": "NSFW场景里按现场实际接触、摩擦、撞击、水声或喘息穿插漫画风拟声词，台词配漫画式直白口吻与停顿。",
+      "upstream_id": "yd_nsfw_detail_manga_sfx",
+      "path": "prompts/narrative/nsfw_enhance/manga_sfx.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_enhance.exaggerated",
+      "group": "nsfw_enhance",
+      "option_key": "exaggerated",
+      "label": "夸张生理反应",
+      "tooltip": "用漫画、本子式夸张笔法放大互动中实际发生的生理反应，具体表现与强弱随各人身体条件、动作深浅与唤起程度展开。",
+      "upstream_id": "yd_nsfw_detail_exaggerated",
+      "path": "prompts/narrative/nsfw_enhance/exaggerated.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_enhance.nonrealistic",
+      "group": "nsfw_enhance",
+      "option_key": "nonrealistic",
+      "label": "非写实演绎",
+      "tooltip": "NSFW场景中放开体力、恢复间隔、连续次数、尺寸与承受的现实限制，设定或场景需要超常发挥时按漫画幻想尺度展开，空间与知情照常连贯。",
+      "upstream_id": "yd_nsfw_detail_nonrealistic",
+      "path": "prompts/narrative/nsfw_enhance/nonrealistic.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "plot_tendency.self_romance",
+      "group": "plot_tendency",
+      "option_key": "self_romance",
+      "label": "自我攻略",
+      "tooltip": "非死敌关系下，在场角色容易将 {{protagonist}} 的寻常互动、冷淡或沉默往“对方在意自己”的方向自我说服，陷进去多深随性情与交情而异。",
+      "upstream_id": "yd_add_self_romance",
+      "path": "prompts/additional/plot/self_romance.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "plot_tendency.dihua",
+      "group": "plot_tendency",
+      "option_key": "dihua",
+      "label": "全员迪化",
+      "tooltip": "部分看在眼里或听在耳里的角色容易将 {{protagonist}} 的寻常言行或沉默解读为深谋远虑的布局与试探，程度取决于各自阅历与立场。",
+      "upstream_id": "yd_add_dihua",
+      "path": "prompts/additional/plot/dihua.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "plot_tendency.shura",
+      "group": "plot_tendency",
+      "option_key": "shura",
+      "label": "修罗场",
+      "tooltip": "多位对 {{protagonist}} 或核心人物心存好感或有感情牵扯的角色同场时，容易流露争宠与较劲，内敛者暗中机锋，强硬者直接针锋相对。",
+      "upstream_id": "yd_add_shura",
+      "path": "prompts/additional/plot/shura.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "plot_tendency.coincidence",
+      "group": "plot_tendency",
+      "option_key": "coincidence",
+      "label": "戏剧性巧合",
+      "tooltip": "在关键转折处更容易出现契合当下条件的意外插曲，用于松动僵局或撮合碰面，彼此留出正常间隔。",
+      "upstream_id": "yd_add_coincidence",
+      "path": "prompts/additional/plot/coincidence.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "plot_tendency.comedy",
+      "group": "plot_tendency",
+      "option_key": "comedy",
+      "label": "沙雕喜剧",
+      "tooltip": "日常带着轻松好笑的荒诞反差，角色越认真较劲或各说各话越易闹乌龙，笑点贴合原时代口吻。",
+      "upstream_id": "yd_add_comedy",
+      "path": "prompts/additional/plot/comedy.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "personality_tendency.innocent",
+      "group": "personality_tendency",
+      "option_key": "innocent",
+      "label": "全员无邪",
+      "tooltip": "卷入纠葛的主要角色更容易往单纯善意方向理解他人言行，程度因人而异并顺着各自口吻流露。",
+      "upstream_id": "yd_add_innocent",
+      "path": "prompts/additional/personality/innocent.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "personality_tendency.yandere",
+      "group": "personality_tendency",
+      "option_key": "yandere",
+      "label": "全员病娇",
+      "tooltip": "对主角动了真情或结下深厚羁绊的角色容易生出强烈占有欲与偏执，察觉疏离或旁人靠近时会敏感多疑、执意留住对方。",
+      "upstream_id": "yd_add_yandere",
+      "path": "prompts/additional/personality/yandere.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "personality_tendency.tsundere",
+      "group": "personality_tendency",
+      "option_key": "tsundere",
+      "label": "全员傲娇",
+      "tooltip": "心存好感或关系亲近的角色更容易嘴硬逞强却在行动里偏心，贴合原有教养与口吻，程度因人而异。",
+      "upstream_id": "yd_add_tsundere",
+      "path": "prompts/additional/personality/tsundere.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_setting.lust",
+      "group": "nsfw_setting",
+      "option_key": "lust",
+      "label": "全员发情",
+      "tooltip": "角色感官格外敏锐，近身碰触、对视或气氛起情欲引动时易生难耐渴求；寻常公事照常推进。",
+      "upstream_id": "yd_add_lust",
+      "path": "prompts/additional/nsfw/lust.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_setting.corruption",
+      "group": "nsfw_setting",
+      "option_key": "corruption",
+      "label": "全员恶堕",
+      "tooltip": "接连经受越界试探与诱惑时，原本底线会随让步慢慢松动、改观乃至沉溺，转变节奏随底色和前情积累推进。",
+      "upstream_id": "yd_add_corruption",
+      "path": "prompts/additional/nsfw/corruption.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_setting.ideal_body",
+      "group": "nsfw_setting",
+      "option_key": "ideal_body",
+      "label": "理想化体质",
+      "tooltip": "作为未另作体质说明角色的默认生理前提：体态匀称、身体敏感、体力恢复与承受力高于常人；原设定已写明的体格、尺寸与强弱特征按原设定保留。",
+      "upstream_id": "yd_add_ideal_body",
+      "path": "prompts/additional/nsfw/ideal_body.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_setting.dirty_talk",
+      "group": "nsfw_setting",
+      "option_key": "dirty_talk",
+      "label": "Dirty Talk",
+      "tooltip": "挑逗、暧昧或情欲互动起兴时，更容易按各自性情说出露骨直白的调情话或欲望追问，寻常正事照旧。",
+      "upstream_id": "yd_add_dirty_talk",
+      "path": "prompts/additional/nsfw/dirty_talk.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "nsfw_setting.sex_proactive",
+      "group": "nsfw_setting",
+      "option_key": "sex_proactive",
+      "label": "主动索取",
+      "tooltip": "欲念或情意被眼前处境勾动时，角色依各自性格主动开口索取、发起贴近碰触并提议变换姿势与节奏。",
+      "upstream_id": "yd_add_sex_proactive",
+      "path": "prompts/additional/nsfw/sex_proactive.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "input_handling.continue",
+      "group": "input_handling",
+      "option_key": "continue",
+      "label": "直接承接",
+      "tooltip": "将玩家已写定的言行、情节前提与局面安排视作成立，正文直接承接结果与各方应对，未明结果顺势推演。",
+      "upstream_id": "yd_input_continue",
+      "path": "prompts/execution/input/continue.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "input_handling.expand",
+      "group": "input_handling",
+      "option_key": "expand",
+      "label": "演绎展开",
+      "tooltip": "忠实保留玩家写定的事实、人物举动与原意，顺着前文笔调与节奏把动作、对白或场景设想自然揉进开篇正文，再接写结果与各方应对。",
+      "upstream_id": "yd_input_expand",
+      "path": "prompts/execution/input/expand.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "player_control.strict",
+      "group": "player_control",
+      "option_key": "strict",
+      "label": "禁止代写",
+      "tooltip": "由玩家完全控制 {{protagonist}}，在场他人照常自主言行与碰触，不代写 {{protagonist}} 未明示的心思、立场、决定、释放与新行动。",
+      "upstream_id": "yd_player_control_strict",
+      "path": "prompts/execution/player_control/strict.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "player_control.extend",
+      "group": "player_control",
+      "option_key": "extend",
+      "label": "有限延伸",
+      "tooltip": "在场他人放开自主言行与碰触；对 {{protagonist}} 仅顺延玩家明确意图内的无风险过场与应答，未明示心意、决策与释放留给玩家。",
+      "upstream_id": "yd_player_control_extend",
+      "path": "prompts/execution/player_control/extend.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "player_control.free",
+      "group": "player_control",
+      "option_key": "free",
+      "label": "自由代写",
+      "tooltip": "允许模型接管并完整刻画 {{protagonist}} 的言行、对话与心理互动，但保留玩家已明确给出的拒绝与底线。",
+      "upstream_id": "yd_player_control_free",
+      "path": "prompts/execution/player_control/free.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "story_control.strict",
+      "group": "story_control",
+      "option_key": "strict",
+      "label": "严控关键节点",
+      "tooltip": "故事模式专用：演活当前一幕，未经明确要求不跨入下一段主线，也不单轮决定重大抉择、立场改变或关系跨越。",
+      "upstream_id": "yd_story_control_strict",
+      "path": "prompts/execution/story_control/strict.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "story_control.nsfw",
+      "group": "story_control",
+      "option_key": "nsfw",
+      "label": "仅控NSFW节点",
+      "tooltip": "故事模式专用：常规与主线连贯展开；进入情欲与性爱场景后，未经明确要求不擅自跨入实质性爱或高潮与射精。",
+      "upstream_id": "yd_story_control_nsfw",
+      "path": "prompts/execution/story_control/nsfw.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "story_control.steady",
+      "group": "story_control",
+      "option_key": "steady",
+      "label": "稳步推进",
+      "tooltip": "故事模式专用：连贯展开当前场面与局部波折，按阶段逐步推进，遇到大转折或关键跨越时留出过程与停顿。",
+      "upstream_id": "yd_story_control_steady",
+      "path": "prompts/execution/story_control/steady.md",
+      "requires_mode": "story",
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "story_control.free",
+      "group": "story_control",
+      "option_key": "free",
+      "label": "自由推进",
+      "tooltip": "故事模式专用：除玩家明确写定的事实与走向外，由 AI 依人物性格与因果自主连贯推进较大段剧情与完整场面。",
+      "upstream_id": "yd_story_control_free",
+      "path": "prompts/execution/story_control/free.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner",
+        "writer"
+      ]
+    },
+    {
+      "id": "difficulty.easy",
+      "group": "difficulty",
+      "option_key": "easy",
+      "label": "轻松",
+      "tooltip": "偏友好顺畅的角色扮演阻力：事态与条件更友好、偶有疏漏留有余地，NPC 守住根本立场但无冲突时更乐意配合。",
+      "upstream_id": "yd_difficulty_easy",
+      "path": "prompts/execution/difficulty/easy.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "difficulty.normal",
+      "group": "difficulty",
+      "option_key": "normal",
+      "label": "标准",
+      "tooltip": "如实推演的标准角色扮演阻力：事态顺逆与成败取决于各方本事与条件，NPC 按本性自然应对，不偏袒也不刁难。",
+      "upstream_id": "yd_difficulty_normal",
+      "path": "prompts/execution/difficulty/normal.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "difficulty.hard",
+      "group": "difficulty",
+      "option_key": "hard",
+      "label": "困难",
+      "tooltip": "高阻力的困难角色扮演尺度：局势复杂且容错偏低，尝试须有扎实准备与条件，NPC 主见与戒心更强、转变不易。",
+      "upstream_id": "yd_difficulty_hard",
+      "path": "prompts/execution/difficulty/hard.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "story_resistance.loose",
+      "group": "story_resistance",
+      "option_key": "loose",
+      "label": "宽松",
+      "tooltip": "偏顺畅温和的故事阻力：事态与条件更友好、容错更高，角色守住原本性格与根本立场，无根本冲突时更易沟通松口。",
+      "upstream_id": "yd_story_resistance_loose",
+      "path": "prompts/execution/story_resistance/loose.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "story_resistance.normal",
+      "group": "story_resistance",
+      "option_key": "normal",
+      "label": "常规",
+      "tooltip": "如实推演的常规故事阻力：顺逆成败与代价取决于各方本事与条件，角色按本性自然周旋，既不凭空让步也不额外生事。",
+      "upstream_id": "yd_story_resistance_normal",
+      "path": "prompts/execution/story_resistance/normal.md",
+      "requires_mode": "story",
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "story_resistance.strict",
+      "group": "story_resistance",
+      "option_key": "strict",
+      "label": "严格",
+      "tooltip": "高阻力的严格故事尺度：局势复杂且容错偏低，破局须有扎实准备与条件，角色戒心更强、态度与立场转变不易。",
+      "upstream_id": "yd_story_resistance_strict",
+      "path": "prompts/execution/story_resistance/strict.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "cot_pre.fanfic_check",
+      "group": "cot_pre",
+      "option_key": "fanfic_check",
+      "label": "同人设定校准",
+      "tooltip": "同人或改编卡专用：确认原作阶段与已改写走势，理清认人、称呼与实力边界，拿不准的冷僻专名用身份称呼带过。",
+      "upstream_id": "yd_cot_fanfic_check",
+      "path": "prompts/execution/cot_pre/fanfic_check.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "cot_pre.knowledge",
+      "group": "cot_pre",
+      "option_key": "knowledge",
+      "label": "防读心与防迎合",
+      "tooltip": "核对现场视听与遮挡范围，允许按阅历合理察言观色但不跳过见闻读心，并防止违背人设的无来由讨好。",
+      "upstream_id": "yd_cot_knowledge",
+      "path": "prompts/execution/cot_pre/knowledge.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "cot_pre.multi_char",
+      "group": "cot_pre",
+      "option_key": "multi_char",
+      "label": "群像演绎",
+      "tooltip": "三人及以上同场时排好主次与各自手头事务，兼顾视线所及与搭话呼应，自然互动。",
+      "upstream_id": "yd_cot_multi_char",
+      "path": "prompts/execution/cot_pre/multi_char.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ]
+    },
+    {
+      "id": "cot_main.light_roleplay",
+      "group": "cot_main",
+      "option_key": "light_roleplay",
+      "label": "轻量推演",
+      "tooltip": "轻度推演：抓住当下场合、已改写前提与 {{protagonist}} 已定言行，再按关键人物的性格、见识、所知信息与交情定出自然应对或自处。",
+      "upstream_id": "yd_cot_light",
+      "path": "prompts/execution/cot_main/light_roleplay.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "light"
+    },
+    {
+      "id": "cot_main.light_story",
+      "group": "cot_main",
+      "option_key": "light_story",
+      "label": "轻量推演",
+      "tooltip": "故事模式轻度推演：抓住当下场合、已写定情节与各人主次，再按关键人物的性格、见识、所知信息与交情定出自然应对或自处。",
+      "upstream_id": "yd_cot_light_story",
+      "path": "prompts/execution/cot_main/light_story.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "light"
+    },
+    {
+      "id": "cot_main.heavy_roleplay",
+      "group": "cot_main",
+      "option_key": "heavy_roleplay",
+      "label": "深度推演",
+      "tooltip": "深入推演：理清场合与 {{protagonist}} 已定言行，再按人物性格、见识与已知情况想清其看法、顾忌与应对，顺势判断展开或推进。",
+      "upstream_id": "yd_cot_heavy",
+      "path": "prompts/execution/cot_main/heavy_roleplay.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "heavy"
+    },
+    {
+      "id": "cot_main.heavy_story",
+      "group": "cot_main",
+      "option_key": "heavy_story",
+      "label": "深度推演",
+      "tooltip": "故事模式深入推演：理清场合与全员主次，再按人物性格、见识与已知情况想清其看法、顾忌与应对，顺势判断展开或推进。",
+      "upstream_id": "yd_cot_heavy_story",
+      "path": "prompts/execution/cot_main/heavy_story.md",
+      "requires_mode": "story",
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "heavy"
+    },
+    {
+      "id": "cot_main.review_roleplay",
+      "group": "cot_main",
+      "option_key": "review_roleplay",
+      "label": "多轮复审",
+      "tooltip": "初案复核：先拟初步走向，再核对见闻范围、决定是否符合各人性格、交情与当下场合，以及成败代价与互动衔接。",
+      "upstream_id": "yd_cot_review",
+      "path": "prompts/execution/cot_main/review_roleplay.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "review"
+    },
+    {
+      "id": "cot_main.review_story",
+      "group": "cot_main",
+      "option_key": "review_story",
+      "label": "多轮复审",
+      "tooltip": "故事模式初案复核：先拟初步走向，再核对见闻范围、决定是否符合各人性格、交情与当下场合，以及成败代价与互动衔接。",
+      "upstream_id": "yd_cot_review_story",
+      "path": "prompts/execution/cot_main/review_story.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "review"
+    },
+    {
+      "id": "cot_main.role_immersion_roleplay",
+      "group": "cot_main",
+      "option_key": "role_immersion_roleplay",
+      "label": "角色代入推演",
+      "tooltip": "代入推演：挑关键人物按本人经历、性子与已知情况想清如何看待眼前事、有何顾忌及应对，再汇总主次。",
+      "upstream_id": "yd_cot_role_immersion",
+      "path": "prompts/execution/cot_main/role_immersion_roleplay.md",
+      "requires_mode": "roleplay",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "role_immersion"
+    },
+    {
+      "id": "cot_main.role_immersion_story",
+      "group": "cot_main",
+      "option_key": "role_immersion_story",
+      "label": "角色代入推演",
+      "tooltip": "故事模式代入推演：挑推动场景的关键人物按本人经历、性子与已知情况想清如何看待眼前事、有何顾忌及应对，再汇总主次。",
+      "upstream_id": "yd_cot_role_immersion_story",
+      "path": "prompts/execution/cot_main/role_immersion_story.md",
+      "requires_mode": "story",
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "logical_key": "role_immersion"
+    },
+    {
+      "id": "output_features.output_draft",
+      "group": "output_features",
+      "option_key": "output_draft",
+      "label": "输出思考面板",
+      "tooltip": "在正文前输出 <draft>...</draft>，以纯自然语言简明记下动笔前的场景判断与推演要点，独立于具体思考开关。",
+      "upstream_id": "yd_feat_output_draft",
+      "path": "prompts/memory/output_tags_guide.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "planner"
+      ],
+      "protocol_managed": true,
+      "tag_section": "draft"
+    },
+    {
+      "id": "output_features.scene_status",
+      "group": "output_features",
+      "option_key": "scene_status",
+      "label": "场景状态栏",
+      "tooltip": "在正文前单独一行输出 <scene>时间｜地点｜在场人物</scene>，时空或人物变动时于新段前更新。",
+      "upstream_id": "yd_feat_scene_status",
+      "path": "prompts/memory/output_tags_guide.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full",
+        "archivist"
+      ],
+      "protocol_managed": true,
+      "tag_section": "scene"
+    },
+    {
+      "id": "output_features.action_options",
+      "group": "output_features",
+      "option_key": "action_options",
+      "label": "剧情选项",
+      "tooltip": "在正文末尾输出 <options> 标签，给出 4–6 个方向有别且避开近轮重复的后续参考（不替玩家决定），不剧透暗线。",
+      "upstream_id": "yd_feat_action_options",
+      "path": "prompts/memory/output_tags_guide.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "archivist"
+      ],
+      "protocol_managed": true,
+      "tag_section": "options"
+    },
+    {
+      "id": "output_features.format_compat",
+      "group": "output_features",
+      "option_key": "format_compat",
+      "label": "兼容外部格式",
+      "tooltip": "角色卡或前文含额外状态栏、数值标签时开启，保留外部格式并与正文及思考草稿隔离。",
+      "upstream_id": "yd_feat_format_compat",
+      "path": "prompts/execution/format_compat.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ]
+    },
+    {
+      "id": "memory.volumes",
+      "group": "memory",
+      "option_key": "volumes",
+      "label": "总结",
+      "tooltip": "允许生成并插入独立总结楼层；关闭后仅停止新增与自动总结，已有总结保持不变。",
+      "upstream_id": "yd_mem_volumes",
+      "path": "prompts/memory/volume_recap_system.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "archivist"
+      ],
+      "protocol_managed": true
+    },
+    {
+      "id": "memory.notes",
+      "group": "memory",
+      "option_key": "notes",
+      "label": "笔记",
+      "tooltip": "开启后在「续写故事」时附带当前生效的笔记列表并允许 AI 按需更新；可在「记忆 → 笔记」管理。",
+      "upstream_id": "yd_mem_notes",
+      "path": "prompts/memory/notes_guide.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "archivist"
+      ],
+      "protocol_managed": true,
+      "tag_section": "notes"
+    },
+    {
+      "id": "memory.summary",
+      "group": "memory",
+      "option_key": "summary",
+      "label": "摘要",
+      "tooltip": "在回复末尾生成本轮事件摘要（<summary>），超出保留正文层数后替代原文发送；可在「记忆 → 摘要」管理。",
+      "upstream_id": "yd_mem_summary",
+      "path": "prompts/memory/summary_guide.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "archivist"
+      ],
+      "protocol_managed": true,
+      "tag_section": "summary"
+    },
+    {
+      "id": "core_task.continue",
+      "group": "core_task",
+      "option_key": "continue",
+      "label": "续写故事",
+      "tooltip": "紧接聊天历史最新处，立足既定事实、人物当下的认知与性格及现场气氛自然续写本轮故事。",
+      "upstream_id": "yd_task_continue",
+      "path": "prompts/tasks/continue.md",
+      "requires_mode": null,
+      "default_enabled": true,
+      "agent_roles": [
+        "full",
+        "writer"
+      ],
+      "role": "user"
+    },
+    {
+      "id": "core_task.discuss",
+      "group": "core_task",
+      "option_key": "discuss",
+      "label": "剧情讨论",
+      "tooltip": "本轮暂停推进故事时间线及正文与格式输出，结合现有设定与历史记录探讨大纲或设定调整，切回续写后接着原进度继续。",
+      "upstream_id": "yd_task_discuss",
+      "path": "prompts/tasks/discuss.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full"
+      ],
+      "role": "user"
+    },
+    {
+      "id": "core_task.idle",
+      "group": "core_task",
+      "option_key": "idle",
+      "label": "空载模式",
+      "tooltip": "本轮暂停故事续写以及叙事、附加设定、格式规范、笔记注入与自动总结，按玩家当前指令直接执行。",
+      "upstream_id": "yd_task_idle",
+      "path": "prompts/tasks/idle.md",
+      "requires_mode": null,
+      "default_enabled": false,
+      "agent_roles": [
+        "full"
+      ],
+      "role": "user"
+    }
+  ]
+}

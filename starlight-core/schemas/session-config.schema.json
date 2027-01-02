@@ -1,0 +1,578 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://st-preset-assistant.local/schemas/session-config.schema.json",
+  "title": "ST-PresetAssistant SessionConfig",
+  "description": "ST-PresetAssistant Agent 架构会话配置契约（对齐 docs/AGENT_ARCHITECTURE.md §2.2 与 §6.2）。",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "可选 JSON Schema 引用 URI。"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "story",
+        "roleplay"
+      ],
+      "default": "story",
+      "description": "核心叙事模式：story（故事模式，Assistant 全员统筹）或 roleplay（角色扮演，玩家控制 {{protagonist}}）。"
+    },
+    "task": {
+      "type": "string",
+      "enum": [
+        "continue",
+        "discuss",
+        "idle"
+      ],
+      "default": "continue",
+      "description": "核心任务调度：continue（正常续写）、discuss（剧情讨论，挂起叙事/附加/执行/笔记与副作用工具）、idle（空载模式，进一步暂停自动归卷与故事约束）。"
+    },
+    "agent_role": {
+      "type": "string",
+      "enum": [
+        "full",
+        "planner",
+        "writer",
+        "archivist"
+      ],
+      "default": "full",
+      "description": "Prompt Composer 角色视图切片：full（单 Agent 全量）或多 Agent 管线角色（planner / writer / archivist）。"
+    },
+    "layout": {
+      "type": "string",
+      "enum": [
+        "cache_first",
+        "recency_anchored"
+      ],
+      "default": "cache_first",
+      "description": "消息组装布局：cache_first（高命中 Prompt Caching 前缀分层）或 recency_anchored（经典酒馆后置规则对齐）。"
+    },
+    "output_protocol": {
+      "type": "string",
+      "enum": [
+        "tools",
+        "structured_tags",
+        "plain_narrative"
+      ],
+      "default": "tools",
+      "description": "结构化副产物输出协议：tools（原生 Tool Calling，默认）、structured_tags（无工具模型回退 XML 标签）或 plain_narrative（纯正文 + 异步 Archivist）。"
+    },
+    "lorebook_mode": {
+      "type": "string",
+      "enum": [
+        "static",
+        "hybrid",
+        "on_demand"
+      ],
+      "default": "static",
+      "description": "L3 语义记忆（世界书与实体设定）注入策略：static（全量静态注入）、hybrid（核心常驻 + 按需工具检索）或 on_demand（纯按需工具检索）。"
+    },
+    "feature_profile": {
+      "description": "可选默认或自定义功能方案 ID（内置：default / light_novel / romance / smut / doujin），应用时采用局部覆盖语义；null 表示不套用功能方案。",
+      "default": "default",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "default",
+            "light_novel",
+            "romance",
+            "smut",
+            "doujin"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "param_profile": {
+      "description": "可选默认或自定义模型参数方案 ID（内置：default / deep_thinking / deepseek / grok）；null 表示不绑定内置参数方案。",
+      "default": "default",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "default",
+            "deep_thinking",
+            "deepseek",
+            "grok"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "selections": {
+      "$ref": "#/$defs/Selections",
+      "description": "21 个可配置提示词模块分组的选择状态（其余 4 组 core_rules / core_task / output_features / memory 由顶层字段管理）。"
+    },
+    "output_features": {
+      "$ref": "#/$defs/OutputFeatures",
+      "description": "格式与副产物开关配置（含原生思考模型去双重草稿控制）。"
+    },
+    "memory": {
+      "$ref": "#/$defs/MemoryConfig",
+      "description": "三层记忆系统开关、窗口深度与分卷归档配置（独立于功能方案，不受 feature_profile 覆盖）。"
+    }
+  },
+  "required": [
+    "mode",
+    "task"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Selections": {
+      "type": "object",
+      "properties": {
+        "persona": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "lingyin",
+            "lilith",
+            "ark",
+            "dafeiyu",
+            null
+          ],
+          "default": null,
+          "description": "AI 人设（单选·可关）：lingyin（泠音）、lilith（莉莉丝）、ark（Ark）、dafeiyu（大肥鱼）或 null 关闭。"
+        },
+        "pov": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "1st",
+            "2nd",
+            "3rd_limited",
+            "omniscient",
+            null
+          ],
+          "default": "3rd_limited",
+          "description": "叙事视角（单选·可关）。"
+        },
+        "style": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "natural",
+            "light_novel",
+            "delicate",
+            "web_brisk",
+            "light_literature",
+            "classical",
+            "western_trans",
+            "slice_of_life",
+            "sensual",
+            "erotica",
+            "pulp_smut",
+            "fervor",
+            null
+          ],
+          "default": "natural",
+          "description": "行文文风（单选·可关，12 档）。"
+        },
+        "pace": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "slow",
+            "auto",
+            "fast",
+            "jump",
+            null
+          ],
+          "default": "auto",
+          "description": "叙事节奏（单选·可关）。"
+        },
+        "length": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "adaptive",
+            "short",
+            "medium",
+            "long",
+            "very_long",
+            "chapter",
+            null
+          ],
+          "default": "adaptive",
+          "description": "目标篇幅参考（单选·可关）。"
+        },
+        "writing_spec": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "novel",
+            "vn",
+            "rpg",
+            null
+          ],
+          "default": "novel",
+          "description": "写作规范（单选·可关）：常规小说、视觉小说或 RPG 风格。"
+        },
+        "focus": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "balance",
+            "dialogue",
+            "action",
+            "appearance",
+            "psychology",
+            "environment",
+            null
+          ],
+          "default": "balance",
+          "description": "描写侧重（单选·可关）。"
+        },
+        "desc_enhance": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "attire",
+              "sensory",
+              "subtext",
+              "climax"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "描写增强（多选）：服饰细节、感官细节、潜台词、高潮张力。"
+        },
+        "monologue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "subtle",
+            "balanced",
+            "rich",
+            null
+          ],
+          "default": "balanced",
+          "description": "内心独白（单选·可关，仅 mode == 'story' 时生效）。"
+        },
+        "nsfw_bias": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "neutral",
+            "male",
+            "female",
+            null
+          ],
+          "default": "neutral",
+          "description": "NSFW 视角与审美倾向（单选·可关）。"
+        },
+        "nsfw_enhance": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "manga_sfx",
+              "exaggerated",
+              "nonrealistic"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "NSFW 表现增强（多选）。"
+        },
+        "plot_tendency": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "self_romance",
+              "dihua",
+              "shura",
+              "coincidence",
+              "comedy"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "附加剧情倾向（多选）。"
+        },
+        "personality_tendency": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "innocent",
+              "yandere",
+              "tsundere"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "附加性格倾向（多选）。"
+        },
+        "nsfw_setting": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "lust",
+              "corruption",
+              "ideal_body",
+              "dirty_talk",
+              "sex_proactive"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "附加 NSFW 设定（多选）。"
+        },
+        "input_handling": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "continue",
+            "expand",
+            null
+          ],
+          "default": "continue",
+          "description": "玩家输入处理方式（单选·可关）：直接承接续写或先自然扩写再续写。"
+        },
+        "player_control": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "strict",
+            "extend",
+            "free",
+            null
+          ],
+          "default": "extend",
+          "description": "代写边界（单选·可关，仅 mode == 'roleplay' 时生效，缺省默认回填 extend）。"
+        },
+        "story_control": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "strict",
+            "nsfw",
+            "steady",
+            "free",
+            null
+          ],
+          "default": "steady",
+          "description": "剧情控制（单选·可关，仅 mode == 'story' 时生效，缺省兜底全员统筹默认说明）。"
+        },
+        "difficulty": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "easy",
+            "normal",
+            "hard",
+            null
+          ],
+          "default": "normal",
+          "description": "游玩难度（单选·可关，仅 mode == 'roleplay' 时生效，缺省默认回填 normal）。"
+        },
+        "story_resistance": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "loose",
+            "normal",
+            "strict",
+            null
+          ],
+          "default": "normal",
+          "description": "剧情阻力（单选·可关，仅 mode == 'story' 时生效）。"
+        },
+        "cot_pre": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "fanfic_check",
+              "knowledge",
+              "multi_char"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "前置思考专项模块（多选）：同人校准、限知与防迎合、群像演绎。"
+        },
+        "cot_main": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "light",
+            "heavy",
+            "review",
+            "role_immersion",
+            null
+          ],
+          "default": "heavy",
+          "description": "主思考逻辑档位（单选·可关），Composer 按当前 mode 自动路由至 *_story 或 *_roleplay 模块。"
+        }
+      },
+      "additionalProperties": false
+    },
+    "OutputFeatures": {
+      "type": "object",
+      "properties": {
+        "output_draft": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否要求在正文前输出显式 <draft> 思考草稿（原生思考模型建议设为 false 并开启 native_reasoning_mode）。"
+        },
+        "native_reasoning_mode": {
+          "type": "boolean",
+          "default": false,
+          "description": "原生 Reasoning 模型适配开关：为 true 时引导模型在原生内部思考中完成 cot_pre/cot_main 推演，不输出重复 <draft> 块。"
+        },
+        "scene_status": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否启用场景状态栏（tools 模式注册 update_scene_state；structured_tags 模式要求 <scene>）。"
+        },
+        "action_options": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用 4~6 项剧情后续选项（tools 模式注册 present_story_options；structured_tags 模式要求 <options>）。"
+        },
+        "format_compat": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用外部格式兼容规范（prompts/execution/format_compat.md）。"
+        }
+      },
+      "additionalProperties": false
+    },
+    "MemoryConfig": {
+      "type": "object",
+      "properties": {
+        "volumes": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用 L2 分卷总结能力（含历史分卷注入与 commit_volume_recap 归档）。"
+        },
+        "notes": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用 L1 工作记忆笔记（活跃笔记注入及 update_notes / list_notes 工具）。"
+        },
+        "summary": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用 L2 每轮摘要（save_turn_summary 工具或 <summary> 标签，用于远层正文替换）。"
+        },
+        "keep_raw_turns": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "default": 10,
+          "description": "L1 近期原文对话保留轮数（depth 0..keep_raw_turns-1 发纯净原文且不发摘要，depth >= keep_raw_turns 优先用摘要替正文）。"
+        },
+        "keep_scene_turns": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "default": 4,
+          "description": "L1 近期场景状态轨迹保留轮数（默认 4 轮，等价于上游 minDepth=4 规则）。"
+        },
+        "auto_volume": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否在未归卷可见轮次数 - keep_raw_turns >= volume_batch_size 时自动触发分卷总结。"
+        },
+        "volume_batch_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 20,
+          "description": "自动分卷归档批次大小（对齐上游 1~500 范围，默认 20 轮）。"
+        },
+        "volume_context": {
+          "$ref": "#/$defs/VolumeContextConfig",
+          "description": "分卷总结时的 6 项只读上下文采集开关。"
+        }
+      },
+      "additionalProperties": false
+    },
+    "VolumeContextConfig": {
+      "type": "object",
+      "properties": {
+        "char_info": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否附带角色卡设定字段。"
+        },
+        "persona": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否附带主角/用户人设信息。"
+        },
+        "world_info": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否附带本卷触发的相关世界书条目。"
+        },
+        "history_volumes": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否附带既有历史分卷概要以对齐人物称谓与因果。"
+        },
+        "examples": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否附带角色对话范例。"
+        },
+        "author_note": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否附带作者注释。"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

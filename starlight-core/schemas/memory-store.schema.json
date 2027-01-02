@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://st-preset-assistant.local/schemas/memory-store.schema.json",
+  "title": "ST-PresetAssistant MemoryStore (v3)",
+  "description": "ST-PresetAssistant Agent 架构三层记忆存储契约（schema_version = 3，涵盖 L1 笔记与场景轨迹、L2 轮次原文/摘要与分卷总结，对齐 docs/AGENT_ARCHITECTURE.md §4 与 §6.2）。",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "可选 JSON Schema 引用 URI。"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 3,
+      "default": 3,
+      "description": "MemoryStore 协议版本号，固定为 3（由上游 yd_notes_v1 v2 升级而来）。"
+    },
+    "notes": {
+      "$ref": "#/$defs/NotesStore",
+      "description": "L1 工作记忆无分类笔记状态表（含锁定保护、白名单追踪、AI 软归档与 30 步回滚历史）。"
+    },
+    "scenes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SceneSnapshot"
+      },
+      "default": [],
+      "description": "L1 场景状态变更轨迹列表（按时间顺序追加，运行时按 keep_scene_turns 窗口截取注入）。"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TurnRecord"
+      },
+      "default": [],
+      "description": "L1/L2 对话轮次记录表：保留不可变纯净正文、可选单轮摘要及归卷标记 volume_id。"
+    },
+    "volumes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/VolumeRecap"
+      },
+      "default": [],
+      "description": "L2 长程分卷前情概要列表（附 FNV-1a 内容指纹锚定）。"
+    }
+  },
+  "required": [
+    "schema_version",
+    "notes",
+    "scenes",
+    "turns",
+    "volumes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "NotesStore": {
+      "type": "object",
+      "properties": {
+        "next_id": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "下一个新建笔记分配的自增整数 ID。"
+        },
+        "next_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "下一条变更历史记录分配的自增序号 seq。"
+        },
+        "max_history": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 30,
+          "description": "变更历史快照保留上限（默认 30 步可回滚）。"
+        },
+        "sent_note_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "最近一次请求实际下发给模型的活跃笔记 ID 白名单，用于校验 AI 的 modify/delete 防止幻觉改删。"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NoteItem"
+          },
+          "default": [],
+          "description": "全部笔记条目列表（含活跃与已软归档条目）。"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NoteHistoryEntry"
+          },
+          "default": [],
+          "description": "笔记变更历史快照列表（按 seq 递增，超出 max_history 时裁剪最旧条目）。"
+        }
+      },
+      "required": [
+        "next_id",
+        "next_seq",
+        "max_history",
+        "sent_note_ids",
+        "items",
+        "history"
+      ],
+      "additionalProperties": false
+    },
+    "NoteItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "无分类自增笔记编号（#1, #2...）。"
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "可选检索关键词列表。"
+        },
+        "text": {
+          "type": "string",
+          "description": "多行自由笔记文本内容。"
+        },
+        "locked": {
+          "type": "boolean",
+          "default": false,
+          "description": "锁定保护标记：为 true 时拦截 AI 来源（tool / tag）的修改与删除操作。"
+        },
+        "archived": {
+          "type": "boolean",
+          "default": false,
+          "description": "软归档标记：AI 删除仅置为 true 而不物理移除，可随时恢复或供 list_notes 检索。"
+        },
+        "archived_at": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "default": null,
+          "description": "软归档时间戳（ISO-8601 字符串或毫秒级整数；未归档时为 null）。"
+        },
+        "archived_by": {
+          "type": "string",
+          "enum": [
+            "",
+            "ai",
+            "manual"
+          ],
+          "default": "",
+          "description": "归档操作来源：空字符串表示未归档，ai 表示模型软归档，manual 表示用户手动归档。"
+        },
+        "updated_turn_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "default": null,
+          "description": "最近一次修改该笔记所关联的轮次编号（用于单轮幂等追踪，手动创建且无轮次上下文时可为 null）。"
+        }
+      },
+      "required": [
+        "id",
+        "keywords",
+        "text",
+        "locked",
+        "archived",
+        "archived_at",
+        "archived_by"
+      ],
+      "additionalProperties": false
+    },
+    "NoteOperationRecord": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": [
+            "add",
+            "modify",
+            "delete"
+          ],
+          "description": "笔记操作类型。"
+        },
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "目标或新分配的笔记 ID。"
+        },
+        "keywords": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "本次操作指定的关键词列表（未指定时省略或为 null）。"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "本次操作写入的笔记文本。"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": true
+    },
+    "BlockedNoteOperation": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "description": "被拦截的操作类型。"
+        },
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "被拦截的目标笔记 ID（若提供）。"
+        },
+        "reason": {
+          "type": "string",
+          "description": "拦截原因（如 locked、not_in_sent_note_ids、not_found、invalid_operation）。"
+        }
+      },
+      "required": [
+        "op",
+        "reason"
+      ],
+      "additionalProperties": true
+    },
+    "NoteHistoryEntry": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "历史快照递增序号，用于 rollback_notes(store, target_seq) 一键回退。"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "变更发生时间（ISO-8601 UTC 字符串）。"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "tool",
+            "tag",
+            "manual",
+            "restore"
+          ],
+          "description": "变更来源：tool（Tool Calling）、tag（structured_tags 解析）、manual（人工编辑）或 restore（历史回滚）。"
+        },
+        "turn_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "可选关联轮次编号。"
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NoteOperationRecord"
+          },
+          "description": "本次成功执行的笔记操作记录列表。"
+        },
+        "blocked": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BlockedNoteOperation"
+          },
+          "description": "本次被守卫拦截的操作列表（如命中 locked 或不在 sent_note_ids 白名单）。"
+        },
+        "before_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NoteItem"
+          },
+          "description": "本次变更执行前的完整 notes.items 深拷贝快照，用于精确回滚。"
+        }
+      },
+      "required": [
+        "seq",
+        "at",
+        "source",
+        "ops",
+        "blocked",
+        "before_items"
+      ],
+      "additionalProperties": false
+    },
+    "SceneSnapshot": {
+      "type": "object",
+      "properties": {
+        "turn_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "产生该场景状态快照的轮次编号。"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 1,
+          "description": "当前剧情时间。"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "description": "当前所处地点。"
+        },
+        "present_characters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "当前在场人物列表。"
+        },
+        "transition": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "可选场景切换或人员变动简注。"
+        }
+      },
+      "required": [
+        "turn_id",
+        "time",
+        "location",
+        "present_characters"
+      ],
+      "additionalProperties": false
+    },
+    "TurnSummary": {
+      "type": "object",
+      "properties": {
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "本轮摘要检索关键词列表。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "1~4 句直陈事实摘要正文。"
+        },
+        "time_location_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "可选时间推移与地点变更说明。"
+        },
+        "knowledge_boundaries": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "可选人物知情与不知情边界说明。"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "TurnRecord": {
+      "type": "object",
+      "properties": {
+        "turn_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单调递增的对话轮次编号。"
+        },
+        "user_input": {
+          "type": "string",
+          "description": "该轮次玩家发送的原始输入文本。"
+        },
+        "narrative": {
+          "type": "string",
+          "description": "已剥离思考草稿、剧情选项、笔记更新与摘要标签的纯净故事正文（归卷后保持只读不可变）。"
+        },
+        "summary": {
+          "description": "该轮次的 L2 结构化事实摘要；缺失时为 null（远层裁剪时自动降级保留原文）。",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "volume_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "若该轮已被归入某一分卷，则记录对应 volume_id；未归卷时为 null。"
+        }
+      },
+      "required": [
+        "turn_id",
+        "user_input",
+        "narrative",
+        "volume_id"
+      ],
+      "additionalProperties": false
+    },
+    "VolumeRecap": {
+      "type": "object",
+      "properties": {
+        "volume_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "分卷唯一标识（如 vol_001）。"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "分卷标题（如“第一卷·初遇”）。"
+        },
+        "from_turn_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "本卷覆盖的起始轮次编号（含）。"
+        },
+        "to_turn_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "本卷覆盖的结束轮次编号（含）。"
+        },
+        "source_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a:[0-9a-f]{8}$",
+          "description": "区间原文的 FNV-1a 32-bit 十六进制指纹（格式 fnv1a:xxxxxxxx），用于防并发编辑错位校验。"
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "3~6 个核心检索关键词。"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "description": "连贯分卷前情概要正文。"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "可选分卷归档时间（ISO-8601 UTC 字符串）。"
+        }
+      },
+      "required": [
+        "volume_id",
+        "title",
+        "from_turn_id",
+        "to_turn_id",
+        "source_fingerprint",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

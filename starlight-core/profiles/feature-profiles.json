@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "upstream_version": "2.0.1",
+  "semantics": {
+    "override_mode": "partial",
+    "omitted_key": "preserve",
+    "empty_array": "clear_multi_select",
+    "null_value": "disable_optional_single_select",
+    "protected_groups": [
+      "memory",
+      "persona",
+      "core_rules",
+      "core_task",
+      "input_handling",
+      "player_control",
+      "story_control",
+      "difficulty",
+      "story_resistance",
+      "monologue",
+      "output_features"
+    ]
+  },
+  "default_profile_id": "default",
+  "profiles": [
+    {
+      "id": "default",
+      "label": "默认",
+      "description": "v2.0.1 出厂标准基线：第三人称有限视角、自然叙事、自动节奏、自适应篇幅、常规小说规范、均衡描写与深度主思考，清空全部附加增强项。",
+      "selections": {
+        "pov": "3rd_limited",
+        "style": "natural",
+        "pace": "auto",
+        "length": "adaptive",
+        "writing_spec": "novel",
+        "focus": "balance",
+        "desc_enhance": [],
+        "nsfw_bias": "neutral",
+        "nsfw_enhance": [],
+        "plot_tendency": [],
+        "personality_tendency": [],
+        "nsfw_setting": [],
+        "cot_pre": [],
+        "cot_main": "heavy"
+      }
+    },
+    {
+      "id": "light_novel",
+      "label": "日轻",
+      "description": "日式轻小说与视觉小说对话驱动方案：轻小说文风、视觉小说写作规范、对话侧重与轻量主思考，其余分组保持当前预设设置。",
+      "selections": {
+        "style": "light_novel",
+        "pace": "auto",
+        "writing_spec": "vn",
+        "focus": "dialogue",
+        "desc_enhance": [],
+        "nsfw_enhance": [],
+        "cot_pre": [],
+        "cot_main": "light"
+      }
+    },
+    {
+      "id": "romance",
+      "label": "暧昧拉扯",
+      "description": "强情感张力与心理拉扯方案：细腻撩人感官文风、慢节奏、潜台词增强、防读心/知情边界前置思考与深度主思考，其余分组保持当前预设设置。",
+      "selections": {
+        "style": "sensual",
+        "pace": "slow",
+        "writing_spec": "novel",
+        "focus": "balance",
+        "desc_enhance": [
+          "subtext"
+        ],
+        "nsfw_enhance": [],
+        "cot_pre": [
+          "knowledge"
+        ],
+        "cot_main": "heavy"
+      }
+    },
+    {
+      "id": "smut",
+      "label": "肉文",
+      "description": "直白感官导向方案：通俗直白肉文文风、慢节奏、常规小说规范、感官增强与轻量主思考，其余分组保持当前预设设置。",
+      "selections": {
+        "style": "pulp_smut",
+        "pace": "slow",
+        "writing_spec": "novel",
+        "focus": "balance",
+        "desc_enhance": [
+          "sensory"
+        ],
+        "nsfw_enhance": [],
+        "cot_pre": [],
+        "cot_main": "light"
+      }
+    },
+    {
+      "id": "doujin",
+      "label": "本子风",
+      "description": "同人漫画感高强度表现方案：炽热张力文风、慢节奏、视觉小说规范、感官增强并全开漫画拟声/夸张表现/非写实三项 NSFW 增强与轻量主思考，其余分组保持当前预设设置。",
+      "selections": {
+        "style": "fervor",
+        "pace": "slow",
+        "writing_spec": "vn",
+        "focus": "balance",
+        "desc_enhance": [
+          "sensory"
+        ],
+        "nsfw_enhance": [
+          "manga_sfx",
+          "exaggerated",
+          "nonrealistic"
+        ],
+        "cot_pre": [],
+        "cot_main": "light"
+      }
+    }
+  ]
+}

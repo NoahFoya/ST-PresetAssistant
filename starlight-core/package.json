@@ -1,0 +1,59 @@
+{
+  "name": "starlight-core",
+  "version": "2.0.1",
+  "description": "Zero-dependency Starlight (ST-PresetAssistant v2.0.1) prompt library, ESM runtime, host adapter contract, and native Web floating panel for Agent Skills and embeddable frontend plugins.",
+  "type": "module",
+  "private": true,
+  "author": "NoahFoya",
+  "license": "CC-BY-NC-ND-4.0",
+  "exports": {
+    "./composer": {
+      "types": "./runtime/composer.d.ts",
+      "default": "./runtime/composer.mjs"
+    },
+    "./config-resolver": {
+      "types": "./runtime/config-resolver.d.ts",
+      "default": "./runtime/config-resolver.mjs"
+    },
+    "./memory-engine": {
+      "types": "./runtime/memory-engine.d.ts",
+      "default": "./runtime/memory-engine.mjs"
+    },
+    "./memory/store": "./runtime/memory/store.mjs",
+    "./memory/notes": "./runtime/memory/notes.mjs",
+    "./memory/tag-parser": "./runtime/memory/tag-parser.mjs",
+    "./memory/window-volume": "./runtime/memory/window-volume.mjs",
+    "./storage-adapters": {
+      "types": "./runtime/storage-adapters.d.ts",
+      "default": "./runtime/storage-adapters.mjs"
+    },
+    "./host-adapter": {
+      "types": "./runtime/host-adapter.d.ts",
+      "default": "./runtime/host-adapter.mjs"
+    },
+    "./workspace": {
+      "types": "./runtime/workspace.d.ts",
+      "default": "./runtime/workspace.mjs"
+    },
+    "./workspace-io": "./runtime/workspace-io.mjs",
+    "./ui/floating-panel": {
+      "types": "./ui/floating-panel.d.ts",
+      "default": "./ui/floating-panel.mjs"
+    },
+    "./ui/panel-styles": "./ui/panel-styles.mjs",
+    "./ui/tabs/features-tab": "./ui/tabs/features-tab.mjs",
+    "./ui/tabs/params-tab": "./ui/tabs/params-tab.mjs",
+    "./ui/tabs/memory-tab": "./ui/tabs/memory-tab.mjs",
+    "./ui/tabs/appearance-tab": "./ui/tabs/appearance-tab.mjs",
+    "./manifest.json": "./manifest.json"
+  },
+  "scripts": {
+    "extract": "node scripts/extract-upstream.mjs",
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "bundle": "node scripts/bundle-skills.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
